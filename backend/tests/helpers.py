@@ -55,6 +55,18 @@ def email_token(email: str, template: str = "reg_verify", key: str = "token") ->
     return m.meta[key]
 
 
+def email_code(to: str) -> str:
+    """The code in the last `email_otp` mail to that address (memory outbox)."""
+    m = sent("email", "email_otp", to.strip().lower())
+    assert m is not None, f"no email_otp mail to {to}"
+    return m.meta["code"]
+
+
+def no_email_code(to: str) -> bool:
+    """True when no `email_otp` mail went to that address."""
+    return sent("email", "email_otp", to.strip().lower()) is None
+
+
 def reg_body(email: str, phone: str, institution_id: str, **kw) -> dict:
     return {"email": email, "phone": phone, "password": PASSWORD, "full_name": "Test User", "profession": "student", "institution_id": institution_id, "department": "CSE", "accept_terms": True} | kw
 

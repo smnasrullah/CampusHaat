@@ -148,6 +148,12 @@ def settings(monkeypatch):
 
 
 @pytest.fixture
+def email_otp_on(settings):
+    """Gmail OTP switched on (it is OFF by default), mail captured in the memory outbox."""
+    return settings(verification_methods="totp,email_otp", email_backend="memory")
+
+
+@pytest.fixture
 def bkash(monkeypatch, settings):
     """bKash in api mode against tests/fake_bkash.py (no network). Yields the fake to drive and inspect."""
     from app.services.payment_providers import bkash as provider

@@ -33,24 +33,7 @@ from app.models.base import utcnow
 from app.models.enums import RecoveryStatus
 from app.schemas.api import TokenOut, TotpSetupInfo
 from app.services.accounts import check_account_open, is_locked, issue_session, lock_user, mail_user, register_failure, revoke_all, totp_setup_payload, when
-
-
-async def check_second_factor(db: AsyncSession, user: User, code: str) -> bool:
-    """A current TOTP code (replay-protected) or an unused backup code (consumed)."""
-    code = (code or "").strip()
-    if len(code.replace(" ", "")) == 6 and code.replace(" ", "").isascii() and code.replace(" ", "").isdigit():
-        step = verify_totp(decrypt_str(user.totp_secret_enc), code, user.totp_last_step)  # type: ignore[arg-type]
-        if step is None:
-            return False
-        user.totp_last_step = step
-        return True
-    bc = (
-        await db.execute(select(BackupCode).where(BackupCode.user_id == user.id, BackupCode.code_hash == hash_token(code.lower()), BackupCode.used_at.is_(None)))
-    ).scalar_one_or_none()
-    if bc is None:
-        return False
-    bc.used_at = utcnow()
-    return True
+from app.services.verification.totp import check_second_factor  # re-exported for existing callers (removed by Task 7)
 
 
 async def start_signed_in(db: AsyncSession, user: User, password: str, code: str, request: Request) -> TotpSetupInfo:

@@ -74,6 +74,21 @@ EMAIL: dict[str, dict[str, tuple[str, str]]] = {
 }
 
 
+# What an email one-time code is for (the {purpose_label} of "email_otp"), per verification Purpose value.
+OTP_PURPOSE: dict[str, dict[str, str]] = {
+    "signup": {"en": "sign-up", "bn": "নিবন্ধন"},
+    "login": {"en": "login", "bn": "লগইন"},
+    "password_reset": {"en": "password reset", "bn": "পাসওয়ার্ড রিসেট"},
+    "sensitive_action": {"en": "confirming a sensitive action", "bn": "নিরাপত্তা যাচাই"},
+    "enrol": {"en": "adding a verification method", "bn": "নতুন যাচাই পদ্ধতি যোগ"},
+    "email_claim": {"en": "claiming this email address", "bn": "ইমেইল ঠিকানা দাবি"},
+}
+
+
+def otp_purpose_label(purpose: str, lang: str) -> str:
+    return OTP_PURPOSE[purpose]["en" if lang == "en" else "bn"]
+
+
 def email(name: str, lang: str, **ctx: object) -> tuple[str, str]:
     lang = lang if lang in ("bn", "en") else "bn"
     subject, body = EMAIL[name][lang]
