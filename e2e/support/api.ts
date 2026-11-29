@@ -1,0 +1,108 @@
+/**
+ * The real HTTP API, for building the world a spec needs. Requests go through the browser context's own request
+ * object, so signing up or logging in here also signs that context's pages in (httpOnly refresh cookie).
+ */
+import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { newEmail, newNid, newPhone, newTrxId, PASSWORD, pngFile, tag } from './data.ts';
+import { emailLinkToken, smsCode } from './outbox.ts';
+import { totp } from './totp.ts';
+
+export const API = '/api/v1';
+
+export interface Account { email: string; phone: string; password: string; secret: string; fullName: string; id: string; backupCodes: string[] }
+export interface OrderData { id: string; order_no: string; status: string; courier_id: string | null; events: { to_status: string }[] }
+
+export async function json<T = any>(res: APIResponse | Promise<APIResponse>): Promise<T> {
+  const r = await res;
+  expect(r.ok(), `${r.status()} ${r.url()} ${r.ok() ? '' : await r.text()}`).toBeTruthy();
+  return (r.status() === 204 ? undefined : await r.json()) as T;
+}
+
+/** The request must be refused with this status and error code. */
+export async function refused(res: Promise<APIResponse>, status: number, code: string): Promise<void> {
+  const r = await res;
+  expect({ status: r.status(), code: (await r.json()).detail?.code }, r.url()).toEqual({ status, code });
+}
+
+type Multipart = NonNullable<NonNullable<Parameters<APIRequestContext['post']>[1]>['multipart']>;
+
+export class Api {
+  token = '';
+  readonly request: APIRequestContext;
+  constructor(request: APIRequestContext) {
+    this.request = request;
+  }
+
+  private headers(extra: Record<string, string> = {}): Record<string, string> {
+    return this.token ? { Authorization: `Bearer ${this.token}`, ...extra } : extra;
+  }
+  get(url: string, params?: Record<string, string | number | boolean>) {
+    return this.request.get(API + url, { headers: this.headers(), params });
+  }
+  post(url: string, data?: object, headers?: Record<string, string>) {
+    return this.request.post(API + url, { headers: this.headers(headers), data });
+  }
+  /** Money endpoints need one Idempotency-Key per action. */
+  money(url: string, data?: object) {
+    return this.post(url, data, { 'Idempotency-Key': `e2e-${tag()}${tag()}` });
+  }
+  upload(url: string, multipart: Multipart) {
+    return this.request.post(API + url, { headers: this.headers(), multipart });
+  }
+
+  async firstInstitution(): Promise<{ id: string; name_en: string }> {
+    return (await json(this.get('/institutions', { limit: 1 })))[0];
+  }
+  async districtId(name: string): Promise<string> {
+    const rows = await json<{ id: string; name_en: string }[]>(this.get('/areas', { q: name, level: 2 }));
+    return rows.find((a) => a.name_en === name)!.id;
+  }
+
+  /** Sign-up with every proof a person gives: email link, SMS code, authenticator. */
+  async register(fullName: string): Promise<Account> {
+    const email = newEmail();
+    const phone = newPhone();
+    const institution = await this.firstInstitution();
+    const started = await json(this.post('/auth/register', { email, phone, password: PASSWORD, full_name: fullName, profession: 'student', institution_id: institution.id, accept_terms: true, language: 'en' }));
+    await json(this.post('/auth/register/email/verify', { token: await emailLinkToken(email) }));
+    const status = await json(this.post('/auth/register/phone/verify', { registration_token: started.registration_token, code: await smsCode(phone) }));
+    const secret: string = status.setup.totp_secret;
+    const done = await json(this.post('/auth/totp/confirm', { setup_token: status.setup.setup_token, code: await totp(secret) }));
+    this.token = done.access_token;
+    const me = await json(this.get('/me'));
+    return { email, phone, password: PASSWORD, secret, fullName, id: me.id, backupCodes: done.backup_codes };
+  }
+
+  async login(who: { email: string; password: string; secret: string }): Promise<void> {
+    this.token = '';
+    const first = await json(this.post('/auth/login', { identifier: who.email, password: who.password }));
+    const done = await json(this.post('/auth/login/totp', { mfa_token: first.mfa_token, code: await totp(who.secret) }));
+    this.token = done.access_token;
+  }
+
+  submitKyc(name: string) {
+    return this.upload('/kyc', { nid_number: newNid(), name_on_nid: name, date_of_birth: '2001-05-17', front: pngFile('front.png'), back: pngFile('back.png') });
+  }
+
+  async createListing(over: Record<string, unknown> = {}): Promise<{ id: string; title: string }> {
+    const institution = await this.firstInstitution();
+    return json(this.post('/listings', { kind: 'book', title: `Engineering Mathematics ${tag()}`, condition: 'good', price: '450.00', quantity: 2, institution_id: institution.id, area_id: await this.districtId('Dhaka'), ...over }));
+  }
+
+  async placeOrder(listingId: string, over: Record<string, unknown> = {}): Promise<OrderData> {
+    return json(this.post('/orders', { items: [{ listing_id: listingId, quantity: 1 }], fulfillment: 'delivery', item_payment_method: 'cod', drop_area_id: await this.districtId('Dhaka'), drop_address: 'Hall 3, Room 12', ...over }));
+  }
+
+  order(id: string): Promise<OrderData> {
+    return json(this.get(`/orders/${id}`));
+  }
+
+  async offer(orderId: string, fee: string, minutes: number): Promise<void> {
+    await json(this.post('/delivery/rules/ack')); // another spec may have published new rules since the last time
+    await json(this.post(`/delivery/requests/${orderId}/offer`, { fee, eta_minutes: minutes }));
+  }
+
+  payFee(orderId: string, from: string, trx = newTrxId()) {
+    return this.money(`/orders/${orderId}/fee-payment`, { method: 'bkash', sender_number: from, trx_id: trx });
+  }
+}

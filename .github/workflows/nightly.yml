@@ -1,0 +1,32 @@
+name: nightly
+# The whole flow against a fresh docker compose stack, with the images as they ship (nginx, two API workers, Redis,
+# notifier, scheduler, PostgreSQL). Catches what the push build cannot: image, proxy and multi-worker problems.
+on:
+  schedule:
+    - cron: "30 20 * * *" # 02:30 in Bangladesh
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  compose-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: e2e/package-lock.json }
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: node scripts/stack.mjs
+        working-directory: e2e
+        env: { CI: "true" }
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-nightly
+          path: |
+            e2e/test-results/
+            e2e/playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore

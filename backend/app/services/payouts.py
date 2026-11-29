@@ -1,0 +1,155 @@
+"""Money out to couriers and sellers (decisions 4 and 5b, docs/09).
+
+Released earnings build up in courier_payable / seller_payable. Once a week the admin pays every payee whose
+balance is >= payout_minimum to the payee's saved bKash/Nagad wallet, then records the TrxID here.
+"""
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+from fastapi import Request
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.errors import bad_request, forbidden, not_found
+from app.core.security import decrypt_str, encrypt_str, normalize_bd_phone
+from app.models import LedgerAccount, LedgerEntry, Payout, PayoutAccount, User
+from app.models.base import utcnow
+from app.models.enums import LedgerAccountKind as K, LedgerTxnKind, PayeeKind, PaymentMethod
+from app.services import ledger, money_rules as mr
+from app.services.accounts import require_totp
+from app.services.common import notify
+from app.services.idempotency import claim_trx
+
+PAYABLE = {PayeeKind.COURIER: K.COURIER_PAYABLE, PayeeKind.SELLER: K.SELLER_PAYABLE}
+
+
+def mask(number: str) -> str:
+    return number[:-8] + "*****" + number[-3:] if len(number) > 8 else "***"
+
+
+async def set_payout_account(db: AsyncSession, user: User, method: PaymentMethod, number: str, totp_code: str, request: Request) -> PayoutAccount:
+    """Save or change the payout wallet. Re-confirmed with the authenticator every time (a stolen session alone
+    must not be able to redirect someone's earnings)."""
+    if method not in (PaymentMethod.BKASH, PaymentMethod.NAGAD):
+        raise bad_request("invalid_payment_method")
+    phone = normalize_bd_phone(number)
+    if phone is None:
+        raise bad_request("invalid_phone")
+    user = await require_totp(db, user, totp_code, request, "wallet.step_up_failed")
+    acc = (await db.execute(select(PayoutAccount).where(PayoutAccount.user_id == user.id))).scalar_one_or_none()
+    if acc is None:
+        acc = PayoutAccount(user_id=user.id, method=method, number_enc=encrypt_str(phone), confirmed_at=utcnow())
+        db.add(acc)
+    else:
+        acc.method, acc.number_enc, acc.confirmed_at = method, encrypt_str(phone), utcnow()
+    await notify(db, user.id, "payout_account_changed", method=method.value)  # tells the owner if it wasn't them
+    return acc
+
+
+async def payout_account(db: AsyncSession, user_id: uuid.UUID) -> PayoutAccount | None:
+    return (await db.execute(select(PayoutAccount).where(PayoutAccount.user_id == user_id))).scalar_one_or_none()
+
+
+async def payable_balances(db: AsyncSession) -> list[tuple[LedgerAccount, Decimal]]:
+    rows = (
+        await db.execute(
+            select(LedgerAccount, func.coalesce(func.sum(LedgerEntry.credit), 0) - func.coalesce(func.sum(LedgerEntry.debit), 0))
+            .join(LedgerEntry, LedgerEntry.account_id == LedgerAccount.id)
+            .where(LedgerAccount.kind.in_([K.COURIER_PAYABLE, K.SELLER_PAYABLE]))
+            .group_by(LedgerAccount.id)
+        )
+    ).all()
+    return [(acc, mr.q(bal)) for acc, bal in rows]
+
+
+async def due(db: AsyncSession) -> list[dict]:
+    """This week's batch: every payee at or above the minimum. Includes the wallet to send to (admin only)."""
+    minimum = mr.q(get_settings().payout_minimum)
+    out = []
+    for acc, bal in await payable_balances(db):
+        if bal < minimum or bal <= 0:
+            continue
+        user = (await db.execute(select(User).where(User.id == acc.owner_id))).scalar_one()
+        pa = await payout_account(db, acc.owner_id)
+        out.append({
+            "payee_id": acc.owner_id,
+            "payee_kind": PayeeKind.COURIER if acc.kind == K.COURIER_PAYABLE else PayeeKind.SELLER,
+            "payee_name": user.full_name,
+            "balance": bal,
+            "method": pa.method if pa else None,
+            "receiver_number": decrypt_str(pa.number_enc) if pa else None,
+        })
+    return sorted(out, key=lambda r: -r["balance"])
+
+
+CSV_COLUMNS = ("payee_kind", "payee_id", "payee_name", "method", "receiver_number", "amount")
+
+
+def local_number(e164: str) -> str:
+    """+8801XXXXXXXXX -> 01XXXXXXXXX (the 11-digit form wallet apps and bulk-send sheets use)."""
+    return "0" + e164[4:] if e164.startswith("+880") else e164
+
+
+def _cell(v: object) -> str:
+    """Spreadsheet-safe cell: a leading = + - @ (or tab / CR) would make Excel run it as a formula."""
+    s = "" if v is None else str(v)
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+
+def due_csv(rows: list[dict]) -> str:
+    """This week's batch as CSV, for sending in bulk from the bKash/Nagad merchant portal or app. Neither provider
+    gives us a payout-to-personal-wallet API (docs/09), so the admin still sends and then records each TrxID.
+    Payees without a saved wallet are left out: there is nowhere to send their money yet."""
+    import csv
+    import io
+
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(CSV_COLUMNS)
+    for r in rows:
+        if not r["receiver_number"]:
+            continue
+        w.writerow([_cell(r["payee_kind"].value), _cell(r["payee_id"]), _cell(r["payee_name"]), _cell(r["method"].value),
+                    _cell(local_number(r["receiver_number"])), _cell(f"{mr.q(r['balance'])}")])
+    return buf.getvalue()
+
+
+async def record_payout(db: AsyncSession, admin: User, payee_id: uuid.UUID, kind: PayeeKind, amount: Decimal, trx_id: str) -> Payout:
+    if payee_id == admin.id:
+        raise forbidden("cannot_pay_self")
+    amount = mr.q(amount)
+    acc = await ledger.get_account(db, PAYABLE[kind], payee_id, create=False, lock=True)  # serialises payouts per payee
+    if acc is None:
+        raise not_found("nothing_payable")
+    bal = await ledger.account_balance(db, acc)
+    if amount <= 0 or amount > bal:
+        raise bad_request("payout_exceeds_balance", f"balance is {bal}")
+    if amount < mr.q(get_settings().payout_minimum):
+        raise bad_request("payout_below_minimum")
+    pa = await payout_account(db, payee_id)
+    if pa is None:
+        raise bad_request("no_payout_account", "The payee has not saved a bKash/Nagad number yet")
+    p = Payout(id=uuid.uuid4(), payee_id=payee_id, payee_kind=kind, amount=amount, method=pa.method,
+               receiver_number_enc=pa.number_enc, paid_by=admin.id, paid_at=utcnow())
+    p.trx_id = await claim_trx(db, pa.method, trx_id, "payout", p.id)
+    db.add(p)
+    await db.flush()
+    await ledger.post(db, LedgerTxnKind.PAYOUT, f"payout:{p.id}", mr.payout_lines(acc.kind, payee_id, amount),
+                      payout_id=p.id, actor_id=admin.id, memo=f"{pa.method.value} {p.trx_id}")
+    await notify(db, payee_id, "payout_paid", amount=amount, method=pa.method.value)
+    return p
+
+
+async def earnings(db: AsyncSession, user: User) -> dict:
+    pa = await payout_account(db, user.id)
+    payouts = (await db.execute(select(Payout).where(Payout.payee_id == user.id).order_by(Payout.paid_at.desc()).limit(100))).scalars().all()
+    return {
+        "courier_balance": await ledger.balance(db, K.COURIER_PAYABLE, user.id),
+        "seller_balance": await ledger.balance(db, K.SELLER_PAYABLE, user.id),
+        "payout_minimum": mr.q(get_settings().payout_minimum),
+        "payout_account": {"method": pa.method, "number": mask(decrypt_str(pa.number_enc)), "confirmed_at": pa.confirmed_at} if pa else None,
+        "payouts": payouts,
+    }

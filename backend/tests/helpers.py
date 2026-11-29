@@ -1,0 +1,191 @@
+"""Test helpers: register users through the REAL API, drive TOTP, and fast-forward KYC/role approval."""
+import base64
+import itertools
+
+import pyotp
+from sqlalchemy import select
+
+from app.core import messaging, security
+from app.core.db import SessionLocal
+from app.core.security import blind_index, encrypt_str, hash_password, new_totp_secret, normalize_bd_phone, normalize_email
+from app.models import Institution, User, UserRole
+from app.models.enums import AccountStatus, Role, RoleStatus
+
+_counter = itertools.count(1)
+PASSWORD = "Str0ngPassw0rd!"
+# a real 1x1 PNG: NID uploads are decoded, magic bytes alone are refused
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC")
+
+
+def ik(headers: dict) -> dict:
+    """Headers + a fresh Idempotency-Key (required on every money endpoint)."""
+    import uuid
+
+    return {**headers, "Idempotency-Key": uuid.uuid4().hex}
+
+
+def next_code(clock: dict, secret: str) -> str:
+    """Return a valid TOTP for a *fresh* step (30 s later than the previous call)."""
+    clock["t"] += 30
+    return pyotp.TOTP(secret).at(clock["t"])
+
+
+async def first_institution_id() -> str:
+    async with SessionLocal() as db:
+        return str((await db.execute(select(Institution.id).where(Institution.is_active).order_by(Institution.name_en).limit(1))).scalar_one())
+
+
+def sent(kind: str, template: str, to: str | None = None):
+    """Last message of that kind/template (optionally to that address) from the memory outbox, or None."""
+    for m in reversed(messaging.outbox):
+        if m.kind == kind and m.template == template and (to is None or m.to == to):
+            return m
+    return None
+
+
+def sms_code(phone: str, template: str = "reg_otp") -> str:
+    m = sent("sms", template, normalize_bd_phone(phone))
+    assert m is not None, f"no {template} SMS to {phone}"
+    return m.meta["code"]
+
+
+def email_token(email: str, template: str = "reg_verify", key: str = "token") -> str:
+    m = sent("email", template, email.strip().lower())
+    assert m is not None, f"no {template} email to {email}"
+    return m.meta[key]
+
+
+def reg_body(email: str, phone: str, institution_id: str, **kw) -> dict:
+    return {"email": email, "phone": phone, "password": PASSWORD, "full_name": "Test User", "profession": "student", "institution_id": institution_id, "department": "CSE", "accept_terms": True} | kw
+
+
+async def start_registration(client, email: str, phone: str, institution_id: str | None = None, **kw) -> str:
+    r = await client.post("/auth/register", json=reg_body(email, phone, institution_id or await first_institution_id(), **kw))
+    assert r.status_code == 202, r.text
+    return r.json()["registration_token"]
+
+
+async def verify_registration(client, reg_token: str, email: str, phone: str) -> dict:
+    """Click the email link and type the SMS code. Returns the TOTP setup info."""
+    r = await client.post("/auth/register/email/verify", json={"token": email_token(email)})
+    assert r.status_code == 200, r.text
+    r = await client.post("/auth/register/phone/verify", json={"registration_token": reg_token, "code": sms_code(phone)})
+    assert r.status_code == 200, r.text
+    assert r.json()["completed"] and r.json()["setup"], r.text
+    return r.json()["setup"]
+
+
+async def register(client, clock, n: int | None = None, institution_id: str | None = None) -> dict:
+    """Full sign-up through the real API: email link + SMS code + authenticator. Returns dict(email, phone, secret, token, headers, id)."""
+    n = n or next(_counter)
+    email, phone = f"user{n}@example.com", f"0171{n:07d}"
+    reg_token = await start_registration(client, email, phone, institution_id, full_name=f"Test User {n}")
+    info = await verify_registration(client, reg_token, email, phone)
+    r = await client.post("/auth/totp/confirm", json={"setup_token": info["setup_token"], "code": next_code(clock, info["totp_secret"])})
+    assert r.status_code == 200, r.text
+    token = r.json()["access_token"]
+    me = (await client.get("/me", headers={"Authorization": f"Bearer {token}"})).json()
+    return {"email": email, "phone": phone, "secret": info["totp_secret"], "token": token, "headers": {"Authorization": f"Bearer {token}"}, "id": me["id"], "backup_codes": r.json()["backup_codes"]}
+
+
+async def login(client, clock, u: dict, password: str = PASSWORD) -> dict:
+    r = await client.post("/auth/login", json={"identifier": u["email"], "password": password})
+    assert r.status_code == 200, r.text
+    r = await client.post("/auth/login/totp", json={"mfa_token": r.json()["mfa_token"], "code": next_code(clock, u["secret"])})
+    assert r.status_code == 200, r.text
+    u["token"] = r.json()["access_token"]
+    u["headers"] = {"Authorization": f"Bearer {u['token']}"}
+    return u
+
+
+async def make_admin(client, clock, n: int = 9000) -> dict:
+    """Insert an admin directly (that is how the bootstrap script does it), then log in via API."""
+    email, phone, secret = f"admin{n}@example.com", f"0181{n:07d}", new_totp_secret()
+    async with SessionLocal() as db:
+        u = User(
+            email_enc=encrypt_str(email), email_idx=blind_index(normalize_email(email)),
+            phone_enc=encrypt_str(normalize_bd_phone(phone)), phone_idx=blind_index(normalize_bd_phone(phone)),
+            password_hash=hash_password(PASSWORD), full_name="Admin", status=AccountStatus.ACTIVE,
+            totp_secret_enc=encrypt_str(secret), totp_confirmed_at=security._now(),
+            email_verified_at=security._now(), phone_verified_at=security._now(),
+        )
+        u.roles.append(UserRole(role=Role.ADMIN, status=RoleStatus.APPROVED))
+        db.add(u)
+        await db.commit()
+        uid = str(u.id)
+    admin = {"email": email, "phone": phone, "secret": secret, "id": uid}
+    return await login(client, clock, admin)
+
+
+def png(width: int = 32, height: int = 24, exif: bool = False) -> bytes:
+    """A real image (PNG, or a JPEG carrying EXIF)."""
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    img = Image.new("RGB", (width, height), (20, 140, 120))
+    if exif:
+        data = Image.Exif()
+        data[0x010F] = "SecretCameraMaker"
+        img.save(out, "JPEG", exif=data)
+    else:
+        img.save(out, "PNG")
+    return out.getvalue()
+
+
+async def quick_user(name: str, n: int) -> str:
+    """A user row only (someone to talk to, who never signs in). Returns the id."""
+    async with SessionLocal() as db:
+        email, phone = f"quick{n}@example.com", f"+880191{n:07d}"
+        u = User(
+            email_enc=encrypt_str(email), email_idx=blind_index(email), phone_enc=encrypt_str(phone), phone_idx=blind_index(phone),
+            password_hash="!", full_name=name, status=AccountStatus.ACTIVE,
+        )
+        db.add(u)
+        await db.commit()
+        return str(u.id)
+
+
+async def submit_kyc(client, u: dict, nid: str) -> dict:
+    files = {"front": ("f.png", PNG, "image/png"), "back": ("b.png", PNG, "image/png")}
+    return await client.post("/kyc", headers=u["headers"], data={"nid_number": nid, "name_on_nid": u["email"], "date_of_birth": "2001-05-17"}, files=files)
+
+
+async def verify_user(client, clock, admin: dict, u: dict, nid: str | None = None) -> None:
+    """submit NID as the user, approve as admin -> account ACTIVE."""
+    nid = nid or f"19{abs(hash(u['email'])) % 10**11:011d}"
+    r = await submit_kyc(client, u, nid)
+    assert r.status_code == 201, r.text
+    r = await client.post(f"/admin/kyc/{r.json()['id']}/approve", headers=admin["headers"])
+    assert r.status_code == 200, r.text
+
+
+async def approve_role(client, admin: dict, user_id: str, role: str) -> None:
+    pend = (await client.get("/admin/roles/pending", headers=admin["headers"])).json()
+    rid = next(p["id"] for p in pend if p["user_id"] == user_id and p["role"] == role)
+    assert (await client.post(f"/admin/roles/{rid}/approve", headers=admin["headers"])).status_code == 200
+
+
+async def district_id(client, name: str) -> str:
+    rows = (await client.get("/areas", params={"q": name, "level": 2})).json()
+    return next(r["id"] for r in rows if r["name_en"] == name)
+
+
+async def make_courier(client, clock, admin, name_idx: int, districts: list[str]) -> dict:
+    u = await register(client, clock)
+    await verify_user(client, clock, admin, u)
+    ids = [await district_id(client, d) for d in districts]
+    r = await client.post("/delivery/apply", headers=u["headers"], json={"vehicle": "motorbike", "base_area_id": ids[0], "address": "House 1, Road 2, Dhaka", "service_area_ids": ids})
+    assert r.status_code == 201, r.text
+    await approve_role(client, admin, u["id"], "delivery")
+    return u
+
+
+async def make_listing(client, u: dict, institution_id: str, price: str = "450.00", area_id: str | None = None) -> dict:
+    r = await client.post(
+        "/listings", headers=u["headers"],
+        json={"kind": "book", "title": "Engineering Mathematics Vol 1", "condition": "good", "price": price, "quantity": 2, "institution_id": institution_id, "author": "H.K. Das", "area_id": area_id},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()

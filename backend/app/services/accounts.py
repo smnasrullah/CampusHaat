@@ -1,0 +1,208 @@
+"""Account helpers shared by the auth, me and admin routers: lookup, lockout, sessions, devices, security emails."""
+from __future__ import annotations
+
+import uuid
+from datetime import timedelta
+
+from fastapi import BackgroundTasks, Request, Response
+from sqlalchemy import exists, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.deps import audit
+from app.core.errors import bad_request, forbidden
+from app.core.messaging import send_email
+from app.core.net import client_ip
+from app.core.security import (
+    blind_index,
+    create_jwt,
+    decrypt_str,
+    hash_token,
+    new_opaque_token,
+    normalize_bd_phone,
+    normalize_email,
+    totp_uri,
+    verify_totp,
+)
+from app.models import KnownDevice, Notification, RefreshToken, User, UserRole, UserSession
+from app.models.base import utcnow
+from app.models.enums import AccountStatus, Role, RoleStatus
+from app.schemas.api import TotpSetupInfo
+from app.services import templates
+from app.services.common import user_email
+
+REFRESH_COOKIE = "ch_refresh"
+DEVICE_COOKIE = "ch_device"
+
+
+# ------------------------------------------------------------------ lookup
+async def find_user(db: AsyncSession, identifier: str) -> User | None:
+    identifier = identifier.strip()
+    if "@" in identifier:
+        q = select(User).where(User.email_idx == blind_index(normalize_email(identifier)))
+    else:
+        phone = normalize_bd_phone(identifier)
+        if phone is None:
+            return None
+        q = select(User).where(User.phone_idx == blind_index(phone))
+    return (await db.execute(q)).scalar_one_or_none()
+
+
+RESERVED_USERNAMES = {"admin", "administrator", "campushaat", "support", "help", "moderator", "official", "system"}
+
+
+async def set_username(db: AsyncSession, user: User, username: str | None) -> None:
+    """The public handle used to invite someone. Unique; reserved names would pass for the platform itself."""
+    if username is not None:
+        if username in RESERVED_USERNAMES or username.startswith("campushaat"):
+            raise bad_request("username_taken")
+        if (await db.execute(select(User.id).where(User.username == username, User.id != user.id))).first():
+            raise bad_request("username_taken")
+    try:
+        async with db.begin_nested():
+            user.username = username
+    except IntegrityError as e:
+        raise bad_request("username_taken") from e
+
+
+async def lock_user(db: AsyncSession, user_id: uuid.UUID) -> User:
+    """Re-read the account holding its row lock (PostgreSQL) until the transaction ends. Everything that checks a
+    password or a one-time code goes through this, so parallel requests cannot dodge the lockout counter or spend the
+    same TOTP step / backup code twice. NO KEY UPDATE: rows that merely reference the user are not blocked."""
+    stmt = select(User).where(User.id == user_id).execution_options(populate_existing=True)
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        stmt = stmt.with_for_update(key_share=True)
+    return (await db.execute(stmt)).scalar_one()
+
+
+async def require_totp(db: AsyncSession, user: User, code: str, request: Request, action: str) -> User:
+    """Step-up for a signed-in user: a fresh authenticator code, replay-protected, counted towards the lockout."""
+    user = await lock_user(db, user.id)
+    locked, step = is_locked(user), None
+    if not locked and user.totp_secret_enc:
+        step = verify_totp(decrypt_str(user.totp_secret_enc), code, user.totp_last_step)
+    if step is None:
+        await audit(db, action, user, "user", user.id, request)
+        if locked:
+            await db.commit()  # keep the audit row although the caller raises
+        else:
+            await register_failure(db, user)  # commits the counter and the audit row
+        raise forbidden("invalid_code")
+    user.totp_last_step, user.failed_logins = step, 0
+    return user
+
+
+def check_account_open(user: User) -> None:
+    if user.status == AccountStatus.BLOCKED:
+        raise forbidden("account_blocked", user.blocked_reason or "")
+    if user.status == AccountStatus.CLOSED:
+        raise forbidden("account_closed", user.blocked_reason or "")
+    if user.status == AccountStatus.SUSPENDED:
+        raise forbidden("account_suspended", user.blocked_reason or "")
+
+
+def is_locked(user: User) -> bool:
+    return bool(user.locked_until and user.locked_until > utcnow())
+
+
+async def register_failure(db: AsyncSession, user: User) -> None:
+    s = get_settings()
+    user.failed_logins += 1
+    if user.failed_logins >= s.max_failed_logins:
+        user.locked_until = utcnow() + timedelta(minutes=s.lockout_minutes)
+        user.failed_logins = 0
+    await db.commit()  # persist the counter even though the caller raises right after
+
+
+def totp_setup_payload(user: User, secret_enc: str | None = None, purpose: str = "totp_setup", **claims: object) -> TotpSetupInfo:
+    secret = decrypt_str(secret_enc or user.totp_secret_enc)  # type: ignore[arg-type]
+    return TotpSetupInfo(
+        setup_token=create_jwt(str(user.id), purpose, get_settings().mfa_token_minutes * 2, extra=claims or None),
+        totp_uri=totp_uri(secret, user_email(user)),
+        totp_secret=secret,
+    )
+
+
+# ------------------------------------------------------------------ emails
+def mail_user(bg: BackgroundTasks, user: User, template: str, **ctx: object) -> None:
+    lang = user.profile.language if user.profile else "bn"
+    subject, body = templates.email(template, lang, **ctx)
+    bg.add_task(send_email, user_email(user), template, subject, body, {k: str(v) for k, v in ctx.items()})
+
+
+def when() -> str:
+    return utcnow().strftime("%Y-%m-%d %H:%M")
+
+
+async def notify_admins(db: AsyncSession, type_: str, **payload: object) -> None:
+    admin_ids = (await db.execute(select(UserRole.user_id).where(UserRole.role == Role.ADMIN, UserRole.status == RoleStatus.APPROVED))).scalars().all()
+    for aid in admin_ids:
+        db.add(Notification(user_id=aid, type=type_, payload={k: str(v) for k, v in payload.items()}))
+
+
+# ---------------------------------------------------------------- sessions
+def short_device(ua: str) -> str:
+    ua = ua or ""
+    os_ = next((n for k, n in (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"), ("Windows", "Windows"), ("Mac OS", "macOS"), ("Linux", "Linux")) if k in ua), "Unknown OS")
+    br = next((n for k, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"), ("Safari/", "Safari")) if k in ua), "Browser")
+    return f"{br} on {os_}"
+
+
+async def _device(db: AsyncSession, user: User, request: Request, response: Response, bg: BackgroundTasks) -> str:
+    """Remember this browser; email the owner when an account signs in from a browser it has never used."""
+    s = get_settings()
+    raw = request.cookies.get(DEVICE_COOKIE) or ""
+    if not (20 <= len(raw) <= 64):
+        raw = new_opaque_token(24)
+    response.set_cookie(DEVICE_COOKIE, raw, max_age=365 * 86400, httponly=True, secure=s.cookie_secure, samesite=s.cookie_samesite, path=f"{s.api_prefix}/auth")  # type: ignore[arg-type]
+    device_hash = hash_token("device:" + raw)
+    known = (await db.execute(select(KnownDevice).where(KnownDevice.user_id == user.id, KnownDevice.device_hash == device_hash))).scalar_one_or_none()
+    if known:
+        known.last_seen_at = utcnow()
+        return device_hash
+    had_any = (await db.execute(select(exists().where(KnownDevice.user_id == user.id)))).scalar()
+    db.add(KnownDevice(user_id=user.id, device_hash=device_hash))
+    if had_any:  # the very first device (sign-up) is not "new"
+        ua = request.headers.get("user-agent", "")
+        mail_user(bg, user, "new_device", when=when(), device=short_device(ua), ip=client_ip(request), sessions=f"{s.frontend_base_url}/app/settings/sessions")
+    return device_hash
+
+
+async def issue_session(
+    db: AsyncSession, user: User, request: Request, response: Response, bg: BackgroundTasks, session: UserSession | None = None
+) -> str:
+    """New login (session=None) or refresh rotation (existing session). Returns an access JWT bound to the session."""
+    s = get_settings()
+    ua, ip = request.headers.get("user-agent", "")[:255], client_ip(request)
+    if session is None:
+        device_hash = await _device(db, user, request, response, bg)
+        session = UserSession(user_id=user.id, device_hash=device_hash, ip=ip, user_agent=ua)
+        db.add(session)
+        await db.flush()
+        user.last_login_at = utcnow()
+    else:
+        session.last_seen_at, session.ip, session.user_agent = utcnow(), ip, ua
+    raw = new_opaque_token()
+    db.add(RefreshToken(user_id=user.id, family_id=session.id, token_hash=hash_token(raw), expires_at=utcnow() + timedelta(days=s.refresh_token_days), user_agent=ua, ip=ip))
+    response.set_cookie(
+        REFRESH_COOKIE, raw, max_age=s.refresh_token_days * 86400, httponly=True, secure=s.cookie_secure,
+        samesite=s.cookie_samesite, path=f"{s.api_prefix}/auth",  # type: ignore[arg-type]
+    )
+    return create_jwt(str(user.id), "access", s.access_token_minutes, extra={"sid": str(session.id)})
+
+
+async def revoke_session(db: AsyncSession, session_id: uuid.UUID, reason: str) -> None:
+    now = utcnow()
+    await db.execute(update(UserSession).where(UserSession.id == session_id, UserSession.revoked_at.is_(None)).values(revoked_at=now, revoked_reason=reason))
+    await db.execute(update(RefreshToken).where(RefreshToken.family_id == session_id, RefreshToken.revoked_at.is_(None)).values(revoked_at=now))
+
+
+async def revoke_all(db: AsyncSession, user_id: uuid.UUID, reason: str = "revoke_all", keep: uuid.UUID | None = None) -> None:
+    now = utcnow()
+    q_s = update(UserSession).where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+    q_t = update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+    if keep is not None:
+        q_s, q_t = q_s.where(UserSession.id != keep), q_t.where(RefreshToken.family_id != keep)
+    await db.execute(q_s.values(revoked_at=now, revoked_reason=reason))
+    await db.execute(q_t.values(revoked_at=now))

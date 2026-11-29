@@ -1,0 +1,1034 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator, model_validator
+
+from app.core.storage import media_url
+from app.models.enums import (
+    BudgetType,
+    Condition,
+    ConversationKind,
+    DeliveryChannel,
+    FeeBearer,
+    Fulfillment,
+    InstitutionKind,
+    ListingKind,
+    MilestonePayMethod,
+    NotifyEvent,
+    PayeeKind,
+    PaymentMethod,
+    PostType,
+    Profession,
+    ReportTarget,
+    ReviewContext,
+    VehicleType,
+    Visibility,
+)
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ------------------------------------------------------------------ auth
+class RegisterIn(BaseModel):
+    email: EmailStr
+    phone: str
+    password: str = Field(min_length=10, max_length=128)
+    full_name: str = Field(min_length=2, max_length=120)
+    profession: Profession
+    institution_id: uuid.UUID
+    department: str | None = Field(default=None, max_length=120)
+    batch_year: int | None = Field(default=None, ge=1990, le=2100)
+    area_id: uuid.UUID | None = None
+    accept_terms: bool
+    language: str = Field(default="bn", pattern="^(bn|en)$")  # language of the verification email
+
+    @field_validator("accept_terms")
+    @classmethod
+    def _terms(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("terms must be accepted")
+        return v
+
+
+class LoginIn(BaseModel):
+    identifier: str = Field(min_length=3, max_length=254)  # email or phone
+    password: str = Field(min_length=1, max_length=128)
+
+
+class TotpSetupInfo(BaseModel):
+    next: str = "totp_setup"
+    setup_token: str
+    totp_uri: str  # render as QR code in the frontend
+    totp_secret: str  # manual-entry fallback
+
+
+class MfaRequired(BaseModel):
+    next: str = "totp"
+    mfa_token: str
+
+
+class TotpConfirmIn(BaseModel):
+    setup_token: str
+    code: str
+
+
+class TotpLoginIn(BaseModel):
+    mfa_token: str
+    code: str = Field(min_length=6, max_length=20)  # 6-digit TOTP or backup code
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    must_change_password: bool = False
+    backup_codes: list[str] | None = None  # only returned once, right after TOTP is confirmed
+
+
+class PasswordResetIn(BaseModel):
+    identifier: str
+    code: str = Field(min_length=6, max_length=20)  # authenticator code or backup code
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+# ------------------------------------------------- registration (Phase 3)
+class RegistrationStarted(BaseModel):
+    """Identical for every valid input: says nothing about whether the email/phone already has an account."""
+
+    registration_token: str
+    resend_after: int
+    expires_at: datetime
+
+
+class RegistrationTokenIn(BaseModel):
+    registration_token: str = Field(min_length=10, max_length=2048)
+
+
+class PhoneVerifyIn(RegistrationTokenIn):
+    code: str = Field(min_length=6, max_length=8)
+
+
+class LinkTokenIn(BaseModel):
+    token: str = Field(min_length=20, max_length=128)
+
+
+class RegistrationStatus(BaseModel):
+    email_verified: bool
+    phone_verified: bool
+    sms_failed: bool
+    resend_after: int
+    completed: bool
+    setup: TotpSetupInfo | None = None
+
+
+# ----------------------------------------------------- recovery / 2FA reset
+class RecoveryStartIn(BaseModel):
+    identifier: str = Field(min_length=3, max_length=254)
+
+
+class RecoveryVerifyIn(BaseModel):
+    token: str = Field(min_length=20, max_length=128)  # from the email link
+    sms_code: str = Field(min_length=6, max_length=8)
+    nid_number: str = Field(min_length=10, max_length=30)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class RecoveryCompleteIn(BaseModel):
+    token: str = Field(min_length=20, max_length=128)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ReenrolStartIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    code: str = Field(min_length=6, max_length=20)  # current authenticator code or a backup code
+
+
+class RecoveryAdminOut(BaseModel):
+    id: uuid.UUID
+    user_id: uuid.UUID
+    full_name: str
+    status: str
+    factors: dict
+    account_status: str
+    account_created_at: datetime
+    last_login_at: datetime | None
+    ip: str | None
+    user_agent: str | None
+    created_at: datetime
+    usable_after: datetime | None
+
+
+# ------------------------------------------------------------------ sessions
+class SessionOut(BaseModel):
+    id: uuid.UUID
+    device: str
+    ip: str | None
+    created_at: datetime
+    last_seen_at: datetime
+    current: bool
+
+
+class RevokeAllIn(BaseModel):
+    keep_current: bool = True
+
+
+class ProfileOut(ORM):
+    profession: Profession
+    institution_id: uuid.UUID | None
+    department: str | None
+    batch_year: int | None
+    area_id: uuid.UUID | None
+    bio: str | None
+    skills: list[str]
+    language: str
+    theme: str
+
+
+class MeOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    phone: str
+    full_name: str
+    username: str | None = None
+    status: str
+    roles: list[str]
+    must_change_password: bool
+    kyc_deadline: datetime | None
+    profile: ProfileOut | None
+    rating_as_seller: float
+    rating_as_buyer: float
+    rating_count: int
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    username: str | None = Field(default=None, pattern="^[a-z][a-z0-9_]{2,29}$")  # null removes it
+    department: str | None = Field(default=None, max_length=120)
+    bio: str | None = Field(default=None, max_length=1000)
+    skills: list[str] | None = Field(default=None, max_length=30)
+    area_id: uuid.UUID | None = None
+    language: str | None = Field(default=None, pattern="^(bn|en)$")
+    theme: str | None = Field(default=None, pattern="^(light|dark|system)$")
+
+
+# ------------------------------------------------------------ geo/catalog
+class AreaOut(ORM):
+    id: uuid.UUID
+    parent_id: uuid.UUID | None
+    level: int
+    name_en: str
+    name_bn: str | None
+    slug: str
+
+
+class NameOut(BaseModel):
+    name_en: str
+    name_bn: str | None = None
+
+
+class InstitutionOut(ORM):
+    id: uuid.UUID
+    name_en: str
+    name_bn: str | None
+    short_name: str | None
+    kind: str
+    city: str | None
+    area_id: uuid.UUID | None
+    slug: str
+    website: str | None
+    district: NameOut | None = None  # filled by the public endpoints
+
+
+class InstitutionIn(BaseModel):
+    name_en: str
+    name_bn: str | None = None
+    short_name: str | None = None
+    kind: InstitutionKind
+    city: str | None = None
+    area_id: uuid.UUID | None = None
+    website: str | None = Field(default=None, max_length=200, pattern=r"^https?://\S+$")
+
+
+class CategoryOut(ORM):
+    id: uuid.UUID
+    parent_id: uuid.UUID | None
+    kind: ListingKind
+    name_en: str
+    name_bn: str
+    slug: str
+
+
+class ListingIn(BaseModel):
+    kind: ListingKind
+    category_id: uuid.UUID | None = None
+    title: str = Field(min_length=3, max_length=200)
+    description: str = Field(default="", max_length=5000)
+    condition: Condition
+    price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    quantity: int = Field(default=1, ge=1, le=1000)
+    institution_id: uuid.UUID | None = None
+    department: str | None = None
+    course_code: str | None = None
+    area_id: uuid.UUID | None = None
+    author: str | None = None
+    isbn: str | None = None
+    edition: str | None = None
+    publisher: str | None = None
+    brand: str | None = None
+    attributes: dict = Field(default_factory=dict)
+
+
+class ListingUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=3, max_length=200)
+    description: str | None = Field(default=None, max_length=5000)
+    price: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    quantity: int | None = Field(default=None, ge=0, le=1000)
+    condition: Condition | None = None
+    status: str | None = Field(default=None, pattern="^(active|archived)$")
+
+
+class ListingImageOut(ORM):
+    id: uuid.UUID
+    position: int
+    key: str = Field(exclude=True)
+    thumb_key: str = Field(exclude=True)
+
+    @computed_field
+    @property
+    def url(self) -> str:
+        return media_url(self.key)
+
+    @computed_field
+    @property
+    def thumb_url(self) -> str:
+        return media_url(self.thumb_key)
+
+
+class ImageOrderIn(BaseModel):
+    image_ids: list[uuid.UUID] = Field(min_length=1, max_length=6)
+
+
+class ListingOut(ORM):
+    id: uuid.UUID
+    seller_id: uuid.UUID
+    shop_id: uuid.UUID | None
+    kind: ListingKind
+    category_id: uuid.UUID | None
+    title: str
+    description: str
+    condition: Condition
+    price: Decimal
+    quantity: int
+    status: str
+    institution_id: uuid.UUID | None
+    department: str | None
+    course_code: str | None
+    area_id: uuid.UUID | None
+    author: str | None
+    isbn: str | None
+    edition: str | None
+    publisher: str | None
+    brand: str | None
+    attributes: dict
+    images: list[ListingImageOut]
+    rating: float
+    rating_count: int
+    created_at: datetime
+
+
+class CartQuantityIn(BaseModel):
+    quantity: int = Field(ge=1, le=100)
+
+
+class ListingCardOut(ListingOut):
+    """A listing in a list: also names the university it is for and the district it is in."""
+
+    institution: NameOut | None = None
+    district: NameOut | None = None
+
+
+class CategorySectionOut(BaseModel):
+    category: CategoryOut
+    total: int
+    items: list[ListingCardOut]
+
+
+class CartLineOut(BaseModel):
+    quantity: int
+    listing: ListingOut
+
+
+class Page(BaseModel):
+    items: list
+    total: int
+    page: int
+    page_size: int
+
+
+# ---------------------------------------------------------------- orders
+class OrderItemIn(BaseModel):
+    listing_id: uuid.UUID
+    quantity: int = Field(default=1, ge=1, le=100)
+
+
+class OrderIn(BaseModel):
+    items: list[OrderItemIn] = Field(min_length=1, max_length=50)
+    fulfillment: Fulfillment
+    item_payment_method: PaymentMethod
+    drop_area_id: uuid.UUID | None = None
+    drop_address: str | None = Field(default=None, max_length=500)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class OrderItemOut(ORM):
+    listing_id: uuid.UUID
+    title_snapshot: str
+    unit_price: Decimal
+    quantity: int
+
+
+class OrderEventOut(ORM):
+    from_status: str | None
+    to_status: str
+    note: str | None
+    created_at: datetime
+    actor_id: uuid.UUID | None
+
+
+class OrderOut(ORM):
+    id: uuid.UUID
+    order_no: str
+    buyer_id: uuid.UUID
+    seller_id: uuid.UUID
+    shop_id: uuid.UUID | None
+    courier_id: uuid.UUID | None
+    status: str
+    fulfillment: Fulfillment
+    item_payment_method: PaymentMethod
+    items_total: Decimal
+    delivery_fee: Decimal
+    commission_percent: Decimal
+    released_at: datetime | None
+    pickup_area_id: uuid.UUID | None
+    drop_area_id: uuid.UUID | None
+    buyer_note: str | None
+    selected_offer_id: uuid.UUID | None
+    created_at: datetime
+    items: list[OrderItemOut]
+    events: list[OrderEventOut]
+
+
+class CourierItemOut(ORM):
+    title_snapshot: str
+    quantity: int
+
+
+class CourierRequestOut(ORM):
+    """An order open for offers, as any courier in the area sees it: what, how much, from and to which area. No
+    people, notes, addresses, history or listing ids (those lead to the seller)."""
+
+    id: uuid.UUID
+    order_no: str
+    status: str
+    fulfillment: Fulfillment
+    item_payment_method: PaymentMethod
+    items_total: Decimal
+    pickup_area_id: uuid.UUID | None
+    drop_area_id: uuid.UUID | None
+    created_at: datetime
+    items: list[CourierItemOut]
+
+
+class ReasonIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class OfferIn(BaseModel):
+    fee: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    eta_minutes: int = Field(gt=0, le=60 * 24 * 7)
+    note: str | None = Field(default=None, max_length=300)
+
+
+class OfferOut(ORM):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    courier_id: uuid.UUID
+    fee: Decimal
+    eta_minutes: int
+    note: str | None
+    status: str
+    courier_name: str | None = None  # first name only (privacy)
+    courier_rating: float | None = None
+    courier_deliveries: int | None = None
+
+
+class FeePaymentIn(BaseModel):
+    method: PaymentMethod
+    sender_number: str
+    trx_id: str = Field(min_length=6, max_length=40, pattern=r"^[A-Za-z0-9]+$")
+
+
+class PaymentOut(ORM):
+    id: uuid.UUID
+    order_id: uuid.UUID | None
+    purpose: str
+    method: PaymentMethod
+    amount: Decimal
+    fee_amount: Decimal
+    items_amount: Decimal
+    trx_id: str | None
+    status: str
+    reject_reason: str | None = None
+    verified_at: datetime | None = None
+    created_at: datetime
+    channel: str = "manual"
+    gateway_status: str | None = None  # "mismatch" / "completed_after_failure" = waiting for an admin
+
+
+class GatewayCheckoutIn(BaseModel):
+    method: PaymentMethod
+
+
+class GatewayCheckoutOut(BaseModel):
+    payment: PaymentOut
+    redirect_url: str
+
+
+class GatewayReturnIn(BaseModel):
+    """What the provider appended to our callback URL (bKash: ?paymentID=...&status=success|failure|cancel)."""
+
+    payment_ref: str = Field(min_length=4, max_length=100, pattern=r"^[A-Za-z0-9_\-]+$")
+    status: Literal["success", "failure", "cancel"]
+
+
+class PaymentMethodOut(BaseModel):
+    method: PaymentMethod
+    mode: Literal["manual", "api"]
+    number: str | None  # platform wallet to send to (manual mode only)
+
+
+class PayoutOut(ORM):
+    id: uuid.UUID
+    payee_id: uuid.UUID
+    payee_kind: PayeeKind
+    amount: Decimal
+    method: PaymentMethod
+    status: str
+    trx_id: str
+    paid_at: datetime
+
+
+TrxId = Annotated[str, Field(min_length=6, max_length=40, pattern=r"^[A-Za-z0-9]+$")]
+Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+
+
+class PayoutRecordIn(BaseModel):
+    payee_id: uuid.UUID
+    payee_kind: PayeeKind
+    amount: Money
+    trx_id: TrxId
+
+
+class PayoutDueOut(BaseModel):
+    payee_id: uuid.UUID
+    payee_kind: PayeeKind
+    payee_name: str
+    balance: Decimal
+    method: PaymentMethod | None
+    receiver_number: str | None
+
+
+class PayoutAccountIn(BaseModel):
+    method: PaymentMethod
+    number: str = Field(min_length=10, max_length=20)
+    totp_code: str = Field(min_length=6, max_length=8)
+
+
+class PayoutAccountOut(BaseModel):
+    method: PaymentMethod
+    number: str  # masked
+    confirmed_at: datetime
+
+
+class WalletOut(BaseModel):
+    courier_balance: Decimal
+    seller_balance: Decimal
+    payout_minimum: Decimal
+    payout_account: PayoutAccountOut | None
+    payouts: list[PayoutOut]
+
+
+class RefundIn(BaseModel):
+    item_refund: Money = Decimal("0")
+    fee_bearer: FeeBearer
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class RefundPayIn(BaseModel):
+    trx_id: TrxId
+
+
+class RefundOut(ORM):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    from_status: str
+    status: str
+    item_refund: Decimal
+    fee_bearer: FeeBearer
+    buyer_amount: Decimal
+    reason: str
+    reject_reason: str | None
+    method: PaymentMethod | None
+    trx_id: str | None
+    created_at: datetime
+    approved_at: datetime | None
+    paid_at: datetime | None
+    gateway_refund: bool = False  # the payment came through a provider API: the refund can be sent by API
+
+
+class OrderMoneyOut(BaseModel):
+    """Money view of one order for its participants. Amounts only; no phone numbers."""
+
+    amount_due: Decimal  # what the buyer pays the platform (fee, + item price for escrow)
+    fee: Decimal
+    items_via_platform: Decimal
+    held: Decimal
+    released_at: datetime | None
+    payments: list[PaymentOut]  # buyer and admin only
+    refunds: list[RefundOut]
+    my_earning: Decimal | None  # courier / seller: their released share of this order
+    release_after_hours: int  # DELIVERED + this with no dispute -> released
+
+
+# -------------------------------------------------------- roles / kyc
+class DeliveryApplyIn(BaseModel):
+    vehicle: VehicleType
+    base_area_id: uuid.UUID
+    address: str = Field(min_length=8, max_length=500)
+    service_area_ids: list[uuid.UUID] = Field(min_length=1, max_length=64)
+
+
+class ShopApplyIn(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    description: str | None = None
+    address: str = Field(min_length=8, max_length=500)
+    area_id: uuid.UUID
+    trade_license: str | None = None
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+
+
+class RejectIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class CreateAdminIn(BaseModel):
+    email: EmailStr
+    phone: str
+    full_name: str
+    totp_code: str  # the *creating* admin re-authenticates with their own authenticator code
+
+
+class BlockIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+    status: str = Field(default="blocked", pattern="^(blocked|suspended)$")
+
+
+# -------------------------------------------------------------- jobs
+def clean_skills(values: list[str]) -> list[str]:
+    """Trimmed, no blanks, no case-only duplicates."""
+    out: dict[str, str] = {}
+    for v in values:
+        v = " ".join(v.split())
+        if len(v) > 40:
+            raise ValueError("a skill is at most 40 characters")
+        if v:
+            out.setdefault(v.casefold(), v)
+    return list(out.values())
+
+
+class InviteIn(BaseModel):
+    """One person to invite: by public username, or by email address."""
+
+    username: str | None = Field(default=None, min_length=3, max_length=31)
+    email: EmailStr | None = None
+
+    @model_validator(mode="after")
+    def _one(self):
+        if (self.username is None) == (self.email is None):
+            raise ValueError("give a username or an email")
+        return self
+
+
+class InviteOut(BaseModel):
+    id: uuid.UUID
+    kind: str  # username | email
+    label: str  # @username, or the masked address
+    name: str | None
+
+
+class UserLookupOut(BaseModel):
+    username: str
+    name: str
+
+
+class PostingIn(BaseModel):
+    post_type: PostType
+    visibility: Visibility = Visibility.PUBLIC
+    title: str = Field(min_length=5, max_length=200)
+    description: str = Field(min_length=20, max_length=8000)
+    skills: list[str] = Field(default_factory=list, max_length=20)
+    budget_type: BudgetType = BudgetType.FIXED
+    budget_min: Decimal | None = Field(default=None, ge=0)
+    budget_max: Decimal | None = Field(default=None, ge=0)
+    deadline: datetime | None = None
+    remote_ok: bool = True
+    area_id: uuid.UUID | None = None
+    team_size: int = Field(default=1, ge=1, le=50)
+    invites: list[InviteIn] = Field(default_factory=list, max_length=50)
+
+    _skills = field_validator("skills")(clean_skills)
+
+
+class PostingOut(ORM):
+    id: uuid.UUID
+    poster_id: uuid.UUID
+    post_type: PostType
+    visibility: Visibility
+    title: str
+    description: str
+    skills: list[str]
+    budget_type: BudgetType
+    budget_min: Decimal | None
+    budget_max: Decimal | None
+    deadline: datetime | None
+    institution_id: uuid.UUID | None
+    remote_ok: bool
+    team_size: int
+    status: str
+    created_at: datetime
+
+
+class ProposalIn(BaseModel):
+    cover_letter: str = Field(min_length=20, max_length=5000)
+    bid_amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    eta_days: int = Field(gt=0, le=365)
+
+
+class ProposalOut(ORM):
+    id: uuid.UUID
+    posting_id: uuid.UUID
+    freelancer_id: uuid.UUID
+    cover_letter: str
+    bid_amount: Decimal
+    eta_days: int
+    status: str
+    created_at: datetime
+    freelancer_name: str
+    freelancer_username: str | None
+    freelancer_rating: float
+    contract_id: uuid.UUID | None
+
+
+class PostingDetailOut(PostingOut):
+    poster_name: str
+    hired: int  # filled places out of team_size
+    invited_me: bool
+    my_proposal: ProposalOut | None
+
+
+class JobFilters(BaseModel):
+    """What the job board can filter on; a saved search is a name plus these."""
+
+    q: str | None = Field(default=None, max_length=100)
+    post_type: PostType | None = None
+    institution_id: uuid.UUID | None = None
+    area_id: uuid.UUID | None = None
+    min_budget: Decimal | None = Field(default=None, ge=0)
+    max_budget: Decimal | None = Field(default=None, ge=0)
+    sort: str | None = Field(default=None, pattern="^(relevance|newest|budget_high|budget_low|deadline)$")
+
+
+class SavedSearchIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    filters: JobFilters
+
+
+class SavedSearchOut(ORM):
+    id: uuid.UUID
+    name: str
+    filters: JobFilters
+
+
+class ContractOut(ORM):
+    id: uuid.UUID
+    posting_id: uuid.UUID
+    client_id: uuid.UUID
+    freelancer_id: uuid.UUID
+    amount: Decimal
+    status: str
+
+
+class ContractSummaryOut(ContractOut):
+    created_at: datetime
+    title: str
+    client_name: str
+    freelancer_name: str
+    milestones: dict[str, int]  # status -> count
+
+
+class MilestoneIn(BaseModel):
+    title: str = Field(min_length=3, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    due_date: datetime | None = None
+
+
+class MilestonePayIn(BaseModel):
+    method: MilestonePayMethod
+    trx_id: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9\-]*$")
+
+
+class WorkFileOut(BaseModel):
+    name: str
+    size: int
+
+
+class SubmissionOut(BaseModel):
+    id: uuid.UUID
+    note: str
+    created_at: datetime
+    files: list[WorkFileOut]
+
+
+class MilestoneOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    description: str | None
+    amount: Decimal
+    due_date: datetime | None
+    status: str
+    proposed_by: str | None  # client | freelancer
+    approved_at: datetime | None
+    paid_method: str | None
+    paid_trx_id: str | None
+    paid_at: datetime | None
+    payment_confirmed_at: datetime | None
+    submissions: list[SubmissionOut]
+
+
+class ContractEventOut(BaseModel):
+    action: str
+    actor: str | None  # client | freelancer | admin
+    milestone_id: uuid.UUID | None
+    note: str | None
+    created_at: datetime
+
+
+class DisputeOut(BaseModel):
+    opened_at: datetime
+    opened_by: str | None
+    reason: str | None
+    resolution_note: str | None
+    mine: bool
+
+
+class ContractReviewOut(BaseModel):
+    rating: int
+    comment: str | None
+    reviewer_name: str | None
+    mine: bool
+    created_at: datetime
+
+
+class ContractWorkspaceOut(ContractSummaryOut):
+    my_role: str | None  # client | freelancer; null in the admin view
+    conversation_id: uuid.UUID | None
+    closed_at: datetime | None
+    dispute: DisputeOut | None
+    agreed_total: Decimal
+    paid_total: Decimal  # confirmed by the freelancer
+    can_close: bool
+    can_cancel: bool
+    milestone_list: list[MilestoneOut]
+    events: list[ContractEventOut]
+    reviews: list[ContractReviewOut]
+
+
+class NoteIn(BaseModel):
+    """A reason the other side (or an admin) will read."""
+
+    reason: str = Field(min_length=3, max_length=2000)
+
+
+class ContractResolveIn(BaseModel):
+    outcome: str = Field(pattern="^(resume|complete|cancel)$")
+    note: str = Field(min_length=3, max_length=2000)
+
+
+# ----------------------------------------------------- social / support
+class StartConversationIn(BaseModel):
+    other_user_id: uuid.UUID
+    kind: ConversationKind = ConversationKind.DIRECT
+    context_id: uuid.UUID | None = None
+    first_message: str | None = Field(default=None, max_length=2000)
+
+
+class MessageIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class MessageOut(ORM):
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    sender_id: uuid.UUID | None
+    body: str
+    is_system: bool
+    system_code: str | None = None  # translate in the UI; `body` is the English fallback
+    system_params: dict[str, str] = Field(default_factory=dict)
+    attachment_count: int = 0
+    created_at: datetime
+
+
+class ParticipantOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    online: bool
+    blocked_by_me: bool
+
+
+class ConversationOut(ORM):
+    id: uuid.UUID
+    kind: ConversationKind
+    context_id: uuid.UUID | None
+    last_message_at: datetime | None
+    title: str | None = None  # the other participants' names
+    context_label: str | None = None  # listing / posting title or order number
+    unread: int = 0
+    last_message: MessageOut | None = None
+    participants: list[ParticipantOut] = Field(default_factory=list)
+    can_send: bool = True
+
+
+class UnreadOut(BaseModel):
+    messages: int
+    conversations: int
+
+
+class BlockUserIn(BaseModel):
+    user_id: uuid.UUID
+
+
+class BlockedUserOut(BaseModel):
+    user_id: uuid.UUID
+    name: str
+
+
+class ReportedMessageOut(MessageOut):
+    sender_name: str | None = None
+
+
+# ------------------------------------------------------------ notifications
+class PreferencesIn(BaseModel):
+    preferences: dict[NotifyEvent, dict[DeliveryChannel, bool]]
+
+
+class PreferencesOut(BaseModel):
+    preferences: dict[NotifyEvent, dict[DeliveryChannel, bool]]
+
+
+class PushConfigOut(BaseModel):
+    enabled: bool
+    public_key: str | None
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=10, max_length=200)
+    auth: str = Field(min_length=10, max_length=100)
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=1000)
+    keys: PushKeys
+
+
+class PushUnsubscribeIn(BaseModel):
+    endpoint: str = Field(min_length=10, max_length=1000)
+
+
+class PublicUserOut(BaseModel):
+    id: uuid.UUID
+    display_name: str
+    institution_id: uuid.UUID | None
+    profession: str | None
+    rating_as_seller: float
+    rating_as_buyer: float
+    rating_count: int
+    member_since: datetime
+
+
+class DeliveryRuleOut(ORM):
+    version: int
+    title_en: str
+    title_bn: str
+    body_en: str
+    body_bn: str
+
+
+class ReviewIn(BaseModel):
+    context: ReviewContext
+    context_id: uuid.UUID
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class ReviewOut(ORM):
+    id: uuid.UUID
+    reviewer_id: uuid.UUID
+    reviewee_id: uuid.UUID
+    context: ReviewContext
+    rating: int
+    comment: str | None
+    reviewee_role: str
+    created_at: datetime
+
+
+class ReportIn(BaseModel):
+    target_type: ReportTarget
+    target_id: uuid.UUID
+    reason: str = Field(min_length=3, max_length=60)
+    details: str | None = Field(default=None, max_length=2000)
+
+
+class ReportOut(ORM):
+    id: uuid.UUID
+    reporter_id: uuid.UUID
+    target_type: ReportTarget
+    target_id: uuid.UUID
+    reason: str
+    details: str | None
+    status: str
+    admin_note: str | None
+    action_taken: str | None
+    created_at: datetime
+
+
+class ReportResolveIn(BaseModel):
+    status: str = Field(pattern="^(investigating|resolved|dismissed)$")
+    admin_note: str | None = None
+    action_taken: str | None = None
+
+
+class DeliveryRuleIn(BaseModel):
+    title_en: str = Field(min_length=3, max_length=200)
+    title_bn: str = Field(min_length=3, max_length=200)
+    body_en: str = Field(min_length=10)
+    body_bn: str = Field(min_length=10)

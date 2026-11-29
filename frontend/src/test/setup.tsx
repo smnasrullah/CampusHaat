@@ -1,0 +1,27 @@
+/** Shared by component tests (files that start with `// @vitest-environment jsdom`). */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeAll } from 'vitest';
+import { setLanguage } from '@/i18n';
+
+export function setupDom() {
+  beforeAll(async () => {
+    // what jsdom lacks and the components use
+    window.matchMedia ??= (query: string) => ({ matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false });
+    window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+    Element.prototype.scrollIntoView ??= function () {};
+    await setLanguage('en');
+  });
+  afterEach(cleanup);
+}
+
+export function renderApp(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}

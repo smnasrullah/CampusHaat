@@ -1,0 +1,4363 @@
+[
+ {
+  "level": 1,
+  "name_en": "Barishal",
+  "name_bn": "বরিশাল",
+  "slug": "barishal",
+  "parent": null
+ },
+ {
+  "level": 2,
+  "name_en": "Barguna",
+  "name_bn": "বরগুনা",
+  "slug": "barishal-barguna",
+  "parent": "barishal"
+ },
+ {
+  "level": 2,
+  "name_en": "Barishal",
+  "name_bn": "বরিশাল",
+  "slug": "barishal-barishal",
+  "parent": "barishal"
+ },
+ {
+  "level": 2,
+  "name_en": "Bhola",
+  "name_bn": "ভোলা",
+  "slug": "barishal-bhola",
+  "parent": "barishal"
+ },
+ {
+  "level": 2,
+  "name_en": "Jhalokathi",
+  "name_bn": "ঝালকাঠি",
+  "slug": "barishal-jhalokathi",
+  "parent": "barishal"
+ },
+ {
+  "level": 2,
+  "name_en": "Patuakhali",
+  "name_bn": "পটুয়াখালী",
+  "slug": "barishal-patuakhali",
+  "parent": "barishal"
+ },
+ {
+  "level": 2,
+  "name_en": "Pirojpur",
+  "name_bn": "পিরোজপুর",
+  "slug": "barishal-pirojpur",
+  "parent": "barishal"
+ },
+ {
+  "level": 1,
+  "name_en": "Chattogram",
+  "name_bn": "চট্টগ্রাম",
+  "slug": "chattogram",
+  "parent": null
+ },
+ {
+  "level": 2,
+  "name_en": "Bandarban",
+  "name_bn": "বান্দরবান",
+  "slug": "chattogram-bandarban",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Brahmanbaria",
+  "name_bn": "ব্রাহ্মণবাড়িয়া",
+  "slug": "chattogram-brahmanbaria",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Chandpur",
+  "name_bn": "চাঁদপুর",
+  "slug": "chattogram-chandpur",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Chattogram",
+  "name_bn": "চট্টগ্রাম",
+  "slug": "chattogram-chattogram",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Cumilla",
+  "name_bn": "কুমিল্লা",
+  "slug": "chattogram-cumilla",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Cox's Bazar",
+  "name_bn": "কক্সবাজার",
+  "slug": "chattogram-cox-s-bazar",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Feni",
+  "name_bn": "ফেনী",
+  "slug": "chattogram-feni",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Khagrachhari",
+  "name_bn": "খাগড়াছড়ি",
+  "slug": "chattogram-khagrachhari",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Lakshmipur",
+  "name_bn": "লক্ষ্মীপুর",
+  "slug": "chattogram-lakshmipur",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Noakhali",
+  "name_bn": "নোয়াখালী",
+  "slug": "chattogram-noakhali",
+  "parent": "chattogram"
+ },
+ {
+  "level": 2,
+  "name_en": "Rangamati",
+  "name_bn": "রাঙ্গামাটি",
+  "slug": "chattogram-rangamati",
+  "parent": "chattogram"
+ },
+ {
+  "level": 1,
+  "name_en": "Dhaka",
+  "name_bn": "ঢাকা",
+  "slug": "dhaka",
+  "parent": null
+ },
+ {
+  "level": 2,
+  "name_en": "Dhaka",
+  "name_bn": "ঢাকা",
+  "slug": "dhaka-dhaka",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Faridpur",
+  "name_bn": "ফরিদপুর",
+  "slug": "dhaka-faridpur",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Gazipur",
+  "name_bn": "গাজীপুর",
+  "slug": "dhaka-gazipur",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Gopalganj",
+  "name_bn": "গোপালগঞ্জ",
+  "slug": "dhaka-gopalganj",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Kishoreganj",
+  "name_bn": "কিশোরগঞ্জ",
+  "slug": "dhaka-kishoreganj",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Madaripur",
+  "name_bn": "মাদারীপুর",
+  "slug": "dhaka-madaripur",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Manikganj",
+  "name_bn": "মানিকগঞ্জ",
+  "slug": "dhaka-manikganj",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Munshiganj",
+  "name_bn": "মুন্সিগঞ্জ",
+  "slug": "dhaka-munshiganj",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Narayanganj",
+  "name_bn": "নারায়ণগঞ্জ",
+  "slug": "dhaka-narayanganj",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Narsingdi",
+  "name_bn": "নরসিংদী",
+  "slug": "dhaka-narsingdi",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Rajbari",
+  "name_bn": "রাজবাড়ী",
+  "slug": "dhaka-rajbari",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Shariatpur",
+  "name_bn": "শরীয়তপুর",
+  "slug": "dhaka-shariatpur",
+  "parent": "dhaka"
+ },
+ {
+  "level": 2,
+  "name_en": "Tangail",
+  "name_bn": "টাঙ্গাইল",
+  "slug": "dhaka-tangail",
+  "parent": "dhaka"
+ },
+ {
+  "level": 1,
+  "name_en": "Khulna",
+  "name_bn": "খুলনা",
+  "slug": "khulna",
+  "parent": null
+ },
+ {
+  "level": 2,
+  "name_en": "Bagerhat",
+  "name_bn": "বাগেরহাট",
+  "slug": "khulna-bagerhat",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Chuadanga",
+  "name_bn": "চুয়াডাঙ্গা",
+  "slug": "khulna-chuadanga",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Jashore",
+  "name_bn": "যশোর",
+  "slug": "khulna-jashore",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Jhenaidah",
+  "name_bn": "ঝিনাইদহ",
+  "slug": "khulna-jhenaidah",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Khulna",
+  "name_bn": "খুলনা",
+  "slug": "khulna-khulna",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Kushtia",
+  "name_bn": "কুষ্টিয়া",
+  "slug": "khulna-kushtia",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Magura",
+  "name_bn": "মাগুরা",
+  "slug": "khulna-magura",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Meherpur",
+  "name_bn": "মেহেরপুর",
+  "slug": "khulna-meherpur",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Narail",
+  "name_bn": "নড়াইল",
+  "slug": "khulna-narail",
+  "parent": "khulna"
+ },
+ {
+  "level": 2,
+  "name_en": "Satkhira",
+  "name_bn": "সাতক্ষীরা",
+  "slug": "khulna-satkhira",
+  "parent": "khulna"
+ },
+ {
+  "level": 1,
+  "name_en": "Mymensingh",
+  "name_bn": "ময়মনসিংহ",
+  "slug": "mymensingh",
+  "parent": null
+ },
+ {
+  "level": 2,
+  "name_en": "Jamalpur",
+  "name_bn": "জামালপুর",
+  "slug": "mymensingh-jamalpur",
+  "parent": "mymensingh"
+ },
+ {
+  "level": 2,
+  "name_en": "Mymensingh",
+  "name_bn": "ময়মনসিংহ",
+  "slug": "mymensingh-mymensingh",
+  "parent": "mymensingh"
+ },
+ {
+  "level": 2,
+  "name_en": "Netrokona",
+  "name_bn": "নেত্রকোণা",
+  "slug": "mymensingh-netrokona",
+  "parent": "mymensingh"
+ },
+ {
+  "level": 2,
+  "name_en": "Sherpur",
+  "name_bn": "শেরপুর",
+  "slug": "mymensingh-sherpur",
+  "parent": "mymensingh"
+ },
+ {
+  "level": 1,
+  "name_en": "Rajshahi",
+  "name_bn": "রাজশাহী",
+  "slug": "rajshahi",
+  "parent": null
+ },
+ {
+  "level": 2,
+  "name_en": "Bogura",
+  "name_bn": "বগুড়া",
+  "slug": "rajshahi-bogura",
+  "parent": "rajshahi"
+ },
+ {
+  "level": 2,
+  "name_en": "Joypurhat",
+  "name_bn": "জয়পুরহাট",
+  "slug": "rajshahi-joypurhat",
+  "parent": "rajshahi"
+ },
+ {
+  "level": 2,
+  "name_en": "Naogaon",
+  "name_bn": "নওগাঁ",
+  "slug": "rajshahi-naogaon",
+  "parent": "rajshahi"
+ },
+ {
+  "level": 2,
+  "name_en": "Natore",
+  "name_bn": "নাটোর",
+  "slug": "rajshahi-natore",
+  "parent": "rajshahi"
+ },
+ {
+  "level": 2,
+  "name_en": "Chapainawabganj",
+  "name_bn": "চাঁপাইনবাবগঞ্জ",
+  "slug": "rajshahi-chapainawabganj",
+  "parent": "rajshahi"
+ },
+ {
+  "level": 2,
+  "name_en": "Pabna",
+  "name_bn": "পাবনা",
+  "slug": "rajshahi-pabna",
+  "parent": "rajshahi"
+ },
+ {
+  "level": 2,
+  "name_en": "Rajshahi",
+  "name_bn": "রাজশাহী",
+  "slug": "rajshahi-rajshahi",
+  "parent": "rajshahi"
+ },
+ {
+  "level": 2,
+  "name_en": "Sirajganj",
+  "name_bn": "সিরাজগঞ্জ",
+  "slug": "rajshahi-sirajganj",
+  "parent": "rajshahi"
+ },
+ {
+  "level": 1,
+  "name_en": "Rangpur",
+  "name_bn": "রংপুর",
+  "slug": "rangpur",
+  "parent": null
+ },
+ {
+  "level": 2,
+  "name_en": "Dinajpur",
+  "name_bn": "দিনাজপুর",
+  "slug": "rangpur-dinajpur",
+  "parent": "rangpur"
+ },
+ {
+  "level": 2,
+  "name_en": "Gaibandha",
+  "name_bn": "গাইবান্ধা",
+  "slug": "rangpur-gaibandha",
+  "parent": "rangpur"
+ },
+ {
+  "level": 2,
+  "name_en": "Kurigram",
+  "name_bn": "কুড়িগ্রাম",
+  "slug": "rangpur-kurigram",
+  "parent": "rangpur"
+ },
+ {
+  "level": 2,
+  "name_en": "Lalmonirhat",
+  "name_bn": "লালমনিরহাট",
+  "slug": "rangpur-lalmonirhat",
+  "parent": "rangpur"
+ },
+ {
+  "level": 2,
+  "name_en": "Nilphamari",
+  "name_bn": "নীলফামারী",
+  "slug": "rangpur-nilphamari",
+  "parent": "rangpur"
+ },
+ {
+  "level": 2,
+  "name_en": "Panchagarh",
+  "name_bn": "পঞ্চগড়",
+  "slug": "rangpur-panchagarh",
+  "parent": "rangpur"
+ },
+ {
+  "level": 2,
+  "name_en": "Rangpur",
+  "name_bn": "রংপুর",
+  "slug": "rangpur-rangpur",
+  "parent": "rangpur"
+ },
+ {
+  "level": 2,
+  "name_en": "Thakurgaon",
+  "name_bn": "ঠাকুরগাঁও",
+  "slug": "rangpur-thakurgaon",
+  "parent": "rangpur"
+ },
+ {
+  "level": 1,
+  "name_en": "Sylhet",
+  "name_bn": "সিলেট",
+  "slug": "sylhet",
+  "parent": null
+ },
+ {
+  "level": 2,
+  "name_en": "Habiganj",
+  "name_bn": "হবিগঞ্জ",
+  "slug": "sylhet-habiganj",
+  "parent": "sylhet"
+ },
+ {
+  "level": 2,
+  "name_en": "Moulvibazar",
+  "name_bn": "মৌলভীবাজার",
+  "slug": "sylhet-moulvibazar",
+  "parent": "sylhet"
+ },
+ {
+  "level": 2,
+  "name_en": "Sunamganj",
+  "name_bn": "সুনামগঞ্জ",
+  "slug": "sylhet-sunamganj",
+  "parent": "sylhet"
+ },
+ {
+  "level": 2,
+  "name_en": "Sylhet",
+  "name_bn": "সিলেট",
+  "slug": "sylhet-sylhet",
+  "parent": "sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Dhamrai",
+  "name_bn": "ধামরাই",
+  "slug": "dhaka-dhaka-dhamrai",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Dohar",
+  "name_bn": "দোহার",
+  "slug": "dhaka-dhaka-dohar",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Keraniganj",
+  "name_bn": "কেরাণীগঞ্জ",
+  "slug": "dhaka-dhaka-keraniganj",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Nawabganj",
+  "name_bn": "নবাবগঞ্জ",
+  "slug": "dhaka-dhaka-nawabganj",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Savar",
+  "name_bn": "সাভার",
+  "slug": "dhaka-dhaka-savar",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Alfadanga",
+  "name_bn": "আলফাডাঙ্গা",
+  "slug": "dhaka-faridpur-alfadanga",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhanga",
+  "name_bn": "ভাঙ্গা",
+  "slug": "dhaka-faridpur-bhanga",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Boalmari",
+  "name_bn": "বোয়ালমারী",
+  "slug": "dhaka-faridpur-boalmari",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Charbhadrasan",
+  "name_bn": "চরভদ্রাসন",
+  "slug": "dhaka-faridpur-charbhadrasan",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Faridpur Sadar",
+  "name_bn": "ফরিদপুর সদর",
+  "slug": "dhaka-faridpur-faridpur-sadar",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Madhukhali",
+  "name_bn": "মধুখালী",
+  "slug": "dhaka-faridpur-madhukhali",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Nagarkanda",
+  "name_bn": "নগরকান্দা",
+  "slug": "dhaka-faridpur-nagarkanda",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Sadarpur",
+  "name_bn": "সদরপুর",
+  "slug": "dhaka-faridpur-sadarpur",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Saltha",
+  "name_bn": "সালথা",
+  "slug": "dhaka-faridpur-saltha",
+  "parent": "dhaka-faridpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Gazipur Sadar",
+  "name_bn": "গাজীপুর সদর",
+  "slug": "dhaka-gazipur-gazipur-sadar",
+  "parent": "dhaka-gazipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Kaliakair",
+  "name_bn": "কালিয়াকৈর",
+  "slug": "dhaka-gazipur-kaliakair",
+  "parent": "dhaka-gazipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Kaliganj",
+  "name_bn": "কালীগঞ্জ",
+  "slug": "dhaka-gazipur-kaliganj",
+  "parent": "dhaka-gazipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Kapasia",
+  "name_bn": "কাপাসিয়া",
+  "slug": "dhaka-gazipur-kapasia",
+  "parent": "dhaka-gazipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Sreepur",
+  "name_bn": "শ্রীপুর",
+  "slug": "dhaka-gazipur-sreepur",
+  "parent": "dhaka-gazipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Gopalganj Sadar",
+  "name_bn": "গোপালগঞ্জ সদর",
+  "slug": "dhaka-gopalganj-gopalganj-sadar",
+  "parent": "dhaka-gopalganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Kashiani",
+  "name_bn": "কাশিয়ানী",
+  "slug": "dhaka-gopalganj-kashiani",
+  "parent": "dhaka-gopalganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Kotalipara",
+  "name_bn": "কোটালীপাড়া",
+  "slug": "dhaka-gopalganj-kotalipara",
+  "parent": "dhaka-gopalganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Muksudpur",
+  "name_bn": "মুকসুদপুর",
+  "slug": "dhaka-gopalganj-muksudpur",
+  "parent": "dhaka-gopalganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Tungipara",
+  "name_bn": "টুঙ্গিপাড়া",
+  "slug": "dhaka-gopalganj-tungipara",
+  "parent": "dhaka-gopalganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Austagram",
+  "name_bn": "অষ্টগ্রাম",
+  "slug": "dhaka-kishoreganj-austagram",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Bajitpur",
+  "name_bn": "বাজিতপুর",
+  "slug": "dhaka-kishoreganj-bajitpur",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhairab",
+  "name_bn": "ভৈরব",
+  "slug": "dhaka-kishoreganj-bhairab",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Hossainpur",
+  "name_bn": "হোসেনপুর",
+  "slug": "dhaka-kishoreganj-hossainpur",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Itna",
+  "name_bn": "ইটনা",
+  "slug": "dhaka-kishoreganj-itna",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Karimgonj",
+  "name_bn": "করিমগঞ্জ",
+  "slug": "dhaka-kishoreganj-karimgonj",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Katiadi",
+  "name_bn": "কটিয়াদী",
+  "slug": "dhaka-kishoreganj-katiadi",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Kishoreganj Sadar",
+  "name_bn": "কিশোরগঞ্জ সদর",
+  "slug": "dhaka-kishoreganj-kishoreganj-sadar",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Kuliarchar",
+  "name_bn": "কুলিয়ারচর",
+  "slug": "dhaka-kishoreganj-kuliarchar",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Mithamoin",
+  "name_bn": "মিঠামইন",
+  "slug": "dhaka-kishoreganj-mithamoin",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Nikli",
+  "name_bn": "নিকলী",
+  "slug": "dhaka-kishoreganj-nikli",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Pakundia",
+  "name_bn": "পাকুন্দিয়া",
+  "slug": "dhaka-kishoreganj-pakundia",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Tarail",
+  "name_bn": "তাড়াইল",
+  "slug": "dhaka-kishoreganj-tarail",
+  "parent": "dhaka-kishoreganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalkini",
+  "name_bn": "কালকিনি",
+  "slug": "dhaka-madaripur-kalkini",
+  "parent": "dhaka-madaripur"
+ },
+ {
+  "level": 3,
+  "name_en": "Madaripur Sadar",
+  "name_bn": "মাদারীপুর সদর",
+  "slug": "dhaka-madaripur-madaripur-sadar",
+  "parent": "dhaka-madaripur"
+ },
+ {
+  "level": 3,
+  "name_en": "Rajoir",
+  "name_bn": "রাজৈর",
+  "slug": "dhaka-madaripur-rajoir",
+  "parent": "dhaka-madaripur"
+ },
+ {
+  "level": 3,
+  "name_en": "Shibchar",
+  "name_bn": "শিবচর",
+  "slug": "dhaka-madaripur-shibchar",
+  "parent": "dhaka-madaripur"
+ },
+ {
+  "level": 3,
+  "name_en": "Dasar",
+  "name_bn": "ডাসার",
+  "slug": "dhaka-madaripur-dasar",
+  "parent": "dhaka-madaripur"
+ },
+ {
+  "level": 3,
+  "name_en": "Daulatpur",
+  "name_bn": "দৌলতপুর",
+  "slug": "dhaka-manikganj-daulatpur",
+  "parent": "dhaka-manikganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Gior",
+  "name_bn": "ঘিওর",
+  "slug": "dhaka-manikganj-gior",
+  "parent": "dhaka-manikganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Harirampur",
+  "name_bn": "হরিরামপুর",
+  "slug": "dhaka-manikganj-harirampur",
+  "parent": "dhaka-manikganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Manikganj Sadar",
+  "name_bn": "মানিকগঞ্জ সদর",
+  "slug": "dhaka-manikganj-manikganj-sadar",
+  "parent": "dhaka-manikganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Saturia",
+  "name_bn": "সাটুরিয়া",
+  "slug": "dhaka-manikganj-saturia",
+  "parent": "dhaka-manikganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Shibaloy",
+  "name_bn": "শিবালয়",
+  "slug": "dhaka-manikganj-shibaloy",
+  "parent": "dhaka-manikganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Singair",
+  "name_bn": "সিংগাইর",
+  "slug": "dhaka-manikganj-singair",
+  "parent": "dhaka-manikganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Gajaria",
+  "name_bn": "গজারিয়া",
+  "slug": "dhaka-munshiganj-gajaria",
+  "parent": "dhaka-munshiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Louhajanj",
+  "name_bn": "লৌহজং",
+  "slug": "dhaka-munshiganj-louhajanj",
+  "parent": "dhaka-munshiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Munshiganj Sadar",
+  "name_bn": "মুন্সীগঞ্জ সদর",
+  "slug": "dhaka-munshiganj-munshiganj-sadar",
+  "parent": "dhaka-munshiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Sirajdikhan",
+  "name_bn": "সিরাজদিখান",
+  "slug": "dhaka-munshiganj-sirajdikhan",
+  "parent": "dhaka-munshiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Sreenagar",
+  "name_bn": "শ্রীনগর",
+  "slug": "dhaka-munshiganj-sreenagar",
+  "parent": "dhaka-munshiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Tongibari",
+  "name_bn": "টংগিবাড়ী",
+  "slug": "dhaka-munshiganj-tongibari",
+  "parent": "dhaka-munshiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Araihazar",
+  "name_bn": "আড়াইহাজার",
+  "slug": "dhaka-narayanganj-araihazar",
+  "parent": "dhaka-narayanganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Sonargaon",
+  "name_bn": "সোনারগাঁ",
+  "slug": "dhaka-narayanganj-sonargaon",
+  "parent": "dhaka-narayanganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Narayanganj Sadar",
+  "name_bn": "নারায়নগঞ্জ সদর",
+  "slug": "dhaka-narayanganj-narayanganj-sadar",
+  "parent": "dhaka-narayanganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Rupganj",
+  "name_bn": "রূপগঞ্জ",
+  "slug": "dhaka-narayanganj-rupganj",
+  "parent": "dhaka-narayanganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Bandar",
+  "name_bn": "বন্দর",
+  "slug": "dhaka-narayanganj-bandar",
+  "parent": "dhaka-narayanganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Belabo",
+  "name_bn": "বেলাবো",
+  "slug": "dhaka-narsingdi-belabo",
+  "parent": "dhaka-narsingdi"
+ },
+ {
+  "level": 3,
+  "name_en": "Monohardi",
+  "name_bn": "মনোহরদী",
+  "slug": "dhaka-narsingdi-monohardi",
+  "parent": "dhaka-narsingdi"
+ },
+ {
+  "level": 3,
+  "name_en": "Narsingdi Sadar",
+  "name_bn": "নরসিংদী সদর",
+  "slug": "dhaka-narsingdi-narsingdi-sadar",
+  "parent": "dhaka-narsingdi"
+ },
+ {
+  "level": 3,
+  "name_en": "Palash",
+  "name_bn": "পলাশ",
+  "slug": "dhaka-narsingdi-palash",
+  "parent": "dhaka-narsingdi"
+ },
+ {
+  "level": 3,
+  "name_en": "Raipura",
+  "name_bn": "রায়পুরা",
+  "slug": "dhaka-narsingdi-raipura",
+  "parent": "dhaka-narsingdi"
+ },
+ {
+  "level": 3,
+  "name_en": "Shibpur",
+  "name_bn": "শিবপুর",
+  "slug": "dhaka-narsingdi-shibpur",
+  "parent": "dhaka-narsingdi"
+ },
+ {
+  "level": 3,
+  "name_en": "Baliakandi",
+  "name_bn": "বালিয়াকান্দি",
+  "slug": "dhaka-rajbari-baliakandi",
+  "parent": "dhaka-rajbari"
+ },
+ {
+  "level": 3,
+  "name_en": "Goalanda",
+  "name_bn": "গোয়ালন্দ",
+  "slug": "dhaka-rajbari-goalanda",
+  "parent": "dhaka-rajbari"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalukhali",
+  "name_bn": "কালুখালী",
+  "slug": "dhaka-rajbari-kalukhali",
+  "parent": "dhaka-rajbari"
+ },
+ {
+  "level": 3,
+  "name_en": "Pangsa",
+  "name_bn": "পাংশা",
+  "slug": "dhaka-rajbari-pangsa",
+  "parent": "dhaka-rajbari"
+ },
+ {
+  "level": 3,
+  "name_en": "Rajbari Sadar",
+  "name_bn": "রাজবাড়ী সদর",
+  "slug": "dhaka-rajbari-rajbari-sadar",
+  "parent": "dhaka-rajbari"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhedarganj",
+  "name_bn": "ভেদরগঞ্জ",
+  "slug": "dhaka-shariatpur-bhedarganj",
+  "parent": "dhaka-shariatpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Damudya",
+  "name_bn": "ডামুড্যা",
+  "slug": "dhaka-shariatpur-damudya",
+  "parent": "dhaka-shariatpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Gosairhat",
+  "name_bn": "গোসাইরহাট",
+  "slug": "dhaka-shariatpur-gosairhat",
+  "parent": "dhaka-shariatpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Naria",
+  "name_bn": "নড়িয়া",
+  "slug": "dhaka-shariatpur-naria",
+  "parent": "dhaka-shariatpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Shariatpur Sadar",
+  "name_bn": "শরিয়তপুর সদর",
+  "slug": "dhaka-shariatpur-shariatpur-sadar",
+  "parent": "dhaka-shariatpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Zajira",
+  "name_bn": "জাজিরা",
+  "slug": "dhaka-shariatpur-zajira",
+  "parent": "dhaka-shariatpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Basail",
+  "name_bn": "বাসাইল",
+  "slug": "dhaka-tangail-basail",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhuapur",
+  "name_bn": "ভূঞাপুর",
+  "slug": "dhaka-tangail-bhuapur",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Delduar",
+  "name_bn": "দেলদুয়ার",
+  "slug": "dhaka-tangail-delduar",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Dhanbari",
+  "name_bn": "ধনবাড়ী",
+  "slug": "dhaka-tangail-dhanbari",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Ghatail",
+  "name_bn": "ঘাটাইল",
+  "slug": "dhaka-tangail-ghatail",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Gopalpur",
+  "name_bn": "গোপালপুর",
+  "slug": "dhaka-tangail-gopalpur",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalihati",
+  "name_bn": "কালিহাতী",
+  "slug": "dhaka-tangail-kalihati",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Madhupur",
+  "name_bn": "মধুপুর",
+  "slug": "dhaka-tangail-madhupur",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Mirzapur",
+  "name_bn": "মির্জাপুর",
+  "slug": "dhaka-tangail-mirzapur",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Nagarpur",
+  "name_bn": "নাগরপুর",
+  "slug": "dhaka-tangail-nagarpur",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Sakhipur",
+  "name_bn": "সখিপুর",
+  "slug": "dhaka-tangail-sakhipur",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Tangail Sadar",
+  "name_bn": "টাঙ্গাইল সদর",
+  "slug": "dhaka-tangail-tangail-sadar",
+  "parent": "dhaka-tangail"
+ },
+ {
+  "level": 3,
+  "name_en": "Chitalmari",
+  "name_bn": "চিতলমারী",
+  "slug": "khulna-bagerhat-chitalmari",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Fakirhat",
+  "name_bn": "ফকিরহাট",
+  "slug": "khulna-bagerhat-fakirhat",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Kachua",
+  "name_bn": "কচুয়া",
+  "slug": "khulna-bagerhat-kachua",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Mollahat",
+  "name_bn": "মোল্লাহাট",
+  "slug": "khulna-bagerhat-mollahat",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Mongla",
+  "name_bn": "মোংলা",
+  "slug": "khulna-bagerhat-mongla",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Morrelganj",
+  "name_bn": "মোরেলগঞ্জ",
+  "slug": "khulna-bagerhat-morrelganj",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Rampal",
+  "name_bn": "রামপাল",
+  "slug": "khulna-bagerhat-rampal",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Sarankhola",
+  "name_bn": "শরণখোলা",
+  "slug": "khulna-bagerhat-sarankhola",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Bagerhat Sadar",
+  "name_bn": "বাগেরহাট সদর",
+  "slug": "khulna-bagerhat-bagerhat-sadar",
+  "parent": "khulna-bagerhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Alamdanga",
+  "name_bn": "আলমডাঙ্গা",
+  "slug": "khulna-chuadanga-alamdanga",
+  "parent": "khulna-chuadanga"
+ },
+ {
+  "level": 3,
+  "name_en": "Chuadanga Sadar",
+  "name_bn": "চুয়াডাঙ্গা সদর",
+  "slug": "khulna-chuadanga-chuadanga-sadar",
+  "parent": "khulna-chuadanga"
+ },
+ {
+  "level": 3,
+  "name_en": "Damurhuda",
+  "name_bn": "দামুড়হুদা",
+  "slug": "khulna-chuadanga-damurhuda",
+  "parent": "khulna-chuadanga"
+ },
+ {
+  "level": 3,
+  "name_en": "Jibannagar",
+  "name_bn": "জীবননগর",
+  "slug": "khulna-chuadanga-jibannagar",
+  "parent": "khulna-chuadanga"
+ },
+ {
+  "level": 3,
+  "name_en": "Abhaynagar",
+  "name_bn": "অভয়নগর",
+  "slug": "khulna-jashore-abhaynagar",
+  "parent": "khulna-jashore"
+ },
+ {
+  "level": 3,
+  "name_en": "Bagherpara",
+  "name_bn": "বাঘারপাড়া",
+  "slug": "khulna-jashore-bagherpara",
+  "parent": "khulna-jashore"
+ },
+ {
+  "level": 3,
+  "name_en": "Chougachha",
+  "name_bn": "চৌগাছা",
+  "slug": "khulna-jashore-chougachha",
+  "parent": "khulna-jashore"
+ },
+ {
+  "level": 3,
+  "name_en": "Jhikargacha",
+  "name_bn": "ঝিকরগাছা",
+  "slug": "khulna-jashore-jhikargacha",
+  "parent": "khulna-jashore"
+ },
+ {
+  "level": 3,
+  "name_en": "Keshabpur",
+  "name_bn": "কেশবপুর",
+  "slug": "khulna-jashore-keshabpur",
+  "parent": "khulna-jashore"
+ },
+ {
+  "level": 3,
+  "name_en": "Jessore Sadar",
+  "name_bn": "যশোর সদর",
+  "slug": "khulna-jashore-jessore-sadar",
+  "parent": "khulna-jashore"
+ },
+ {
+  "level": 3,
+  "name_en": "Manirampur",
+  "name_bn": "মণিরামপুর",
+  "slug": "khulna-jashore-manirampur",
+  "parent": "khulna-jashore"
+ },
+ {
+  "level": 3,
+  "name_en": "Sharsha",
+  "name_bn": "শার্শা",
+  "slug": "khulna-jashore-sharsha",
+  "parent": "khulna-jashore"
+ },
+ {
+  "level": 3,
+  "name_en": "Harinakundu",
+  "name_bn": "হরিণাকুন্ডু",
+  "slug": "khulna-jhenaidah-harinakundu",
+  "parent": "khulna-jhenaidah"
+ },
+ {
+  "level": 3,
+  "name_en": "Jhenaidah Sadar",
+  "name_bn": "ঝিনাইদহ সদর",
+  "slug": "khulna-jhenaidah-jhenaidah-sadar",
+  "parent": "khulna-jhenaidah"
+ },
+ {
+  "level": 3,
+  "name_en": "Kaliganj",
+  "name_bn": "কালীগঞ্জ",
+  "slug": "khulna-jhenaidah-kaliganj",
+  "parent": "khulna-jhenaidah"
+ },
+ {
+  "level": 3,
+  "name_en": "Kotchandpur",
+  "name_bn": "কোটচাঁদপুর",
+  "slug": "khulna-jhenaidah-kotchandpur",
+  "parent": "khulna-jhenaidah"
+ },
+ {
+  "level": 3,
+  "name_en": "Moheshpur",
+  "name_bn": "মহেশপুর",
+  "slug": "khulna-jhenaidah-moheshpur",
+  "parent": "khulna-jhenaidah"
+ },
+ {
+  "level": 3,
+  "name_en": "Shailkupa",
+  "name_bn": "শৈলকুপা",
+  "slug": "khulna-jhenaidah-shailkupa",
+  "parent": "khulna-jhenaidah"
+ },
+ {
+  "level": 3,
+  "name_en": "Botiaghata",
+  "name_bn": "বটিয়াঘাটা",
+  "slug": "khulna-khulna-botiaghata",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Dakop",
+  "name_bn": "দাকোপ",
+  "slug": "khulna-khulna-dakop",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Dumuria",
+  "name_bn": "ডুমুরিয়া",
+  "slug": "khulna-khulna-dumuria",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Koyra",
+  "name_bn": "কয়রা",
+  "slug": "khulna-khulna-koyra",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Paikgasa",
+  "name_bn": "পাইকগাছা",
+  "slug": "khulna-khulna-paikgasa",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Fultola",
+  "name_bn": "ফুলতলা",
+  "slug": "khulna-khulna-fultola",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Rupsha",
+  "name_bn": "রূপসা",
+  "slug": "khulna-khulna-rupsha",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Terokhada",
+  "name_bn": "তেরখাদা",
+  "slug": "khulna-khulna-terokhada",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Digholia",
+  "name_bn": "দিঘলিয়া",
+  "slug": "khulna-khulna-digholia",
+  "parent": "khulna-khulna"
+ },
+ {
+  "level": 3,
+  "name_en": "Bheramara",
+  "name_bn": "ভেড়ামারা",
+  "slug": "khulna-kushtia-bheramara",
+  "parent": "khulna-kushtia"
+ },
+ {
+  "level": 3,
+  "name_en": "Daulatpur",
+  "name_bn": "দৌলতপুর",
+  "slug": "khulna-kushtia-daulatpur",
+  "parent": "khulna-kushtia"
+ },
+ {
+  "level": 3,
+  "name_en": "Khoksa",
+  "name_bn": "খোকসা",
+  "slug": "khulna-kushtia-khoksa",
+  "parent": "khulna-kushtia"
+ },
+ {
+  "level": 3,
+  "name_en": "Kumarkhali",
+  "name_bn": "কুমারখালী",
+  "slug": "khulna-kushtia-kumarkhali",
+  "parent": "khulna-kushtia"
+ },
+ {
+  "level": 3,
+  "name_en": "Kushtia Sadar",
+  "name_bn": "কুষ্টিয়া সদর",
+  "slug": "khulna-kushtia-kushtia-sadar",
+  "parent": "khulna-kushtia"
+ },
+ {
+  "level": 3,
+  "name_en": "Mirpur",
+  "name_bn": "মিরপুর",
+  "slug": "khulna-kushtia-mirpur",
+  "parent": "khulna-kushtia"
+ },
+ {
+  "level": 3,
+  "name_en": "Magura Sadar",
+  "name_bn": "মাগুরা সদর",
+  "slug": "khulna-magura-magura-sadar",
+  "parent": "khulna-magura"
+ },
+ {
+  "level": 3,
+  "name_en": "Mohammadpur",
+  "name_bn": "মহম্মদপুর",
+  "slug": "khulna-magura-mohammadpur",
+  "parent": "khulna-magura"
+ },
+ {
+  "level": 3,
+  "name_en": "Shalikha",
+  "name_bn": "শালিখা",
+  "slug": "khulna-magura-shalikha",
+  "parent": "khulna-magura"
+ },
+ {
+  "level": 3,
+  "name_en": "Sreepur",
+  "name_bn": "শ্রীপুর",
+  "slug": "khulna-magura-sreepur",
+  "parent": "khulna-magura"
+ },
+ {
+  "level": 3,
+  "name_en": "Gangni",
+  "name_bn": "গাংনী",
+  "slug": "khulna-meherpur-gangni",
+  "parent": "khulna-meherpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Mujibnagar",
+  "name_bn": "মুজিবনগর",
+  "slug": "khulna-meherpur-mujibnagar",
+  "parent": "khulna-meherpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Meherpur Sadar",
+  "name_bn": "মেহেরপুর সদর",
+  "slug": "khulna-meherpur-meherpur-sadar",
+  "parent": "khulna-meherpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalia",
+  "name_bn": "কালিয়া",
+  "slug": "khulna-narail-kalia",
+  "parent": "khulna-narail"
+ },
+ {
+  "level": 3,
+  "name_en": "Lohagara",
+  "name_bn": "লোহাগড়া",
+  "slug": "khulna-narail-lohagara",
+  "parent": "khulna-narail"
+ },
+ {
+  "level": 3,
+  "name_en": "Narail Sadar",
+  "name_bn": "নড়াইল সদর",
+  "slug": "khulna-narail-narail-sadar",
+  "parent": "khulna-narail"
+ },
+ {
+  "level": 3,
+  "name_en": "Assasuni",
+  "name_bn": "আশাশুনি",
+  "slug": "khulna-satkhira-assasuni",
+  "parent": "khulna-satkhira"
+ },
+ {
+  "level": 3,
+  "name_en": "Debhata",
+  "name_bn": "দেবহাটা",
+  "slug": "khulna-satkhira-debhata",
+  "parent": "khulna-satkhira"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalaroa",
+  "name_bn": "কলারোয়া",
+  "slug": "khulna-satkhira-kalaroa",
+  "parent": "khulna-satkhira"
+ },
+ {
+  "level": 3,
+  "name_en": "Kaliganj",
+  "name_bn": "কালিগঞ্জ",
+  "slug": "khulna-satkhira-kaliganj",
+  "parent": "khulna-satkhira"
+ },
+ {
+  "level": 3,
+  "name_en": "Satkhira Sadar",
+  "name_bn": "সাতক্ষীরা সদর",
+  "slug": "khulna-satkhira-satkhira-sadar",
+  "parent": "khulna-satkhira"
+ },
+ {
+  "level": 3,
+  "name_en": "Shyamnagar",
+  "name_bn": "শ্যামনগর",
+  "slug": "khulna-satkhira-shyamnagar",
+  "parent": "khulna-satkhira"
+ },
+ {
+  "level": 3,
+  "name_en": "Tala",
+  "name_bn": "তালা",
+  "slug": "khulna-satkhira-tala",
+  "parent": "khulna-satkhira"
+ },
+ {
+  "level": 3,
+  "name_en": "Alikadam",
+  "name_bn": "আলীকদম",
+  "slug": "chattogram-bandarban-alikadam",
+  "parent": "chattogram-bandarban"
+ },
+ {
+  "level": 3,
+  "name_en": "Bandarban Sadar",
+  "name_bn": "বান্দরবান সদর",
+  "slug": "chattogram-bandarban-bandarban-sadar",
+  "parent": "chattogram-bandarban"
+ },
+ {
+  "level": 3,
+  "name_en": "Lama",
+  "name_bn": "লামা",
+  "slug": "chattogram-bandarban-lama",
+  "parent": "chattogram-bandarban"
+ },
+ {
+  "level": 3,
+  "name_en": "Naikhongchhari",
+  "name_bn": "নাইক্ষ্যংছড়ি",
+  "slug": "chattogram-bandarban-naikhongchhari",
+  "parent": "chattogram-bandarban"
+ },
+ {
+  "level": 3,
+  "name_en": "Rowangchhari",
+  "name_bn": "রোয়াংছড়ি",
+  "slug": "chattogram-bandarban-rowangchhari",
+  "parent": "chattogram-bandarban"
+ },
+ {
+  "level": 3,
+  "name_en": "Ruma",
+  "name_bn": "রুমা",
+  "slug": "chattogram-bandarban-ruma",
+  "parent": "chattogram-bandarban"
+ },
+ {
+  "level": 3,
+  "name_en": "Thanchi",
+  "name_bn": "থানচি",
+  "slug": "chattogram-bandarban-thanchi",
+  "parent": "chattogram-bandarban"
+ },
+ {
+  "level": 3,
+  "name_en": "Akhaura",
+  "name_bn": "আখাউড়া",
+  "slug": "chattogram-brahmanbaria-akhaura",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Bancharampur",
+  "name_bn": "বাঞ্ছারামপুর",
+  "slug": "chattogram-brahmanbaria-bancharampur",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Bijoynagar",
+  "name_bn": "বিজয়নগর",
+  "slug": "chattogram-brahmanbaria-bijoynagar",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Brahmanbaria Sadar",
+  "name_bn": "ব্রাহ্মণবাড়িয়া সদর",
+  "slug": "chattogram-brahmanbaria-brahmanbaria-sadar",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Ashuganj",
+  "name_bn": "আশুগঞ্জ",
+  "slug": "chattogram-brahmanbaria-ashuganj",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Kasba",
+  "name_bn": "কসবা",
+  "slug": "chattogram-brahmanbaria-kasba",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Nabinagar",
+  "name_bn": "নবীনগর",
+  "slug": "chattogram-brahmanbaria-nabinagar",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Nasirnagar",
+  "name_bn": "নাসিরনগর",
+  "slug": "chattogram-brahmanbaria-nasirnagar",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Sarail",
+  "name_bn": "সরাইল",
+  "slug": "chattogram-brahmanbaria-sarail",
+  "parent": "chattogram-brahmanbaria"
+ },
+ {
+  "level": 3,
+  "name_en": "Chandpur Sadar",
+  "name_bn": "চাঁদপুর সদর",
+  "slug": "chattogram-chandpur-chandpur-sadar",
+  "parent": "chattogram-chandpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Faridgonj",
+  "name_bn": "ফরিদগঞ্জ",
+  "slug": "chattogram-chandpur-faridgonj",
+  "parent": "chattogram-chandpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Haimchar",
+  "name_bn": "হাইমচর",
+  "slug": "chattogram-chandpur-haimchar",
+  "parent": "chattogram-chandpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Hajiganj",
+  "name_bn": "হাজীগঞ্জ",
+  "slug": "chattogram-chandpur-hajiganj",
+  "parent": "chattogram-chandpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Kachua",
+  "name_bn": "কচুয়া",
+  "slug": "chattogram-chandpur-kachua",
+  "parent": "chattogram-chandpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Matlab South",
+  "name_bn": "মতলব দক্ষিণ",
+  "slug": "chattogram-chandpur-matlab-south",
+  "parent": "chattogram-chandpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Matlab North",
+  "name_bn": "মতলব উত্তর",
+  "slug": "chattogram-chandpur-matlab-north",
+  "parent": "chattogram-chandpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Shahrasti",
+  "name_bn": "শাহরাস্তি",
+  "slug": "chattogram-chandpur-shahrasti",
+  "parent": "chattogram-chandpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Anwara",
+  "name_bn": "আনোয়ারা",
+  "slug": "chattogram-chattogram-anwara",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Banshkhali",
+  "name_bn": "বাঁশখালী",
+  "slug": "chattogram-chattogram-banshkhali",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Boalkhali",
+  "name_bn": "বোয়ালখালী",
+  "slug": "chattogram-chattogram-boalkhali",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Chandanaish",
+  "name_bn": "চন্দনাইশ",
+  "slug": "chattogram-chattogram-chandanaish",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Fatikchhari",
+  "name_bn": "ফটিকছড়ি",
+  "slug": "chattogram-chattogram-fatikchhari",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Hathazari",
+  "name_bn": "হাটহাজারী",
+  "slug": "chattogram-chattogram-hathazari",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Lohagara",
+  "name_bn": "লোহাগাড়া",
+  "slug": "chattogram-chattogram-lohagara",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Mirsharai",
+  "name_bn": "মীরসরাই",
+  "slug": "chattogram-chattogram-mirsharai",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Patiya",
+  "name_bn": "পটিয়া",
+  "slug": "chattogram-chattogram-patiya",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Rangunia",
+  "name_bn": "রাঙ্গুনিয়া",
+  "slug": "chattogram-chattogram-rangunia",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Raozan",
+  "name_bn": "রাউজান",
+  "slug": "chattogram-chattogram-raozan",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Sandwip",
+  "name_bn": "সন্দ্বীপ",
+  "slug": "chattogram-chattogram-sandwip",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Satkania",
+  "name_bn": "সাতকানিয়া",
+  "slug": "chattogram-chattogram-satkania",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Sitakunda",
+  "name_bn": "সীতাকুন্ড",
+  "slug": "chattogram-chattogram-sitakunda",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Karnafuli",
+  "name_bn": "কর্ণফুলী",
+  "slug": "chattogram-chattogram-karnafuli",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Fatikchhari Uttar",
+  "name_bn": "ফটিকছড়ি উত্তর",
+  "slug": "chattogram-chattogram-fatikchhari-uttar",
+  "parent": "chattogram-chattogram"
+ },
+ {
+  "level": 3,
+  "name_en": "Barura",
+  "name_bn": "বরুড়া",
+  "slug": "chattogram-cumilla-barura",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Brahmanpara",
+  "name_bn": "ব্রাহ্মণপাড়া",
+  "slug": "chattogram-cumilla-brahmanpara",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Burichang",
+  "name_bn": "বুড়িচং",
+  "slug": "chattogram-cumilla-burichang",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Chandina",
+  "name_bn": "চান্দিনা",
+  "slug": "chattogram-cumilla-chandina",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Chauddagram",
+  "name_bn": "চৌদ্দগ্রাম",
+  "slug": "chattogram-cumilla-chauddagram",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Adarsha Sadar",
+  "name_bn": "আদর্শ সদর",
+  "slug": "chattogram-cumilla-adarsha-sadar",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Sadar South",
+  "name_bn": "সদর দক্ষিণ",
+  "slug": "chattogram-cumilla-sadar-south",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Daudkandi",
+  "name_bn": "দাউদকান্দি",
+  "slug": "chattogram-cumilla-daudkandi",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Debidwar",
+  "name_bn": "দেবিদ্বার",
+  "slug": "chattogram-cumilla-debidwar",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Homna",
+  "name_bn": "হোমনা",
+  "slug": "chattogram-cumilla-homna",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Laksam",
+  "name_bn": "লাকসাম",
+  "slug": "chattogram-cumilla-laksam",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Monohargonj",
+  "name_bn": "মনোহরগঞ্জ",
+  "slug": "chattogram-cumilla-monohargonj",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Meghna",
+  "name_bn": "মেঘনা",
+  "slug": "chattogram-cumilla-meghna",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Muradnagar",
+  "name_bn": "মুরাদনগর",
+  "slug": "chattogram-cumilla-muradnagar",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Nangalkot",
+  "name_bn": "নাঙ্গলকোট",
+  "slug": "chattogram-cumilla-nangalkot",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Titas",
+  "name_bn": "তিতাস",
+  "slug": "chattogram-cumilla-titas",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Lalmai",
+  "name_bn": "লালমাই",
+  "slug": "chattogram-cumilla-lalmai",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Bangara",
+  "name_bn": "বাঙ্গরা",
+  "slug": "chattogram-cumilla-bangara",
+  "parent": "chattogram-cumilla"
+ },
+ {
+  "level": 3,
+  "name_en": "Chakaria",
+  "name_bn": "চকরিয়া",
+  "slug": "chattogram-cox-s-bazar-chakaria",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Coxsbazar Sadar",
+  "name_bn": "কক্সবাজার সদর",
+  "slug": "chattogram-cox-s-bazar-coxsbazar-sadar",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Kutubdia",
+  "name_bn": "কুতুবদিয়া",
+  "slug": "chattogram-cox-s-bazar-kutubdia",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Moheshkhali",
+  "name_bn": "মহেশখালী",
+  "slug": "chattogram-cox-s-bazar-moheshkhali",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Pekua",
+  "name_bn": "পেকুয়া",
+  "slug": "chattogram-cox-s-bazar-pekua",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Ramu",
+  "name_bn": "রামু",
+  "slug": "chattogram-cox-s-bazar-ramu",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Teknaf",
+  "name_bn": "টেকনাফ",
+  "slug": "chattogram-cox-s-bazar-teknaf",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Ukhiya",
+  "name_bn": "উখিয়া",
+  "slug": "chattogram-cox-s-bazar-ukhiya",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Eidgaon",
+  "name_bn": "ঈদগাঁও",
+  "slug": "chattogram-cox-s-bazar-eidgaon",
+  "parent": "chattogram-cox-s-bazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Chhagalnaiya",
+  "name_bn": "ছাগলনাইয়া",
+  "slug": "chattogram-feni-chhagalnaiya",
+  "parent": "chattogram-feni"
+ },
+ {
+  "level": 3,
+  "name_en": "Daganbhuiyan",
+  "name_bn": "দাগনভূঞা",
+  "slug": "chattogram-feni-daganbhuiyan",
+  "parent": "chattogram-feni"
+ },
+ {
+  "level": 3,
+  "name_en": "Feni Sadar",
+  "name_bn": "ফেনী সদর",
+  "slug": "chattogram-feni-feni-sadar",
+  "parent": "chattogram-feni"
+ },
+ {
+  "level": 3,
+  "name_en": "Fulgazi",
+  "name_bn": "ফুলগাজী",
+  "slug": "chattogram-feni-fulgazi",
+  "parent": "chattogram-feni"
+ },
+ {
+  "level": 3,
+  "name_en": "Parshuram",
+  "name_bn": "পরশুরাম",
+  "slug": "chattogram-feni-parshuram",
+  "parent": "chattogram-feni"
+ },
+ {
+  "level": 3,
+  "name_en": "Sonagazi",
+  "name_bn": "সোনাগাজী",
+  "slug": "chattogram-feni-sonagazi",
+  "parent": "chattogram-feni"
+ },
+ {
+  "level": 3,
+  "name_en": "Dighinala",
+  "name_bn": "দীঘিনালা",
+  "slug": "chattogram-khagrachhari-dighinala",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Manikchari",
+  "name_bn": "মানিকছড়ি",
+  "slug": "chattogram-khagrachhari-manikchari",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Khagrachhari Sadar",
+  "name_bn": "খাগড়াছড়ি সদর",
+  "slug": "chattogram-khagrachhari-khagrachhari-sadar",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Laxmichhari",
+  "name_bn": "লক্ষীছড়ি",
+  "slug": "chattogram-khagrachhari-laxmichhari",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Mohalchari",
+  "name_bn": "মহালছড়ি",
+  "slug": "chattogram-khagrachhari-mohalchari",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Matiranga",
+  "name_bn": "মাটিরাঙ্গা",
+  "slug": "chattogram-khagrachhari-matiranga",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Panchari",
+  "name_bn": "পানছড়ি",
+  "slug": "chattogram-khagrachhari-panchari",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Ramgarh",
+  "name_bn": "রামগড়",
+  "slug": "chattogram-khagrachhari-ramgarh",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Guimara",
+  "name_bn": "গুইমারা",
+  "slug": "chattogram-khagrachhari-guimara",
+  "parent": "chattogram-khagrachhari"
+ },
+ {
+  "level": 3,
+  "name_en": "Kamalnagar",
+  "name_bn": "কমলনগর",
+  "slug": "chattogram-lakshmipur-kamalnagar",
+  "parent": "chattogram-lakshmipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Lakshmipur Sadar",
+  "name_bn": "লক্ষ্মীপুর সদর",
+  "slug": "chattogram-lakshmipur-lakshmipur-sadar",
+  "parent": "chattogram-lakshmipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Raipur",
+  "name_bn": "রায়পুর",
+  "slug": "chattogram-lakshmipur-raipur",
+  "parent": "chattogram-lakshmipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Ramganj",
+  "name_bn": "রামগঞ্জ",
+  "slug": "chattogram-lakshmipur-ramganj",
+  "parent": "chattogram-lakshmipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Ramgati",
+  "name_bn": "রামগতি",
+  "slug": "chattogram-lakshmipur-ramgati",
+  "parent": "chattogram-lakshmipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Chandraganj",
+  "name_bn": "চন্দ্রগঞ্জ",
+  "slug": "chattogram-lakshmipur-chandraganj",
+  "parent": "chattogram-lakshmipur"
+ },
+ {
+  "level": 3,
+  "name_en": "Begumganj",
+  "name_bn": "বেগমগঞ্জ",
+  "slug": "chattogram-noakhali-begumganj",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Chatkhil",
+  "name_bn": "চাটখিল",
+  "slug": "chattogram-noakhali-chatkhil",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Companiganj",
+  "name_bn": "কোম্পানীগঞ্জ",
+  "slug": "chattogram-noakhali-companiganj",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Hatia",
+  "name_bn": "হাতিয়া",
+  "slug": "chattogram-noakhali-hatia",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Senbug",
+  "name_bn": "সেনবাগ",
+  "slug": "chattogram-noakhali-senbug",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Sonaimuri",
+  "name_bn": "সোনাইমুড়ী",
+  "slug": "chattogram-noakhali-sonaimuri",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Subarnachar",
+  "name_bn": "সুবর্ণচর",
+  "slug": "chattogram-noakhali-subarnachar",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Noakhali Sadar",
+  "name_bn": "নোয়াখালী সদর",
+  "slug": "chattogram-noakhali-noakhali-sadar",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Kabirhat",
+  "name_bn": "কবিরহাট",
+  "slug": "chattogram-noakhali-kabirhat",
+  "parent": "chattogram-noakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Baghaichari",
+  "name_bn": "বাঘাইছড়ি",
+  "slug": "chattogram-rangamati-baghaichari",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Barkal",
+  "name_bn": "বরকল",
+  "slug": "chattogram-rangamati-barkal",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Kawkhali",
+  "name_bn": "কাউখালী",
+  "slug": "chattogram-rangamati-kawkhali",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Kaptai",
+  "name_bn": "কাপ্তাই",
+  "slug": "chattogram-rangamati-kaptai",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Juraichari",
+  "name_bn": "জুরাছড়ি",
+  "slug": "chattogram-rangamati-juraichari",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Langadu",
+  "name_bn": "লংগদু",
+  "slug": "chattogram-rangamati-langadu",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Naniarchar",
+  "name_bn": "নানিয়ারচর",
+  "slug": "chattogram-rangamati-naniarchar",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Rangamati Sadar",
+  "name_bn": "রাঙ্গামাটি সদর",
+  "slug": "chattogram-rangamati-rangamati-sadar",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Rajasthali",
+  "name_bn": "রাজস্থলী",
+  "slug": "chattogram-rangamati-rajasthali",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Belaichari",
+  "name_bn": "বিলাইছড়ি",
+  "slug": "chattogram-rangamati-belaichari",
+  "parent": "chattogram-rangamati"
+ },
+ {
+  "level": 3,
+  "name_en": "Adamdighi",
+  "name_bn": "আদমদিঘি",
+  "slug": "rajshahi-bogura-adamdighi",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Bogura Sadar",
+  "name_bn": "বগুড়া সদর",
+  "slug": "rajshahi-bogura-bogura-sadar",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Dhunot",
+  "name_bn": "ধুনট",
+  "slug": "rajshahi-bogura-dhunot",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Dupchanchia",
+  "name_bn": "দুপচাচিঁয়া",
+  "slug": "rajshahi-bogura-dupchanchia",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Gabtali",
+  "name_bn": "গাবতলী",
+  "slug": "rajshahi-bogura-gabtali",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Kahaloo",
+  "name_bn": "কাহালু",
+  "slug": "rajshahi-bogura-kahaloo",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Nondigram",
+  "name_bn": "নন্দিগ্রাম",
+  "slug": "rajshahi-bogura-nondigram",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Shariakandi",
+  "name_bn": "সারিয়াকান্দি",
+  "slug": "rajshahi-bogura-shariakandi",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Shajahanpur",
+  "name_bn": "শাজাহানপুর",
+  "slug": "rajshahi-bogura-shajahanpur",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Sherpur",
+  "name_bn": "শেরপুর",
+  "slug": "rajshahi-bogura-sherpur",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Shibganj",
+  "name_bn": "শিবগঞ্জ",
+  "slug": "rajshahi-bogura-shibganj",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Sonatala",
+  "name_bn": "সোনাতলা",
+  "slug": "rajshahi-bogura-sonatala",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Mokamtala",
+  "name_bn": "মোকামতলা",
+  "slug": "rajshahi-bogura-mokamtala",
+  "parent": "rajshahi-bogura"
+ },
+ {
+  "level": 3,
+  "name_en": "Akkelpur",
+  "name_bn": "আক্কেলপুর",
+  "slug": "rajshahi-joypurhat-akkelpur",
+  "parent": "rajshahi-joypurhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Joypurhat Sadar",
+  "name_bn": "জয়পুরহাট সদর",
+  "slug": "rajshahi-joypurhat-joypurhat-sadar",
+  "parent": "rajshahi-joypurhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalai",
+  "name_bn": "কালাই",
+  "slug": "rajshahi-joypurhat-kalai",
+  "parent": "rajshahi-joypurhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Panchbibi",
+  "name_bn": "পাঁচবিবি",
+  "slug": "rajshahi-joypurhat-panchbibi",
+  "parent": "rajshahi-joypurhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Khetlal",
+  "name_bn": "ক্ষেতলাল",
+  "slug": "rajshahi-joypurhat-khetlal",
+  "parent": "rajshahi-joypurhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Atrai",
+  "name_bn": "আত্রাই",
+  "slug": "rajshahi-naogaon-atrai",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Dhamoirhat",
+  "name_bn": "ধামইরহাট",
+  "slug": "rajshahi-naogaon-dhamoirhat",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Manda",
+  "name_bn": "মান্দা",
+  "slug": "rajshahi-naogaon-manda",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Mohadevpur",
+  "name_bn": "মহাদেবপুর",
+  "slug": "rajshahi-naogaon-mohadevpur",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Naogaon Sadar",
+  "name_bn": "নওগাঁ সদর",
+  "slug": "rajshahi-naogaon-naogaon-sadar",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Niamatpur",
+  "name_bn": "নিয়ামতপুর",
+  "slug": "rajshahi-naogaon-niamatpur",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Patnitala",
+  "name_bn": "পত্নীতলা",
+  "slug": "rajshahi-naogaon-patnitala",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Raninagar",
+  "name_bn": "রাণীনগর",
+  "slug": "rajshahi-naogaon-raninagar",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Sapahar",
+  "name_bn": "সাপাহার",
+  "slug": "rajshahi-naogaon-sapahar",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Badalgachi",
+  "name_bn": "বদলগাছী",
+  "slug": "rajshahi-naogaon-badalgachi",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Porsha",
+  "name_bn": "পোরশা",
+  "slug": "rajshahi-naogaon-porsha",
+  "parent": "rajshahi-naogaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Bagatipara",
+  "name_bn": "বাগাতিপাড়া",
+  "slug": "rajshahi-natore-bagatipara",
+  "parent": "rajshahi-natore"
+ },
+ {
+  "level": 3,
+  "name_en": "Baraigram",
+  "name_bn": "বড়াইগ্রাম",
+  "slug": "rajshahi-natore-baraigram",
+  "parent": "rajshahi-natore"
+ },
+ {
+  "level": 3,
+  "name_en": "Gurudaspur",
+  "name_bn": "গুরুদাসপুর",
+  "slug": "rajshahi-natore-gurudaspur",
+  "parent": "rajshahi-natore"
+ },
+ {
+  "level": 3,
+  "name_en": "Lalpur",
+  "name_bn": "লালপুর",
+  "slug": "rajshahi-natore-lalpur",
+  "parent": "rajshahi-natore"
+ },
+ {
+  "level": 3,
+  "name_en": "Natore Sadar",
+  "name_bn": "নাটোর সদর",
+  "slug": "rajshahi-natore-natore-sadar",
+  "parent": "rajshahi-natore"
+ },
+ {
+  "level": 3,
+  "name_en": "Singra",
+  "name_bn": "সিংড়া",
+  "slug": "rajshahi-natore-singra",
+  "parent": "rajshahi-natore"
+ },
+ {
+  "level": 3,
+  "name_en": "Naldanga",
+  "name_bn": "নলডাঙ্গা",
+  "slug": "rajshahi-natore-naldanga",
+  "parent": "rajshahi-natore"
+ },
+ {
+  "level": 3,
+  "name_en": "Bholahat",
+  "name_bn": "ভোলাহাট",
+  "slug": "rajshahi-chapainawabganj-bholahat",
+  "parent": "rajshahi-chapainawabganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Gomostapur",
+  "name_bn": "গোমস্তাপুর",
+  "slug": "rajshahi-chapainawabganj-gomostapur",
+  "parent": "rajshahi-chapainawabganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Nachol",
+  "name_bn": "নাচোল",
+  "slug": "rajshahi-chapainawabganj-nachol",
+  "parent": "rajshahi-chapainawabganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Chapainawabganj Sadar",
+  "name_bn": "চাঁপাইনবাবগঞ্জ সদর",
+  "slug": "rajshahi-chapainawabganj-chapainawabganj-sadar",
+  "parent": "rajshahi-chapainawabganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Shibganj",
+  "name_bn": "শিবগঞ্জ",
+  "slug": "rajshahi-chapainawabganj-shibganj",
+  "parent": "rajshahi-chapainawabganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Atghoria",
+  "name_bn": "আটঘরিয়া",
+  "slug": "rajshahi-pabna-atghoria",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Bera",
+  "name_bn": "বেড়া",
+  "slug": "rajshahi-pabna-bera",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhangura",
+  "name_bn": "ভাঙ্গুড়া",
+  "slug": "rajshahi-pabna-bhangura",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Chatmohar",
+  "name_bn": "চাটমোহর",
+  "slug": "rajshahi-pabna-chatmohar",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Faridpur",
+  "name_bn": "ফরিদপুর",
+  "slug": "rajshahi-pabna-faridpur",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Ishurdi",
+  "name_bn": "ঈশ্বরদী",
+  "slug": "rajshahi-pabna-ishurdi",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Pabna Sadar",
+  "name_bn": "পাবনা সদর",
+  "slug": "rajshahi-pabna-pabna-sadar",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Santhia",
+  "name_bn": "সাঁথিয়া",
+  "slug": "rajshahi-pabna-santhia",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Sujanagar",
+  "name_bn": "সুজানগর",
+  "slug": "rajshahi-pabna-sujanagar",
+  "parent": "rajshahi-pabna"
+ },
+ {
+  "level": 3,
+  "name_en": "Bagha",
+  "name_bn": "বাঘা",
+  "slug": "rajshahi-rajshahi-bagha",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Bagmara",
+  "name_bn": "বাগমারা",
+  "slug": "rajshahi-rajshahi-bagmara",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Charghat",
+  "name_bn": "চারঘাট",
+  "slug": "rajshahi-rajshahi-charghat",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Durgapur",
+  "name_bn": "দুর্গাপুর",
+  "slug": "rajshahi-rajshahi-durgapur",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Godagari",
+  "name_bn": "গোদাগাড়ী",
+  "slug": "rajshahi-rajshahi-godagari",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Mohonpur",
+  "name_bn": "মোহনপুর",
+  "slug": "rajshahi-rajshahi-mohonpur",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Paba",
+  "name_bn": "পবা",
+  "slug": "rajshahi-rajshahi-paba",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Puthia",
+  "name_bn": "পুঠিয়া",
+  "slug": "rajshahi-rajshahi-puthia",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Tanore",
+  "name_bn": "তানোর",
+  "slug": "rajshahi-rajshahi-tanore",
+  "parent": "rajshahi-rajshahi"
+ },
+ {
+  "level": 3,
+  "name_en": "Belkuchi",
+  "name_bn": "বেলকুচি",
+  "slug": "rajshahi-sirajganj-belkuchi",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Chauhali",
+  "name_bn": "চৌহালি",
+  "slug": "rajshahi-sirajganj-chauhali",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Kamarkhand",
+  "name_bn": "কামারখন্দ",
+  "slug": "rajshahi-sirajganj-kamarkhand",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Kazipur",
+  "name_bn": "কাজীপুর",
+  "slug": "rajshahi-sirajganj-kazipur",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Raigonj",
+  "name_bn": "রায়গঞ্জ",
+  "slug": "rajshahi-sirajganj-raigonj",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Shahjadpur",
+  "name_bn": "শাহজাদপুর",
+  "slug": "rajshahi-sirajganj-shahjadpur",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Sirajganj Sadar",
+  "name_bn": "সিরাজগঞ্জ সদর",
+  "slug": "rajshahi-sirajganj-sirajganj-sadar",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Tarash",
+  "name_bn": "তাড়াশ",
+  "slug": "rajshahi-sirajganj-tarash",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Ullapara",
+  "name_bn": "উল্লাপাড়া",
+  "slug": "rajshahi-sirajganj-ullapara",
+  "parent": "rajshahi-sirajganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Ajmiriganj",
+  "name_bn": "আজমিরীগঞ্জ",
+  "slug": "sylhet-habiganj-ajmiriganj",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Bahubal",
+  "name_bn": "বাহুবল",
+  "slug": "sylhet-habiganj-bahubal",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Baniachong",
+  "name_bn": "বানিয়াচং",
+  "slug": "sylhet-habiganj-baniachong",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Chunarughat",
+  "name_bn": "চুনারুঘাট",
+  "slug": "sylhet-habiganj-chunarughat",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Habiganj Sadar",
+  "name_bn": "হবিগঞ্জ সদর",
+  "slug": "sylhet-habiganj-habiganj-sadar",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Lakhai",
+  "name_bn": "লাখাই",
+  "slug": "sylhet-habiganj-lakhai",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Madhabpur",
+  "name_bn": "মাধবপুর",
+  "slug": "sylhet-habiganj-madhabpur",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Nabiganj",
+  "name_bn": "নবীগঞ্জ",
+  "slug": "sylhet-habiganj-nabiganj",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Shayestaganj",
+  "name_bn": "শায়েস্তাগঞ্জ",
+  "slug": "sylhet-habiganj-shayestaganj",
+  "parent": "sylhet-habiganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Barlekha",
+  "name_bn": "বড়লেখা",
+  "slug": "sylhet-moulvibazar-barlekha",
+  "parent": "sylhet-moulvibazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Juri",
+  "name_bn": "জুড়ী",
+  "slug": "sylhet-moulvibazar-juri",
+  "parent": "sylhet-moulvibazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Kamolganj",
+  "name_bn": "কমলগঞ্জ",
+  "slug": "sylhet-moulvibazar-kamolganj",
+  "parent": "sylhet-moulvibazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Kulaura",
+  "name_bn": "কুলাউড়া",
+  "slug": "sylhet-moulvibazar-kulaura",
+  "parent": "sylhet-moulvibazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Moulvibazar Sadar",
+  "name_bn": "মৌলভীবাজার সদর",
+  "slug": "sylhet-moulvibazar-moulvibazar-sadar",
+  "parent": "sylhet-moulvibazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Rajnagar",
+  "name_bn": "রাজনগর",
+  "slug": "sylhet-moulvibazar-rajnagar",
+  "parent": "sylhet-moulvibazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Sreemangal",
+  "name_bn": "শ্রীমঙ্গল",
+  "slug": "sylhet-moulvibazar-sreemangal",
+  "parent": "sylhet-moulvibazar"
+ },
+ {
+  "level": 3,
+  "name_en": "Bishwambarpur",
+  "name_bn": "বিশ্বম্ভরপুর",
+  "slug": "sylhet-sunamganj-bishwambarpur",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Chhatak",
+  "name_bn": "ছাতক",
+  "slug": "sylhet-sunamganj-chhatak",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Derai",
+  "name_bn": "দিরাই",
+  "slug": "sylhet-sunamganj-derai",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Dharmapasha",
+  "name_bn": "ধর্মপাশা",
+  "slug": "sylhet-sunamganj-dharmapasha",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Dowarabazar",
+  "name_bn": "দোয়ারাবাজার",
+  "slug": "sylhet-sunamganj-dowarabazar",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Jagannathpur",
+  "name_bn": "জগন্নাথপুর",
+  "slug": "sylhet-sunamganj-jagannathpur",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Jamalganj",
+  "name_bn": "জামালগঞ্জ",
+  "slug": "sylhet-sunamganj-jamalganj",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Shalla",
+  "name_bn": "শাল্লা",
+  "slug": "sylhet-sunamganj-shalla",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Sunamganj Sadar",
+  "name_bn": "সুনামগঞ্জ সদর",
+  "slug": "sylhet-sunamganj-sunamganj-sadar",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Tahirpur",
+  "name_bn": "তাহিরপুর",
+  "slug": "sylhet-sunamganj-tahirpur",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Shantiganj",
+  "name_bn": "শান্তিগঞ্জ",
+  "slug": "sylhet-sunamganj-shantiganj",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Madhyanagar",
+  "name_bn": "মধ্যনগর",
+  "slug": "sylhet-sunamganj-madhyanagar",
+  "parent": "sylhet-sunamganj"
+ },
+ {
+  "level": 3,
+  "name_en": "Balaganj",
+  "name_bn": "বালাগঞ্জ",
+  "slug": "sylhet-sylhet-balaganj",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Beanibazar",
+  "name_bn": "বিয়ানীবাজার",
+  "slug": "sylhet-sylhet-beanibazar",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Bishwanath",
+  "name_bn": "বিশ্বনাথ",
+  "slug": "sylhet-sylhet-bishwanath",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Companiganj",
+  "name_bn": "কোম্পানীগঞ্জ",
+  "slug": "sylhet-sylhet-companiganj",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Dakshin Surma",
+  "name_bn": "দক্ষিণ সুরমা",
+  "slug": "sylhet-sylhet-dakshin-surma",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Fenchuganj",
+  "name_bn": "ফেঞ্চুগঞ্জ",
+  "slug": "sylhet-sylhet-fenchuganj",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Golapganj",
+  "name_bn": "গোলাপগঞ্জ",
+  "slug": "sylhet-sylhet-golapganj",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Gowainghat",
+  "name_bn": "গোয়াইনঘাট",
+  "slug": "sylhet-sylhet-gowainghat",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Jaintiapur",
+  "name_bn": "জৈন্তাপুর",
+  "slug": "sylhet-sylhet-jaintiapur",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Kanaighat",
+  "name_bn": "কানাইঘাট",
+  "slug": "sylhet-sylhet-kanaighat",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Sylhet Sadar",
+  "name_bn": "সিলেট সদর",
+  "slug": "sylhet-sylhet-sylhet-sadar",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Zakiganj",
+  "name_bn": "জকিগঞ্জ",
+  "slug": "sylhet-sylhet-zakiganj",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Osmani Nagar",
+  "name_bn": "ওসমানী নগর",
+  "slug": "sylhet-sylhet-osmani-nagar",
+  "parent": "sylhet-sylhet"
+ },
+ {
+  "level": 3,
+  "name_en": "Birampur",
+  "name_bn": "বিরামপুর",
+  "slug": "rangpur-dinajpur-birampur",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Birganj",
+  "name_bn": "বীরগঞ্জ",
+  "slug": "rangpur-dinajpur-birganj",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Birol",
+  "name_bn": "বিরল",
+  "slug": "rangpur-dinajpur-birol",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Bochaganj",
+  "name_bn": "বোচাগঞ্জ",
+  "slug": "rangpur-dinajpur-bochaganj",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Chirirbandar",
+  "name_bn": "চিরিরবন্দর",
+  "slug": "rangpur-dinajpur-chirirbandar",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Fulbari",
+  "name_bn": "ফুলবাড়ী",
+  "slug": "rangpur-dinajpur-fulbari",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Ghoraghat",
+  "name_bn": "ঘোড়াঘাট",
+  "slug": "rangpur-dinajpur-ghoraghat",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Hakimpur",
+  "name_bn": "হাকিমপুর",
+  "slug": "rangpur-dinajpur-hakimpur",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Kaharol",
+  "name_bn": "কাহারোল",
+  "slug": "rangpur-dinajpur-kaharol",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Khansama",
+  "name_bn": "খানসামা",
+  "slug": "rangpur-dinajpur-khansama",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Nawabganj",
+  "name_bn": "নবাবগঞ্জ",
+  "slug": "rangpur-dinajpur-nawabganj",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Parbatipur",
+  "name_bn": "পার্বতীপুর",
+  "slug": "rangpur-dinajpur-parbatipur",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Dinajpur Sadar",
+  "name_bn": "দিনাজপুর সদর",
+  "slug": "rangpur-dinajpur-dinajpur-sadar",
+  "parent": "rangpur-dinajpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Phulchari",
+  "name_bn": "ফুলছড়ি",
+  "slug": "rangpur-gaibandha-phulchari",
+  "parent": "rangpur-gaibandha"
+ },
+ {
+  "level": 3,
+  "name_en": "Gaibandha Sadar",
+  "name_bn": "গাইবান্ধা সদর",
+  "slug": "rangpur-gaibandha-gaibandha-sadar",
+  "parent": "rangpur-gaibandha"
+ },
+ {
+  "level": 3,
+  "name_en": "Gobindaganj",
+  "name_bn": "গোবিন্দগঞ্জ",
+  "slug": "rangpur-gaibandha-gobindaganj",
+  "parent": "rangpur-gaibandha"
+ },
+ {
+  "level": 3,
+  "name_en": "Palashbari",
+  "name_bn": "পলাশবাড়ী",
+  "slug": "rangpur-gaibandha-palashbari",
+  "parent": "rangpur-gaibandha"
+ },
+ {
+  "level": 3,
+  "name_en": "Sadullapur",
+  "name_bn": "সাদুল্লাপুর",
+  "slug": "rangpur-gaibandha-sadullapur",
+  "parent": "rangpur-gaibandha"
+ },
+ {
+  "level": 3,
+  "name_en": "Saghata",
+  "name_bn": "সাঘাটা",
+  "slug": "rangpur-gaibandha-saghata",
+  "parent": "rangpur-gaibandha"
+ },
+ {
+  "level": 3,
+  "name_en": "Sundarganj",
+  "name_bn": "সুন্দরগঞ্জ",
+  "slug": "rangpur-gaibandha-sundarganj",
+  "parent": "rangpur-gaibandha"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhurungamari",
+  "name_bn": "ভূরুঙ্গামারী",
+  "slug": "rangpur-kurigram-bhurungamari",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Charrajibpur",
+  "name_bn": "চর রাজিবপুর",
+  "slug": "rangpur-kurigram-charrajibpur",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Chilmari",
+  "name_bn": "চিলমারী",
+  "slug": "rangpur-kurigram-chilmari",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Phulbari",
+  "name_bn": "ফুলবাড়ী",
+  "slug": "rangpur-kurigram-phulbari",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Kurigram Sadar",
+  "name_bn": "কুড়িগ্রাম সদর",
+  "slug": "rangpur-kurigram-kurigram-sadar",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Nageshwari",
+  "name_bn": "নাগেশ্বরী",
+  "slug": "rangpur-kurigram-nageshwari",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Rajarhat",
+  "name_bn": "রাজারহাট",
+  "slug": "rangpur-kurigram-rajarhat",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Rowmari",
+  "name_bn": "রৌমারী",
+  "slug": "rangpur-kurigram-rowmari",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Ulipur",
+  "name_bn": "উলিপুর",
+  "slug": "rangpur-kurigram-ulipur",
+  "parent": "rangpur-kurigram"
+ },
+ {
+  "level": 3,
+  "name_en": "Aditmari",
+  "name_bn": "আদিতমারী",
+  "slug": "rangpur-lalmonirhat-aditmari",
+  "parent": "rangpur-lalmonirhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Hatibandha",
+  "name_bn": "হাতীবান্ধা",
+  "slug": "rangpur-lalmonirhat-hatibandha",
+  "parent": "rangpur-lalmonirhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Kaliganj",
+  "name_bn": "কালীগঞ্জ",
+  "slug": "rangpur-lalmonirhat-kaliganj",
+  "parent": "rangpur-lalmonirhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Lalmonirhat Sadar",
+  "name_bn": "লালমনিরহাট সদর",
+  "slug": "rangpur-lalmonirhat-lalmonirhat-sadar",
+  "parent": "rangpur-lalmonirhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Patgram",
+  "name_bn": "পাটগ্রাম",
+  "slug": "rangpur-lalmonirhat-patgram",
+  "parent": "rangpur-lalmonirhat"
+ },
+ {
+  "level": 3,
+  "name_en": "Domar",
+  "name_bn": "ডোমার",
+  "slug": "rangpur-nilphamari-domar",
+  "parent": "rangpur-nilphamari"
+ },
+ {
+  "level": 3,
+  "name_en": "Jaldhaka",
+  "name_bn": "জলঢাকা",
+  "slug": "rangpur-nilphamari-jaldhaka",
+  "parent": "rangpur-nilphamari"
+ },
+ {
+  "level": 3,
+  "name_en": "Kishorganj",
+  "name_bn": "কিশোরগঞ্জ",
+  "slug": "rangpur-nilphamari-kishorganj",
+  "parent": "rangpur-nilphamari"
+ },
+ {
+  "level": 3,
+  "name_en": "Nilphamari Sadar",
+  "name_bn": "নীলফামারী সদর",
+  "slug": "rangpur-nilphamari-nilphamari-sadar",
+  "parent": "rangpur-nilphamari"
+ },
+ {
+  "level": 3,
+  "name_en": "Syedpur",
+  "name_bn": "সৈয়দপুর",
+  "slug": "rangpur-nilphamari-syedpur",
+  "parent": "rangpur-nilphamari"
+ },
+ {
+  "level": 3,
+  "name_en": "Dimla",
+  "name_bn": "ডিমলা",
+  "slug": "rangpur-nilphamari-dimla",
+  "parent": "rangpur-nilphamari"
+ },
+ {
+  "level": 3,
+  "name_en": "Atwari",
+  "name_bn": "আটোয়ারী",
+  "slug": "rangpur-panchagarh-atwari",
+  "parent": "rangpur-panchagarh"
+ },
+ {
+  "level": 3,
+  "name_en": "Boda",
+  "name_bn": "বোদা",
+  "slug": "rangpur-panchagarh-boda",
+  "parent": "rangpur-panchagarh"
+ },
+ {
+  "level": 3,
+  "name_en": "Debiganj",
+  "name_bn": "দেবীগঞ্জ",
+  "slug": "rangpur-panchagarh-debiganj",
+  "parent": "rangpur-panchagarh"
+ },
+ {
+  "level": 3,
+  "name_en": "Panchagarh Sadar",
+  "name_bn": "পঞ্চগড় সদর",
+  "slug": "rangpur-panchagarh-panchagarh-sadar",
+  "parent": "rangpur-panchagarh"
+ },
+ {
+  "level": 3,
+  "name_en": "Tetulia",
+  "name_bn": "তেঁতুলিয়া",
+  "slug": "rangpur-panchagarh-tetulia",
+  "parent": "rangpur-panchagarh"
+ },
+ {
+  "level": 3,
+  "name_en": "Badargonj",
+  "name_bn": "বদরগঞ্জ",
+  "slug": "rangpur-rangpur-badargonj",
+  "parent": "rangpur-rangpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Kaunia",
+  "name_bn": "কাউনিয়া",
+  "slug": "rangpur-rangpur-kaunia",
+  "parent": "rangpur-rangpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Rangpur Sadar",
+  "name_bn": "রংপুর সদর",
+  "slug": "rangpur-rangpur-rangpur-sadar",
+  "parent": "rangpur-rangpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Mithapukur",
+  "name_bn": "মিঠাপুকুর",
+  "slug": "rangpur-rangpur-mithapukur",
+  "parent": "rangpur-rangpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Pirgacha",
+  "name_bn": "পীরগাছা",
+  "slug": "rangpur-rangpur-pirgacha",
+  "parent": "rangpur-rangpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Pirgonj",
+  "name_bn": "পীরগঞ্জ",
+  "slug": "rangpur-rangpur-pirgonj",
+  "parent": "rangpur-rangpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Taragonj",
+  "name_bn": "তারাগঞ্জ",
+  "slug": "rangpur-rangpur-taragonj",
+  "parent": "rangpur-rangpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Gangachara",
+  "name_bn": "গংগাচড়া",
+  "slug": "rangpur-rangpur-gangachara",
+  "parent": "rangpur-rangpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Baliadangi",
+  "name_bn": "বালিয়াডাঙ্গী",
+  "slug": "rangpur-thakurgaon-baliadangi",
+  "parent": "rangpur-thakurgaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Haripur",
+  "name_bn": "হরিপুর",
+  "slug": "rangpur-thakurgaon-haripur",
+  "parent": "rangpur-thakurgaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Pirganj",
+  "name_bn": "পীরগঞ্জ",
+  "slug": "rangpur-thakurgaon-pirganj",
+  "parent": "rangpur-thakurgaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Ranisankail",
+  "name_bn": "রাণীশংকৈল",
+  "slug": "rangpur-thakurgaon-ranisankail",
+  "parent": "rangpur-thakurgaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Thakurgaon Sadar",
+  "name_bn": "ঠাকুরগাঁও সদর",
+  "slug": "rangpur-thakurgaon-thakurgaon-sadar",
+  "parent": "rangpur-thakurgaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhulli",
+  "name_bn": "ভূল্লী",
+  "slug": "rangpur-thakurgaon-bhulli",
+  "parent": "rangpur-thakurgaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Ruhia",
+  "name_bn": "রুহিয়া",
+  "slug": "rangpur-thakurgaon-ruhia",
+  "parent": "rangpur-thakurgaon"
+ },
+ {
+  "level": 3,
+  "name_en": "Bokshiganj",
+  "name_bn": "বকশীগঞ্জ",
+  "slug": "mymensingh-jamalpur-bokshiganj",
+  "parent": "mymensingh-jamalpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Dewangonj",
+  "name_bn": "দেওয়ানগঞ্জ",
+  "slug": "mymensingh-jamalpur-dewangonj",
+  "parent": "mymensingh-jamalpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Islampur",
+  "name_bn": "ইসলামপুর",
+  "slug": "mymensingh-jamalpur-islampur",
+  "parent": "mymensingh-jamalpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Jamalpur Sadar",
+  "name_bn": "জামালপুর সদর",
+  "slug": "mymensingh-jamalpur-jamalpur-sadar",
+  "parent": "mymensingh-jamalpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Madarganj",
+  "name_bn": "মাদারগঞ্জ",
+  "slug": "mymensingh-jamalpur-madarganj",
+  "parent": "mymensingh-jamalpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Melandah",
+  "name_bn": "মেলান্দহ",
+  "slug": "mymensingh-jamalpur-melandah",
+  "parent": "mymensingh-jamalpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Sarishabari",
+  "name_bn": "সরিষাবাড়ী",
+  "slug": "mymensingh-jamalpur-sarishabari",
+  "parent": "mymensingh-jamalpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhaluka",
+  "name_bn": "ভালুকা",
+  "slug": "mymensingh-mymensingh-bhaluka",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Dhobaura",
+  "name_bn": "ধোবাউড়া",
+  "slug": "mymensingh-mymensingh-dhobaura",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Fulbaria",
+  "name_bn": "ফুলবাড়ীয়া",
+  "slug": "mymensingh-mymensingh-fulbaria",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Gafargaon",
+  "name_bn": "গফরগাঁও",
+  "slug": "mymensingh-mymensingh-gafargaon",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Gouripur",
+  "name_bn": "গৌরীপুর",
+  "slug": "mymensingh-mymensingh-gouripur",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Haluaghat",
+  "name_bn": "হালুয়াঘাট",
+  "slug": "mymensingh-mymensingh-haluaghat",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Iswarganj",
+  "name_bn": "ঈশ্বরগঞ্জ",
+  "slug": "mymensingh-mymensingh-iswarganj",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Mymensingh Sadar",
+  "name_bn": "ময়মনসিংহ সদর",
+  "slug": "mymensingh-mymensingh-mymensingh-sadar",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Muktagacha",
+  "name_bn": "মুক্তাগাছা",
+  "slug": "mymensingh-mymensingh-muktagacha",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Nandail",
+  "name_bn": "নান্দাইল",
+  "slug": "mymensingh-mymensingh-nandail",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Phulpur",
+  "name_bn": "ফুলপুর",
+  "slug": "mymensingh-mymensingh-phulpur",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Tarakanda",
+  "name_bn": "তারাকান্দা",
+  "slug": "mymensingh-mymensingh-tarakanda",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Trishal",
+  "name_bn": "ত্রিশাল",
+  "slug": "mymensingh-mymensingh-trishal",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "South Gafargaon",
+  "name_bn": "দক্ষিণ গফরগাঁও",
+  "slug": "mymensingh-mymensingh-south-gafargaon",
+  "parent": "mymensingh-mymensingh"
+ },
+ {
+  "level": 3,
+  "name_en": "Atpara",
+  "name_bn": "আটপাড়া",
+  "slug": "mymensingh-netrokona-atpara",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Barhatta",
+  "name_bn": "বারহাট্টা",
+  "slug": "mymensingh-netrokona-barhatta",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Durgapur",
+  "name_bn": "দুর্গাপুর",
+  "slug": "mymensingh-netrokona-durgapur",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Khaliajuri",
+  "name_bn": "খালিয়াজুরী",
+  "slug": "mymensingh-netrokona-khaliajuri",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalmakanda",
+  "name_bn": "কলমাকান্দা",
+  "slug": "mymensingh-netrokona-kalmakanda",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Kendua",
+  "name_bn": "কেন্দুয়া",
+  "slug": "mymensingh-netrokona-kendua",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Madan",
+  "name_bn": "মদন",
+  "slug": "mymensingh-netrokona-madan",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Mohongonj",
+  "name_bn": "মোহনগঞ্জ",
+  "slug": "mymensingh-netrokona-mohongonj",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Netrokona Sadar",
+  "name_bn": "নেত্রকোণা সদর",
+  "slug": "mymensingh-netrokona-netrokona-sadar",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Purbadhala",
+  "name_bn": "পূর্বধলা",
+  "slug": "mymensingh-netrokona-purbadhala",
+  "parent": "mymensingh-netrokona"
+ },
+ {
+  "level": 3,
+  "name_en": "Jhenaigati",
+  "name_bn": "ঝিনাইগাতী",
+  "slug": "mymensingh-sherpur-jhenaigati",
+  "parent": "mymensingh-sherpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Nokla",
+  "name_bn": "নকলা",
+  "slug": "mymensingh-sherpur-nokla",
+  "parent": "mymensingh-sherpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Nalitabari",
+  "name_bn": "নালিতাবাড়ী",
+  "slug": "mymensingh-sherpur-nalitabari",
+  "parent": "mymensingh-sherpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Sherpur Sadar",
+  "name_bn": "শেরপুর সদর",
+  "slug": "mymensingh-sherpur-sherpur-sadar",
+  "parent": "mymensingh-sherpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Sreebordi",
+  "name_bn": "শ্রীবরদী",
+  "slug": "mymensingh-sherpur-sreebordi",
+  "parent": "mymensingh-sherpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Amtali",
+  "name_bn": "আমতলী",
+  "slug": "barishal-barguna-amtali",
+  "parent": "barishal-barguna"
+ },
+ {
+  "level": 3,
+  "name_en": "Bamna",
+  "name_bn": "বামনা",
+  "slug": "barishal-barguna-bamna",
+  "parent": "barishal-barguna"
+ },
+ {
+  "level": 3,
+  "name_en": "Barguna Sadar",
+  "name_bn": "বরগুনা সদর",
+  "slug": "barishal-barguna-barguna-sadar",
+  "parent": "barishal-barguna"
+ },
+ {
+  "level": 3,
+  "name_en": "Betagi",
+  "name_bn": "বেতাগী",
+  "slug": "barishal-barguna-betagi",
+  "parent": "barishal-barguna"
+ },
+ {
+  "level": 3,
+  "name_en": "Pathorghata",
+  "name_bn": "পাথরঘাটা",
+  "slug": "barishal-barguna-pathorghata",
+  "parent": "barishal-barguna"
+ },
+ {
+  "level": 3,
+  "name_en": "Taltali",
+  "name_bn": "তালতলী",
+  "slug": "barishal-barguna-taltali",
+  "parent": "barishal-barguna"
+ },
+ {
+  "level": 3,
+  "name_en": "Agailjhara",
+  "name_bn": "আগৈলঝাড়া",
+  "slug": "barishal-barishal-agailjhara",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Babuganj",
+  "name_bn": "বাবুগঞ্জ",
+  "slug": "barishal-barishal-babuganj",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Bakerganj",
+  "name_bn": "বাকেরগঞ্জ",
+  "slug": "barishal-barishal-bakerganj",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Banaripara",
+  "name_bn": "বানারীপাড়া",
+  "slug": "barishal-barishal-banaripara",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Gournadi",
+  "name_bn": "গৌরনদী",
+  "slug": "barishal-barishal-gournadi",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Hizla",
+  "name_bn": "হিজলা",
+  "slug": "barishal-barishal-hizla",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Barishal Sadar",
+  "name_bn": "বরিশাল সদর",
+  "slug": "barishal-barishal-barishal-sadar",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Mehendiganj",
+  "name_bn": "মেহেন্দিগঞ্জ",
+  "slug": "barishal-barishal-mehendiganj",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Muladi",
+  "name_bn": "মুলাদী",
+  "slug": "barishal-barishal-muladi",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Wazirpur",
+  "name_bn": "উজিরপুর",
+  "slug": "barishal-barishal-wazirpur",
+  "parent": "barishal-barishal"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhola Sadar",
+  "name_bn": "ভোলা সদর",
+  "slug": "barishal-bhola-bhola-sadar",
+  "parent": "barishal-bhola"
+ },
+ {
+  "level": 3,
+  "name_en": "Borhanuddin",
+  "name_bn": "বোরহানউদ্দিন",
+  "slug": "barishal-bhola-borhanuddin",
+  "parent": "barishal-bhola"
+ },
+ {
+  "level": 3,
+  "name_en": "Doulatkhan",
+  "name_bn": "দৌলতখান",
+  "slug": "barishal-bhola-doulatkhan",
+  "parent": "barishal-bhola"
+ },
+ {
+  "level": 3,
+  "name_en": "Lalmohan",
+  "name_bn": "লালমোহন",
+  "slug": "barishal-bhola-lalmohan",
+  "parent": "barishal-bhola"
+ },
+ {
+  "level": 3,
+  "name_en": "Monpura",
+  "name_bn": "মনপুরা",
+  "slug": "barishal-bhola-monpura",
+  "parent": "barishal-bhola"
+ },
+ {
+  "level": 3,
+  "name_en": "Tazumuddin",
+  "name_bn": "তজুমদ্দিন",
+  "slug": "barishal-bhola-tazumuddin",
+  "parent": "barishal-bhola"
+ },
+ {
+  "level": 3,
+  "name_en": "Charfesson",
+  "name_bn": "চরফ্যাশন",
+  "slug": "barishal-bhola-charfesson",
+  "parent": "barishal-bhola"
+ },
+ {
+  "level": 3,
+  "name_en": "Jhalakathi Sadar",
+  "name_bn": "ঝালকাঠি সদর",
+  "slug": "barishal-jhalokathi-jhalakathi-sadar",
+  "parent": "barishal-jhalokathi"
+ },
+ {
+  "level": 3,
+  "name_en": "Nalchity",
+  "name_bn": "নলছিটি",
+  "slug": "barishal-jhalokathi-nalchity",
+  "parent": "barishal-jhalokathi"
+ },
+ {
+  "level": 3,
+  "name_en": "Kathalia",
+  "name_bn": "কাঠালিয়া",
+  "slug": "barishal-jhalokathi-kathalia",
+  "parent": "barishal-jhalokathi"
+ },
+ {
+  "level": 3,
+  "name_en": "Rajapur",
+  "name_bn": "রাজাপুর",
+  "slug": "barishal-jhalokathi-rajapur",
+  "parent": "barishal-jhalokathi"
+ },
+ {
+  "level": 3,
+  "name_en": "Bauphal",
+  "name_bn": "বাউফল",
+  "slug": "barishal-patuakhali-bauphal",
+  "parent": "barishal-patuakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Dashmina",
+  "name_bn": "দশমিনা",
+  "slug": "barishal-patuakhali-dashmina",
+  "parent": "barishal-patuakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Dumki",
+  "name_bn": "দুমকী",
+  "slug": "barishal-patuakhali-dumki",
+  "parent": "barishal-patuakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalapara",
+  "name_bn": "কলাপাড়া",
+  "slug": "barishal-patuakhali-kalapara",
+  "parent": "barishal-patuakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Mirzaganj",
+  "name_bn": "মির্জাগঞ্জ",
+  "slug": "barishal-patuakhali-mirzaganj",
+  "parent": "barishal-patuakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Patuakhali Sadar",
+  "name_bn": "পটুয়াখালী সদর",
+  "slug": "barishal-patuakhali-patuakhali-sadar",
+  "parent": "barishal-patuakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Rangabali",
+  "name_bn": "রাঙ্গাবালী",
+  "slug": "barishal-patuakhali-rangabali",
+  "parent": "barishal-patuakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Galachipa",
+  "name_bn": "গলাচিপা",
+  "slug": "barishal-patuakhali-galachipa",
+  "parent": "barishal-patuakhali"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhandaria",
+  "name_bn": "ভান্ডারিয়া",
+  "slug": "barishal-pirojpur-bhandaria",
+  "parent": "barishal-pirojpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Kawkhali",
+  "name_bn": "কাউখালী",
+  "slug": "barishal-pirojpur-kawkhali",
+  "parent": "barishal-pirojpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Mathbaria",
+  "name_bn": "মঠবাড়ীয়া",
+  "slug": "barishal-pirojpur-mathbaria",
+  "parent": "barishal-pirojpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Nazirpur",
+  "name_bn": "নাজিরপুর",
+  "slug": "barishal-pirojpur-nazirpur",
+  "parent": "barishal-pirojpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Pirojpur Sadar",
+  "name_bn": "পিরোজপুর সদর",
+  "slug": "barishal-pirojpur-pirojpur-sadar",
+  "parent": "barishal-pirojpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Nesarabad",
+  "name_bn": "নেছারাবাদ",
+  "slug": "barishal-pirojpur-nesarabad",
+  "parent": "barishal-pirojpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Zianagar",
+  "name_bn": "জিয়ানগর",
+  "slug": "barishal-pirojpur-zianagar",
+  "parent": "barishal-pirojpur"
+ },
+ {
+  "level": 3,
+  "name_en": "Adabor",
+  "name_bn": "আদাবর",
+  "slug": "dhaka-dhaka-adabor",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Badda",
+  "name_bn": "বাড্ডা",
+  "slug": "dhaka-dhaka-badda",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Banani",
+  "name_bn": "বনানী",
+  "slug": "dhaka-dhaka-banani",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Bangshal",
+  "name_bn": "বংশাল",
+  "slug": "dhaka-dhaka-bangshal",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Bimanbandar",
+  "name_bn": "বিমানবন্দর",
+  "slug": "dhaka-dhaka-bimanbandar",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Cantonment",
+  "name_bn": "ক্যান্টনমেন্ট",
+  "slug": "dhaka-dhaka-cantonment",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Chalkbazar",
+  "name_bn": "চকবাজার",
+  "slug": "dhaka-dhaka-chalkbazar",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Dakshinkhan",
+  "name_bn": "দক্ষিণখান",
+  "slug": "dhaka-dhaka-dakshinkhan",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Darus Salam",
+  "name_bn": "দারুস সালাম",
+  "slug": "dhaka-dhaka-darus-salam",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Demra",
+  "name_bn": "ডেমরা",
+  "slug": "dhaka-dhaka-demra",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Dhanmondi",
+  "name_bn": "ধানমন্ডি",
+  "slug": "dhaka-dhaka-dhanmondi",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Gandaria",
+  "name_bn": "গেন্ডারিয়া",
+  "slug": "dhaka-dhaka-gandaria",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Gulshan",
+  "name_bn": "গুলশান",
+  "slug": "dhaka-dhaka-gulshan",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Hazaribag",
+  "name_bn": "হাজারীবাগ",
+  "slug": "dhaka-dhaka-hazaribag",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Jatrabari",
+  "name_bn": "যাত্রাবাড়ী",
+  "slug": "dhaka-dhaka-jatrabari",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Kafrul",
+  "name_bn": "কাফরুল",
+  "slug": "dhaka-dhaka-kafrul",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Kalabagan",
+  "name_bn": "কলাবাগান",
+  "slug": "dhaka-dhaka-kalabagan",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Kamrangirchar",
+  "name_bn": "কামরাঙ্গীরচর",
+  "slug": "dhaka-dhaka-kamrangirchar",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Khilgaon",
+  "name_bn": "খিলগাঁও",
+  "slug": "dhaka-dhaka-khilgaon",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Khilkhet",
+  "name_bn": "খিলক্ষেত",
+  "slug": "dhaka-dhaka-khilkhet",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Kadamtoli",
+  "name_bn": "কদমতলী",
+  "slug": "dhaka-dhaka-kadamtoli",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Kotwali",
+  "name_bn": "কোতোয়ালী",
+  "slug": "dhaka-dhaka-kotwali",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Lalbagh",
+  "name_bn": "লালবাগ",
+  "slug": "dhaka-dhaka-lalbagh",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Mirpur Model",
+  "name_bn": "মিরপুর মডেল",
+  "slug": "dhaka-dhaka-mirpur-model",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Mohammadpur",
+  "name_bn": "মোহাম্মদপুর",
+  "slug": "dhaka-dhaka-mohammadpur",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Motijheel",
+  "name_bn": "মতিঝিল",
+  "slug": "dhaka-dhaka-motijheel",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Mugda",
+  "name_bn": "মুগদা",
+  "slug": "dhaka-dhaka-mugda",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "New Market",
+  "name_bn": "নিউমার্কেট",
+  "slug": "dhaka-dhaka-new-market",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Pallabi",
+  "name_bn": "পল্লবী",
+  "slug": "dhaka-dhaka-pallabi",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Paltan",
+  "name_bn": "পল্টন",
+  "slug": "dhaka-dhaka-paltan",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Ramna",
+  "name_bn": "রমনা",
+  "slug": "dhaka-dhaka-ramna",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Rampura",
+  "name_bn": "রামপুরা",
+  "slug": "dhaka-dhaka-rampura",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Rupnagar",
+  "name_bn": "রূপনগর",
+  "slug": "dhaka-dhaka-rupnagar",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Sabujbag",
+  "name_bn": "সবুজবাগ",
+  "slug": "dhaka-dhaka-sabujbag",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Shah Ali",
+  "name_bn": "শাহ আলী",
+  "slug": "dhaka-dhaka-shah-ali",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Shahbagh",
+  "name_bn": "শাহবাগ",
+  "slug": "dhaka-dhaka-shahbagh",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Shahjahanpur",
+  "name_bn": "শাহজাহানপুর",
+  "slug": "dhaka-dhaka-shahjahanpur",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Sutrapur",
+  "name_bn": "সূত্রাপুর",
+  "slug": "dhaka-dhaka-sutrapur",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Shyampur",
+  "name_bn": "শ্যামপুর",
+  "slug": "dhaka-dhaka-shyampur",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Sher-e-Bangla Nagar",
+  "name_bn": "শেরেবাংলা নগর",
+  "slug": "dhaka-dhaka-sher-e-bangla-nagar",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Tejgaon Industrial Area",
+  "name_bn": "তেজগাঁও শিল্পাঞ্চল",
+  "slug": "dhaka-dhaka-tejgaon-industrial-area",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Tejgaon",
+  "name_bn": "তেজগাঁও",
+  "slug": "dhaka-dhaka-tejgaon",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Turag",
+  "name_bn": "তুরাগ",
+  "slug": "dhaka-dhaka-turag",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Uttara East",
+  "name_bn": "উত্তরা পূর্ব",
+  "slug": "dhaka-dhaka-uttara-east",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Uttara West",
+  "name_bn": "উত্তরা পশ্চিম",
+  "slug": "dhaka-dhaka-uttara-west",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Uttar Khan",
+  "name_bn": "উত্তরখান",
+  "slug": "dhaka-dhaka-uttar-khan",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Bhashantek",
+  "name_bn": "ভাষানটেক",
+  "slug": "dhaka-dhaka-bhashantek",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Vatara",
+  "name_bn": "ভাটারা",
+  "slug": "dhaka-dhaka-vatara",
+  "parent": "dhaka-dhaka"
+ },
+ {
+  "level": 3,
+  "name_en": "Wari",
+  "name_bn": "ওয়ারী",
+  "slug": "dhaka-dhaka-wari",
+  "parent": "dhaka-dhaka"
+ }
+]

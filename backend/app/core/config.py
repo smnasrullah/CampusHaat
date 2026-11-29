@@ -1,0 +1,235 @@
+from decimal import Decimal
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+MIN_SECRET = 32  # production: SECRET_KEY signs sessions, HMAC_KEY keys every blind index and token hash
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
+
+    app_name: str = "CampusHaat"
+    env: Literal["development", "test", "production"] = "development"  # a typo must not skip the production checks
+    api_prefix: str = "/api/v1"
+
+    database_url: str = "postgresql+asyncpg://campushaat:campushaat@localhost:5432/campushaat"
+    redis_url: str | None = None
+
+    # --- secrets (generate with: python -m app.scripts.gen_secrets) ---
+    secret_key: str = Field(default="dev-only-change-me-dev-only-change-me")  # JWT signing
+    encryption_key: str = ""  # Fernet key (urlsafe base64, 32 bytes) for reversible PII encryption
+    # Key rotation: comma-separated Fernet keys, NEWEST FIRST. When set it replaces ENCRYPTION_KEY.
+    encryption_keys: str = ""
+    hmac_key: str = "dev-only-hmac-key-change-me"  # blind-index key (email/phone/NID uniqueness lookups)
+
+    # --- client IP: peers allowed to set X-Forwarded-For (CIDRs). Empty = trust nobody. ---
+    trusted_proxies: list[str] = Field(default_factory=list)
+
+    # --- identity verification (Phase 3) ---
+    frontend_base_url: str = "http://localhost:5173"  # links in emails point here
+    registration_hours: int = 48  # unverified registrations disappear after this
+    email_token_hours: int = 24
+    otp_minutes: int = 5
+    otp_max_attempts: int = 5
+    otp_resend_seconds: int = 60
+    otp_max_sends: int = 3  # SMS per challenge (registration / recovery)
+    sms_per_phone_per_day: int = 5
+    sms_per_ip_per_hour: int = 10
+    sms_daily_cap: int = 2000  # global circuit breaker against SMS-pumping cost attacks
+    email_per_address_per_day: int = 3
+    recovery_cooloff_hours: int = 24
+    recovery_window_hours: int = 72  # after the cool-off, how long the approved recovery stays usable
+    recovery_max_failures: int = 3  # failed recovery requests per account per 7 days
+    captcha_after_failures: int = 3  # login / password reset ask for a CAPTCHA after this many failures
+
+    # --- email: console (dev) | memory (tests) | smtp (Brevo: smtp-relay.brevo.com:587) ---
+    email_backend: Literal["console", "memory", "smtp"] = "console"
+    smtp_host: str = "smtp-relay.brevo.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = "CampusHaat <no-reply@example.invalid>"
+
+    # --- SMS: console (dev) | memory (tests) | bulksmsbd ---
+    sms_backend: Literal["console", "memory", "bulksmsbd"] = "console"
+    bulksmsbd_url: str = "https://bulksmsbd.net/api/smsapi"
+    bulksmsbd_api_key: str = ""
+    bulksmsbd_sender_id: str = ""
+
+    # --- CAPTCHA: disabled (dev/tests) | turnstile (Cloudflare) ---
+    captcha_backend: Literal["disabled", "turnstile"] = "disabled"
+    turnstile_secret: str = ""
+    turnstile_site_key: str = ""  # public; the frontend reads it from GET /auth/config
+
+    # --- auth ---
+    access_token_minutes: int = 15
+    refresh_token_days: int = 14
+    mfa_token_minutes: int = 5
+    max_failed_logins: int = 5
+    lockout_minutes: int = 15
+    totp_issuer: str = "CampusHaat"
+    cookie_secure: bool = False  # True in production (HTTPS)
+    cookie_samesite: str = "strict"
+    kyc_grace_days: int = 7  # account auto-closes if NID not submitted/approved in time
+
+    # --- business rules ---
+    # --- money (Phase 4 decisions, docs/09) ---
+    delivery_commission_percent: Decimal = Field(default=Decimal("0"), ge=0, le=100)  # platform cut of the courier fee
+    escrow_enabled: bool = True  # buyer may pay the item price to the platform (confirm legal position first)
+    payout_minimum: Decimal = Field(default=Decimal("100"), ge=0)  # weekly payout only when balance >= this (BDT)
+    auto_complete_hours: int = 72  # DELIVERED + this, no dispute -> COMPLETED -> held money released
+    admin_payment_numbers: dict[str, str] = Field(default_factory=dict)  # {"bkash": "...", "nagad": "..."}
+
+    # --- payment gateways (Phase 5, docs/06 "Payment gateways") ---
+    # manual = buyer sends money to admin_payment_numbers and types the TrxID, an admin verifies it (Phase 4 flow).
+    # api    = buyer is redirected to the provider's checkout; the server confirms with the provider's API.
+    payment_mode_bkash: Literal["manual", "api"] = "manual"
+    payment_mode_nagad: Literal["manual", "api"] = "manual"  # "api" refused until NagadProvider exists (docs/09)
+    # bKash Tokenized Checkout. Sandbox base from developer.bka.sh; the production base comes with the merchant account.
+    bkash_base_url: str = "https://tokenized.sandbox.bka.sh/v2/tokenized-checkout"
+    bkash_username: str = ""
+    bkash_password: str = ""
+    bkash_app_key: str = ""
+    bkash_app_secret: str = ""
+    bkash_timeout_seconds: float = 30.0  # bKash: "call Query Payment if Execute does not respond within 30 seconds"
+    # Instant Payment Notification (AWS SNS). Only messages from this topic are accepted; empty = webhook refuses all.
+    bkash_ipn_topic_arn: str = ""
+    webhook_max_age_minutes: int = 60  # older SNS messages are refused even with a valid signature
+    gateway_payment_minutes: int = 30  # an unfinished checkout is given up after this (order back to awaiting payment)
+
+    # --- jobs and contracts (Phase 7) ---
+    job_invites_per_hour: int = 50  # per poster
+    work_file_max_bytes: int = 10 * 1024 * 1024
+    work_files_per_submission: int = 5
+    work_submissions_per_hour: int = 20  # per freelancer
+
+    # --- scheduler (python -m app.scripts.scheduler) ---
+    unpaid_order_hours: int = Field(default=24, ge=1)  # courier chosen but fee not paid -> cancelled, stock returned
+    gateway_poll_minutes: int = Field(default=2, ge=1)
+    idempotency_keep_days: int = Field(default=30, ge=1)
+    webhook_event_keep_days: int = Field(default=90, ge=1)
+    backup_dir: str = "./backups"
+    backup_hour_utc: int = Field(default=21, ge=0, le=23)  # 03:00 in Bangladesh
+    backup_keep_days: int = Field(default=14, ge=1)
+    backup_timeout_seconds: int = 1800
+
+    # --- chat (Phase 6) ---
+    chat_messages_per_minute: int = 30  # per user, over all conversations (text and attachments together)
+    chat_attachments_per_hour: int = 30  # per user
+    ws_connections_per_user: int = 5  # per API worker
+    ws_connects_per_ip_per_minute: int = 300  # a whole campus can share one address
+    ws_auth_seconds: float = 10.0  # the first frame must carry the access token
+    ws_idle_seconds: float = 75.0  # clients ping every 25 s; silent sockets are closed
+    ws_revalidate_seconds: float = 30.0  # how often an open socket re-checks that session and account are still valid
+    presence_ttl_seconds: int = 90
+
+    # --- notifications (Phase 6): in-app always; email and browser push through scripts/deliver_notifications ---
+    notification_poll_seconds: float = 3.0
+    notification_emails_per_user_per_day: int = 20
+    # unread chat messages become ONE digest, never one mail per message
+    push_digest_delay_minutes: int = 2  # unread this long -> push
+    push_digest_interval_minutes: int = 15  # at most one message push per user in this window
+    email_digest_delay_minutes: int = 30
+    email_digest_interval_minutes: int = 360
+
+    # --- Web Push: disabled | memory (tests) | webpush (VAPID keys from: python -m app.scripts.gen_secrets) ---
+    push_backend: Literal["disabled", "memory", "webpush"] = "disabled"
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = ""  # mailto:you@your-domain or https://your-domain
+    # The server POSTs to the URL a browser hands us, so only the browser vendors' push services are accepted (SSRF).
+    # Entries starting with "." match any sub-domain.
+    push_allowed_hosts: list[str] = Field(
+        default_factory=lambda: ["fcm.googleapis.com", "updates.push.services.mozilla.com", ".push.apple.com", ".notify.windows.com"]
+    )
+
+    # --- search (Phase 6) ---
+    search_similarity_threshold: float = Field(default=0.45, ge=0.2, le=1.0)  # pg_trgm word_similarity for typos
+
+    cors_origins: list[str] = ["http://localhost:5173"]
+    rate_limit_enabled: bool = True
+
+    db_pool_size: int = 5  # per process (PostgreSQL)
+    db_max_overflow: int = 10
+
+    storage_dir: str = "./storage"  # private files (NID images) in the root, public listing photos under public/
+
+    # --- public listing photos: "local" (dev) or "s3" (AWS S3 / MinIO). NID images always stay in storage_dir. ---
+    storage_backend: Literal["local", "s3"] = "local"
+    s3_bucket: str = ""
+    s3_endpoint_url: str = ""  # empty = AWS; MinIO: http://localhost:9000
+    s3_region: str = "us-east-1"
+    s3_access_key: str = ""  # empty = boto3 default credential chain (e.g. instance role)
+    s3_secret_key: str = ""
+
+    # --- bootstrap admin (used by scripts/create_admin.py) ---
+    admin_email: str = ""
+    admin_phone: str = ""
+    admin_password: str = ""
+    admin_name: str = "Platform Admin"
+
+
+    def production_problems(self) -> list[str]:
+        """Settings that must be fixed before the API may start with ENV=production."""
+        p = []
+        for name in ("secret_key", "hmac_key"):
+            value = getattr(self, name)
+            if value.startswith("dev-only") or len(value) < MIN_SECRET:
+                p.append(f"{name.upper()} (a random value of at least {MIN_SECRET} characters: make secrets)")
+        if not self.cookie_secure:
+            p.append("COOKIE_SECURE=true")
+        if self.cookie_samesite.lower() not in ("strict", "lax"):
+            p.append("COOKIE_SAMESITE=strict")
+        if "*" in self.cors_origins:
+            p.append("CORS_ORIGINS (list the web origins; * is not allowed with cookies)")
+        if self.captcha_backend == "turnstile" and not self.turnstile_secret:
+            p.append("TURNSTILE_SECRET")
+        if not (self.encryption_key or self.encryption_keys):
+            p.append("ENCRYPTION_KEY")
+        if not self.redis_url:
+            p.append("REDIS_URL (rate limits and OTPs must be shared by all workers)")
+        if self.email_backend != "smtp":
+            p.append("EMAIL_BACKEND=smtp")
+        if self.sms_backend != "bulksmsbd":
+            p.append("SMS_BACKEND=bulksmsbd")
+        if self.captcha_backend != "turnstile":
+            p.append("CAPTCHA_BACKEND=turnstile")
+        if self.push_backend == "memory":
+            p.append("PUSH_BACKEND=webpush or disabled")
+        p.extend(self.push_problems())
+        p.extend(self.payment_problems())
+        if self.payment_mode_bkash == "api" and "sandbox" in self.bkash_base_url:
+            p.append("BKASH_BASE_URL (still the sandbox)")
+        return p
+
+    def push_problems(self) -> list[str]:
+        if self.push_backend != "webpush":
+            return []
+        missing = [n for n in ("vapid_public_key", "vapid_private_key", "vapid_subject") if not getattr(self, n)]
+        if missing:
+            return ["PUSH_BACKEND=webpush needs " + ", ".join(m.upper() for m in missing)]
+        if not self.vapid_subject.startswith(("mailto:", "https://")):
+            return ["VAPID_SUBJECT must start with mailto: or https://"]
+        return []
+
+    def payment_problems(self) -> list[str]:
+        """Gateway settings that make PAYMENT_MODE_*=api unusable (checked at startup in every environment)."""
+        p = []
+        if self.payment_mode_nagad == "api":
+            p.append("PAYMENT_MODE_NAGAD=api (Nagad API not integrated yet, use manual)")
+        if self.payment_mode_bkash == "api":
+            missing = [n for n in ("bkash_username", "bkash_password", "bkash_app_key", "bkash_app_secret") if not getattr(self, n)]
+            if missing:
+                p.append("PAYMENT_MODE_BKASH=api needs " + ", ".join(m.upper() for m in missing))
+            if not self.bkash_base_url.startswith("https://"):
+                p.append("BKASH_BASE_URL must be https")
+        return p
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

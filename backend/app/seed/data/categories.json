@@ -1,0 +1,25 @@
+[
+ {"kind": "book", "slug": "books", "name_en": "Books", "name_bn": "বই", "children": [
+  {"slug": "textbooks", "name_en": "Textbooks", "name_bn": "পাঠ্যবই"},
+  {"slug": "reference-books", "name_en": "Reference Books", "name_bn": "রেফারেন্স বই"},
+  {"slug": "medical-books", "name_en": "Medical Books", "name_bn": "মেডিকেলের বই"},
+  {"slug": "engineering-books", "name_en": "Engineering Books", "name_bn": "ইঞ্জিনিয়ারিংয়ের বই"},
+  {"slug": "business-books", "name_en": "Business & Commerce", "name_bn": "ব্যবসা ও বাণিজ্য"},
+  {"slug": "science-books", "name_en": "Science", "name_bn": "বিজ্ঞান"},
+  {"slug": "arts-humanities-books", "name_en": "Arts & Humanities", "name_bn": "কলা ও মানবিক"},
+  {"slug": "law-books", "name_en": "Law", "name_bn": "আইন"},
+  {"slug": "admission-test-prep", "name_en": "Admission Test Prep", "name_bn": "ভর্তি পরীক্ষার প্রস্তুতি"},
+  {"slug": "question-banks-notes", "name_en": "Question Banks & Notes", "name_bn": "প্রশ্নব্যাংক ও নোট"},
+  {"slug": "novels-general", "name_en": "Novels & General Reading", "name_bn": "উপন্যাস ও সাধারণ পাঠ"}
+ ]},
+ {"kind": "instrument", "slug": "instruments", "name_en": "Instruments", "name_bn": "যন্ত্রপাতি", "children": [
+  {"slug": "medical-instruments", "name_en": "Medical Instruments", "name_bn": "মেডিকেল যন্ত্রপাতি"},
+  {"slug": "engineering-drawing", "name_en": "Engineering & Drawing", "name_bn": "ইঞ্জিনিয়ারিং ও ড্রয়িং"},
+  {"slug": "lab-science-equipment", "name_en": "Lab & Science Equipment", "name_bn": "ল্যাব ও বিজ্ঞান সরঞ্জাম"},
+  {"slug": "electronics-components", "name_en": "Electronics & Components", "name_bn": "ইলেকট্রনিক্স ও উপকরণ"},
+  {"slug": "calculators", "name_en": "Calculators", "name_bn": "ক্যালকুলেটর"},
+  {"slug": "architecture-tools", "name_en": "Architecture Tools", "name_bn": "আর্কিটেকচার সরঞ্জাম"},
+  {"slug": "musical-instruments", "name_en": "Musical Instruments", "name_bn": "বাদ্যযন্ত্র"},
+  {"slug": "stationery-others", "name_en": "Stationery & Others", "name_bn": "স্টেশনারি ও অন্যান্য"}
+ ]}
+]

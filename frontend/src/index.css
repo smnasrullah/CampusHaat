@@ -1,0 +1,137 @@
+/* Fonts: two weights only. A Bangla face is ~72 kB, and every extra weight delays the first photo on a slow phone.
+   The browser draws font-medium with 400 and font-bold with 600. unicode-range fetches a script only when used. */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/hind-siliguri/400.css';
+@import '@fontsource/hind-siliguri/600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- design tokens (HSL triplets). Role skins override colour, shape and density only.
+   Every text/background pair here is checked for WCAG AA in src/lib/contrast.test.ts. ---------- */
+@layer base {
+  :root {
+    --bg: 44 38% 96%; --fg: 215 32% 13%; --card: 0 0% 100%; --muted: 40 18% 91%; --muted-fg: 215 12% 34%;
+    --border: 40 14% 84%; --field-border: 215 9% 52%;
+    --primary: 170 88% 22%; --primary-fg: 0 0% 100%; --accent: 41 100% 58%; --accent-fg: 30 60% 12%;
+    --danger: 2 72% 40%; --danger-fg: 0 0% 100%; --success: 145 75% 22%; --success-fg: 0 0% 100%; --warn: 26 95% 29%; --rating: 32 95% 40%;
+    --mx: 50vw; --my: 20vh;
+    --radius: 14px; --control-h: 2.75rem; --cell-y: 0.75rem;
+  }
+  .dark {
+    --bg: 200 24% 8%; --fg: 44 24% 94%; --card: 200 20% 12%; --muted: 200 16% 17%; --muted-fg: 190 10% 70%;
+    --border: 200 14% 23%; --field-border: 195 10% 46%;
+    --primary: 168 66% 50%; --primary-fg: 200 40% 7%; --accent: 41 96% 62%; --accent-fg: 30 60% 10%;
+    --danger: 2 88% 72%; --danger-fg: 2 50% 9%; --success: 143 56% 58%; --success-fg: 145 50% 7%; --warn: 36 95% 64%; --rating: 41 96% 62%;
+  }
+  /* shop: a catalogue counter. Indigo ink, squarer corners. */
+  [data-role='shop'] { --primary: 236 62% 44%; --accent: 332 78% 62%; --radius: 8px; }
+  .dark[data-role='shop'] { --primary: 232 92% 76%; --primary-fg: 232 45% 10%; }
+  /* delivery: read at arm's length, tapped with one thumb. Bigger controls. */
+  [data-role='delivery'] { --primary: 17 88% 35%; --accent: 48 100% 52%; --radius: 18px; --control-h: 3.25rem; }
+  .dark[data-role='delivery'] { --primary: 22 96% 62%; --primary-fg: 18 60% 8%; }
+  /* admin: dense and quiet. */
+  [data-role='admin'] { --primary: 218 76% 40%; --accent: 262 60% 48%; --accent-fg: 0 0% 100%; --radius: 6px; --control-h: 2.5rem; --cell-y: 0.5rem; }
+  .dark[data-role='admin'] { --primary: 214 90% 70%; --primary-fg: 218 50% 9%; }
+
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  @media (prefers-reduced-motion: no-preference) { html:not([data-effects='off']) { scroll-behavior: smooth; } }
+  body { @apply bg-bg text-fg font-sans antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  html[lang='bn'] body { @apply font-bn; line-height: 1.65; }
+  /* Bangla vowel signs sit above and below the line: give headings room */
+  html[lang='bn'] :is(h1, h2, h3) { line-height: 1.4; }
+  h1, h2 { text-wrap: balance; }
+  ::selection { background: hsl(var(--primary) / 0.25); }
+  :focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+  /* keyboard focus must never hide under the sticky header or the bottom bar */
+  html { scroll-padding-block: 5rem 6rem; }
+  html[data-role='delivery'] body { font-size: 1.0625rem; }
+}
+
+@layer components {
+  .card { @apply rounded-[var(--radius)] border border-border bg-card; }
+  .card-hover { @apply transition-colors hover:border-primary/60; }
+
+  /* signature of the marketplace skin: the paper price tag hung on a haat stall */
+  .price-tag {
+    @apply relative inline-flex w-fit items-center bg-accent font-bold tabular-nums text-accent-fg;
+    padding: 0.15rem 0.75rem 0.15rem 1.5rem; border-radius: 0 6px 6px 0;
+    clip-path: polygon(0.75rem 0, 100% 0, 100% 100%, 0.75rem 100%, 0 50%);
+  }
+  .price-tag::before { content: ''; position: absolute; left: 0.7rem; top: 50%; width: 0.35rem; height: 0.35rem; margin-top: -0.175rem; border-radius: 9999px; background: hsl(var(--card)); }
+  /* the stall awning over the home search */
+  .awning { position: relative; padding-top: 1.1rem; }
+  .awning::before {
+    content: ''; position: absolute; inset: 0 0 auto; height: 1.1rem;
+    background: radial-gradient(0.75rem 0.65rem at 50% 0, hsl(var(--primary)) 98%, transparent) 0 0.45rem / 1.5rem 0.65rem repeat-x,
+      linear-gradient(hsl(var(--primary)), hsl(var(--primary))) 0 0 / 100% 0.5rem no-repeat;
+  }
+
+  /* spotlight inside cards: --px/--py are written by <TiltCard/> */
+  .spotlight { position: relative; }
+  .spotlight::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; border-radius: inherit; transition: opacity .25s;
+    background: radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), hsl(var(--primary) / 0.12), transparent 70%);
+  }
+  .spotlight:hover::after { opacity: 1; }
+
+  .btn {
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-[calc(var(--radius)*0.75)] text-center font-medium transition-[filter,background-color,border-color,transform] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55;
+  }
+  .btn-primary { @apply bg-primary text-primary-fg hover:brightness-110; }
+  .btn-secondary { @apply border border-field-border/50 bg-card hover:border-primary hover:bg-muted; }
+  .btn-ghost { @apply hover:bg-muted; }
+  .btn-danger { @apply bg-danger text-danger-fg hover:brightness-110; }
+  .btn-sm { min-height: 2.25rem; @apply px-3 text-sm; }
+  .btn-md { min-height: var(--control-h); @apply px-4 text-sm; }
+  .btn-lg { min-height: calc(var(--control-h) + 0.25rem); @apply px-6 text-base; }
+  /* fingers need 44px even where the design is compact */
+  @media (pointer: coarse) { .btn-sm { min-height: 2.75rem; } }
+
+  .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-muted; }
+  .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-field-border/50 px-4 text-sm transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg; }
+
+  .input { min-height: var(--control-h); @apply w-full rounded-[calc(var(--radius)*0.75)] border border-field-border bg-card px-3.5 py-2 text-base outline-none placeholder:text-muted-fg focus:border-primary focus:ring-2 focus:ring-primary/40 disabled:opacity-60 aria-[invalid=true]:border-danger sm:text-sm; }
+  .label { @apply mb-1.5 block text-sm font-medium; }
+  .link { @apply font-medium text-primary underline-offset-4 hover:underline; }
+  .skeleton { @apply relative overflow-hidden rounded-md bg-muted; }
+  .skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, hsl(var(--fg) / 0.07), transparent); animation: shimmer 1.3s infinite; }
+
+  .table { @apply w-full text-sm; }
+  .table th { @apply whitespace-nowrap px-3 py-2 text-left text-xs font-semibold text-muted-fg; }
+  .table td { padding: var(--cell-y) 0.75rem; @apply align-top; }
+  .table tbody tr { @apply border-t border-border; }
+  .table tbody tr[tabindex]:hover { @apply bg-muted/50; }
+  .table tbody tr:focus-visible { outline-offset: -2px; @apply bg-primary/10; }
+
+  /* fill-mode backwards, not both: a transform left in effect would make position: fixed children (the courier's
+     pinned button) stick to the page instead of the screen */
+  .page-enter { animation: page-enter .22s ease-out backwards; }
+
+  /* horizontally scrolling tab bar: a fade on the right says there is more */
+  .scroll-fade { mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); scrollbar-width: none; }
+  .scroll-fade::-webkit-scrollbar { display: none; }
+
+  dialog.modal { @apply m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-[var(--radius)] border border-border bg-card p-0 text-fg shadow-soft; }
+  dialog.modal-wide { @apply max-w-2xl; }
+  dialog.sheet { @apply m-0 ml-auto h-dvh max-h-dvh w-[min(22rem,100%)] max-w-full overflow-auto border-l border-border bg-card p-0 text-fg; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+  /* set by <Modal/>. Not body:has(dialog[open]): that selector re-checks the page on every DOM change. */
+  html.modal-open body { overflow: hidden; }
+}
+
+/* ---------- pointer effects (mounted only for a mouse, without reduced motion, with the setting on) ---------- */
+.fx-glow { position: fixed; left: 0; top: 0; width: 40rem; height: 40rem; margin: -20rem 0 0 -20rem; border-radius: 9999px; pointer-events: none; z-index: -1; will-change: transform; background: radial-gradient(closest-side, hsl(var(--primary) / 0.11), transparent); }
+.cursor-ring { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; z-index: 9999; will-change: transform; }
+.cursor-ring::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; border: 1.5px solid hsl(var(--primary) / .6); transition: transform .18s, background-color .18s; }
+.cursor-ring.is-active::after { transform: scale(1.6); background: hsl(var(--primary) / .12); }
+.cursor-dot { position: fixed; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 9999px; background: hsl(var(--primary)); pointer-events: none; z-index: 9999; will-change: transform; }
+
+@keyframes page-enter { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+/* the same, when the person chose "reduce effects" in their profile */
+html[data-effects='off'] *, html[data-effects='off'] *::before, html[data-effects='off'] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

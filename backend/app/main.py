@@ -1,0 +1,103 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.routers import admin, auth, chat, contracts, jobs, kyc, listings, media, notifications, orders, realtime as live, reference, saved, social, webhooks
+from app.core import events, kv, realtime
+from app.core.config import get_settings
+from app.services import readiness
+
+settings = get_settings()
+
+
+class _NoQueryString(logging.Filter):
+    """uvicorn's access log: the path only. Query strings carry search terms (an admin searches by phone number)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            record.args = (*args[:2], args[2].split("?", 1)[0], *args[3:])
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_NoQueryString())
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if settings.env == "production" and (problems := settings.production_problems()):
+        raise RuntimeError("Not ready for production, set: " + "; ".join(problems))
+    if problems := settings.payment_problems():  # a half-configured gateway must not start in any environment
+        raise RuntimeError("Payment gateway misconfigured: " + "; ".join(problems))
+    if problems := settings.push_problems():
+        raise RuntimeError("Push misconfigured: " + "; ".join(problems))
+    await readiness.warn_if_unseeded()
+    yield
+    await events.drain()
+    await realtime.close()
+    await kv.close()
+
+
+app = FastAPI(
+    title=f"{settings.app_name} API",
+    version="0.1.0",
+    lifespan=lifespan,
+    docs_url="/docs" if settings.env != "production" else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if settings.env != "production" else None,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Captcha-Token", "Idempotency-Key"],
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    resp.headers.setdefault("Cache-Control", "no-store")
+    if settings.cookie_secure:
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+    return resp
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    """Say what is wrong without echoing what was sent (passwords, codes, NID numbers)."""
+    errors = [{k: e[k] for k in ("type", "loc", "msg") if k in e} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
+@app.exception_handler(Exception)
+async def unhandled(request: Request, exc: Exception):  # never leak stack traces / SQL to clients
+    logging.getLogger("campushaat").exception("unhandled error on %s", request.url.path)
+    return JSONResponse(status_code=500, content={"detail": {"code": "internal_error", "message": "Something went wrong"}})
+
+
+@app.get("/health")
+async def health():
+    """Liveness: the process answers."""
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+async def ready():
+    """Readiness: the database answers and the reference data is seeded."""
+    ok, checks = await readiness.check()
+    return JSONResponse(status_code=200 if ok else 503, content={"status": "ready" if ok else "not_ready", "checks": checks})
+
+
+for r in (auth.router, auth.me_router, reference.router, kyc.router, listings.router, media.router, orders.router, jobs.router, contracts.router, social.router, chat.router, live.router, notifications.router, saved.router, admin.router, webhooks.router):
+    app.include_router(r, prefix=settings.api_prefix)

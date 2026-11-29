@@ -1,0 +1,14 @@
+# never bake secrets, private uploads (NID images) or local environments into an image
+.env
+.env.*
+storage/
+backups/
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.db
+.pytest_cache/
+.ruff_cache/
+.hypothesis/

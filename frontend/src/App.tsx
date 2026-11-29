@@ -1,0 +1,159 @@
+import { lazy } from 'react';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Loading } from '@/components/ui';
+import { AdminLayout, AuthLayout, DeliveryLayout, PublicLayout, ShopLayout, UserArea } from '@/layouts';
+import { HomePage } from '@/pages/public/HomePage';
+import { BrowsePage, ListingDetailPage, UniversitiesPage } from '@/pages/public/PublicPages';
+import { useAuth, type RoleName } from '@/store/auth';
+
+// The marketplace's public pages ship in the main bundle; everything else arrives when it is first opened.
+// Role consoles are separate chunks: a student never downloads the admin code.
+const pick = <M, K extends keyof M>(loader: () => Promise<M>, k: K) =>
+  lazy(() => loader().then((m) => ({ default: m[k] as React.ComponentType })));
+
+const authM = () => import('@/pages/auth/AuthPages');
+const recoverM = () => import('@/pages/auth/RecoveryPages');
+const jobsM = () => import('@/pages/public/JobsPages');
+const legalM = () => import('@/pages/public/LegalPages');
+const userM = () => import('@/pages/user/UserPages');
+const savedM = () => import('@/pages/user/SavedPages');
+const contractM = () => import('@/pages/user/ContractPages');
+const orderM = () => import('@/pages/user/OrderPages');
+const adminM = () => import('@/pages/admin/AdminPages');
+const delivM = () => import('@/pages/delivery/DeliveryPages');
+const shopM = () => import('@/pages/shop/ShopPages');
+
+const Auth = { Login: pick(authM, 'LoginPage'), Register: pick(authM, 'RegisterPage'), Forgot: pick(authM, 'ForgotPasswordPage'), Change: pick(authM, 'ChangePasswordPage') };
+const Recover = { Email: pick(recoverM, 'VerifyEmailPage'), Start: pick(recoverM, 'RecoverStartPage'), Verify: pick(recoverM, 'RecoverVerifyPage'), Complete: pick(recoverM, 'RecoverCompletePage'), Cancel: pick(recoverM, 'RecoverCancelPage') };
+const Jobs = { Board: pick(jobsM, 'JobsBoard'), Detail: pick(jobsM, 'JobDetail'), Mine: pick(jobsM, 'MyPosts'), New: pick(jobsM, 'NewPost') };
+const Legal = { Terms: pick(legalM, 'TermsPage'), Privacy: pick(legalM, 'PrivacyPage') };
+const User = { Home: pick(userM, 'UserDashboard'), Orders: pick(userM, 'UserOrders'), Kyc: pick(userM, 'KycPage'), Profile: pick(userM, 'ProfilePage'), Delivery: pick(userM, 'ApplyDeliveryPage'), Shop: pick(userM, 'ApplyShopPage') };
+const Sell = pick(() => import('@/pages/user/SellForm'), 'SellForm');
+const Saved = { Wishlist: pick(savedM, 'WishlistPage'), Cart: pick(savedM, 'CartPage') };
+const Contracts = { List: pick(contractM, 'ContractsPage'), One: pick(contractM, 'ContractPage') };
+const Order = { One: pick(orderM, 'OrderDetailPage'), Return: pick(orderM, 'GatewayReturnPage') };
+const Messages = pick(() => import('@/pages/user/MessagesPage'), 'MessagesPage');
+const Notifications = pick(() => import('@/pages/user/NotificationSettingsPage'), 'NotificationSettingsPage');
+const Security = pick(() => import('@/pages/user/SecurityPage'), 'SecurityPage');
+const Wallet = pick(() => import('@/pages/user/WalletPage'), 'WalletPage');
+const Admin = {
+  Home: pick(adminM, 'AdminHome'), Kyc: pick(adminM, 'AdminKyc'), Applications: pick(adminM, 'AdminApplications'), Payments: pick(adminM, 'AdminPayments'),
+  Payouts: pick(adminM, 'AdminPayouts'), Orders: pick(adminM, 'AdminOrders'), Users: pick(adminM, 'AdminUsers'), Reports: pick(adminM, 'AdminReports'),
+  Rules: pick(adminM, 'AdminRules'), Audit: pick(adminM, 'AdminAudit'), CreateAdmin: pick(adminM, 'AdminCreateAdmin'), Recovery: pick(adminM, 'AdminRecovery'),
+  Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
+};
+const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules') };
+const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Listings: pick(shopM, 'ShopListings'), Sell: pick(shopM, 'ShopSell') };
+
+function RequireAuth() {
+  const { me, ready } = useAuth();
+  const loc = useLocation();
+  if (!ready) return <div className="p-10"><Loading className="h-24" /></div>;
+  if (!me) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  if (me.must_change_password && loc.pathname !== '/change-password') return <Navigate to="/change-password" replace />;
+  return <Outlet />;
+}
+
+function RequireRole({ role }: { role: RoleName }) {
+  const me = useAuth((s) => s.me);
+  if (!me || me.status !== 'active' || !me.roles.includes(role)) {
+    return <Navigate to={me && me.status !== 'active' ? '/app/kyc' : '/app'} replace />;
+  }
+  return <Outlet />;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="browse" element={<BrowsePage />} />
+        <Route path="listing/:id" element={<ListingDetailPage />} />
+        <Route path="universities" element={<UniversitiesPage />} />
+        <Route path="jobs" element={<Jobs.Board />} />
+        <Route path="jobs/:id" element={<Jobs.Detail />} />
+        <Route path="terms" element={<Legal.Terms />} />
+        <Route path="privacy" element={<Legal.Privacy />} />
+
+        <Route element={<RequireAuth />}>
+          <Route path="app" element={<UserArea />}>
+            <Route index element={<User.Home />} />
+            <Route path="orders" element={<User.Orders />} />
+            <Route path="orders/:id" element={<Order.One />} />
+            <Route path="orders/:id/pay/:method" element={<Order.Return />} />
+            <Route path="cart" element={<Saved.Cart />} />
+            <Route path="wishlist" element={<Saved.Wishlist />} />
+            <Route path="sell" element={<Sell />} />
+            <Route path="posts" element={<Jobs.Mine />} />
+            <Route path="posts/new" element={<Jobs.New />} />
+            <Route path="contracts" element={<Contracts.List />} />
+            <Route path="contracts/:id" element={<Contracts.One />} />
+            <Route path="messages" element={<Messages />} />
+            <Route path="kyc" element={<User.Kyc />} />
+            <Route path="profile" element={<User.Profile />} />
+            <Route path="settings/sessions" element={<Security />} />
+            <Route path="settings/notifications" element={<Notifications />} />
+            <Route path="wallet" element={<Wallet />} />
+            <Route path="apply-delivery" element={<User.Delivery />} />
+            <Route path="apply-shop" element={<User.Shop />} />
+          </Route>
+        </Route>
+      </Route>
+
+      <Route element={<AuthLayout />}>
+        <Route path="login" element={<Auth.Login />} />
+        <Route path="register" element={<Auth.Register />} />
+        <Route path="forgot" element={<Auth.Forgot />} />
+        <Route path="verify-email" element={<Recover.Email />} />
+        <Route path="recover" element={<Recover.Start />} />
+        <Route path="recover/verify" element={<Recover.Verify />} />
+        <Route path="recover/complete" element={<Recover.Complete />} />
+        <Route path="recover/cancel" element={<Recover.Cancel />} />
+        <Route element={<RequireAuth />}><Route path="change-password" element={<Auth.Change />} /></Route>
+      </Route>
+
+      <Route element={<RequireAuth />}>
+        <Route element={<RequireRole role="delivery" />}>
+          <Route path="delivery" element={<DeliveryLayout />}>
+            <Route index element={<Delivery.Home />} />
+            <Route path="requests" element={<Delivery.Requests />} />
+            <Route path="jobs" element={<Delivery.Jobs />} />
+            <Route path="jobs/:id" element={<Order.One />} />
+            <Route path="earnings" element={<Delivery.Earnings />} />
+            <Route path="rules" element={<Delivery.Rules />} />
+          </Route>
+        </Route>
+        <Route element={<RequireRole role="shop" />}>
+          <Route path="shop" element={<ShopLayout />}>
+            <Route index element={<Shop.Home />} />
+            <Route path="orders" element={<Shop.Orders />} />
+            <Route path="orders/:id" element={<Order.One />} />
+            <Route path="listings" element={<Shop.Listings />} />
+            <Route path="sell" element={<Shop.Sell />} />
+          </Route>
+        </Route>
+        <Route element={<RequireRole role="admin" />}>
+          <Route path="admin" element={<AdminLayout />}>
+            <Route index element={<Admin.Home />} />
+            <Route path="kyc" element={<Admin.Kyc />} />
+            <Route path="recovery" element={<Admin.Recovery />} />
+            <Route path="applications" element={<Admin.Applications />} />
+            <Route path="payments" element={<Admin.Payments />} />
+            <Route path="payouts" element={<Admin.Payouts />} />
+            <Route path="refunds" element={<Admin.Refunds />} />
+            <Route path="reconciliation" element={<Admin.Reconciliation />} />
+            <Route path="orders" element={<Admin.Orders />} />
+            <Route path="users" element={<Admin.Users />} />
+            <Route path="reports" element={<Admin.Reports />} />
+            <Route path="contracts" element={<Admin.Contracts />} />
+            <Route path="rules" element={<Admin.Rules />} />
+            <Route path="audit" element={<Admin.Audit />} />
+            <Route path="admins" element={<Admin.CreateAdmin />} />
+          </Route>
+        </Route>
+      </Route>
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

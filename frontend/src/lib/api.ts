@@ -1,0 +1,159 @@
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import type { TFunction } from 'i18next';
+import { useAuth } from '@/store/auth';
+import type { ChatMessage } from './socket';
+
+export const api = axios.create({ baseURL: '/api/v1', withCredentials: true, timeout: 20000 });
+
+api.interceptors.request.use((cfg) => {
+  const t = useAuth.getState().token;
+  if (t) cfg.headers.Authorization = `Bearer ${t}`;
+  return cfg;
+});
+
+let refreshing: Promise<string | null> | null = null;
+
+/** A refresh token works once, and using it twice ends the session. Tabs opened together must take turns, so each
+ *  sends the cookie the one before it received. (Browsers without Web Locks just send.) */
+function oneTabAtATime<T>(run: () => Promise<T>): Promise<T> {
+  if (typeof navigator === 'undefined' || !navigator.locks) return run();
+  return navigator.locks.request('ch-refresh', run) as Promise<T>;
+}
+
+/** Silent refresh using the httpOnly cookie. Shared promise => concurrent 401s trigger ONE refresh. */
+export async function refreshSession(): Promise<string | null> {
+  refreshing ??= oneTabAtATime(() => axios.post<{ access_token?: string } | ''>('/api/v1/auth/refresh', null, { withCredentials: true }))
+    .then((r) => {
+      const token = (r.data || undefined)?.access_token; // 204: nobody is signed in
+      if (!token) {
+        useAuth.getState().clear();
+        return null;
+      }
+      useAuth.getState().setToken(token);
+      return token;
+    })
+    .catch(() => {
+      useAuth.getState().clear();
+      return null;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+api.interceptors.response.use(
+  (r) => r,
+  async (err: AxiosError) => {
+    const cfg = err.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    const isAuthCall = cfg?.url?.startsWith('/auth/');
+    if (err.response?.status === 401 && cfg && !cfg._retry && !isAuthCall) {
+      cfg._retry = true;
+      const t = await refreshSession();
+      if (t) return api(cfg);
+    }
+    return Promise.reject(err);
+  },
+);
+
+export function errorCode(err: unknown): string {
+  const e = err as AxiosError<{ detail?: { code?: string } | { msg: string }[] | string }>;
+  if (!e.response) return 'network';
+  const d = e.response.data?.detail;
+  if (d && typeof d === 'object' && !Array.isArray(d) && 'code' in d && d.code) return d.code;
+  if (e.response.status === 422) return 'validation';
+  if ([502, 503, 504].includes(e.response.status)) return 'network'; // a proxy answered for a server that is not there
+  return 'generic';
+}
+
+/** For the browser console: enough to debug with, and never the token, the query string or the bodies. */
+export function technicalDetail(err: unknown): string {
+  const e = err as Partial<AxiosError>;
+  if (!e.isAxiosError) return String(err);
+  const path = e.config?.url?.split('?')[0] ?? '';
+  return `${e.config?.method?.toUpperCase() ?? ''} ${path} -> ${e.response?.status ?? 'no answer'} (${e.code}: ${e.message})`;
+}
+
+/** Human message in the current language; falls back to generic. */
+export function errorMessage(err: unknown, t: TFunction): string {
+  const code = errorCode(err);
+  const key = `errors.${code}`;
+  const msg = t(key, { defaultValue: '' });
+  return msg || t('errors.generic');
+}
+
+// ---- shared API types (keep in sync with backend/app/schemas/api.py) ----
+export interface Area { id: string; parent_id: string | null; level: number; name_en: string; name_bn: string | null; slug: string }
+export interface LocalName { name_en: string; name_bn: string | null }
+export interface Institution { id: string; name_en: string; name_bn: string | null; short_name: string | null; kind: string; city: string | null; area_id: string | null; slug: string; district?: LocalName | null }
+export interface Category { id: string; parent_id: string | null; kind: 'book' | 'instrument'; name_en: string; name_bn: string; slug: string }
+export interface ListingImage { id: string; position: number; url: string; thumb_url: string }
+export interface Listing {
+  id: string; seller_id: string; shop_id: string | null; kind: 'book' | 'instrument'; category_id: string | null; title: string; description: string;
+  condition: 'new' | 'like_new' | 'good' | 'fair'; price: string; quantity: number; status: string; institution_id: string | null; department: string | null;
+  course_code: string | null; area_id: string | null; author: string | null; isbn: string | null; edition: string | null; publisher: string | null; brand: string | null;
+  attributes: Record<string, unknown>; images: ListingImage[]; rating: number; rating_count: number; created_at: string;
+  /** Named by the list endpoints (/listings, /listings/by-category). */
+  institution?: LocalName | null; district?: LocalName | null;
+}
+export interface CategorySection { category: Category; total: number; items: Listing[] }
+export interface CartLine { quantity: number; listing: Listing }
+export interface Participant { id: string; name: string; online: boolean; blocked_by_me: boolean }
+export interface Conversation {
+  id: string; kind: 'direct' | 'listing' | 'order' | 'posting' | 'contract'; context_id: string | null; last_message_at: string | null;
+  title: string | null; context_label: string | null; unread: number; last_message: ChatMessage | null; participants: Participant[]; can_send: boolean;
+}
+export interface Page<T> { items: T[]; total: number; page: number; page_size: number }
+export interface OrderEvent { from_status: string | null; to_status: string; note: string | null; created_at: string; actor_id: string | null }
+export interface Order {
+  id: string; order_no: string; buyer_id: string; seller_id: string; shop_id: string | null; courier_id: string | null; status: string; fulfillment: 'delivery' | 'pickup';
+  item_payment_method: string; items_total: string; delivery_fee: string; commission_percent: string; released_at: string | null;
+  pickup_area_id: string | null; drop_area_id: string | null; buyer_note: string | null;
+  selected_offer_id: string | null; created_at: string; items: { listing_id: string; title_snapshot: string; unit_price: string; quantity: number }[]; events: OrderEvent[];
+}
+/** An order open for offers, as couriers see it: no people, notes or history. */
+export type CourierRequest = Pick<Order, 'id' | 'order_no' | 'status' | 'fulfillment' | 'item_payment_method' | 'items_total' | 'pickup_area_id' | 'drop_area_id' | 'created_at'> & {
+  items: { title_snapshot: string; quantity: number }[];
+};
+// ---- money (amounts are exact decimal strings from the API; never do arithmetic on them for money decisions)
+export interface Payment { id: string; order_id: string | null; purpose: string; method: string; amount: string; fee_amount: string; items_amount: string; trx_id: string | null; status: string; reject_reason: string | null; verified_at: string | null; created_at: string; channel: 'manual' | 'api'; gateway_status: string | null }
+export interface PaymentMethodInfo { method: 'bkash' | 'nagad'; mode: 'manual' | 'api'; number: string | null }
+export interface Refund { id: string; order_id: string; from_status: string; status: string; item_refund: string; fee_bearer: string; buyer_amount: string; reason: string; reject_reason: string | null; method: string | null; trx_id: string | null; created_at: string; approved_at: string | null; paid_at: string | null; gateway_refund: boolean }
+export interface Payout { id: string; payee_id: string; payee_kind: 'courier' | 'seller'; amount: string; method: string; status: string; trx_id: string; paid_at: string }
+export interface OrderMoney { amount_due: string; fee: string; items_via_platform: string; held: string; released_at: string | null; payments: Payment[]; refunds: Refund[]; my_earning: string | null; release_after_hours: number }
+export interface Wallet { courier_balance: string; seller_balance: string; payout_minimum: string; payout_account: { method: string; number: string; confirmed_at: string } | null; payouts: Payout[] }
+
+/** Idempotency-Key header for money endpoints. Keep ONE key per user action and reuse it on retry; renew after success. */
+export const newIdemKey = (): string => crypto.randomUUID();
+export const idem = (key: string) => ({ headers: { 'Idempotency-Key': key } });
+
+export interface Offer { id: string; order_id: string; courier_id: string; fee: string; eta_minutes: number; note: string | null; status: string; courier_name?: string | null; courier_rating?: number | null; courier_deliveries?: number | null }
+export interface Posting {
+  id: string; poster_id: string; post_type: 'job' | 'task' | 'project'; visibility: string; title: string; description: string; skills: string[]; budget_type: string;
+  budget_min: string | null; budget_max: string | null; deadline: string | null; status: string; team_size: number; created_at: string;
+}
+export interface Proposal {
+  id: string; posting_id: string; freelancer_id: string; cover_letter: string; bid_amount: string; eta_days: number; status: string; created_at: string;
+  freelancer_name: string; freelancer_username: string | null; freelancer_rating: number; contract_id: string | null;
+}
+export interface PostingDetail extends Posting { poster_name: string; hired: number; invited_me: boolean; my_proposal: Proposal | null }
+export type InviteBody = { username?: string; email?: string };
+export interface Invite { id: string; kind: 'username' | 'email'; label: string; name: string | null }
+export interface UserLookup { username: string; name: string }
+export interface SavedSearch { id: string; name: string; filters: Record<string, string | number | null> }
+export interface ContractSummary {
+  id: string; posting_id: string; client_id: string; freelancer_id: string; amount: string; status: string; created_at: string;
+  title: string; client_name: string; freelancer_name: string; milestones: Partial<Record<string, number>>;
+}
+export interface Submission { id: string; note: string; created_at: string; files: { name: string; size: number }[] }
+export interface Milestone {
+  id: string; title: string; description: string | null; amount: string; due_date: string | null; status: string; proposed_by: 'client' | 'freelancer' | null;
+  approved_at: string | null; paid_method: string | null; paid_trx_id: string | null; paid_at: string | null; payment_confirmed_at: string | null; submissions: Submission[];
+}
+export interface ContractWorkspace extends ContractSummary {
+  my_role: 'client' | 'freelancer' | null; conversation_id: string | null; closed_at: string | null; agreed_total: string; paid_total: string; can_close: boolean; can_cancel: boolean;
+  dispute: { opened_at: string; opened_by: string | null; reason: string | null; resolution_note: string | null; mine: boolean } | null;
+  milestone_list: Milestone[];
+  events: { action: string; actor: string | null; milestone_id: string | null; note: string | null; created_at: string }[];
+  reviews: { rating: number; comment: string | null; reviewer_name: string | null; mine: boolean; created_at: string }[];
+}

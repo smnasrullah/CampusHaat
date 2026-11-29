@@ -1,0 +1,10 @@
+# CI secret scan (.github/workflows/ci.yml). All default rules; only exact, known test literals are allowed.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "the deliberately wrong password the recovery tests send"
+regexTarget = "secret"
+regexes = ['''^Wrong-Pass-123$''']
+paths = ['''(^|/)backend/tests/test_recovery\.py$''']
+condition = "AND"

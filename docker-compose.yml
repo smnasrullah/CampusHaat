@@ -1,0 +1,89 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped # a reboot must bring the site back, not only the workers
+    environment:
+      POSTGRES_USER: campushaat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: campushaat
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campushaat"]
+      interval: 5s
+      retries: 10
+  # rate limits, OTP codes, attempt counters, chat fan-out (pub/sub) and presence, shared by every API worker (no
+  # persistence needed: losing it only loses in-flight codes; users press "resend", chats refetch)
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-ttl"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2} # uvicorn worker processes; chat works across them through Redis
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes: [uploads:/app/storage]
+    expose: ["8000"]
+  notifier: # sends notification emails / browser pushes and the unread-message digests
+    build: ./backend
+    command: ["python", "-m", "app.scripts.deliver_notifications", "--loop"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    depends_on:
+      api: { condition: service_started } # the api container applies the migrations
+      redis: { condition: service_healthy }
+    volumes: [uploads:/app/storage] # EMAIL_BACKEND=console writes its dev outbox here
+  scheduler: # timed jobs: expiries, auto-complete, payment poll, message digests, daily database backup. Run exactly one.
+    build: ./backend
+    command: ["python", "-m", "app.scripts.scheduler"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      BACKUP_DIR: /app/backups
+    depends_on:
+      api: { condition: service_started } # the api container applies the migrations
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes: [uploads:/app/storage, backups:/app/backups]
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["8080:80"]
+  # S3-compatible storage for listing photos, only with the "dev" profile:  make storage-up
+  # Upstream MinIO no longer publishes container images, so these are Chainguard's builds, pinned by digest.
+  minio:
+    profiles: [dev]
+    image: cgr.dev/chainguard/minio@sha256:b288eaa709ba2f799a39e9a8ceda71a08fabf90109b12c90badba9afff29485c
+    user: root  # the image's default user cannot write to a new named volume
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-}
+    volumes: [miniodata:/data]
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+  minio-init:  # creates the (private) bucket, then exits; retried until the server answers
+    profiles: [dev]
+    image: cgr.dev/chainguard/minio-client@sha256:e6fa3a97652e91c8608d9a870d9b080bc38bb28b91f7f7a0f1250455ec122b8d
+    depends_on: [minio]
+    restart: on-failure
+    environment:
+      MC_HOST_local: http://${S3_ACCESS_KEY:-}:${S3_SECRET_KEY:-}@minio:9000
+    command: ["mb", "--ignore-existing", "local/${S3_BUCKET:-campushaat-media}"]
+volumes:
+  pgdata:
+  uploads:
+  backups:
+  miniodata:

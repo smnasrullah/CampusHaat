@@ -1,0 +1,90 @@
+{
+  "grant_token": {
+    "statusCode": "0000",
+    "statusMessage": "Successful",
+    "id_token": "",
+    "token_type": "Bearer",
+    "expires_in": 3600,
+    "refresh_token": ""
+  },
+  "create_payment": {
+    "statusCode": "0000",
+    "statusMessage": "Successful",
+    "paymentId": "",
+    "paymentCreateTime": "2026-11-27T10:15:01:123 GMT+0600",
+    "transactionStatus": "Initiated",
+    "amount": "",
+    "currency": "BDT",
+    "intent": "sale",
+    "merchantInvoiceNumber": "",
+    "bkashURL": "",
+    "callbackURL": "",
+    "successCallbackURL": "",
+    "failureCallbackURL": "",
+    "cancelledCallbackURL": "",
+    "signature": "sig"
+  },
+  "execute_payment": {
+    "statusCode": "0000",
+    "statusMessage": "Successful",
+    "paymentId": "",
+    "trxId": "",
+    "transactionStatus": "Completed",
+    "amount": "",
+    "currency": "BDT",
+    "intent": "sale",
+    "paymentExecuteTime": "2026-11-27T10:16:40:456 GMT+0600",
+    "merchantInvoiceNumber": "",
+    "payerType": "Customer",
+    "payerReference": "",
+    "payerAccount": "",
+    "maxRefundableAmount": ""
+  },
+  "query_payment": {
+    "statusCode": "0000",
+    "statusMessage": "Successful",
+    "paymentId": "",
+    "payerReference": "",
+    "payerAccount": "",
+    "payerType": "Customer",
+    "paymentCreateTime": "2026-11-27T10:15:01:123 GMT+0600",
+    "paymentExecuteTime": "",
+    "trxId": "",
+    "transactionStatus": "",
+    "amount": "",
+    "currency": "BDT",
+    "intent": "sale",
+    "merchantInvoice": "",
+    "verificationStatus": "",
+    "maxRefundableAmount": ""
+  },
+  "refund": {
+    "originalTrxId": "",
+    "refundTrxId": "",
+    "refundTransactionStatus": "Completed",
+    "originalTrxAmount": "",
+    "refundAmount": "",
+    "currency": "BDT",
+    "completedTime": "2026-11-27T11:00:00:000 GMT+0600",
+    "sku": "",
+    "reason": ""
+  },
+  "refund_status": {
+    "originalTrxId": "",
+    "originalTrxAmount": "",
+    "originalTrxCompletedTime": "2026-11-27T10:16:40:456 GMT+0600",
+    "refundTransactions": []
+  },
+  "error_already_completed": {
+    "internalCode": "",
+    "externalCode": "2062",
+    "errorMessageEn": "The payment has already been completed",
+    "errorMessageBn": ""
+  },
+  "error_invalid_payment_id": {
+    "internalCode": "",
+    "externalCode": "2002",
+    "errorMessageEn": "Invalid Payment ID",
+    "errorMessageBn": ""
+  }
+}

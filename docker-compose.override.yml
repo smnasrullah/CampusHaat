@@ -1,0 +1,17 @@
+# Local development only: lets `make migrate / seed / api` on the host reach Postgres.
+# Production must be started with `docker compose -f docker-compose.yml ...` so this file is skipped.
+services:
+  db:
+    ports: ["127.0.0.1:5432:5432"]
+  redis:
+    ports: ["127.0.0.1:6379:6379"]  # host-run `make api` uses REDIS_URL=redis://localhost:6379/0
+  # .env points DATABASE_URL at localhost for host-run commands; inside Compose the database host is "db".
+  api:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://campushaat:${POSTGRES_PASSWORD}@db:5432/campushaat
+  notifier:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://campushaat:${POSTGRES_PASSWORD}@db:5432/campushaat
+  scheduler:
+    environment:
+      DATABASE_URL: postgresql+asyncpg://campushaat:${POSTGRES_PASSWORD}@db:5432/campushaat

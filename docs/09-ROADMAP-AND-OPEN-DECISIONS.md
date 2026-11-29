@@ -1,0 +1,125 @@
+# Roadmap and open decisions
+
+## Status
+| Area | State |
+|---|---|
+| Backend API, DB schema + migration, security core, 46 tests | ✅ built, tested |
+| Frontend (4 consoles, bn/en, dark/light, FX) | ✅ type-checks and builds; ⚠️ **never clicked through in a browser** |
+| Docker, Makefile, CI workflow | ✅ written; ⚠️ CI never run on GitHub, Docker images never built here |
+| Phase 3 identity hardening (email + SMS proof, recovery, sessions, Redis limits, CAPTCHA, key rotation) | ✅ built, 130 tests; ⚠️ BulkSMSBD and Brevo not yet tried with real credentials; new screens type-check and build but were not clicked through in a browser |
+| Phase 4 money (double-entry ledger, escrow option, commission, refunds, weekly payouts, idempotency, reconciliation + CSV) | ✅ built; 155 backend tests (incl. hypothesis property tests and 6 concurrency tests that run on PostgreSQL only; `make test-pg`); ledger reconciliation asserted after every test; migration 0006 checked up/down on PostgreSQL; ⚠️ new money screens type-check and build but were not clicked through in a browser |
+| Phase 5 payment gateways (`PaymentProvider` interface; manual, bKash Tokenized Checkout, Nagad stub; signed SNS webhook; poll; refunds by API; payout CSV) | ✅ built against a fake bKash from the published samples; webhook forgery/replay tests; ⚠️ **not yet run against the bKash sandbox** (no credentials) and not clicked through in a browser; Nagad not integrated (no official spec) |
+| Phase 6 chat, search, notifications (Redis pub/sub, presence, typing, unread, photos, block / report, order + contract chats; `pg_trgm` + full-text Bangla/English search; email + Web Push with outbox, digest and preferences) | ✅ built; two-worker docker-compose chat test and k6 load test pass (`11-LOAD-TEST.md`); typo tolerance and indexes tested on PostgreSQL; new screens driven once in headless Edge; ⚠️ **push not yet tried through a real browser push service**, notification emails not tried with real SMTP |
+| Phase 7 jobs and scheduler (invitations by username / email, team projects, contract workspace, work files, payment record, disputes, saved searches, scheduler with daily backup) | ✅ built; one full lifecycle driven in headless Edge; scheduler run in the built image against PostgreSQL 16; ⚠️ Bangla strings need a native reviewer |
+| Phase 8 UI polish (Phase 0 bugs, role skins, wishlist + cart, states, a11y, i18n check, performance, PWA) | ✅ built 2026-11-28; axe: no violations on 512 screen variants; Lighthouse mobile median 90 / 91 / 92 (Home / Browse / Listing, local build); screenshots in `phase-08-screenshots/`; ⚠️ not tried on real phones or with a screen reader; Bangla still needs a native reviewer |
+| Phase 9 e2e and CI (Playwright flows a–h, visual regression of the four consoles, CI and nightly workflows) | ✅ written; run on this machine 2026-11-28: 12 flow tests pass against PostgreSQL and against a fresh compose stack, 16 screenshots match; backend on PostgreSQL 308 passed, 1 failed (the money property test below); ⚠️ **workflows never run on GitHub** (no repository yet), branch protection not set |
+| Phase 10 security audit | ✅ done 2026-11-28: 24 findings (6 high, 12 medium, 6 low) fixed with regression tests (`SECURITY-AUDIT.md`); ⚠️ no independent penetration test; legal review open |
+| Everything else in Phases 11–12 | ⬜ for Claude Code (see `../prompts/`) |
+
+## Order of work
+0 bootstrap/verify → 1 data → 2 images → **3 identity hardening** → **4 money** → 5 bKash/Nagad → 6 chat/search → 7 jobs/scheduler → 8 UI polish → 9 e2e/CI → **10 security audit** → 11 deploy → 12 analytics. Do 3, 4 and 10 before any real user or NID is stored.
+
+## Decisions only you can make
+1. **Item payment**: decided 2026-11-27: **both, the buyer chooses per order**: `COD` (item price paid in cash to the seller or courier; the platform never holds it) or `ESCROW` (buyer pays item + delivery fee to the platform by bKash/Nagad TrxID; the platform pays the seller after release). ⚠️ Escrow means the platform holds customer money: confirm the legal/licence position (Bangladesh Bank / PSO rules) with the lawyer (item 12) before escrow is switched on for real users. Escrow can be turned off by config (`escrow_enabled`).
+2. **Commission**: decided 2026-11-27: **on the delivery fee only**, `delivery_commission_percent` (Decimal, default 0) is taken from the courier fee into platform-revenue. No commission on item price.
+3. **Refunds**: decided 2026-11-27: **depends on stage**. Before courier pickup, the buyer gets the full delivery fee (and escrowed item price) back and the courier gets nothing. After pickup, or when someone is at fault, the admin decides at approval who bears the fee (buyer, courier, seller or platform); full and partial refunds are allowed. Every refund needs admin approval.
+4. **Payout**: decided 2026-11-27: **weekly batch**. Courier and seller earnings build up in the ledger as payable balances; once a week the admin pays each payee whose balance is at least `payout_minimum` (default ৳100, configurable). Balances under the minimum carry over.
+5. **Payout release / buyer confirmation**: decided 2026-11-27: money becomes payable when the **buyer confirms receipt, or 72 h after DELIVERED with no open dispute** (`auto_complete_hours`, default 72: DELIVERED → COMPLETED releases the money). The scheduler runs `order_service.auto_complete_delivered` every 10 minutes. Replaces `payout_require_buyer_confirmation` (removed).
+5b. **Payout method**: decided 2026-11-27: **one personal bKash or Nagad wallet number per payee**, Fernet-encrypted like other PII; changing it needs re-confirmation. The admin pays by hand and records the TrxID until the Phase 5 API integration.
+6. **NID closure**: 7-day grace (`kyc_grace_days`). Is that right? Should a rejected user be allowed to resubmit once?
+7. **Ownership proof**: decided 2026-11-27: email link + SMS OTP, BulkSMSBD for SMS, Brevo for email. Built in Phase 3. Still to set: `SMS_DAILY_CAP` to fit the SMS budget.
+8. **Lost authenticator**: decided 2026-11-27: email + SMS + approved-NID match + **password**, admin approval, 24 h cool-off; no self-service recovery before the NID is approved; one admin approves (a second approver later, once there are several admins).
+9. **Who may sell**: students and teachers only? Can anyone with a verified NID but no university?
+10. **Institution list**: which authority is final (UGC / DGHS / BMDC)? Include coaching centres, madrasas, polytechnics, nursing institutes?
+    - Decided 2026-11-27: UGC (universities) and DGME (medical, dental) are the sources; see `backend/app/seed/data/SOURCES.md`. Still open from that update: BMDC cross-check (site refused automated access); confirm the Ad-din Momin rename and the 3 unlisted medical colleges; dental list dates from May 2024; Ministry of Education special/affiliated list not found; 133 Bangla names and the Dhaka thana names to review (`NAME_BN_REVIEW.md`); possible 50th Dhaka thana; only institutions whose address names an upazila/thana are attached below district level. Non-university institute types are still undecided.
+11. **Prohibited items** list (pirated/photocopied books, exam leaks) and the reporting policy.
+12. **Legal**: terms, privacy policy, handling of NID data, business registration, payment-provider terms. Get a lawyer.
+13. **Hosting region** and budget (SMS, email, S3, VPS).
+14. **Nagad API**: decided 2026-11-27: **deferred** until Nagad's official merchant integration document is in hand (their site refuses automated access and the spec is not public; unofficial copies are not used). Until then `PAYMENT_MODE_NAGAD` must stay `manual` (startup refuses `api`) and `NagadProvider` refuses every call.
+15. **bKash IPN**: decided 2026-11-27: build it (SNS-signed webhook) in addition to redirect + poll. Needs bKash support to subscribe our URL and give the topic ARN (`BKASH_IPN_TOPIC_ARN`).
+16. **Payouts by API**: bKash publishes no payout-to-personal-wallet (B2C) API; its "B2B Payout" is merchant-to-merchant only. Payouts stay admin-recorded, with `GET /admin/payouts/due.csv` for bulk sending. Ask bKash/Nagad about disbursement products once the merchant accounts exist; the CSV columns may need to match their bulk-upload template.
+
+17. **Chat blocking** (chosen while building Phase 6, please confirm): a block stops direct, listing and posting chats both ways; in an order or contract chat both can still write until it ends. A courier sees order-chat messages only from their assignment on.
+18. **Notification timing** (please confirm): unread messages → one push after 2 min (at most one per 15 min) and one email after 30 min (at most one per 6 h); all email and push switches start **on**; at most 20 notification emails per user per day. Several delivery offers on one order notify once until the buyer opens the notification.
+
+19. **Contract money** (chosen while building Phase 7, please confirm): milestones are paid directly between client and freelancer; the platform records the client's claim and the freelancer's confirmation and posts **nothing to the ledger**. Holding milestone money (escrow) would need the same legal answer as decision 1, a commission rule, and payment / payout / refund flows.
+20. **Contract rules** (please confirm): a milestone needs the other side's agreement; either side may cancel a contract only while no work was ever submitted; closing needs every milestone paid *and confirmed* (otherwise a dispute); there is no automatic approval if a client stays silent.
+21. **Unpaid orders** are cancelled 24 h after a courier is chosen (`UNPAID_ORDER_HOURS`). Orders the seller never accepts, or that get no courier offer, still hold stock: decide whether they expire too.
+22. **Invitations** grant visibility only on private posts; a university post stays inside the university.
+
+23. **Gmail only?** (asked in the Phase 0 report, still open): the rule says "one Gmail + one phone = one account", but registration accepts any email domain.
+
+## Known gaps / risks
+
+- **Open, found 28 November 2026:** `tests/test_money_properties.py::TestLedgerMachine` drew a sequence in which `platform_escrow` ends at -0.01 (more paid out in refunds and payouts than received), after a refund where the seller bears the fee. The ledger and refund code were not being changed at the time and the failure reproduces without that day's changes. Decide whether the platform may front that money (then the invariant is too strict) or the payout / refund rules need a guard. The saved example in `backend/.hypothesis/` replays it locally until fixed.
+- Security follow-ups from Phase 10 (details: residual risks R-01 to R-16 in `SECURITY-AUDIT.md`):
+  - Before real NID data: independent penetration test, legal review, encrypted NID volume and a retention rule.
+  - Decide whether full names may show on public profiles, offers and order chats (R-02).
+  - Password reset second factor, binding short-lived MFA tokens to the password, step-up for actions on admins, `HMAC_KEY` rotation (R-04 to R-06, R-08).
+  - Separate database role for the app, off-host audit logs, TLS / HSTS / real client IP behind a front proxy, edge rate limits (R-09 to R-11).
+  - Rate limits for chats and reports of unverified accounts, service-area check on offers, pinned dependencies and actions (R-12 to R-14).
+- Phase 9 follow-ups:
+  - Create the GitHub repository, push, get a pull request green, then require the `ci-ok` check (`12-TESTING-AND-CI.md`).
+  - CI stays red whenever the money property test below finds its case: take that decision first.
+  - Proof that the suite catches a broken transition (local run, 2026-11-28): `OUT_FOR_DELIVERY → DELIVERED` allowed only to ADMIN instead of COURIER → `c-delivery-order` and `f-dispute-refund` fail (403 `not_allowed_for_actor`), the other 10 pass; file restored. Repeat it once on a pull request.
+  - Browsers: Chromium only. No Firefox / WebKit / real phones; screenshots cover only the four console home pages.
+  - Not covered by browser tests: bKash API checkout, lost-authenticator recovery, chat sending, saved searches, push.
+  - No Lighthouse budget in CI yet.
+- Phase 8 follow-ups:
+  - Terms and Privacy pages (`/terms`, `/privacy`) are placeholders that only describe current behaviour; publish the lawyer's text (decision 12) before real users.
+  - 121 active institutions still have no Bangla name (`NAME_BN_REVIEW.md`), so the Bangla UI shows them in English (Phase 0 bug T1).
+  - Check on real devices: installing the app (Android, iOS home screen), the update offer, offline use, TalkBack / VoiceOver, and a native Bangla read-through (the Haiku review is machine review).
+  - Lighthouse was measured on a local preview with tiny test photos; measure again on the deployed site (Phase 11) and add a budget to CI (not done in Phase 9). Home sits at the 90 line (runs 88–92).
+  - `npm audit`: 4 moderate findings in the build-time `workbox-build` chain of `vite-plugin-pwa` (nothing shipped to the browser).
+  - Wishlist and cart have no limits beyond 200 / 50 rows and no "back in stock" notice.
+- **Money property test fails** (found 2026-11-27 during Phase 7; money rules and the test are unchanged since Phase 4): `tests/test_money_properties.py::TestLedgerMachine` found that when the **seller** bears a refunded fee, refunding the buyer and paying the courier can send out more than the order brought in, so `platform_escrow` goes below zero until the seller's debt is netted (smallest case: a COD order, fee ৳0.01, refund with bearer seller, pay the refund, pay the courier). Decide: block such payouts / refunds, model platform top-ups, or accept it and relax that invariant for amounts sellers owe. See also the negative `seller_payable` item below.
+- Jobs and contracts follow-ups from Phase 7:
+  - Backups stay in a volume on the same machine, unencrypted apart from PII columns, and cover the database only (not NID images, photos, work files or keys). Off-site encrypted copies and a restore drill: Phase 11.
+  - Nobody is alerted when a scheduled job fails (only a log line) or when the scheduler stops.
+  - Work files are not virus scanned; no total storage quota, retention period or orphan sweep (also listing / chat files).
+  - Work uploads are read into memory (at most 5 × 10 MB per request).
+  - A post whose only contract is cancelled ends as cancelled; there is no "reopen" or "edit post" screen.
+  - Saved searches do not alert on new matches. Skill suggestions are counted from the newest 1000 public posts on each request.
+  - Contract notices are in-app only (no email / push); invitations do have email / push.
+  - Reviews are visible to the other side at once (not blind).
+- Chat, search and notification follow-ups from Phase 6:
+  - Try Web Push on real browsers (Chrome/Android, Firefox, Safari incl. installed-to-home-screen on iOS) with production VAPID keys; send one notification email of each kind through Brevo.
+  - Native review of the new Bangla strings and notification texts; the Bangla search folding (`services/search_text.py`) too.
+  - Dispute handling has no admin view of the order chat yet (workflow 8 says the admin reads it); add an audited one.
+  - Chat attachments are photos only (no PDF); no orphan-file sweep; no retention period for messages (legal, decision 12).
+  - A "message" button on job posts / proposals (the API supports posting chats; there is no screen for it).
+  - Redis fan-out uses one channel for all workers; switch to per-user channels when the worker count grows. Load-tested only to 100 sockets.
+  - Search: no Bangla stemming (বই / বইগুলো match by substring or similarity only), no English ↔ Bangla transliteration; the typo threshold (`SEARCH_SIMILARITY_THRESHOLD`) needs tuning on real listings. Meilisearch if this stops being enough.
+  - Alert admins when notification deliveries end up `failed`.
+- Identity follow-ups from Phase 3:
+  - Confirm the BulkSMSBD request/response format with a real API key (docs are behind their login); confirm the Brevo sender domain (SPF/DKIM).
+  - Durable email/SMS outbox instead of in-process background tasks.
+  - Alert admins (not only a log line) when the daily SMS cap is hit or the gateway fails repeatedly.
+  - Admin action "release phone" for a number recycled by the operator and still held by a dormant account (design §8); today it needs a manual DB fix.
+  - Changing email or phone after sign-up (must repeat the proof).
+  - `HMAC_KEY` rotation (recompute blind indexes and token hashes).
+  - Second admin approval for recoveries, once there is more than one admin.
+  - Configure app logging (the `campushaat.*` loggers currently inherit uvicorn's defaults, so INFO lines such as "dev email sent" are not shown).
+  - Native review of the Bangla security emails in `backend/app/services/templates.py` (with the UI strings).
+  - Click through the new sign-up / recovery / security / admin-recovery screens at 360 px, dark and light (Phase 8 / 9 e2e).
+- Money follow-ups from Phase 4:
+  - Escrow for **pickup** orders is not built (pickup is cash only); add a "pay before pickup" step if wanted.
+  - A seller who bore a refunded fee can have a negative `seller_payable`; it is netted against later sales but never chased. Decide a collection rule.
+  - The platform bearing a refund (`platform_expense`) can make `platform_escrow` negative if the wallets hold too little; top-ups are not modelled (no "owner capital" account yet).
+  - One admin may propose and approve the same refund; require a second admin once there are several (same as recoveries).
+  - Refunds are sent back only to the wallet the buyer paid from; there is no flow for a buyer who lost that number.
+  - Payouts are still recorded after the admin sends money by hand (no provider payout API, decision 16). Refunds of bKash API payments are sent by API (Phase 5); manual payments are still refunded by hand.
+- Payment-gateway follow-ups from Phase 5:
+  - Run the bKash sandbox checklist (`06-SECURITY.md`) and `pytest -m sandbox` once credentials arrive; replace `tests/fixtures/bkash/responses.json` with real recordings.
+  - Admin screen to resolve a payment parked as `mismatch` / `completed_after_failure` (today: audit log + DB; these mean someone must look at the bKash merchant panel).
+  - The return page is behind sign-in: if the session expired while the buyer was on bKash, the login redirect drops `?paymentID=`; the poll or IPN settles the payment instead.
+  - Nagad integration (decision 14).
+  - Commission on item price is not supported (decision 2); revisit if escrow becomes the default.
+  - Legal: escrow means holding customer money — confirm the licence position before switching it on for real users (decision 1).
+- Listing photos can be added only while creating a listing: there is no screen yet to add, remove or reorder photos of an existing one (the API supports it).
+- "Deleting" a listing removes its photos permanently; if the seller reactivates it, the photos must be uploaded again.
+- A file that fails to delete from storage is logged and left behind; there is no orphan sweep.
+- Listing photos are not moderated.
+- MinIO in `docker-compose.yml` is for development only (Chainguard builds, because upstream stopped publishing images; the server runs as root in its container). Pick a maintained S3 provider for production.
+- Seed data = reference data only; there are no demo users/listings by design.
+- Bangla strings were machine-assisted (reviewed by Claude Haiku in Phase 8); a native reviewer is still needed.

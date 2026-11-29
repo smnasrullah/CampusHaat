@@ -1,0 +1,94 @@
+# Two API workers + Redis + a load balancer on a THROWAWAY database (in memory, gone afterwards). It never touches
+# your .env or the development database.
+#   make chat-test    the cluster test: delivery, typing, presence, limits and logout across the two workers
+#   make load-test    k6: 100 concurrent sockets, reports p95
+name: campushaat-cluster
+
+x-api: &api
+  build: ./backend
+  image: campushaat-api:cluster
+  environment: &env
+    ENV: test
+    DATABASE_URL: postgresql+asyncpg://cluster:cluster@db:5432/campushaat_cluster
+    REDIS_URL: redis://redis:6379/0
+    SECRET_KEY: cluster-only-secret-key-not-used-anywhere-else
+    HMAC_KEY: cluster-only-hmac-key
+    EMAIL_BACKEND: memory
+    SMS_BACKEND: memory
+    PUSH_BACKEND: disabled
+    WS_REVALIDATE_SECONDS: "2"
+    CH_THROWAWAY: "yes" # cluster/seed.py refuses to write test users without this
+    CLUSTER_API1: http://api1:8000
+    CLUSTER_API2: http://api2:8000
+    CLUSTER_LB: http://lb
+
+x-worker: &worker
+  <<: *api
+  command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers", "--no-access-log", "--ws-max-size", "65536"]
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+    interval: 3s
+    retries: 20
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: cluster, POSTGRES_PASSWORD: cluster, POSTGRES_DB: campushaat_cluster }
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cluster -d campushaat_cluster -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: { condition: service_healthy }
+  api1: *worker
+  api2: *worker
+  lb:
+    image: nginx:1.27-alpine
+    volumes: [./infra/loadtest/nginx.conf:/etc/nginx/conf.d/default.conf:ro]
+    depends_on:
+      api1: { condition: service_healthy }
+      api2: { condition: service_healthy }
+
+  tester:
+    <<: *api
+    profiles: [test]
+    command: ["python", "-m", "pytest", "-v", "-p", "no:cacheprovider", "cluster"]
+    depends_on: [lb]
+
+  load-users: # writes 100 users (50 chatting pairs) for k6 into the shared volume
+    <<: *api
+    profiles: [load]
+    user: root # to write into the new volume
+    command: ["python", "-m", "cluster.load_users", "/shared/users.json"]
+    volumes: [loadshared:/shared]
+    depends_on: [lb]
+  k6:
+    image: grafana/k6:latest
+    profiles: [load]
+    command: ["run", "/scripts/chat.js"]
+    environment:
+      SOCKETS: ${SOCKETS:-100}
+      DURATION_SECONDS: ${DURATION_SECONDS:-120}
+      SEND_EVERY_MS: ${SEND_EVERY_MS:-4000}
+    volumes:
+      - ./infra/loadtest:/scripts:ro
+      - loadshared:/shared:ro
+    depends_on:
+      load-users: { condition: service_completed_successfully }
+
+volumes:
+  loadshared:

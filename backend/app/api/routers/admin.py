@@ -1,0 +1,683 @@
+"""Admin console API. Every mutating action is audit-logged."""
+import uuid
+from datetime import timedelta
+from decimal import Decimal
+from pathlib import Path
+
+from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from sqlalchemy import func, or_, select
+
+from app.core.config import get_settings
+from app.core.deps import DB, AdminUser, IdempotencyKey, audit
+from app.core.errors import bad_request, forbidden, not_found
+from app.core.security import (
+    blind_index,
+    decrypt_str,
+    encrypt_str,
+    hash_password,
+    new_totp_secret,
+    normalize_bd_phone,
+    normalize_email,
+)
+from app.models import (
+    AuditLog,
+    Contract,
+    DeliveryProfile,
+    DeliveryRule,
+    Institution,
+    KycSubmission,
+    Message,
+    Order,
+    Payment,
+    Payout,
+    RecoveryRequest,
+    Refund,
+    Report,
+    User,
+    UserRole,
+)
+from app.models.base import utcnow
+from app.models.enums import (
+    AccountStatus,
+    ContractStatus,
+    KycStatus,
+    OrderStatus as S,
+    PaymentStatus,
+    RecoveryStatus,
+    RefundStatus,
+    ReportStatus,
+    ReportTarget,
+    Role,
+    RoleStatus,
+)
+from app.schemas.api import (
+    BlockIn,
+    ContractResolveIn,
+    ContractSummaryOut,
+    ContractWorkspaceOut,
+    CreateAdminIn,
+    DeliveryRuleIn,
+    InstitutionIn,
+    InstitutionOut,
+    MessageOut,
+    OrderOut,
+    PaymentOut,
+    PayoutDueOut,
+    PayoutOut,
+    PayoutRecordIn,
+    RecoveryAdminOut,
+    RefundIn,
+    RefundOut,
+    RefundPayIn,
+    RejectIn,
+    ReportedMessageOut,
+    ReportOut,
+    ReportResolveIn,
+)
+from app.api.routers.contracts import download
+from app.services import chat
+from app.services import contracts as contracts_svc
+from app.services import gateway_payments as gateway
+from app.services import idempotency as idem
+from app.services import order_service as svc
+from app.services import order_state as st
+from app.services import payments
+from app.services import payouts as payouts_svc
+from app.services import reconciliation as recon
+from app.services import refunds as refunds_svc
+from app.services import recovery as recovery_svc
+from app.services.accounts import require_totp, revoke_all, short_device
+from app.services.common import notify, user_email, user_phone
+
+router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+def _user_row(u: User) -> dict:
+    return {
+        "id": str(u.id),
+        "full_name": u.full_name,
+        "email": user_email(u),
+        "phone": user_phone(u),
+        "status": u.status.value,
+        "roles": [{"role": r.role.value, "status": r.status.value} for r in u.roles],
+        "created_at": u.created_at,
+        "last_login_at": u.last_login_at,
+    }
+
+
+# ---------------------------------------------------------------- dashboard
+@router.get("/stats")
+async def stats(db: DB, admin: AdminUser):
+    async def n(model, *where):
+        return (await db.execute(select(func.count()).select_from(model).where(*where))).scalar_one()
+
+    return {
+        "users": await n(User),
+        "kyc_pending": await n(KycSubmission, KycSubmission.status == KycStatus.SUBMITTED),
+        "role_applications_pending": await n(UserRole, UserRole.status == RoleStatus.PENDING),
+        "orders_total": await n(Order),
+        "orders_active": await n(Order, Order.status.notin_(list(st.TERMINAL))),
+        "payments_to_verify": await n(Payment, Payment.status == PaymentStatus.SUBMITTED),
+        "payouts_pending": len(await payouts_svc.due(db)),
+        "refunds_pending": await n(Refund, Refund.status.in_([RefundStatus.PENDING_APPROVAL, RefundStatus.APPROVED])),
+        "reports_open": await n(Report, Report.status == ReportStatus.OPEN),
+        "contract_disputes": await n(Contract, Contract.status == ContractStatus.DISPUTED),
+        "recovery_pending": await n(RecoveryRequest, RecoveryRequest.status == RecoveryStatus.PENDING_ADMIN),
+    }
+
+
+# --------------------------------------------------------------------- users
+@router.get("/users")
+async def list_users(db: DB, admin: AdminUser, request: Request, status: AccountStatus | None = None, q: str | None = Query(default=None, max_length=120), limit: int = Query(50, le=200), offset: int = 0):
+    stmt = select(User).order_by(User.created_at.desc()).limit(limit).offset(offset)
+    if status:
+        stmt = stmt.where(User.status == status)
+    if q:
+        # exact email/phone lookups use the blind index; name uses ILIKE
+        conds = [User.full_name.ilike(f"%{q}%")]
+        if "@" in q:
+            conds.append(User.email_idx == blind_index(normalize_email(q)))
+        elif (ph := normalize_bd_phone(q)):
+            conds.append(User.phone_idx == blind_index(ph))
+        stmt = stmt.where(or_(*conds))
+    rows = [_user_row(u) for u in (await db.execute(stmt)).scalars().all()]
+    # emails and phones were shown: audited, but never the search term itself (it can be a phone number)
+    await audit(db, "admin.users_viewed", admin, "user", None, request, count=len(rows), searched=bool(q), offset=offset)
+    return rows
+
+
+@router.post("/users/{user_id}/block")
+async def block_user(user_id: uuid.UUID, body: BlockIn, db: DB, admin: AdminUser, request: Request):
+    u = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if u is None:
+        raise not_found("user_not_found")
+    if u.has_role(Role.ADMIN) and u.id != admin.id and not admin.has_role(Role.ADMIN):
+        raise forbidden()
+    if u.id == admin.id:
+        raise bad_request("cannot_block_self")
+    u.status = AccountStatus.BLOCKED if body.status == "blocked" else AccountStatus.SUSPENDED
+    u.blocked_reason = body.reason
+    await revoke_all(db, u.id, "admin_block")
+    await audit(db, "admin.user_block", admin, "user", u.id, request, reason=body.reason)
+    return {"status": u.status.value}
+
+
+@router.post("/users/{user_id}/unblock")
+async def unblock_user(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    u = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if u is None:
+        raise not_found("user_not_found")
+    # go back to ACTIVE only if an approved KYC exists, else back to waiting for KYC
+    approved = (await db.execute(select(KycSubmission.id).where(KycSubmission.user_id == u.id, KycSubmission.status == KycStatus.APPROVED))).first()
+    u.status = AccountStatus.ACTIVE if approved else AccountStatus.PENDING_KYC
+    u.blocked_reason = None
+    await audit(db, "admin.user_unblock", admin, "user", u.id, request)
+    return {"status": u.status.value}
+
+
+@router.post("/admins", status_code=201)
+async def create_admin(body: CreateAdminIn, db: DB, admin: AdminUser, request: Request):
+    """Create another admin. The creator must re-authenticate with their own authenticator code.
+    The new admin gets a one-time random password (returned once) and must change it + enrol 2FA at first login."""
+    admin = await require_totp(db, admin, body.totp_code, request, "admin.step_up_failed")
+    phone = normalize_bd_phone(body.phone)
+    if phone is None:
+        raise bad_request("invalid_phone")
+    email_idx, phone_idx = blind_index(normalize_email(body.email)), blind_index(phone)
+    if (await db.execute(select(User.id).where(or_(User.email_idx == email_idx, User.phone_idx == phone_idx)))).first():
+        raise bad_request("account_exists")
+    import secrets
+
+    temp_pw = "Aa1-" + secrets.token_urlsafe(12)
+    new = User(
+        email_enc=encrypt_str(body.email.strip().lower()),
+        email_idx=email_idx,
+        phone_enc=encrypt_str(phone),
+        phone_idx=phone_idx,
+        password_hash=hash_password(temp_pw),
+        full_name=body.full_name.strip(),
+        status=AccountStatus.ACTIVE,
+        must_change_password=True,
+        totp_secret_enc=encrypt_str(new_totp_secret()),
+        # the creating admin vouches for the new admin's email and phone (no OTP flow for staff accounts); audited below
+        email_verified_at=utcnow(),
+        phone_verified_at=utcnow(),
+    )
+    new.roles.append(UserRole(role=Role.ADMIN, status=RoleStatus.APPROVED, approved_by=admin.id, approved_at=utcnow()))
+    db.add(new)
+    await db.flush()
+    await audit(db, "admin.create_admin", admin, "user", new.id, request)
+    await audit(db, "auth.identifiers_vouched", admin, "user", new.id, request, by="admin")
+    return {"id": str(new.id), "temporary_password": temp_pw, "note": "Shown once. User must change it and set up 2FA at first login."}
+
+
+# ----------------------------------------------------------------------- KYC
+@router.get("/kyc")
+async def kyc_queue(db: DB, admin: AdminUser, request: Request, status: KycStatus = KycStatus.SUBMITTED):
+    rows = (await db.execute(select(KycSubmission).where(KycSubmission.status == status).order_by(KycSubmission.created_at))).scalars().all()
+    out = []
+    for k in rows:
+        u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
+        out.append({"id": str(k.id), "user_id": str(k.user_id), "full_name": u.full_name, "name_on_nid": k.name_on_nid, "status": k.status.value, "submitted_at": k.created_at})
+    await audit(db, "admin.kyc_queue_viewed", admin, "kyc", None, request, count=len(out))
+    return out
+
+
+@router.get("/kyc/{kyc_id}")
+async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
+    if k is None:
+        raise not_found("kyc_not_found")
+    await audit(db, "admin.kyc_view", admin, "kyc", k.id, request)  # viewing PII is itself audited
+    u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
+    return {
+        "id": str(k.id),
+        "user": _user_row(u),
+        "nid": decrypt_str(k.nid_enc),
+        "dob": decrypt_str(k.dob_enc),
+        "name_on_nid": k.name_on_nid,
+        "status": k.status.value,
+        "files": {"front": f"/admin/kyc/{k.id}/file/front", "back": f"/admin/kyc/{k.id}/file/back", "selfie": f"/admin/kyc/{k.id}/file/selfie" if k.selfie_key else None},
+    }
+
+
+@router.get("/kyc/{kyc_id}/file/{which}")
+async def kyc_file(kyc_id: uuid.UUID, which: str, db: DB, admin: AdminUser, request: Request):
+    k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
+    key = {"front": k.front_key, "back": k.back_key, "selfie": k.selfie_key}.get(which) if k else None
+    if not key:
+        raise not_found("file_not_found")
+    storage = Path(get_settings().storage_dir)
+    path = (storage / key).resolve()
+    if not path.is_relative_to((storage / "kyc").resolve()) or not path.is_file():
+        raise not_found("file_not_found")
+    await audit(db, "admin.kyc_file_view", admin, "kyc", k.id, request, which=which)
+    return FileResponse(path, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/kyc/{kyc_id}/approve")
+async def kyc_approve(kyc_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
+    if k is None or k.status != KycStatus.SUBMITTED:
+        raise bad_request("kyc_not_pending")
+    if k.user_id == admin.id:
+        raise forbidden("cannot_review_own_kyc")
+    u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
+    k.status, k.reviewed_by, k.reviewed_at = KycStatus.APPROVED, admin.id, utcnow()
+    if u.status in (AccountStatus.PENDING_KYC, AccountStatus.CLOSED):
+        u.status = AccountStatus.ACTIVE
+    u.kyc_deadline = None
+    await notify(db, u.id, "kyc_approved")
+    await audit(db, "admin.kyc_approve", admin, "kyc", k.id, request)
+    return {"status": "approved"}
+
+
+@router.post("/kyc/{kyc_id}/reject")
+async def kyc_reject(kyc_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request):
+    """Per product rule: NID not verified => the account is closed (admin can re-open on appeal)."""
+    k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
+    if k is None or k.status != KycStatus.SUBMITTED:
+        raise bad_request("kyc_not_pending")
+    u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
+    k.status, k.reviewed_by, k.reviewed_at, k.reject_reason = KycStatus.REJECTED, admin.id, utcnow(), body.reason
+    if u.status not in (AccountStatus.BLOCKED, AccountStatus.SUSPENDED):  # closing must not turn a block into "reopenable"
+        u.status, u.blocked_reason = AccountStatus.CLOSED, f"NID rejected: {body.reason}"
+    await revoke_all(db, u.id, "kyc_rejected")
+    await notify(db, u.id, "kyc_rejected")  # the admin's free-text reason is not mailed out
+    await audit(db, "admin.kyc_reject", admin, "kyc", k.id, request, reason=body.reason)
+    return {"status": "rejected", "account": u.status.value}
+
+
+@router.post("/users/{user_id}/reopen")
+async def reopen_account(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    u = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if u is None or u.status != AccountStatus.CLOSED:
+        raise bad_request("not_closed")
+    u.status, u.blocked_reason = AccountStatus.PENDING_KYC, None
+    u.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)
+    await audit(db, "admin.reopen", admin, "user", u.id, request)
+    return {"status": u.status.value}
+
+
+# ---------------------------------------------------- account recovery queue
+async def _recovery_row(db, rr: RecoveryRequest) -> RecoveryAdminOut:
+    u = (await db.execute(select(User).where(User.id == rr.user_id))).scalar_one()
+    return RecoveryAdminOut(
+        id=rr.id, user_id=u.id, full_name=u.full_name, status=rr.status.value, factors=rr.factors or {},
+        account_status=u.status.value, account_created_at=u.created_at, last_login_at=u.last_login_at,
+        ip=rr.ip, user_agent=short_device(rr.user_agent or ""), created_at=rr.created_at, usable_after=rr.usable_after,
+    )
+
+
+@router.get("/recovery", response_model=list[RecoveryAdminOut])
+async def recovery_queue(db: DB, admin: AdminUser, request: Request, status: RecoveryStatus = RecoveryStatus.PENDING_ADMIN):
+    rows = (await db.execute(select(RecoveryRequest).where(RecoveryRequest.status == status).order_by(RecoveryRequest.created_at).limit(200))).scalars().all()
+    await audit(db, "admin.recovery_queue_viewed", admin, "recovery", None, request, count=len(rows))
+    return [await _recovery_row(db, rr) for rr in rows]
+
+
+@router.get("/recovery/{recovery_id}")
+async def recovery_detail(recovery_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    """Factor results, account age and the account's recent security events. No NID, no codes. Viewing is audited."""
+    rr = await recovery_svc.admin_get(db, recovery_id)
+    events = (
+        await db.execute(
+            select(AuditLog.action, AuditLog.created_at)
+            .where(AuditLog.target_id == str(rr.user_id), AuditLog.action.like("auth.%"))
+            .order_by(AuditLog.created_at.desc())
+            .limit(20)
+        )
+    ).all()
+    await audit(db, "admin.recovery_view", admin, "recovery", rr.id, request)
+    return {"request": await _recovery_row(db, rr), "recent_events": [{"action": a, "at": t} for a, t in events]}
+
+
+@router.post("/recovery/{recovery_id}/approve")
+async def recovery_approve(recovery_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, bg: BackgroundTasks):
+    rr = await recovery_svc.approve(db, admin, recovery_id, request, bg)
+    return {"status": rr.status.value, "usable_after": rr.usable_after}
+
+
+@router.post("/recovery/{recovery_id}/reject")
+async def recovery_reject(recovery_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request, bg: BackgroundTasks):
+    rr = await recovery_svc.reject(db, admin, recovery_id, body.reason, request, bg)
+    return {"status": rr.status.value}
+
+
+# --------------------------------------------------------- role applications
+@router.get("/roles/pending")
+async def pending_roles(db: DB, admin: AdminUser, request: Request):
+    rows = (await db.execute(select(UserRole).where(UserRole.status == RoleStatus.PENDING, UserRole.role.in_([Role.DELIVERY, Role.SHOP])))).scalars().all()
+    out = []
+    for r in rows:
+        u = (await db.execute(select(User).where(User.id == r.user_id))).scalar_one()
+        item = {"id": str(r.id), "user_id": str(u.id), "role": r.role.value, "full_name": u.full_name, "user_status": u.status.value}
+        if r.role == Role.DELIVERY:
+            dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == u.id))).scalar_one_or_none()
+            if dp:
+                item.update(address=dp.address, vehicle=dp.vehicle.value, base_area_id=str(dp.base_area_id), service_area_ids=dp.service_area_ids)
+        out.append(item)
+    await audit(db, "admin.applications_viewed", admin, "role", None, request, count=len(out))
+    return out
+
+
+async def _application(db, role_id: uuid.UUID, admin, allowed: tuple[RoleStatus, ...]) -> UserRole:
+    """A delivery / shop application. Admin and user roles are never changed here: a new admin needs
+    POST /admin/admins and the creator's authenticator code."""
+    r = (await db.execute(select(UserRole).where(UserRole.id == role_id))).scalar_one_or_none()
+    if r is None:
+        raise not_found()
+    if r.role not in (Role.DELIVERY, Role.SHOP) or r.status not in allowed:
+        raise bad_request("role_not_pending")
+    if r.user_id == admin.id:
+        raise forbidden("cannot_review_own_role")
+    return r
+
+
+@router.post("/roles/{role_id}/approve")
+async def approve_role(role_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    r = await _application(db, role_id, admin, (RoleStatus.PENDING,))
+    u = (await db.execute(select(User).where(User.id == r.user_id))).scalar_one()
+    if u.status != AccountStatus.ACTIVE:
+        raise bad_request("user_not_kyc_verified")
+    r.status, r.approved_by, r.approved_at = RoleStatus.APPROVED, admin.id, utcnow()
+    await notify(db, u.id, "role_approved", role=r.role.value)
+    await audit(db, "admin.role_approve", admin, "role", r.id, request, role=r.role.value)
+    return {"status": "approved"}
+
+
+@router.post("/roles/{role_id}/reject")
+async def reject_role(role_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request):
+    """Also takes an approved delivery / shop role away again."""
+    r = await _application(db, role_id, admin, (RoleStatus.PENDING, RoleStatus.APPROVED))
+    r.status = RoleStatus.REJECTED
+    await notify(db, r.user_id, "role_rejected", role=r.role.value, reason=body.reason)
+    await audit(db, "admin.role_reject", admin, "role", r.id, request, reason=body.reason)
+    return {"status": "rejected"}
+
+
+# ---------------------------------------------------- orders / payments / payouts
+@router.get("/orders", response_model=list[OrderOut])
+async def all_orders(db: DB, admin: AdminUser, status: S | None = None, limit: int = Query(50, le=200), offset: int = 0):
+    stmt = select(Order).order_by(Order.created_at.desc()).limit(limit).offset(offset)
+    if status:
+        stmt = stmt.where(Order.status == status)
+    return (await db.execute(stmt)).scalars().all()
+
+
+@router.get("/payments", response_model=list[PaymentOut])
+async def payments_to_verify(db: DB, admin: AdminUser, status: PaymentStatus = PaymentStatus.SUBMITTED):
+    return (await db.execute(select(Payment).where(Payment.status == status).order_by(Payment.created_at))).scalars().all()
+
+
+@router.post("/payments/{payment_id}/verify")
+async def verify_payment(payment_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    rec = await idem.begin(db, admin.id, f"payment-verify:{payment_id}", idempotency_key, {})
+    if isinstance(rec, JSONResponse):
+        return rec
+    p = await payments.verify_payment(db, payment_id, admin)
+    await audit(db, "admin.payment_verify", admin, "payment", p.id, request, amount=str(p.amount))
+    return idem.finish(rec, {"status": "verified"})
+
+
+@router.post("/payments/{payment_id}/reject")
+async def reject_payment(payment_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    rec = await idem.begin(db, admin.id, f"payment-reject:{payment_id}", idempotency_key, body.model_dump())
+    if isinstance(rec, JSONResponse):
+        return rec
+    p = await payments.reject_payment(db, payment_id, admin, body.reason)
+    await audit(db, "admin.payment_reject", admin, "payment", p.id, request, reason=body.reason)
+    return idem.finish(rec, {"status": "rejected"})
+
+
+@router.post("/payments/gateway/poll")
+async def poll_gateway_payments(db: DB, admin: AdminUser, request: Request):
+    """Settle open provider checkouts now (the Phase 7 scheduler runs the same function)."""
+    counts = await gateway.poll(db, admin.id)
+    await audit(db, "admin.gateway_poll", admin, "payment", None, request, **counts)
+    return counts
+
+
+@router.get("/payouts", response_model=list[PayoutOut])
+async def payout_history(db: DB, admin: AdminUser, limit: int = Query(100, le=500), offset: int = 0):
+    return (await db.execute(select(Payout).order_by(Payout.paid_at.desc()).limit(limit).offset(offset))).scalars().all()
+
+
+@router.get("/payouts/due", response_model=list[PayoutDueOut])
+async def payouts_due(db: DB, admin: AdminUser, request: Request):
+    """This week's batch: payees whose released balance is >= payout_minimum, with the wallet to send to."""
+    rows = await payouts_svc.due(db)
+    await audit(db, "admin.payouts_due_viewed", admin, "payout", None, request, count=len(rows))  # shows wallet numbers
+    return rows
+
+
+@router.get("/payouts/due.csv")
+async def payouts_due_csv(db: DB, admin: AdminUser, request: Request):
+    """The same batch as CSV for bulk sending. Holds wallet numbers: audited, never cached."""
+    rows = await payouts_svc.due(db)
+    await audit(db, "admin.payouts_csv_exported", admin, "payout", None, request, count=len(rows))
+    name = f"payouts-due-{utcnow():%Y-%m-%d}.csv"
+    return Response(payouts_svc.due_csv(rows), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
+@router.post("/payouts", response_model=PayoutOut, status_code=201)
+async def record_payout(body: PayoutRecordIn, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    """The admin has sent `amount` to the payee's saved wallet by hand; record it with the TrxID."""
+    rec = await idem.begin(db, admin.id, "payout", idempotency_key, body.model_dump())
+    if isinstance(rec, JSONResponse):
+        return rec
+    p = await payouts_svc.record_payout(db, admin, body.payee_id, body.payee_kind, body.amount, body.trx_id)
+    await audit(db, "admin.payout_paid", admin, "payout", p.id, request, trx=p.trx_id, amount=str(p.amount))
+    return idem.finish(rec, PayoutOut.model_validate(p), 201)
+
+
+@router.post("/orders/{order_id}/resolve-dispute")
+async def resolve_dispute(order_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    """Dispute rejected: the order completes and held money is released. To refund, use POST /admin/orders/{id}/refunds."""
+    rec = await idem.begin(db, admin.id, f"resolve-dispute:{order_id}", idempotency_key, {})
+    if isinstance(rec, JSONResponse):
+        return rec
+    order = await svc.get_order(db, order_id)
+    if admin.id in (order.buyer_id, order.seller_id, order.courier_id):
+        raise forbidden("cannot_decide_own_order")
+    await svc.apply_transition(db, order, S.COMPLETED, st.ADMIN, admin.id, "dispute resolved: completed")
+    await audit(db, "admin.dispute_resolved", admin, "order", order.id, request, outcome="complete")
+    return idem.finish(rec, {"status": order.status.value})
+
+
+# ------------------------------------------------------------------ refunds
+@router.get("/refunds", response_model=list[RefundOut])
+async def list_refunds(db: DB, admin: AdminUser, status: RefundStatus | None = None, limit: int = Query(100, le=500)):
+    stmt = select(Refund).order_by(Refund.created_at.desc()).limit(limit)
+    if status:
+        stmt = stmt.where(Refund.status == status)
+    rows = (await db.execute(stmt)).scalars().all()
+    api_paid = await refunds_svc.gateway_channels(db, list({r.order_id for r in rows}))
+    return [RefundOut.model_validate(r).model_copy(update={"gateway_refund": r.order_id in api_paid}) for r in rows]
+
+
+@router.post("/orders/{order_id}/refunds", response_model=RefundOut, status_code=201)
+async def request_refund(order_id: uuid.UUID, body: RefundIn, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    """Propose a refund (full or partial item refund + who bears the delivery fee). Approval is a separate step."""
+    rec = await idem.begin(db, admin.id, f"refund-request:{order_id}", idempotency_key, body.model_dump())
+    if isinstance(rec, JSONResponse):
+        return rec
+    order = await svc.get_order(db, order_id)
+    r = await refunds_svc.request_refund(db, order, admin.id, body.item_refund, body.fee_bearer, body.reason)
+    await audit(db, "admin.refund_requested", admin, "refund", r.id, request, order=str(order.id), amount=str(r.buyer_amount))
+    return idem.finish(rec, RefundOut.model_validate(r), 201)
+
+
+@router.post("/refunds/{refund_id}/approve", response_model=RefundOut)
+async def approve_refund(refund_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    rec = await idem.begin(db, admin.id, f"refund-approve:{refund_id}", idempotency_key, {})
+    if isinstance(rec, JSONResponse):
+        return rec
+    r = await refunds_svc.approve(db, refund_id, admin)
+    await audit(db, "admin.refund_approved", admin, "refund", r.id, request, amount=str(r.buyer_amount))
+    return idem.finish(rec, RefundOut.model_validate(r))
+
+
+@router.post("/refunds/{refund_id}/reject", response_model=RefundOut)
+async def reject_refund(refund_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    rec = await idem.begin(db, admin.id, f"refund-reject:{refund_id}", idempotency_key, body.model_dump())
+    if isinstance(rec, JSONResponse):
+        return rec
+    r = await refunds_svc.reject(db, refund_id, admin, body.reason)
+    await audit(db, "admin.refund_rejected", admin, "refund", r.id, request, reason=body.reason)
+    return idem.finish(rec, RefundOut.model_validate(r))
+
+
+@router.post("/refunds/{refund_id}/pay", response_model=RefundOut)
+async def pay_refund(refund_id: uuid.UUID, body: RefundPayIn, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    """The admin sent the refund to the wallet the buyer paid from; record the TrxID."""
+    rec = await idem.begin(db, admin.id, f"refund-pay:{refund_id}", idempotency_key, body.model_dump())
+    if isinstance(rec, JSONResponse):
+        return rec
+    r = await refunds_svc.mark_paid(db, refund_id, admin, body.trx_id)
+    await audit(db, "admin.refund_paid", admin, "refund", r.id, request, trx=r.trx_id, amount=str(r.buyer_amount))
+    return idem.finish(rec, RefundOut.model_validate(r))
+
+
+@router.post("/refunds/{refund_id}/pay-gateway", response_model=RefundOut)
+async def pay_refund_gateway(refund_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    """Send the approved refund back through the provider that took the payment, and record its refund TrxID."""
+    rec = await idem.begin(db, admin.id, f"refund-pay-gateway:{refund_id}", idempotency_key, {})
+    if isinstance(rec, JSONResponse):
+        return rec
+    r = await refunds_svc.pay_via_gateway(db, refund_id, admin)
+    await audit(db, "admin.refund_paid_gateway", admin, "refund", r.id, request, trx=r.trx_id, amount=str(r.buyer_amount))
+    return idem.finish(rec, RefundOut.model_validate(r).model_copy(update={"gateway_refund": True}))
+
+
+@router.get("/refunds/{refund_id}/receiver")
+async def refund_receiver(refund_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    """The wallet to send an approved refund to (the one the buyer paid from). Audited: it is PII."""
+    method, number = await refunds_svc.receiver(db, refund_id)
+    await audit(db, "admin.refund_receiver_viewed", admin, "refund", refund_id, request)
+    return {"method": method, "number": number}
+
+
+# ------------------------------------------------------------ reconciliation
+@router.get("/reconciliation")
+async def reconciliation(db: DB, admin: AdminUser):
+    return jsonable_encoder(await recon.report(db), custom_encoder={Decimal: str})  # money as exact strings, never floats
+
+
+@router.get("/reconciliation.csv")
+async def reconciliation_csv(db: DB, admin: AdminUser, request: Request):
+    rep = await recon.report(db)
+    await audit(db, "admin.reconciliation_export", admin, None, None, request, ok=rep["ok"])
+    name = f"reconciliation-{rep['generated_at']:%Y%m%d-%H%M}.csv"
+    return Response(recon.to_csv(rep), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# ------------------------------------------------------------------ reports
+@router.get("/reports", response_model=list[ReportOut])
+async def list_reports(db: DB, admin: AdminUser, status: ReportStatus = ReportStatus.OPEN):
+    return (await db.execute(select(Report).where(Report.status == status).order_by(Report.created_at))).scalars().all()
+
+
+async def _reported_message(db, report_id: uuid.UUID) -> tuple[Report, Message]:
+    r = (await db.execute(select(Report).where(Report.id == report_id))).scalar_one_or_none()
+    if r is None or r.target_type != ReportTarget.MESSAGE:
+        raise not_found("message_not_found")
+    msg = (await db.execute(select(Message).where(Message.id == r.target_id))).scalar_one_or_none()
+    if msg is None:
+        raise not_found("message_not_found")
+    return r, msg
+
+
+@router.get("/reports/{report_id}/message", response_model=ReportedMessageOut)
+async def reported_message(report_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    """Only the message that was reported, never the rest of the conversation. Every view is audited."""
+    r, msg = await _reported_message(db, report_id)
+    sender = (await db.execute(select(User.full_name).where(User.id == msg.sender_id))).scalar_one_or_none() if msg.sender_id else None
+    await audit(db, "admin.reported_message_view", admin, "message", msg.id, request, report=r.id)
+    return ReportedMessageOut(**MessageOut.model_validate(msg).model_dump(), sender_name=sender)
+
+
+@router.get("/reports/{report_id}/message/attachments/{index}")
+async def reported_attachment(report_id: uuid.UUID, index: int, db: DB, admin: AdminUser, request: Request):
+    r, msg = await _reported_message(db, report_id)
+    stream = await chat.attachment_stream(msg, index, thumb=False)
+    await audit(db, "admin.reported_attachment_view", admin, "message", msg.id, request, report=r.id, index=index)
+    return StreamingResponse(stream, media_type="image/webp", headers={"Cache-Control": "no-store"})
+
+
+@router.post("/reports/{report_id}/resolve", response_model=ReportOut)
+async def resolve_report(report_id: uuid.UUID, body: ReportResolveIn, db: DB, admin: AdminUser, request: Request):
+    r = (await db.execute(select(Report).where(Report.id == report_id))).scalar_one_or_none()
+    if r is None:
+        raise not_found()
+    r.status, r.admin_id, r.admin_note, r.action_taken = ReportStatus(body.status), admin.id, body.admin_note, body.action_taken
+    await audit(db, "admin.report_resolve", admin, "report", r.id, request, status=body.status)
+    return r
+
+
+# -------------------------------------------------------------- contract disputes
+@router.get("/contracts/disputed", response_model=list[ContractSummaryOut])
+async def disputed_contracts(db: DB, admin: AdminUser):
+    stmt = select(Contract).where(Contract.status == ContractStatus.DISPUTED).order_by(Contract.disputed_at)
+    return await contracts_svc.summaries(db, list((await db.execute(stmt)).scalars()))
+
+
+@router.get("/contracts/{contract_id}", response_model=ContractWorkspaceOut)
+async def disputed_contract(contract_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    """Only a contract that was disputed. Every view is audited."""
+    c = await contracts_svc.admin_contract(db, contract_id)
+    await audit(db, "admin.contract_view", admin, "contract", c.id, request)
+    return await contracts_svc.workspace(db, c, None)
+
+
+@router.get("/contracts/{contract_id}/submissions/{submission_id}/files/{index}")
+async def disputed_contract_file(contract_id: uuid.UUID, submission_id: uuid.UUID, index: int, db: DB, admin: AdminUser, request: Request):
+    c = await contracts_svc.admin_contract(db, contract_id)
+    item, stream = await contracts_svc.work_file(db, c, submission_id, index)
+    await audit(db, "admin.contract_file_view", admin, "contract", c.id, request, submission=submission_id, index=index)
+    return download(item, stream)
+
+
+@router.post("/contracts/{contract_id}/resolve", response_model=ContractWorkspaceOut)
+async def resolve_contract(contract_id: uuid.UUID, body: ContractResolveIn, db: DB, admin: AdminUser, request: Request):
+    c = await contracts_svc.resolve_dispute(db, contract_id, admin, body.outcome, body.note)
+    await audit(db, "admin.contract_resolve", admin, "contract", c.id, request, outcome=body.outcome)
+    await db.flush()
+    return await contracts_svc.workspace(db, c, None)
+
+
+# -------------------------------------------------------- reference data / rules
+@router.post("/institutions", response_model=InstitutionOut, status_code=201)
+async def add_institution(body: InstitutionIn, db: DB, admin: AdminUser, request: Request):
+    import re
+
+    slug = re.sub(r"[^a-z0-9]+", "-", body.name_en.lower()).strip("-")
+    if (await db.execute(select(Institution.id).where(Institution.slug == slug))).first():
+        raise bad_request("institution_exists")
+    inst = Institution(name_en=body.name_en, name_bn=body.name_bn, short_name=body.short_name, kind=body.kind, city=body.city, area_id=body.area_id, website=body.website, slug=slug, source="admin")
+    db.add(inst)
+    await db.flush()
+    await audit(db, "admin.institution_add", admin, "institution", inst.id, request)
+    return inst
+
+
+@router.post("/delivery-rules", status_code=201)
+async def publish_delivery_rules(body: DeliveryRuleIn, db: DB, admin: AdminUser, request: Request):
+    latest = (await db.execute(select(func.max(DeliveryRule.version)))).scalar_one() or 0
+    for r in (await db.execute(select(DeliveryRule).where(DeliveryRule.is_active))).scalars():
+        r.is_active = False
+    rule = DeliveryRule(version=latest + 1, **body.model_dump())
+    db.add(rule)
+    await audit(db, "admin.rules_publish", admin, "delivery_rules", latest + 1, request)
+    return {"version": latest + 1}
+
+
+@router.get("/audit-logs")
+async def audit_logs(db: DB, admin: AdminUser, action: str | None = None, limit: int = Query(100, le=500)):
+    stmt = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)
+    if action:
+        stmt = stmt.where(AuditLog.action == action)
+    return [{"id": str(a.id), "actor_id": str(a.actor_id) if a.actor_id else None, "action": a.action, "target": f"{a.target_type}:{a.target_id}", "ip": a.ip, "meta": a.meta, "at": a.created_at} for a in (await db.execute(stmt)).scalars()]
