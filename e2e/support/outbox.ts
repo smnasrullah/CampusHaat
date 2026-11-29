@@ -34,3 +34,5 @@ async function waitFor(to: string, template: string, pattern: RegExp): Promise<s
 export const emailLinkToken = (email: string) => waitFor(email.toLowerCase(), 'reg_verify', /verify-email\?t=([\w-]+)/);
 /** `phone` as typed (01XXXXXXXXX); SMS go to the international form. */
 export const smsCode = (phone: string) => waitFor(`+88${phone}`, 'reg_otp', /(?<!\d)(\d{6})(?!\d)/);
+/** The 6-digit email OTP sent to `to` (template email_otp; any purpose). Needs VERIFICATION_METHODS to include email_otp. */
+export const emailOtp = (to: string) => waitFor(to.toLowerCase(), 'email_otp', /(?<!\d)(\d{6})(?!\d)/);

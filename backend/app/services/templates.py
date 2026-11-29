@@ -55,6 +55,22 @@ EMAIL: dict[str, dict[str, tuple[str, str]]] = {
         "en": ("New sign-in to your account", "Your CampusHaat account was signed in from a new device at {when} (UTC).\n\nDevice: {device}\nIP address: {ip}\n\nIf this was you, there is nothing to do. If not, open Settings → Sessions, log that device out and change your password: {sessions}"),
         "bn": ("আপনার অ্যাকাউন্টে নতুন লগইন", "{when} (UTC)-এ একটি নতুন ডিভাইস থেকে আপনার CampusHaat অ্যাকাউন্টে লগইন হয়েছে।\n\nডিভাইস: {device}\nআইপি ঠিকানা: {ip}\n\nআপনি হলে কিছু করার নেই। আপনি না হলে সেটিংস → সেশন খুলে ডিভাইসটি লগআউট করুন এবং পাসওয়ার্ড বদলান: {sessions}"),
     },
+    # ctx: code, minutes, purpose_label (a short phrase in the same language, e.g. "sign-up"). The code is in the body only.
+    "email_otp": {
+        "en": ("Your CampusHaat verification code", "Your CampusHaat code for {purpose_label} is:\n\n{code}\n\nIt is valid for {minutes} minutes. Enter it on the CampusHaat page you came from.\n\nCampusHaat never asks for this code by phone, chat or message. Never share it with anyone. If you did not ask for it, ignore this email; nothing will change."),
+        "bn": ("আপনার CampusHaat যাচাইকরণ কোড", "{purpose_label}-এর জন্য আপনার CampusHaat কোড:\n\n{code}\n\nকোডটি {minutes} মিনিট কার্যকর থাকবে। যে পেজ থেকে এসেছেন, সেখানে কোডটি লিখুন।\n\nCampusHaat কখনো ফোনে, চ্যাটে বা মেসেজে এই কোড চায় না। কাউকে কোডটি দেবেন না। আপনি না চেয়ে থাকলে এই ইমেইল উপেক্ষা করুন; কিছুই বদলাবে না।"),
+    },
+    # The result of an email claim goes to the claimant's own address (the one they proved with a code). One template per
+    # outcome, because a format string cannot branch. ctx for approved: login (link). The account that was holding the
+    # address gets only an in-app notice, never an email: it never proved the address.
+    "email_claim_approved": {
+        "en": ("Your email claim was approved", "An admin approved your claim to this email address. It was released from the unverified account that was using it, so you can now sign up with it: {login}\n\nIf you did not file this claim, contact support."),
+        "bn": ("আপনার ইমেইল দাবি অনুমোদিত হয়েছে", "অ্যাডমিন এই ইমেইল ঠিকানার ওপর আপনার দাবি অনুমোদন করেছেন। ঠিকানাটি যে যাচাই-না-হওয়া অ্যাকাউন্টে ছিল, সেখান থেকে ছাড়িয়ে নেওয়া হয়েছে, তাই এখন এটি দিয়ে আপনি নিবন্ধন করতে পারবেন: {login}\n\nআপনি এই দাবি না করে থাকলে সাপোর্টে যোগাযোগ করুন।"),
+    },
+    "email_claim_rejected": {
+        "en": ("Your email claim was not approved", "An admin reviewed your claim to this email address and could not approve it. Nothing was changed. Contact support if you think this is a mistake."),
+        "bn": ("আপনার ইমেইল দাবি অনুমোদিত হয়নি", "অ্যাডমিন এই ইমেইল ঠিকানার ওপর আপনার দাবি পর্যালোচনা করেছেন, কিন্তু অনুমোদন করতে পারেননি। কিছুই বদলানো হয়নি। ভুল মনে হলে সাপোর্টে যোগাযোগ করুন।"),
+    },
 }
 
 
