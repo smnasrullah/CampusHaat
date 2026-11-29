@@ -10,13 +10,16 @@ import pytest
 import pytest_asyncio
 from fastapi import BackgroundTasks
 from sqlalchemy import func, select
+from sqlalchemy.exc import DBAPIError
 
 from app.core import messaging
-from app.core.db import SessionLocal
+from app.core.config import get_settings
+from app.core.db import SessionLocal, engine
 from app.core.errors import AppError
 from app.core.security import blind_index, decrypt_str
 from app.models import EmailOtp, User
 from app.models.base import utcnow
+from app.services.accounts import lock_user, register_failure
 from app.services.verification import email_otp as eotp_mod
 from app.services.verification import registry
 from app.services.verification.base import Purpose, Subject
@@ -123,6 +126,72 @@ async def test_wrong_attempts_persist_when_the_caller_rolls_back(email_otp_on, d
     await db.rollback()  # the route raises invalid_code -> get_db rolls back
     async with SessionLocal() as fresh:
         assert (await fresh.execute(select(EmailOtp.attempts))).scalar_one() == 1
+
+
+async def test_wrong_guess_leaves_the_callers_transaction_alone(email_otp_on, db, user):
+    """verify() never commits or flushes the caller's work: a pending change stays pending and can be rolled back."""
+    uid = user.id  # the rollback below expires the ORM objects
+    await begin(db, subj(user))
+    code = h.email_code(user.email)
+    me = await lock_user(db, user.id)
+    me.full_name = "Not Committed"  # pending, unflushed
+    assert await M.verify(db, subj(user), Purpose.LOGIN, _wrong(code)) is False
+    assert me in db.dirty  # still pending: nothing was flushed
+    async with SessionLocal() as fresh:
+        assert (await fresh.execute(select(User.full_name).where(User.id == uid))).scalar_one() != "Not Committed"
+        assert (await fresh.execute(select(EmailOtp.attempts))).scalar_one() == 1  # yet the attempt is stored
+    await db.rollback()
+    async with SessionLocal() as fresh:
+        assert (await fresh.execute(select(User.full_name).where(User.id == uid))).scalar_one() != "Not Committed"
+        assert (await fresh.execute(select(EmailOtp.attempts))).scalar_one() == 1
+
+
+async def test_wrong_guess_after_the_caller_flushed_commits_nothing_of_the_caller(email_otp_on, db, user):
+    uid = user.id  # the rollback below expires the ORM objects
+    await begin(db, subj(user))
+    code = h.email_code(user.email)
+    me = await lock_user(db, user.id)
+    me.full_name = "Flushed Only"
+    await db.flush()  # on SQLite the caller now holds the file's write lock: verify must not wait on it
+    assert await M.verify(db, subj(user), Purpose.LOGIN, _wrong(code)) is False
+    await db.rollback()
+    async with SessionLocal() as fresh:
+        assert (await fresh.execute(select(User.full_name).where(User.id == uid))).scalar_one() != "Flushed Only"
+        # PostgreSQL: the attempt has its own transaction. SQLite (one writer): it rides in the caller's, see email_otp.py
+        expected = 1 if engine.dialect.name == "postgresql" else 0
+        assert (await fresh.execute(select(EmailOtp.attempts))).scalar_one() == expected
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="needs TEST_DATABASE_URL (PostgreSQL row locks)")
+async def test_wrong_guess_keeps_the_callers_user_row_lock(email_otp_on, db, user):
+    await begin(db, subj(user))
+    code = h.email_code(user.email)
+    await lock_user(db, user.id)
+    assert await M.verify(db, subj(user), Purpose.LOGIN, _wrong(code)) is False
+    async with SessionLocal() as other:
+        with pytest.raises(DBAPIError):  # still locked by the caller
+            await other.execute(select(User.id).where(User.id == user.id).with_for_update(nowait=True))
+    await db.rollback()
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(engine.dialect.name != "postgresql", reason="needs TEST_DATABASE_URL (PostgreSQL row locks)")
+async def test_parallel_wrong_guesses_never_lose_a_lockout_increment(email_otp_on, db, user):
+    """The intended caller pattern lock_user -> verify -> register_failure, fired in parallel."""
+    await begin(db, subj(user))
+    code = h.email_code(user.email)
+    n = get_settings().max_failed_logins - 1  # stay below the lock so the counter is not reset
+
+    async def guess():
+        async with SessionLocal() as s:
+            u = await lock_user(s, user.id)
+            if not await M.verify(s, subj(user), Purpose.LOGIN, _wrong(code)):
+                await register_failure(s, u)
+
+    await asyncio.gather(*[guess() for _ in range(n)])
+    async with SessionLocal() as fresh:
+        assert (await fresh.execute(select(User.failed_logins).where(User.id == user.id))).scalar_one() == n
 
 
 async def test_parallel_wrong_guesses_get_at_most_five_tries(email_otp_on, db, user):

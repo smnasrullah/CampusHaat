@@ -19,6 +19,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.db import engine
 from app.core.errors import bad_request, not_found, too_many
 from app.core.kv import get_kv
 from app.core.messaging import send_email
@@ -119,8 +120,10 @@ class EmailOtpMethod:
         return out
 
     async def verify(self, db: AsyncSession, subject: Subject, purpose: Purpose, proof: str) -> bool:
-        """See VerificationMethod.verify. A wrong guess is COMMITTED before returning False (like
-        accounts.register_failure), so the caller raising afterwards cannot roll the attempt back."""
+        """See VerificationMethod.verify. The attempt counter (and destroying an exhausted code) is written in its OWN
+        short transaction, so it survives the caller's rollback after a wrong guess, and the caller's transaction,
+        its pending changes and its `lock_user` row lock are never committed or released here. Only a successful
+        check writes into the caller's transaction (consumed_at), so a caller that refuses afterwards rolls it back."""
         self._require_enabled()
         s = get_settings()
         purpose = Purpose(purpose)
@@ -128,43 +131,56 @@ class EmailOtpMethod:
         if owner is None:
             raise bad_request("otp_expired")
         now = _now()
-        row = (
-            await db.execute(
-                select(EmailOtp.id, EmailOtp.code_hash)
-                .where(
-                    owner,
-                    EmailOtp.subject_idx == subject.subject_idx,
-                    EmailOtp.purpose == purpose.value,
-                    EmailOtp.consumed_at.is_(None),
-                    EmailOtp.expires_at > now,
+        with db.no_autoflush:  # never flush the caller's pending changes (that would also take SQLite's write lock)
+            row = (
+                await db.execute(
+                    select(EmailOtp.id, EmailOtp.code_hash)
+                    .where(
+                        owner,
+                        EmailOtp.subject_idx == subject.subject_idx,
+                        EmailOtp.purpose == purpose.value,
+                        EmailOtp.consumed_at.is_(None),
+                        EmailOtp.expires_at > now,
+                    )
+                    .order_by(EmailOtp.created_at.desc())
+                    .limit(1)
                 )
-                .order_by(EmailOtp.created_at.desc())
-                .limit(1)
-            )
-        ).first()
+            ).first()
         if row is None:
             raise bad_request("otp_expired")
 
-        counted = await db.execute(
-            update(EmailOtp)
-            .where(EmailOtp.id == row.id, EmailOtp.consumed_at.is_(None), EmailOtp.attempts < s.email_otp_max_attempts)
-            .values(attempts=EmailOtp.attempts + 1)
-            .execution_options(synchronize_session=False)
-        )
-        if counted.rowcount != 1:  # the budget is spent: destroy the code, even the right one fails now
-            await db.execute(
-                update(EmailOtp).where(EmailOtp.id == row.id, EmailOtp.consumed_at.is_(None)).values(consumed_at=now).execution_options(synchronize_session=False)
-            )
-            await db.commit()
+        live = (EmailOtp.id == row.id, EmailOtp.consumed_at.is_(None))
+        count_attempt = update(EmailOtp).where(*live, EmailOtp.attempts < s.email_otp_max_attempts).values(attempts=EmailOtp.attempts + 1)
+        if await _own_transaction(db, count_attempt) != 1:  # the budget is spent: destroy the code, even the right one fails now
+            await _own_transaction(db, update(EmailOtp).where(*live).values(consumed_at=now))
             raise bad_request("otp_attempts_exceeded")
 
         proof = (proof or "").strip().replace(" ", "")
         if not same(row.code_hash, _hash(purpose.value, row.id, proof)):
-            await db.commit()  # persist the attempt
             return False
-        used = await db.execute(
-            update(EmailOtp).where(EmailOtp.id == row.id, EmailOtp.consumed_at.is_(None)).values(consumed_at=now).execution_options(synchronize_session=False)
-        )
+        used = await db.execute(update(EmailOtp).where(*live).values(consumed_at=now).execution_options(synchronize_session=False))
         if used.rowcount != 1:  # consumed by a parallel request in the meantime
             raise bad_request("otp_expired")
         return True
+
+
+async def _sqlite_caller_is_writing(db: AsyncSession) -> bool:
+    """SQLite has one writer per file: a second connection would wait on the caller's open write transaction until
+    the busy timeout. True only on SQLite while the caller's connection is inside such a transaction."""
+    if engine.dialect.name != "sqlite":
+        return False
+    raw = await (await db.connection()).get_raw_connection()
+    return bool(getattr(raw.driver_connection, "in_transaction", False))
+
+
+async def _own_transaction(db: AsyncSession, stmt) -> int:
+    """Run one UPDATE in a separate, immediately committed transaction and return its rowcount.
+
+    PostgreSQL (production): always a separate connection, so the row lock on email_otps serialises parallel guesses
+    and nothing of the caller is touched. SQLite (tests/dev) falls back to the caller's connection only when the
+    caller already holds the single write lock (a separate connection could not write before the caller ends);
+    there the attempt is in the caller's transaction, which is the best SQLite allows."""
+    if await _sqlite_caller_is_writing(db):
+        return (await db.execute(stmt.execution_options(synchronize_session=False))).rowcount
+    async with engine.begin() as conn:
+        return (await conn.execute(stmt)).rowcount
