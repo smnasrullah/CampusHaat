@@ -290,20 +290,51 @@ async def test_reset_with_totp_default_method_still_works(client, totp_clock):
     assert r.status_code == 204
 
 
-async def test_reset_daily_cap_is_silent(client, email_otp_on, settings, kv_clock):
-    settings(email_otp_per_address_per_day=20, email_otp_sends_per_hour=1000)
-    u = await h.register_email(client)  # mail 1 of the day to this address (sign-up)
+async def _fill_day_cap(client, u: dict, kv_clock) -> list:
+    """Sign-up (mail 1 of the day) + 20 reset sends (mails 2..21): the last one is over the cap of 20."""
     answers = []
-    for _ in range(20):  # mails 2..21
+    for _ in range(20):
         answers.append(await _send_reset(client, u["email"]))
         kv_clock["t"] += 61  # past the resend cooldown
+    return answers
+
+
+def _mails_to(email: str) -> list:
+    return [m for m in messaging.outbox if m.template == "email_otp" and m.to == email]
+
+
+async def test_reset_daily_cap_is_silent(client, email_otp_on, settings, kv_clock):
+    settings(email_otp_per_address_per_day=20, email_otp_sends_per_hour=1000)
+    u = await h.register_email(client)
+    answers = await _fill_day_cap(client, u, kv_clock)
     # the 21st answers exactly like the 20th (no 429 from this cap) ...
     assert {(r.status_code, str(r.json()), r.headers.get("retry-after")) for r in answers} == {(200, str({"resend_after": 60}), None)}
-    # ... but no mail is queued for it
-    assert len([m for m in messaging.outbox if m.template == "email_otp" and m.to == u["email"]]) == 20
-    async with SessionLocal() as db:  # the 21st still made its code row; it just was not mailed
+    # ... but no mail is queued for it, and it changed nothing in the database (no row)
+    assert len(_mails_to(u["email"])) == 20
+    async with SessionLocal() as db:
         n = (await db.execute(select(func.count()).select_from(EmailOtp).where(EmailOtp.user_id == uuid.UUID(u["id"])))).scalar_one()
-        assert n == 20
+        assert n == 19
+
+
+async def test_over_cap_reset_send_keeps_the_mailed_reset_code_usable(client, email_otp_on, settings, kv_clock):
+    settings(email_otp_per_address_per_day=20, email_otp_sends_per_hour=1000)
+    u = await h.register_email(client)
+    await _fill_day_cap(client, u, kv_clock)
+    code = h.email_code(u["email"])  # the 20th mail: the last reset code really mailed
+    kv_clock["t"] += 61
+    assert (await _send_reset(client, u["email"])).status_code == 200  # over the cap again: must not kill that code
+    assert len(_mails_to(u["email"])) == 20
+    assert (await _reset(client, u["email"], "email_otp", code)).status_code == 204
+
+
+async def test_reset_sends_cannot_use_up_the_login_mail(client, email_otp_on, settings, kv_clock):
+    settings(email_otp_per_address_per_day=20, email_otp_sends_per_hour=1000)
+    u = await h.register_email(client)
+    await _fill_day_cap(client, u, kv_clock)  # a stranger used up the day's budget for this address
+    body = await _password(client, u)
+    assert (await _send_login(client, body["mfa_token"])).status_code == 200
+    assert len(_mails_to(u["email"])) == 21  # LOGIN is exempt: the owner still gets the code
+    assert (await _verify(client, body["mfa_token"], "email_otp", h.email_code(u["email"]))).status_code == 200
 
 
 # ------------------------------------------------------------- status_after_verify

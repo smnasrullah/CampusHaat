@@ -7,8 +7,9 @@
 - Resend cooldown per subject+purpose, and EMAIL_OTP_SENDS_PER_HOUR per subject AND per IP. These are always on
   (they do not follow RATE_LIMIT_ENABLED), and they are keyed on the blind index of the address, so an unknown
   address is limited exactly like a known one: a 429 says nothing about whether an account exists.
-- EMAIL_OTP_PER_ADDRESS_PER_DAY mails per destination address per day, SILENT: over it the answer is unchanged and
-  the code row is made, but no mail is queued (no 429, so the cap reveals nothing).
+- EMAIL_OTP_PER_ADDRESS_PER_DAY mails per destination address per day for the unauthenticated purposes (signup,
+  password_reset, email_claim), SILENT: over it the answer is unchanged and nothing changes (no older code is killed,
+  no row, no mail; no 429, so the cap reveals nothing). login / sensitive_action / enrol are exempt.
 - The code goes only into the mail body (and the memory test outbox). It is never logged.
 """
 from __future__ import annotations
@@ -30,6 +31,11 @@ from app.models import EmailOtp, User, UserVerificationMethod
 from app.models.base import utcnow
 from app.services import templates
 from app.services.verification.base import Purpose, Subject
+
+
+# purposes reachable without authentication get the silent per-address daily cap; LOGIN (password proven),
+# SENSITIVE_ACTION and ENROL (signed in) never do, so strangers cannot use up a victim's daily budget and lock them out
+_DAY_CAPPED = frozenset({Purpose.SIGNUP, Purpose.PASSWORD_RESET, Purpose.EMAIL_CLAIM})
 
 
 def _now() -> datetime:  # the clock expiry is checked against (tests move it)
@@ -81,6 +87,21 @@ class EmailOtpMethod:
             raise too_many("otp_send_limit", retry_after=max(sub_retry, ip_retry))
         out = {"resend_after": s.email_otp_resend_cooldown}
         owner = _owner(subject)
+        to, lang = "", "bn"
+        if subject.user is not None:
+            lang = subject.user.profile.language if subject.user.profile else "bn"
+            to = subject.email or decrypt_str(subject.user.email_enc)
+        elif subject.pending is not None:
+            lang = subject.pending.language or "bn"
+            to = subject.email or decrypt_str(subject.pending.email_enc)
+        if purpose in _DAY_CAPPED:
+            # silent daily cap per DESTINATION address, only for purposes anyone can trigger without signing in.
+            # Checked before anything is written: over it nothing changes (no older code killed, no row, no mail) and
+            # the answer is identical. An unknown subject makes the same KV call, keyed on its subject index.
+            day_key = f"eotp-day:{blind_index(normalize_email(to)) if to else subject.subject_idx}"
+            day_ok, _ = await kv.hit(day_key, s.email_otp_per_address_per_day, 86400)
+            if not day_ok:
+                return out
         if owner is None:  # unknown address: same limits as above, but nothing stored and nothing sent
             return out
 
@@ -109,16 +130,6 @@ class EmailOtpMethod:
         )
         await db.flush()
 
-        if subject.user is not None:
-            lang = subject.user.profile.language if subject.user.profile else "bn"
-            to = subject.email or decrypt_str(subject.user.email_enc)
-        else:
-            lang = subject.pending.language or "bn"  # type: ignore[union-attr]
-            to = subject.email or decrypt_str(subject.pending.email_enc)  # type: ignore[union-attr]
-        # silent daily cap per DESTINATION address: the code row exists, the answer is identical, only no mail goes out
-        day_ok, _ = await kv.hit(f"eotp-day:{blind_index(normalize_email(to))}", s.email_otp_per_address_per_day, 86400)
-        if not day_ok:
-            return out
         subj, body = templates.email(
             "email_otp", lang, code=code, minutes=s.email_otp_ttl_seconds // 60, purpose_label=templates.otp_purpose_label(purpose.value, lang)
         )

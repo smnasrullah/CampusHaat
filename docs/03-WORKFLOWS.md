@@ -73,8 +73,10 @@ flowchart TD
 
 `/auth/login/totp` is kept as an alias of `/auth/login/verify` (6 digits = totp, anything else = backup_code).
 Reset email codes are keyed on the blind index of the identifier as typed (canonicalised), so cooldowns and limits never
-link a phone number to an email address; send and verify must use the same identifier. Each address gets at most
-`EMAIL_OTP_PER_ADDRESS_PER_DAY` (20) code mails a day; over it the answer is unchanged and no mail is sent.
+link a phone number to an email address; send and verify must use the same identifier. Sign-up, reset and email-claim
+codes (anyone can ask for them without signing in) are capped at `EMAIL_OTP_PER_ADDRESS_PER_DAY` (20) mails per
+address a day; over it the answer is unchanged and nothing happens (no mail, no new code, the last code stays valid).
+Login codes are exempt, so strangers cannot use up the owner's budget.
 
 ## 3a. Lost authenticator
 ```mermaid
