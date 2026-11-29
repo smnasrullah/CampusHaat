@@ -25,9 +25,9 @@ from app.core.security import (
     totp_uri,
     verify_totp,
 )
-from app.models import KnownDevice, Notification, RefreshToken, User, UserRole, UserSession
+from app.models import KnownDevice, KycSubmission, Notification, RefreshToken, User, UserRole, UserSession
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, Role, RoleStatus
+from app.models.enums import AccountStatus, KycStatus, Role, RoleStatus
 from app.schemas.api import TotpSetupInfo
 from app.services import templates
 from app.services.common import user_email
@@ -113,6 +113,21 @@ async def register_failure(db: AsyncSession, user: User) -> None:
         user.locked_until = utcnow() + timedelta(minutes=s.lockout_minutes)
         user.failed_logins = 0
     await db.commit()  # persist the counter even though the caller raises right after
+
+
+async def status_after_verify(db: AsyncSession, user: User) -> None:
+    """The account proved its identity with its first method: PENDING_VERIFY -> ACTIVE when an NID is already
+    approved, else PENDING_KYC with a fresh deadline. Any other status is left alone."""
+    if user.status != AccountStatus.PENDING_VERIFY:
+        return
+    approved = (
+        await db.execute(select(exists().where(KycSubmission.user_id == user.id, KycSubmission.status == KycStatus.APPROVED)))
+    ).scalar()
+    if approved:
+        user.status = AccountStatus.ACTIVE
+    else:
+        user.status = AccountStatus.PENDING_KYC
+        user.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)
 
 
 def totp_setup_payload(user: User, secret_enc: str | None = None, purpose: str = "totp_setup", **claims: object) -> TotpSetupInfo:

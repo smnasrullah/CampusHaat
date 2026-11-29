@@ -7,6 +7,8 @@
 - Resend cooldown per subject+purpose, and EMAIL_OTP_SENDS_PER_HOUR per subject AND per IP. These are always on
   (they do not follow RATE_LIMIT_ENABLED), and they are keyed on the blind index of the address, so an unknown
   address is limited exactly like a known one: a 429 says nothing about whether an account exists.
+- EMAIL_OTP_PER_ADDRESS_PER_DAY mails per destination address per day, SILENT: over it the answer is unchanged and
+  the code row is made, but no mail is queued (no 429, so the cap reveals nothing).
 - The code goes only into the mail body (and the memory test outbox). It is never logged.
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ from app.core.db import engine
 from app.core.errors import bad_request, not_found, too_many
 from app.core.kv import get_kv
 from app.core.messaging import send_email
-from app.core.security import decrypt_str, new_otp, otp_hash, same
+from app.core.security import blind_index, decrypt_str, new_otp, normalize_email, otp_hash, same
 from app.models import EmailOtp, User, UserVerificationMethod
 from app.models.base import utcnow
 from app.services import templates
@@ -113,6 +115,10 @@ class EmailOtpMethod:
         else:
             lang = subject.pending.language or "bn"  # type: ignore[union-attr]
             to = subject.email or decrypt_str(subject.pending.email_enc)  # type: ignore[union-attr]
+        # silent daily cap per DESTINATION address: the code row exists, the answer is identical, only no mail goes out
+        day_ok, _ = await kv.hit(f"eotp-day:{blind_index(normalize_email(to))}", s.email_otp_per_address_per_day, 86400)
+        if not day_ok:
+            return out
         subj, body = templates.email(
             "email_otp", lang, code=code, minutes=s.email_otp_ttl_seconds // 60, purpose_label=templates.otp_purpose_label(purpose.value, lang)
         )

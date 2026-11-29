@@ -21,6 +21,7 @@
 - Email to the owner on new-device sign-in (`ch_device` cookie), password change/reset, authenticator re-enrolment and every recovery step.
 - Lost authenticator: backup code → self-service re-enrolment; otherwise recovery = email link + SMS + NID (admin-approved one) + password, one try, admin approval (not one's own), 24 h cool-off with a cancel link, then re-enrolment with new backup codes and every session revoked. All steps audited without PII.
 - TOTP replay protection (`totp_last_step`), ±1 step window, 5 failed logins → 15 min lock.
+- Login and forgot-password accept any ONE enrolled + enabled method (TOTP, Gmail OTP) or a backup code (`services/signin.py`). Wrong codes of every method feed the same lockout counter; a locked account answers `invalid_code` before any check, so a correct code is not consumed. Enrolled methods that are all switched off give `403 no_method_available`, never a new authenticator on the password alone.
 - Rate limits: sliding windows in Redis (memory only for tests/dev), per IP (IPv6 per /64) and per identifier blind index; `Retry-After` on 429. Redis errors fail closed (503). Client IP comes from `X-Forwarded-For` only when the direct peer is in `TRUSTED_PROXIES`.
 - CAPTCHA (Cloudflare Turnstile) always on register, SMS/email resend and recovery start; on login and password reset after 3 failures per IP or per identifier (unknown identifiers count too).
 - Strict role dependencies on every route; admin creation needs the creator's fresh TOTP; admin actions + PII views written to `audit_logs`.

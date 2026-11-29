@@ -54,14 +54,27 @@ stateDiagram-v2
 ## 3. Login, sessions, forgot password
 ```mermaid
 flowchart TD
-  L[POST /auth/login password] -->|ok| M[mfa_token 5 min]
-  M --> T[POST /auth/login/totp code or backup code] --> S[user_session + access JWT 15 min with sid + httpOnly refresh cookie]
+  L[POST /auth/login password] -->|ok| M[mfa_token 5 min + enrolled AND enabled methods, last used first]
+  L -->|methods enrolled, none enabled| NM[403 no_method_available: contact support, never a new TOTP setup]
+  L -->|no method enrolled yet| SU[setup payload: TOTP setup, or method_setup when TOTP is off]
+  M -->|email_otp| EO[POST /auth/email-otp/send purpose=login + mfa_token: code to the STORED address]
+  M --> T[POST /auth/login/verify method totp / email_otp / backup_code + code] --> S[user_session + access JWT 15 min with sid + httpOnly refresh cookie]
+  EO --> T
+  T -->|locked| TL[invalid_code before any check: the code is not consumed]
+  T -->|wrong code of ANY method| X
   S -->|unknown ch_device cookie| N[email: new sign-in]
-  L -->|5 wrong| X[locked 15 min, answers like a wrong password]
+  L -->|5 wrong| X[one shared counter: locked 15 min, answers like a wrong password]
   L -->|3 failures per IP or identifier| C[CAPTCHA required]
-  F[POST /auth/password/reset identifier + TOTP/backup code + new password] --> R[all sessions revoked + email]
+  FS[POST /auth/email-otp/send purpose=password_reset + identifier: same answer for every identifier] -.->|only an account with email_otp enrolled gets mail| F
+  F[POST /auth/password/reset identifier + method + code + new password] --> R[all sessions revoked + email]
+  F -->|unknown / not enrolled / locked / wrong / expired / used up| G[one generic invalid_code]
   D[DELETE /me/sessions/id or revoke-all] --> K[session revoked: its access JWT fails on the next request]
 ```
+
+`/auth/login/totp` is kept as an alias of `/auth/login/verify` (6 digits = totp, anything else = backup_code).
+Reset email codes are keyed on the blind index of the identifier as typed (canonicalised), so cooldowns and limits never
+link a phone number to an email address; send and verify must use the same identifier. Each address gets at most
+`EMAIL_OTP_PER_ADDRESS_PER_DAY` (20) code mails a day; over it the answer is unchanged and no mail is sent.
 
 ## 3a. Lost authenticator
 ```mermaid

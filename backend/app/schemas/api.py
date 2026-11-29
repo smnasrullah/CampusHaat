@@ -66,9 +66,26 @@ class TotpSetupInfo(BaseModel):
     totp_secret: str  # manual-entry fallback
 
 
+class MethodUse(BaseModel):
+    key: str
+    last_used_at: datetime | None = None
+
+
 class MfaRequired(BaseModel):
-    next: str = "totp"
+    """Password accepted: prove it with ONE of these enrolled + enabled methods (or a backup code if you have TOTP)."""
+
+    next: str = "verify"
     mfa_token: str
+    methods: list[MethodUse] = []  # last used first
+    default_method: str | None = None  # the most recently used one
+
+
+class MethodSetupRequired(BaseModel):
+    """Password accepted, but the account has no method yet and the authenticator app is switched off."""
+
+    next: str = "method_setup"
+    setup_token: str
+    methods: list[str]
 
 
 class TotpConfirmIn(BaseModel):
@@ -81,6 +98,12 @@ class TotpLoginIn(BaseModel):
     code: str = Field(min_length=6, max_length=20)  # 6-digit TOTP or backup code
 
 
+class LoginVerifyIn(BaseModel):
+    mfa_token: str = Field(max_length=2048)
+    method: Literal["totp", "email_otp", "backup_code"]
+    code: str = Field(min_length=6, max_length=20)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -89,8 +112,9 @@ class TokenOut(BaseModel):
 
 
 class PasswordResetIn(BaseModel):
-    identifier: str
-    code: str = Field(min_length=6, max_length=20)  # authenticator code or backup code
+    identifier: str = Field(max_length=254)
+    method: Literal["totp", "email_otp", "backup_code"] = "totp"
+    code: str = Field(min_length=6, max_length=20)  # authenticator code, email code or backup code
     new_password: str = Field(min_length=10, max_length=128)
 
 
@@ -139,12 +163,18 @@ class MethodsOut(BaseModel):
 
 
 class EmailOtpSendIn(BaseModel):
-    """`login` and `password_reset` arrive with the login/reset flows; today only sign-up sends a code."""
+    """signup: registration_token. login: mfa_token. password_reset: identifier (always the same answer)."""
 
-    purpose: Literal["signup"]
+    purpose: Literal["signup", "login", "password_reset"]
     registration_token: str | None = Field(default=None, min_length=10, max_length=2048)
     mfa_token: str | None = Field(default=None, max_length=2048)
-    identifier: str | None = Field(default=None, max_length=254)
+    identifier: str | None = Field(default=None, min_length=3, max_length=254)
+
+    @model_validator(mode="after")
+    def _reset_needs_identifier(self) -> "EmailOtpSendIn":
+        if self.purpose == "password_reset" and not (self.identifier or "").strip():
+            raise ValueError("identifier is required for password_reset")
+        return self
 
 
 class LinkTokenIn(BaseModel):

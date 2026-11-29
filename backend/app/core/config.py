@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     email_otp_max_attempts: int = 5
     email_otp_resend_cooldown: int = 60
     email_otp_sends_per_hour: int = 5
+    email_otp_per_address_per_day: int = 20  # silent: over it the code is made but no mail goes out (protects the sender's reputation)
 
     # --- email: auto (smtp when SMTP_HOST is set, else console, or disabled in production) | console (dev) | memory (tests)
     #     | smtp | disabled (nothing is emailed) ---

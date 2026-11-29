@@ -1,38 +1,35 @@
 import uuid
-from datetime import timedelta
 
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy import select
 
 from app.core import kv
-from app.core.captcha import CaptchaRequired, captcha_after_failures, clear_failures, record_failure
+from app.core.captcha import CaptchaRequired
 from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser, audit, current_user_any
 from app.core.errors import bad_request, not_found, unauthorized
 from app.core.ratelimit import RateLimit
 from app.core.security import (
-    create_jwt,
     decode_jwt,
     decrypt_str,
-    encrypt_str,
     hash_password,
     hash_token,
     new_backup_codes,
-    new_totp_secret,
     validate_password_strength,
     verify_password,
     verify_totp,
 )
 from app.models import BackupCode, RefreshToken, User, UserSession
 from app.models.base import utcnow
-from app.models.enums import AccountStatus
 from app.schemas.api import (
     EmailOtpSendIn,
     EmailOtpSent,
     LinkTokenIn,
     LoginIn,
+    LoginVerifyIn,
     MeOut,
+    MethodSetupRequired,
     MethodsOut,
     MfaRequired,
     PasswordChangeIn,
@@ -57,13 +54,13 @@ from app.schemas.api import (
 from app.services import accounts
 from app.services import recovery as recovery_svc
 from app.services import registration as reg
+from app.services import signin
 from app.services import totp_reenrol
 from app.services.accounts import (
     DEVICE_COOKIE,
     REFRESH_COOKIE,
     short_device,
     check_account_open,
-    find_user,
     is_locked,
     issue_session,
     lock_user,
@@ -71,18 +68,15 @@ from app.services.accounts import (
     register_failure,
     revoke_all,
     revoke_session,
-    totp_setup_payload,
+    status_after_verify,
     when,
 )
 from app.services.common import user_email, user_phone
+from app.services.verification import registry
 from app.services.verification.registry import require_method
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 me_router = APIRouter(prefix="/me", tags=["me"])
-
-# constant-time decoy so unknown accounts cost the same as known ones
-_DECOY_HASH = hash_password("decoy-password-for-timing-1A")
-
 
 @router.get("/config")
 async def auth_config():
@@ -130,8 +124,9 @@ async def register_email_otp_verify(body: RegistrationCodeIn, db: DB, request: R
 
 @router.post("/email-otp/send", response_model=EmailOtpSent, dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(20, 600, "email-otp-send"))])
 async def email_otp_send(body: EmailOtpSendIn, db: DB, request: Request, bg: BackgroundTasks):
-    """Public. Sign-up: needs the registration token; the code goes to the address stored on the sign-up."""
-    return await reg.send_email_code(db, await reg.load(db, body.registration_token), request, bg)
+    """Public. signup: registration token; login: mfa token (email_otp must be enrolled); password_reset: identifier,
+    always the same answer. The code only ever goes to the address stored on the sign-up / account."""
+    return await signin.send_email_code(db, body, request, bg)
 
 
 @router.post("/totp/confirm", response_model=TokenOut, dependencies=[Depends(RateLimit(10, 600, "totp-confirm"))])
@@ -152,10 +147,8 @@ async def confirm_totp(body: TotpConfirmIn, db: DB, request: Request, response: 
         raise bad_request("invalid_code")
     user.totp_confirmed_at = utcnow()
     user.totp_last_step = step
-    if user.status == AccountStatus.PENDING_VERIFY:
-        # only reachable for rows created after email + phone were proven (registration service / audited admin path)
-        user.status = AccountStatus.PENDING_KYC
-        user.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)
+    await registry.enrol(db, user, "totp")
+    await status_after_verify(db, user)
     codes = new_backup_codes()
     for c in codes:
         db.add(BackupCode(user_id=user.id, code_hash=hash_token(c)))
@@ -165,49 +158,23 @@ async def confirm_totp(body: TotpConfirmIn, db: DB, request: Request, response: 
 
 
 # -------------------------------------------------------------------- login
-@router.post("/login", response_model=MfaRequired | TotpSetupInfo, dependencies=[Depends(RateLimit(15, 300, "login"))])
+@router.post("/login", response_model=MfaRequired | TotpSetupInfo | MethodSetupRequired, dependencies=[Depends(RateLimit(15, 300, "login"))])
 async def login(body: LoginIn, db: DB, request: Request):
-    await captcha_after_failures("login", request, body.identifier)
-    user = await find_user(db, body.identifier)
-    if user is not None:
-        user = await lock_user(db, user.id)  # one attempt at a time per account
-    # unknown account, locked account and wrong password all look the same (status, body and argon2 work)
-    if user is None or is_locked(user):
-        verify_password(body.password, _DECOY_HASH)
-        await record_failure("login", request, body.identifier)
-        raise unauthorized("invalid_credentials")
-    if not verify_password(body.password, user.password_hash):
-        await record_failure("login", request, body.identifier)
-        await register_failure(db, user)
-        raise unauthorized("invalid_credentials")
-    await clear_failures("login", request, body.identifier)
-    check_account_open(user)
+    """Public. Password, then one of the account's enrolled + enabled methods (see services/signin.py)."""
+    return await signin.login(db, body, request)
 
-    if user.totp_confirmed_at is None:
-        if not user.totp_secret_enc:
-            user.totp_secret_enc = encrypt_str(new_totp_secret())
-        return totp_setup_payload(user)
-    return MfaRequired(mfa_token=create_jwt(str(user.id), "mfa", get_settings().mfa_token_minutes))
+
+@router.post("/login/verify", response_model=TokenOut, dependencies=[Depends(RateLimit(15, 300, "login-verify"))])
+async def login_verify(body: LoginVerifyIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
+    """Public, needs the mfa token from /login. method = totp | email_otp | backup_code."""
+    return await signin.login_verify(db, body, request, response, bg)
 
 
 @router.post("/login/totp", response_model=TokenOut, dependencies=[Depends(RateLimit(15, 300, "login-totp"))])
 async def login_totp(body: TotpLoginIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
-    try:
-        data = decode_jwt(body.mfa_token, "mfa")
-    except jwt.PyJWTError as e:
-        raise unauthorized("invalid_mfa_token") from e
-    user = await lock_user(db, uuid.UUID(data["sub"]))
-    if is_locked(user):
-        raise unauthorized("invalid_code")
-    check_account_open(user)
-    if not await totp_reenrol.check_second_factor(db, user, body.code):
-        await register_failure(db, user)
-        raise unauthorized("invalid_code")
-
-    user.failed_logins, user.locked_until = 0, None
-    access = await issue_session(db, user, request, response, bg)
-    await audit(db, "auth.login", user, "user", user.id, request)
-    return TokenOut(access_token=access, must_change_password=user.must_change_password)
+    """Kept for old clients: /login/verify with totp (6 digits) or backup_code (anything else)."""
+    verify = LoginVerifyIn(mfa_token=body.mfa_token, method=signin.legacy_totp_method(body.code), code=body.code)  # type: ignore[arg-type]
+    return await signin.login_verify(db, verify, request, response, bg)
 
 
 @router.post("/refresh", response_model=TokenOut, dependencies=[Depends(RateLimit(60, 300, "refresh"))])
@@ -259,30 +226,8 @@ async def logout_all(db: DB, user: CurrentUser, request: Request, response: Resp
 # ----------------------------------------------------------- password flows
 @router.post("/password/reset", status_code=204, dependencies=[Depends(RateLimit(5, 600, "pw-reset"))])
 async def password_reset(body: PasswordResetIn, db: DB, request: Request, bg: BackgroundTasks):
-    """Forgot password: proven with the authenticator app (or a backup code). Same answer for unknown accounts."""
-    await captcha_after_failures("reset", request, body.identifier)
-    problems = validate_password_strength(body.new_password)
-    if problems:
-        raise bad_request("weak_password", "Password needs: " + ", ".join(problems))
-    user = await find_user(db, body.identifier)
-    if user is not None:
-        user = await lock_user(db, user.id)
-    generic = bad_request("invalid_code")
-    if user is None or user.totp_confirmed_at is None or is_locked(user):
-        await record_failure("reset", request, body.identifier)
-        raise generic
-    if not await totp_reenrol.check_second_factor(db, user, body.code):
-        await record_failure("reset", request, body.identifier)
-        await register_failure(db, user)
-        raise generic
-    await clear_failures("reset", request, body.identifier)
-    user.password_hash = hash_password(body.new_password)
-    user.must_change_password = False
-    user.failed_logins, user.locked_until = 0, None
-    user.totp_pending_secret_enc = None  # a re-enrolment started with the old password does not survive it
-    await revoke_all(db, user.id, "password_reset")  # every device is logged out
-    mail_user(bg, user, "password_changed", when=when())
-    await audit(db, "auth.password_reset", user, "user", user.id, request)
+    """Forgot password: proven with any enrolled method or a backup code. Same answer for unknown accounts."""
+    await signin.password_reset(db, body, request, bg)
 
 
 @router.post("/password/change", status_code=204, dependencies=[Depends(RateLimit(10, 600, "pw-change"))])
