@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 MIN_SECRET = 32  # production: SECRET_KEY signs sessions, HMAC_KEY keys every blind index and token hash
+KNOWN_METHODS = ("totp", "email_otp")  # account verification methods VERIFICATION_METHODS may name
 
 
 class Settings(BaseSettings):
@@ -46,9 +47,17 @@ class Settings(BaseSettings):
     recovery_max_failures: int = 3  # failed recovery requests per account per 7 days
     captcha_after_failures: int = 3  # login / password reset ask for a CAPTCHA after this many failures
 
-    # --- email: console (dev) | memory (tests) | smtp (Brevo: smtp-relay.brevo.com:587) ---
-    email_backend: Literal["console", "memory", "smtp"] = "console"
-    smtp_host: str = "smtp-relay.brevo.com"
+    # --- account verification methods, comma-separated: totp (default) and/or email_otp (built, OFF until listed here) ---
+    verification_methods: str = "totp"
+    email_otp_ttl_seconds: int = 600
+    email_otp_max_attempts: int = 5
+    email_otp_resend_cooldown: int = 60
+    email_otp_sends_per_hour: int = 5
+
+    # --- email: auto (smtp when SMTP_HOST is set, else console, or disabled in production) | console (dev) | memory (tests)
+    #     | smtp | disabled (nothing is emailed) ---
+    email_backend: Literal["auto", "console", "memory", "smtp", "disabled"] = "auto"
+    smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
@@ -192,10 +201,6 @@ class Settings(BaseSettings):
             p.append("ENCRYPTION_KEY")
         if not self.redis_url:
             p.append("REDIS_URL (rate limits and OTPs must be shared by all workers)")
-        if self.email_backend != "smtp":
-            p.append("EMAIL_BACKEND=smtp")
-        if self.sms_backend != "bulksmsbd":
-            p.append("SMS_BACKEND=bulksmsbd")
         if self.captcha_backend != "turnstile":
             p.append("CAPTCHA_BACKEND=turnstile")
         if self.push_backend == "memory":
@@ -204,6 +209,43 @@ class Settings(BaseSettings):
         p.extend(self.payment_problems())
         if self.payment_mode_bkash == "api" and "sandbox" in self.bkash_base_url:
             p.append("BKASH_BASE_URL (still the sandbox)")
+        return p
+
+    @property
+    def enabled_methods(self) -> tuple[str, ...]:
+        """VERIFICATION_METHODS as a lower-cased, de-duplicated tuple in the order written (blank entries dropped)."""
+        names = (n.strip().lower() for n in self.verification_methods.split(","))
+        return tuple(dict.fromkeys(n for n in names if n))
+
+    @property
+    def email_otp_enabled(self) -> bool:
+        return "email_otp" in self.enabled_methods
+
+    @property
+    def resolved_email_backend(self) -> str:
+        if self.email_backend != "auto":
+            return self.email_backend
+        if self.smtp_host:
+            return "smtp"
+        return "disabled" if self.env == "production" else "console"
+
+    def verification_problems(self) -> list[str]:
+        """VERIFICATION_METHODS errors (checked at startup in every environment)."""
+        methods = self.enabled_methods
+        if not methods:
+            return [f"VERIFICATION_METHODS must name at least one of: {', '.join(KNOWN_METHODS)}"]
+        p = []
+        unknown = [m for m in methods if m not in KNOWN_METHODS]
+        if unknown:
+            p.append(f"VERIFICATION_METHODS has unknown {', '.join(unknown)} (known: {', '.join(KNOWN_METHODS)})")
+        if self.email_otp_enabled and (self.resolved_email_backend == "smtp" or self.env == "production"):
+            # with the console/memory backend (development, e2e) nothing real is sent, so SMTP is not required
+            real_sender = "example.invalid" not in self.mail_from
+            missing = [n.upper() for n in ("smtp_host", "smtp_user", "smtp_password") if not getattr(self, n)]
+            if not real_sender or not self.mail_from:
+                missing.append("MAIL_FROM")
+            if missing:
+                p.append("email_otp needs " + ", ".join(missing) + " (or remove email_otp from VERIFICATION_METHODS)")
         return p
 
     def push_problems(self) -> list[str]:

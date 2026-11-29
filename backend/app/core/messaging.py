@@ -86,14 +86,15 @@ async def _bulksmsbd_send(phone: str, text: str) -> None:
 
 async def deliver_email(to: str, template: str, subject: str, body: str, meta: dict | None = None) -> None:
     """Send now; raises on failure (for callers that retry)."""
-    backend = get_settings().email_backend
+    backend = get_settings().resolved_email_backend
     msg = Sent("email", to, template, subject, body, meta or {})
     if backend == "memory":
         outbox.append(msg)
     elif backend == "console":
         _dev_outbox(msg)
-    else:
+    elif backend == "smtp":
         await asyncio.to_thread(_smtp_send, to, subject, body)
+    # "disabled": nothing is sent (startup logs a warning)
 
 
 async def send_email(to: str, template: str, subject: str, body: str, meta: dict | None = None) -> None:

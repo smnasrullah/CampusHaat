@@ -28,14 +28,26 @@ class _NoQueryString(logging.Filter):
 logging.getLogger("uvicorn.access").addFilter(_NoQueryString())
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
+log = logging.getLogger(__name__)
+
+
+def run_startup_checks() -> None:
+    """Refuse to start on a half-configured deployment (called by the lifespan; tests call it directly)."""
     if settings.env == "production" and (problems := settings.production_problems()):
         raise RuntimeError("Not ready for production, set: " + "; ".join(problems))
     if problems := settings.payment_problems():  # a half-configured gateway must not start in any environment
         raise RuntimeError("Payment gateway misconfigured: " + "; ".join(problems))
     if problems := settings.push_problems():
         raise RuntimeError("Push misconfigured: " + "; ".join(problems))
+    if problems := settings.verification_problems():
+        raise RuntimeError("; ".join(problems))
+    if settings.resolved_email_backend == "disabled":
+        log.warning("email is disabled: security notifications are not emailed (set SMTP_HOST to enable)")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    run_startup_checks()
     await readiness.warn_if_unseeded()
     yield
     await events.drain()
