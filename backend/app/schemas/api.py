@@ -99,34 +99,56 @@ class PasswordChangeIn(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
 
-# ------------------------------------------------- registration (Phase 3)
+# --------------------------------------- registration (one verification method)
 class RegistrationStarted(BaseModel):
     """Identical for every valid input: says nothing about whether the email/phone already has an account."""
 
     registration_token: str
-    resend_after: int
     expires_at: datetime
+    methods: list[str]  # the enabled verification methods, in VERIFICATION_METHODS order
 
 
 class RegistrationTokenIn(BaseModel):
     registration_token: str = Field(min_length=10, max_length=2048)
 
 
-class PhoneVerifyIn(RegistrationTokenIn):
+class RegistrationMethodIn(RegistrationTokenIn):
+    method: str = Field(min_length=1, max_length=20)
+
+
+class RegistrationCodeIn(RegistrationTokenIn):
     code: str = Field(min_length=6, max_length=8)
+
+
+class TotpEnrolInfo(BaseModel):
+    totp_uri: str  # render as QR code
+    totp_secret: str  # manual-entry fallback
+
+
+class EmailOtpSent(BaseModel):
+    resend_after: int
+
+
+class MethodInfo(BaseModel):
+    key: str
+    enabled: bool
+
+
+class MethodsOut(BaseModel):
+    methods: list[MethodInfo]
+
+
+class EmailOtpSendIn(BaseModel):
+    """`login` and `password_reset` arrive with the login/reset flows; today only sign-up sends a code."""
+
+    purpose: Literal["signup"]
+    registration_token: str | None = Field(default=None, min_length=10, max_length=2048)
+    mfa_token: str | None = Field(default=None, max_length=2048)
+    identifier: str | None = Field(default=None, max_length=254)
 
 
 class LinkTokenIn(BaseModel):
     token: str = Field(min_length=20, max_length=128)
-
-
-class RegistrationStatus(BaseModel):
-    email_verified: bool
-    phone_verified: bool
-    sms_failed: bool
-    resend_after: int
-    completed: bool
-    setup: TotpSetupInfo | None = None
 
 
 # ----------------------------------------------------- recovery / 2FA reset

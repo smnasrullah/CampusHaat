@@ -1,7 +1,10 @@
 """CAPTCHA hook and account-enumeration resistance across every public identity endpoint."""
 import pytest
+from sqlalchemy import func, select
 
 from app.core import captcha
+from app.core.db import SessionLocal
+from app.models import PendingRegistration
 from tests import helpers as h
 
 
@@ -23,12 +26,11 @@ async def test_register_needs_a_valid_captcha(client, turnstile):
     assert (await client.post("/auth/register", json=body)).json()["detail"]["code"] == "captcha_required"
     assert (await client.post("/auth/register", json=body, headers={"X-Captcha-Token": "bad"})).json()["detail"]["code"] == "captcha_failed"
     assert (await client.post("/auth/register", json=body, headers={"X-Captcha-Token": "good"})).status_code == 202
-    assert h.messaging.outbox  # only the good one sent anything
+    async with SessionLocal() as db:  # only the good one started a sign-up
+        assert (await db.execute(select(func.count()).select_from(PendingRegistration))).scalar_one() == 1
 
 
-async def test_sms_resend_and_recovery_start_need_a_captcha(client, turnstile):
-    r = await client.post("/auth/register/phone/resend", json={"registration_token": "x" * 20})
-    assert r.json()["detail"]["code"] == "captcha_required"
+async def test_recovery_start_needs_a_captcha(client, turnstile):
     r = await client.post("/auth/recovery/start", json={"identifier": "a@example.com"})
     assert r.json()["detail"]["code"] == "captcha_required"
 

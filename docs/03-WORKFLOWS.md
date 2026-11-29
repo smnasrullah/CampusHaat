@@ -1,6 +1,6 @@
 # Workflows (mermaid — renders on GitHub / VS Code / mermaid.live)
 
-## 1. Sign-up: email + phone proof, Google Authenticator, NID
+## 1. Sign-up: details, then ONE verification method, then NID
 Details and threat model: `10-IDENTITY-THREAT-MODEL.md`.
 ```mermaid
 sequenceDiagram
@@ -8,20 +8,24 @@ sequenceDiagram
   participant W as Web
   participant A as API
   actor Ad as Admin
+  W->>A: GET /auth/methods  -> every method + enabled (VERIFICATION_METHODS, default totp)
   U->>W: email, phone, password, profession, university (+ CAPTCHA)
   W->>A: POST /auth/register
-  A->>A: canonicalise gmail + BD phone; pending_registrations row (reserves nothing)
-  A-->>W: 202 registration_token (same answer for every valid input)
-  A--)U: email link (or "you already have an account") + SMS 6-digit code
-  U->>W: SMS code
-  W->>A: POST /auth/register/phone/verify
-  U->>W: opens email link (any device), presses "Confirm"
-  W->>A: POST /auth/register/email/verify
-  Note over A: both proven: re-check uniqueness, INSERT users (UNIQUE), status PENDING_2FA
-  W->>A: POST /auth/register/status (polls) -> TOTP secret (QR) + setup_token
-  U->>W: scan QR, enter 6-digit code
-  W->>A: POST /auth/totp/confirm
-  A-->>W: access token + 8 backup codes (shown once)   (PENDING_KYC, deadline = now+7d)
+  A->>A: canonicalise gmail + BD phone; pending_registrations row (reserves nothing, sends nothing)
+  A-->>W: 202 {registration_token, expires_at, methods}  (same answer for every valid input)
+  U->>W: picks one enabled method
+  W->>A: POST /auth/register/method {registration_token, method}
+  alt totp
+    A-->>W: {totp_uri, totp_secret}  (secret kept encrypted on the pending row; same secret on repeat)
+    U->>W: scan QR, enter 6-digit code
+    W->>A: POST /auth/register/totp/confirm  (5 tries per sign-up)
+    A-->>W: access token + 8 backup codes (shown once)
+  else email_otp (only when switched on)
+    A--)U: 6-digit code by email (or "you already have an account", same response)
+    W->>A: POST /auth/register/email-otp/verify   (resend: POST /auth/email-otp/send purpose=signup)
+    A-->>W: access token (email_verified_at set, no backup codes)
+  end
+  Note over A: proven: re-check uniqueness, INSERT users (UNIQUE) as PENDING_KYC, deadline = now+7d, verified_via
   U->>W: NID number, name, DOB, front/back (+selfie)
   W->>A: POST /kyc  (magic-byte image check, private storage)
   Ad->>A: GET /admin/kyc/{id}  (decrypt NID, audited)
@@ -36,9 +40,8 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
   [*] --> pending_registration: register (not a users row)
-  pending_registration --> [*]: 48 h without both proofs (deleted)
-  pending_registration --> PENDING_2FA: email AND phone proven
-  PENDING_2FA --> PENDING_KYC: TOTP confirmed
+  pending_registration --> [*]: 48 h without a proof (deleted)
+  pending_registration --> PENDING_KYC: one enabled method proven (TOTP or Gmail OTP)
   PENDING_KYC --> ACTIVE: admin approves NID
   PENDING_KYC --> CLOSED: rejected, or deadline passed with no NID submitted
   CLOSED --> PENDING_KYC: admin reopen (new deadline)

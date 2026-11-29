@@ -5,7 +5,7 @@ import uuid
 import pyotp
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.core.db import SessionLocal
 from app.core.errors import AppError
@@ -93,7 +93,10 @@ async def test_enrolled_enabled_hides_disabled_methods(account, db, settings):
 
 
 async def test_totp_from_before_the_registry_counts_as_enrolled(account, db):
-    _, user = account  # signed up through the current path: no method row yet
+    _, user = account
+    # an account from before the registry: a confirmed authenticator but no method row (sign-up now writes one)
+    await db.execute(delete(UserVerificationMethod).where(UserVerificationMethod.user_id == user.id))
+    await db.commit()
     states = await registry.enrolled_enabled(db, user)
     assert [st.key for st in states] == ["totp"] and states[0].enrolled_at == user.totp_confirmed_at
     assert await registry.get("email_otp", require_enabled=False).is_enrolled(db, user) is False
@@ -101,7 +104,7 @@ async def test_totp_from_before_the_registry_counts_as_enrolled(account, db):
 
 async def test_enrol_is_idempotent_and_sets_verified_via_once(account, db, settings):
     _, user = account
-    assert user.verified_via is None
+    assert user.verified_via == "totp"  # the sign-up already enrolled it
     await registry.enrol(db, user, "totp")
     await registry.enrol(db, user, "email_otp")
     row = (await db.execute(select(UserVerificationMethod).where(UserVerificationMethod.method == "email_otp"))).scalar_one()

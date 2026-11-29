@@ -96,10 +96,8 @@ async def test_email_invite_never_says_whether_the_address_has_an_account(client
         assert all("@" not in (i.email_idx or "") + (i.email_hint_enc or "") for p in stored for i in p.invites)
 
     # whoever signs up with that (canonically equal) address later finds the post
-    late = await h.start_registration(client, "laterperson+x@gmail.com", "01799999999", full_name="Later Person")
-    info = await h.verify_registration(client, late, "laterperson+x@gmail.com", "01799999999")
-    r = await client.post("/auth/totp/confirm", json={"setup_token": info["setup_token"], "code": h.next_code(totp_clock, info["totp_secret"])})
-    me = {"email": "laterperson+x@gmail.com", "headers": {"Authorization": f"Bearer {r.json()['access_token']}"}}
+    late = await h.register(client, totp_clock, email="laterperson+x@gmail.com", phone="01799999999", full_name="Later Person")
+    me = {"email": late["email"], "headers": late["headers"]}
     await h.verify_user(client, totp_clock, admin, me)
     invited = (await client.get("/postings", headers=me["headers"], params={"invited": True})).json()["items"]
     assert [x["id"] for x in invited] == [unknown.json()["id"]]

@@ -1,13 +1,15 @@
-"""Sign-up with proof of ownership of BOTH the email address and the phone number.
+"""Sign-up: the details first, then proof of identity with ONE enabled verification method.
 
-register -> pending_registrations row (reserves nothing) + email link + SMS code
-         -> /email/verify (link, any device)  and  /phone/verify (code, with the registration token)
-         -> when both are proven: re-check that neither identifier belongs to an account, INSERT users (UNIQUE
-            indexes are the final arbiter), PENDING_VERIFY -> existing TOTP setup -> PENDING_KYC.
+register         -> pending_registrations row (reserves nothing, sends nothing) + registration_token
+register/method  -> totp: a secret is stored (encrypted) on the pending row and shown once per call (same secret)
+                    email_otp: a 6-digit code is mailed to the address (or "you already have an account" if it has one)
+proof            -> register/totp/confirm or register/email-otp/verify: re-check that neither identifier belongs to an
+                    account, INSERT users (UNIQUE indexes are the final arbiter) straight into PENDING_KYC.
 
-The HTTP response of /auth/register is the same for every valid input: whether the email or phone is already in use
-is never revealed to the requester. The real owner of an already-registered email gets a "you already have an
-account" mail instead of a link.
+Every Subject is built from the STORED pending row, never from request input. The HTTP answers of /auth/register and
+of the email send are the same for every valid input: whether the address already has an account is never revealed
+to the requester. For a taken address a code row is still created (and never mailed), so a guess answers exactly like
+a wrong guess for a free address.
 """
 from __future__ import annotations
 
@@ -15,15 +17,15 @@ import uuid
 from datetime import timedelta
 
 import jwt
-from fastapi import BackgroundTasks, Request
+from fastapi import BackgroundTasks, Request, Response
 from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import kv
-from app.core.config import get_settings
+from app.core.config import KNOWN_METHODS, get_settings
 from app.core.deps import audit
-from app.core.errors import bad_request, conflict, too_many
+from app.core.errors import bad_request, conflict
 from app.core.messaging import send_email
 from app.core.net import client_ip, rate_key_ip
 from app.core.security import (
@@ -34,45 +36,35 @@ from app.core.security import (
     encrypt_str,
     hash_password,
     hash_token,
-    new_opaque_token,
+    new_backup_codes,
     new_totp_secret,
     normalize_bd_phone,
     normalize_email,
+    totp_uri,
     validate_password_strength,
+    verify_totp,
 )
-from app.models import Institution, PendingRegistration, Profile, User, UserRole
+from app.models import BackupCode, Institution, PendingRegistration, Profile, User, UserRole
 from app.models.base import utcnow
 from app.models.enums import AccountStatus, Role, RoleStatus
-from app.schemas.api import RegisterIn
-from app.services import otp, templates
-from app.services.accounts import totp_setup_payload
-
-PURPOSE = "reg"
+from app.schemas.api import RegisterIn, TokenOut
+from app.services import templates
+from app.services.accounts import issue_session
+from app.services.verification import registry
+from app.services.verification.base import Purpose, Subject
 
 
 def _token_for(p: PendingRegistration) -> str:
     return create_jwt(str(p.id), "registration", get_settings().registration_hours * 60)
 
 
-async def _send_email_link(bg: BackgroundTasks, db: AsyncSession, p: PendingRegistration, email: str) -> None:
-    """Per-address daily cap (always on) stops anyone from flooding a stranger's inbox through this form."""
-    s = get_settings()
-    allowed, retry = await kv.get_kv().hit(f"mail-addr:{p.email_idx}", s.email_per_address_per_day, 86400)
-    if not allowed:
-        raise too_many("email_limit", "Too many emails sent to this address today.", retry_after=retry)
-    taken = (await db.execute(select(User.id).where(User.email_idx == p.email_idx))).first()
-    raw = new_opaque_token(32)
-    p.email_token_hash, p.email_token_expires_at = hash_token(raw), utcnow() + timedelta(hours=s.email_token_hours)
-    if taken:
-        subject, body = templates.email("reg_already", p.language, login=f"{s.frontend_base_url}/login")
-        bg.add_task(send_email, email, "reg_already", subject, body, {})
-    else:
-        link = f"{s.frontend_base_url}/verify-email?t={raw}"
-        subject, body = templates.email("reg_verify", p.language, link=link, hours=s.email_token_hours)
-        bg.add_task(send_email, email, "reg_verify", subject, body, {"token": raw, "link": link})
+def methods_status() -> list[dict]:
+    """Every known method, in config order, and whether it is switched on."""
+    enabled = set(get_settings().enabled_methods)
+    return [{"key": k, "enabled": k in enabled} for k in KNOWN_METHODS]
 
 
-async def start(db: AsyncSession, body: RegisterIn, request: Request, bg: BackgroundTasks) -> dict:
+async def start(db: AsyncSession, body: RegisterIn, request: Request) -> dict:
     s = get_settings()
     problems = validate_password_strength(body.password)
     if problems:
@@ -96,36 +88,98 @@ async def start(db: AsyncSession, body: RegisterIn, request: Request, bg: Backgr
     )
     db.add(p)
     await db.flush()
-    await _send_email_link(bg, db, p, email_clean)
-    resend = await otp.issue(PURPOSE, str(p.id), phone, p.phone_idx, rate_key_ip(request), bg, "reg_otp")
     await audit(db, "auth.register_started", None, "pending_registration", p.id, request)
-    return {"registration_token": _token_for(p), "resend_after": resend, "expires_at": p.expires_at}
+    return {"registration_token": _token_for(p), "expires_at": p.expires_at, "methods": [m.key for m in registry.enabled_methods()]}
 
 
-async def load(db: AsyncSession, registration_token: str) -> PendingRegistration:
+async def load(db: AsyncSession, registration_token: str | None, *, lock: bool = False) -> PendingRegistration:
+    """The pending sign-up named by a valid registration token; expired, unknown or already completed ->
+    registration_expired. lock=True serialises parallel proofs of one sign-up (PostgreSQL row lock)."""
     try:
-        rid = uuid.UUID(decode_jwt(registration_token, "registration")["sub"])
-    except (jwt.PyJWTError, ValueError) as e:
+        rid = uuid.UUID(decode_jwt(registration_token or "", "registration")["sub"])
+    except (jwt.PyJWTError, ValueError, KeyError) as e:
         raise bad_request("registration_expired") from e
-    p = (await db.execute(select(PendingRegistration).where(PendingRegistration.id == rid))).scalar_one_or_none()
-    if p is None or p.expires_at <= utcnow():
+    stmt = select(PendingRegistration).where(PendingRegistration.id == rid)
+    if lock and db.bind is not None and db.bind.dialect.name == "postgresql":
+        stmt = stmt.with_for_update()
+    p = (await db.execute(stmt)).scalar_one_or_none()
+    if p is None or p.expires_at <= utcnow() or p.completed_user_id is not None:
         raise bad_request("registration_expired")
     return p
 
 
-async def _complete(db: AsyncSession, p: PendingRegistration, request: Request) -> None:
-    """Both identifiers proven: turn the pending row into an account, unless one of them is already taken."""
-    if not (p.email_verified_at and p.phone_verified_at) or p.completed_user_id:
-        return
+def _subject(p: PendingRegistration) -> Subject:
+    # from the stored row only: the blind index of the canonical address and the address itself
+    return Subject(pending=p, subject_idx=p.email_idx, email=decrypt_str(p.email_enc))
+
+
+async def choose_method(db: AsyncSession, p: PendingRegistration, method: str, request: Request, bg: BackgroundTasks) -> dict:
+    m = registry.get(method)  # unknown or switched off -> 404 method_disabled
+    if m.key == "email_otp":
+        return await send_email_code(db, p, request, bg)
+    if p.totp_secret_enc is None:  # one secret per sign-up: asking again shows the same one
+        p.totp_secret_enc = encrypt_str(new_totp_secret())
+    p.verify_method = "totp"
+    secret = decrypt_str(p.totp_secret_enc)
+    return {"totp_uri": totp_uri(secret, decrypt_str(p.email_enc)), "totp_secret": secret}
+
+
+async def send_email_code(db: AsyncSession, p: PendingRegistration, request: Request, bg: BackgroundTasks) -> dict:
+    """Mail a sign-up code. If the address already has an account the owner gets "you already have an account"
+    instead: the same limits run, a code row is still stored (so a guess answers like any wrong guess) but the code is
+    thrown away, and the response is identical."""
+    method = registry.get("email_otp")
+    p.verify_method = "email_otp"
+    subject = _subject(p)
+    taken = (await db.execute(select(User.id).where(User.email_idx == p.email_idx))).first() is not None
+    out = await method.begin(db, subject, Purpose.SIGNUP, ip_key=rate_key_ip(request), bg=BackgroundTasks() if taken else bg)
+    if taken:
+        s = get_settings()
+        subj, body = templates.email("reg_already", p.language, login=f"{s.frontend_base_url}/login")
+        bg.add_task(send_email, subject.email, "reg_already", subj, body, {})
+    return out
+
+
+async def confirm_totp(db: AsyncSession, p: PendingRegistration, code: str, request: Request, response: Response, bg: BackgroundTasks) -> TokenOut:
+    registry.get("totp")
+    s = get_settings()
+    # 5 tries per sign-up, on top of the per-IP limit of the route
+    if await kv.get_kv().incr(f"reg-totp-att:{p.id}", s.registration_hours * 3600) > s.otp_max_attempts:
+        raise bad_request("otp_attempts_exceeded")
+    step = verify_totp(decrypt_str(p.totp_secret_enc), code) if p.totp_secret_enc else None
+    if step is None:
+        raise bad_request("invalid_code")
+    user = await _complete(db, p, request, via="totp", totp_step=step)
+    codes = new_backup_codes()
+    for c in codes:
+        db.add(BackupCode(user_id=user.id, code_hash=hash_token(c)))
+    access = await issue_session(db, user, request, response, bg)
+    return TokenOut(access_token=access, must_change_password=user.must_change_password, backup_codes=codes)
+
+
+async def verify_email_code(db: AsyncSession, p: PendingRegistration, code: str, request: Request, response: Response, bg: BackgroundTasks) -> TokenOut:
+    # nothing of this subject's email_otps is written in this transaction before verify (its caller contract)
+    if not await registry.get("email_otp").verify(db, _subject(p), Purpose.SIGNUP, code):
+        raise bad_request("invalid_code")
+    user = await _complete(db, p, request, via="email_otp")
+    access = await issue_session(db, user, request, response, bg)
+    return TokenOut(access_token=access, must_change_password=user.must_change_password)
+
+
+async def _complete(db: AsyncSession, p: PendingRegistration, request: Request, *, via: str, totp_step: int | None = None) -> User:
+    """Identity proven with `via`: turn the pending row into an account, unless the email or phone is already taken."""
     clash = (await db.execute(select(User.id).where(or_(User.email_idx == p.email_idx, User.phone_idx == p.phone_idx)))).first()
     user = None
     if not clash:
-        secret = new_totp_secret()
+        now = utcnow()
         user = User(
             email_enc=p.email_enc, email_idx=p.email_idx, phone_enc=p.phone_enc, phone_idx=p.phone_idx,
-            email_verified_at=p.email_verified_at, phone_verified_at=p.phone_verified_at,
-            password_hash=p.password_hash, full_name=p.full_name, status=AccountStatus.PENDING_VERIFY, totp_secret_enc=encrypt_str(secret),
+            email_verified_at=now if via == "email_otp" else None, phone_verified_at=None,
+            password_hash=p.password_hash, full_name=p.full_name, status=AccountStatus.PENDING_KYC,
+            kyc_deadline=now + timedelta(days=get_settings().kyc_grace_days), verified_via=via,
         )
+        if via == "totp":
+            user.totp_secret_enc, user.totp_confirmed_at, user.totp_last_step = p.totp_secret_enc, now, totp_step
         user.profile = Profile(profession=p.profession, institution_id=p.institution_id, department=p.department, batch_year=p.batch_year, area_id=p.area_id, language=p.language)
         user.roles.append(UserRole(role=Role.USER, status=RoleStatus.APPROVED))
         try:
@@ -139,62 +193,10 @@ async def _complete(db: AsyncSession, p: PendingRegistration, request: Request) 
         await db.delete(p)
         await db.commit()
         raise conflict("identifier_in_use", "This email or phone already has an account. Log in, or contact support.")
-    p.completed_user_id, p.password_hash = user.id, ""  # the hash now lives only on the user
-    await audit(db, "auth.register", user, "user", user.id, request)
-
-
-async def verify_email(db: AsyncSession, token: str, request: Request) -> dict:
-    """Called by the /verify-email page (POST, never GET: mail scanners prefetch links). Verifies, nothing more:
-    no session and no TOTP secret is handed to whoever holds the link."""
-    p = (await db.execute(select(PendingRegistration).where(PendingRegistration.email_token_hash == hash_token(token or "")))).scalar_one_or_none()
-    if p is None or p.email_token_expires_at <= utcnow() or p.expires_at <= utcnow():
-        raise bad_request("invalid_link")
-    if (await db.execute(select(User.id).where(User.email_idx == p.email_idx))).first():
-        raise bad_request("invalid_link")  # an "already registered" mail carries no usable token, but be sure
-    p.email_token_hash = None  # single use
-    p.email_verified_at = utcnow()
-    await audit(db, "auth.email_verified", None, "pending_registration", p.id, request)
-    await _complete(db, p, request)
-    return {"status": "verified", "phone_verified": p.phone_verified_at is not None}
-
-
-async def verify_phone(db: AsyncSession, p: PendingRegistration, code: str, request: Request) -> dict:
-    if p.phone_verified_at is None:
-        await otp.check(PURPOSE, str(p.id), code)
-        p.phone_verified_at = utcnow()
-        await audit(db, "auth.phone_verified", None, "pending_registration", p.id, request)
-        await _complete(db, p, request)
-    return await status(db, p)
-
-
-async def resend_sms(db: AsyncSession, p: PendingRegistration, request: Request, bg: BackgroundTasks) -> dict:
-    if p.phone_verified_at:
-        raise bad_request("already_verified")
-    resend = await otp.issue(PURPOSE, str(p.id), decrypt_str(p.phone_enc), p.phone_idx, rate_key_ip(request), bg, "reg_otp")
-    return {"resend_after": resend}
-
-
-async def resend_email(db: AsyncSession, p: PendingRegistration, bg: BackgroundTasks) -> dict:
-    if p.email_verified_at:
-        raise bad_request("already_verified")
-    await _send_email_link(bg, db, p, decrypt_str(p.email_enc))
-    return {"status": "sent"}
-
-
-async def status(db: AsyncSession, p: PendingRegistration) -> dict:
-    out: dict = {
-        "email_verified": p.email_verified_at is not None,
-        "phone_verified": p.phone_verified_at is not None,
-        "sms_failed": await otp.sms_failed(PURPOSE, str(p.id)),
-        "resend_after": await otp.resend_after(PURPOSE, str(p.id)),
-        "completed": p.completed_user_id is not None,
-        "setup": None,
-    }
-    if p.completed_user_id:
-        user = (await db.execute(select(User).where(User.id == p.completed_user_id))).scalar_one_or_none()
-        if user and user.totp_confirmed_at is None:  # only the holder of the registration token gets the secret
-            out["setup"] = totp_setup_payload(user)
-    return out
+    await registry.enrol(db, user, via)
+    p.completed_user_id, p.password_hash, p.totp_secret_enc = user.id, "", None  # these now live only on the user
+    await audit(db, "auth.register", user, "user", user.id, request, via=via)
+    return user
 
 
 async def sweep_expired_registrations(db: AsyncSession) -> int:

@@ -34,27 +34,26 @@ sequenceDiagram
   actor U as User
   participant W as Web
   participant A as API
-  participant R as Redis
   U->>W: email, phone, password, profile, CAPTCHA
   W->>A: POST /auth/register
-  A->>A: validate, canonicalise, create pending_registration (no uniqueness check)
-  A-->>W: 202 {registration_token}  (identical for every input)
-  A--)U: email: verify link (or, if the address already has an account, "you already have an account" with no link)
-  A->>R: OTP hash, ttl 5 min, attempts 0
-  A--)U: SMS: 6-digit code
-  U->>W: enter SMS code
-  W->>A: POST /auth/register/phone/verify {registration_token, code}
-  U->>W: open email link (any device) -> page POSTs token
-  W->>A: POST /auth/register/email/verify {token}
-  Note over A: when both are verified: in ONE transaction re-check that neither identifier<br/>is verified on another account, INSERT users (UNIQUE email_idx/phone_idx), delete pending row
-  W->>A: POST /auth/register/status {registration_token}  (POST keeps the token out of URLs and logs)
-  A-->>W: {email_verified, phone_verified, totp setup info once complete}
-  Note over U,A: existing TOTP setup → PENDING_KYC (unchanged)
+  A->>A: validate, canonicalise, create pending_registration (no uniqueness check, nothing sent)
+  A-->>W: 202 {registration_token, expires_at, methods}  (identical for every input)
+  W->>A: POST /auth/register/method {registration_token, method}
+  alt totp
+    A-->>W: {totp_uri, totp_secret}  (stored encrypted on the pending row)
+    W->>A: POST /auth/register/totp/confirm {registration_token, code}
+  else email_otp (when enabled)
+    A--)U: email: 6-digit code (or, if the address already has an account, "you already have an account" with no code)
+    W->>A: POST /auth/register/email-otp/verify {registration_token, code}
+  end
+  Note over A: in ONE transaction re-check that neither identifier is on another account,<br/>INSERT users (UNIQUE email_idx/phone_idx) as PENDING_KYC, enrol the method
 ```
-- The `registration_token` (JWT, purpose `registration`, 48 h) is the only thing that can collect the TOTP setup info. Clicking the email link verifies the email and does nothing else: no session, no setup token.
-- If an identifier turns out to be verified on another account when the second factor completes, the response is `identifier_in_use`. At that point the requester has just proven they own both identifiers, so telling them is not enumeration. The real owner is told to log in, or to contact support if the number was recycled by the operator (§8).
-- Several pending registrations may name the same phone. The first one to finish both verifications wins; the others fail at completion time.
-- **State machine:** the `users` row is created only after both verifications, with status `PENDING_2FA`. It reaches `PENDING_KYC` only through TOTP confirmation, so **PENDING_KYC is impossible without verified email + phone**. `create_admin.py` marks the bootstrap admin as verified by the operator and audits it as `auth.bootstrap_verified`.
+- The `registration_token` (JWT, purpose `registration`, 48 h) is the only key to a pending sign-up. Every verification subject is built from the stored pending row (blind index + stored address), never from request input.
+- No SMS and no email link. With TOTP (the default) the email and phone are **not** proven: `email_verified_at` stays NULL and `verified_via = totp`. Once Gmail OTP is switched on, the real owner of an address can reclaim it (email claim, admin-reviewed).
+- With Gmail OTP, a sign-up for an address that already has an account gets the same limits, the same response and the same verify answers as a free address: a code row is stored but never mailed, and the owner gets "you already have an account".
+- If an identifier is on another account at completion, the response is `identifier_in_use` and the pending row is deleted. Several pending registrations may name the same identifiers; the first to complete wins.
+- Limits: `/auth/register/totp/confirm` 5 tries per sign-up + 10/10 min per IP; email codes 5 tries per code, resend cooldown, 5 sends/hour per address and per IP; `/auth/register/email-otp/verify` 10/10 min per IP.
+- **State machine:** the `users` row is created only after the proof, directly as `PENDING_KYC`. `create_admin.py` marks the bootstrap admin as verified by the operator and audits it as `auth.bootstrap_verified`.
 
 ## 4. Lost authenticator
 1. **Backup code** (exists): log in with a backup code, then `POST /me/totp/reenrol` (password + backup code) → new secret, new backup codes, all other sessions revoked, notification email.

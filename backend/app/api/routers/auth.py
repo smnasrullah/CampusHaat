@@ -28,13 +28,15 @@ from app.models import BackupCode, RefreshToken, User, UserSession
 from app.models.base import utcnow
 from app.models.enums import AccountStatus
 from app.schemas.api import (
+    EmailOtpSendIn,
+    EmailOtpSent,
     LinkTokenIn,
     LoginIn,
     MeOut,
+    MethodsOut,
     MfaRequired,
     PasswordChangeIn,
     PasswordResetIn,
-    PhoneVerifyIn,
     ProfileUpdate,
     RecoveryCompleteIn,
     RecoveryStartIn,
@@ -42,12 +44,13 @@ from app.schemas.api import (
     ReenrolStartIn,
     RegisterIn,
     RegistrationStarted,
-    RegistrationStatus,
-    RegistrationTokenIn,
+    RegistrationCodeIn,
+    RegistrationMethodIn,
     RevokeAllIn,
     SessionOut,
     TokenOut,
     TotpConfirmIn,
+    TotpEnrolInfo,
     TotpLoginIn,
     TotpSetupInfo,
 )
@@ -72,6 +75,7 @@ from app.services.accounts import (
     when,
 )
 from app.services.common import user_email, user_phone
+from app.services.verification.registry import require_method
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 me_router = APIRouter(prefix="/me", tags=["me"])
@@ -87,41 +91,47 @@ async def auth_config():
     return {
         "captcha": s.captcha_backend,
         "turnstile_site_key": s.turnstile_site_key if s.captcha_backend == "turnstile" else None,
-        "otp_minutes": s.otp_minutes,
+        "email_otp_minutes": s.email_otp_ttl_seconds // 60,
         "registration_hours": s.registration_hours,
     }
 
 
+@router.get("/methods", response_model=MethodsOut, dependencies=[Depends(RateLimit(120, 600, "auth-methods"))])
+async def auth_methods():
+    """Public: every verification method and whether it is switched on (config order)."""
+    return {"methods": reg.methods_status()}
+
+
 # ----------------------------------------------------------------- register
 @router.post("/register", response_model=RegistrationStarted, status_code=202, dependencies=[Depends(RateLimit(10, 3600, "register")), Depends(CaptchaRequired())])
-async def register(body: RegisterIn, db: DB, request: Request, bg: BackgroundTasks):
-    """Starts a sign-up. Sends an email link and an SMS code; the account exists only when both are proven."""
-    return await reg.start(db, body, request, bg)
+async def register(body: RegisterIn, db: DB, request: Request):
+    """Starts a sign-up and sends nothing. The account exists only once one enabled method proves it."""
+    return await reg.start(db, body, request)
 
 
-@router.post("/register/email/verify", dependencies=[Depends(RateLimit(20, 600, "reg-email"))])
-async def register_verify_email(body: LinkTokenIn, db: DB, request: Request):
-    return await reg.verify_email(db, body.token, request)
+@router.post("/register/method", response_model=TotpEnrolInfo | EmailOtpSent, dependencies=[Depends(RateLimit(20, 600, "reg-method"))])
+async def register_method(body: RegistrationMethodIn, db: DB, request: Request, bg: BackgroundTasks):
+    """Public, needs the registration token. totp -> the secret to scan; email_otp -> a code is mailed."""
+    return await reg.choose_method(db, await reg.load(db, body.registration_token), body.method, request, bg)
 
 
-@router.post("/register/email/resend", dependencies=[Depends(RateLimit(10, 3600, "reg-email-resend")), Depends(CaptchaRequired())])
-async def register_resend_email(body: RegistrationTokenIn, db: DB, bg: BackgroundTasks):
-    return await reg.resend_email(db, await reg.load(db, body.registration_token), bg)
+@router.post("/register/totp/confirm", response_model=TokenOut, dependencies=[Depends(RateLimit(10, 600, "reg-totp-confirm"))])
+async def register_totp_confirm(body: RegistrationCodeIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
+    return await reg.confirm_totp(db, await reg.load(db, body.registration_token, lock=True), body.code, request, response, bg)
 
 
-@router.post("/register/phone/verify", response_model=RegistrationStatus, dependencies=[Depends(RateLimit(20, 600, "reg-phone"))])
-async def register_verify_phone(body: PhoneVerifyIn, db: DB, request: Request):
-    return await reg.verify_phone(db, await reg.load(db, body.registration_token), body.code, request)
+@router.post(
+    "/register/email-otp/verify", response_model=TokenOut,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "reg-email-otp-verify"))],
+)
+async def register_email_otp_verify(body: RegistrationCodeIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
+    return await reg.verify_email_code(db, await reg.load(db, body.registration_token), body.code, request, response, bg)
 
 
-@router.post("/register/phone/resend", dependencies=[Depends(RateLimit(10, 3600, "reg-sms-resend")), Depends(CaptchaRequired())])
-async def register_resend_sms(body: RegistrationTokenIn, db: DB, request: Request, bg: BackgroundTasks):
-    return await reg.resend_sms(db, await reg.load(db, body.registration_token), request, bg)
-
-
-@router.post("/register/status", response_model=RegistrationStatus, dependencies=[Depends(RateLimit(120, 600, "reg-status"))])
-async def register_status(body: RegistrationTokenIn, db: DB):
-    return await reg.status(db, await reg.load(db, body.registration_token))
+@router.post("/email-otp/send", response_model=EmailOtpSent, dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(20, 600, "email-otp-send"))])
+async def email_otp_send(body: EmailOtpSendIn, db: DB, request: Request, bg: BackgroundTasks):
+    """Public. Sign-up: needs the registration token; the code goes to the address stored on the sign-up."""
+    return await reg.send_email_code(db, await reg.load(db, body.registration_token), request, bg)
 
 
 @router.post("/totp/confirm", response_model=TokenOut, dependencies=[Depends(RateLimit(10, 600, "totp-confirm"))])
