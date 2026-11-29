@@ -238,7 +238,12 @@ class Settings(BaseSettings):
         unknown = [m for m in methods if m not in KNOWN_METHODS]
         if unknown:
             p.append(f"VERIFICATION_METHODS has unknown {', '.join(unknown)} (known: {', '.join(KNOWN_METHODS)})")
-        if self.email_otp_enabled and (self.resolved_email_backend == "smtp" or self.env == "production"):
+        backend = self.resolved_email_backend
+        if self.email_otp_enabled and backend == "disabled":
+            p.append("email_otp needs email to be sent, but EMAIL_BACKEND resolves to disabled (set EMAIL_BACKEND=smtp or auto with SMTP_HOST, or remove email_otp from VERIFICATION_METHODS)")
+        elif self.email_otp_enabled and self.env == "production" and backend != "smtp":
+            p.append(f"email_otp in production needs EMAIL_BACKEND=smtp (or auto with SMTP_HOST), not {backend}: codes would not reach users")
+        if self.email_otp_enabled and (backend == "smtp" or self.env == "production"):
             # with the console/memory backend (development, e2e) nothing real is sent, so SMTP is not required
             real_sender = "example.invalid" not in self.mail_from
             missing = [n.upper() for n in ("smtp_host", "smtp_user", "smtp_password") if not getattr(self, n)]

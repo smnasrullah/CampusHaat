@@ -89,6 +89,34 @@ def test_email_otp_with_explicit_smtp_needs_credentials_in_any_env():
     assert any("email_otp needs" in x for x in p)
 
 
+SMTP_OK = dict(smtp_host="h", smtp_user="u", smtp_password="p", mail_from="CampusHaat <a@b.c>")
+
+
+@pytest.mark.parametrize("env", ["production", "development"])
+def test_email_otp_with_email_disabled_is_a_problem_even_with_smtp_fields_set(env):
+    kw = {**PROD_OK, **SMTP_OK, "email_backend": "disabled"}
+    p = Settings(_env_file=None, env=env, verification_methods="totp,email_otp", **kw).verification_problems()
+    assert any("EMAIL_BACKEND" in x and "disabled" in x for x in p), p
+
+
+@pytest.mark.parametrize("backend", ["console", "memory"])
+def test_email_otp_in_production_needs_the_smtp_backend(backend):
+    kw = {**PROD_OK, **SMTP_OK, "email_backend": backend}
+    p = Settings(_env_file=None, env="production", verification_methods="totp,email_otp", **kw).verification_problems()
+    assert any("EMAIL_BACKEND=smtp" in x and backend in x for x in p), p
+
+
+def test_email_otp_in_production_with_auto_and_smtp_host_is_fine():
+    kw = {**PROD_OK, **SMTP_OK}  # email_backend stays auto, SMTP_HOST set -> smtp
+    assert Settings(_env_file=None, env="production", verification_methods="totp,email_otp", **kw).verification_problems() == []
+
+
+def test_app_refuses_to_start_when_email_otp_is_on_but_email_is_disabled(settings):
+    settings(verification_methods="totp,email_otp", email_backend="disabled", **SMTP_OK)
+    with pytest.raises(RuntimeError, match="EMAIL_BACKEND"):
+        run_startup_checks()
+
+
 def test_app_refuses_to_start_when_verification_misconfigured(settings):
     settings(verification_methods="totp,email_otp", email_backend="smtp", smtp_host="")
     with pytest.raises(RuntimeError, match="email_otp needs"):
