@@ -35,7 +35,7 @@ async def test_one_identifier_is_not_enough(client):
     tok2 = await h.start_registration(client, "p@example.com", "01722222222")
     r = await client.post("/auth/register/phone/verify", json={"registration_token": tok2, "code": h.sms_code("01722222222")})
     assert r.status_code == 200 and not r.json()["completed"] and r.json()["setup"] is None
-    assert await _users() == []  # no account => cannot be PENDING_2FA, let alone PENDING_KYC
+    assert await _users() == []  # no account => cannot be PENDING_VERIFY, let alone PENDING_KYC
 
 
 async def test_squatter_cannot_block_the_real_phone_owner(client, totp_clock):

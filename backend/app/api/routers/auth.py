@@ -142,7 +142,7 @@ async def confirm_totp(body: TotpConfirmIn, db: DB, request: Request, response: 
         raise bad_request("invalid_code")
     user.totp_confirmed_at = utcnow()
     user.totp_last_step = step
-    if user.status == AccountStatus.PENDING_2FA:
+    if user.status == AccountStatus.PENDING_VERIFY:
         # only reachable for rows created after email + phone were proven (registration service / audited admin path)
         user.status = AccountStatus.PENDING_KYC
         user.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)

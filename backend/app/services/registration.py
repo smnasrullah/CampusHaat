@@ -3,7 +3,7 @@
 register -> pending_registrations row (reserves nothing) + email link + SMS code
          -> /email/verify (link, any device)  and  /phone/verify (code, with the registration token)
          -> when both are proven: re-check that neither identifier belongs to an account, INSERT users (UNIQUE
-            indexes are the final arbiter), PENDING_2FA -> existing TOTP setup -> PENDING_KYC.
+            indexes are the final arbiter), PENDING_VERIFY -> existing TOTP setup -> PENDING_KYC.
 
 The HTTP response of /auth/register is the same for every valid input: whether the email or phone is already in use
 is never revealed to the requester. The real owner of an already-registered email gets a "you already have an
@@ -124,7 +124,7 @@ async def _complete(db: AsyncSession, p: PendingRegistration, request: Request) 
         user = User(
             email_enc=p.email_enc, email_idx=p.email_idx, phone_enc=p.phone_enc, phone_idx=p.phone_idx,
             email_verified_at=p.email_verified_at, phone_verified_at=p.phone_verified_at,
-            password_hash=p.password_hash, full_name=p.full_name, status=AccountStatus.PENDING_2FA, totp_secret_enc=encrypt_str(secret),
+            password_hash=p.password_hash, full_name=p.full_name, status=AccountStatus.PENDING_VERIFY, totp_secret_enc=encrypt_str(secret),
         )
         user.profile = Profile(profession=p.profession, institution_id=p.institution_id, department=p.department, batch_year=p.batch_year, area_id=p.area_id, language=p.language)
         user.roles.append(UserRole(role=Role.USER, status=RoleStatus.APPROVED))

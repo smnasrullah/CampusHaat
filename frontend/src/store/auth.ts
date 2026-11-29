@@ -8,7 +8,7 @@ export interface Me {
   phone: string;
   full_name: string;
   username: string | null;
-  status: 'pending_2fa' | 'pending_kyc' | 'active' | 'suspended' | 'blocked' | 'closed';
+  status: 'pending_verify' | 'pending_kyc' | 'active' | 'suspended' | 'blocked' | 'closed';
   roles: RoleName[];
   must_change_password: boolean;
   kyc_deadline: string | null;

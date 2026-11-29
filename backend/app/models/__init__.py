@@ -53,3 +53,4 @@ from app.models.user import (  # noqa: F401
     User,
     UserRole,
 )
+from app.models.verification import EmailClaim, EmailOtp, UserVerificationMethod  # noqa: F401

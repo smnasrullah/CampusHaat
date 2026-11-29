@@ -74,8 +74,8 @@ async def load_session_user(db: AsyncSession, token: str) -> tuple[User, uuid.UU
     await close_if_kyc_expired(db, user)
     if user.status in _BLOCKING:
         raise forbidden(_BLOCKING[user.status])
-    if user.status == AccountStatus.PENDING_2FA:
-        raise forbidden("totp_setup_required")
+    if user.status == AccountStatus.PENDING_VERIFY:
+        raise forbidden("verification_required")
     return user, sid
 
 
@@ -88,7 +88,7 @@ async def session_still_valid(db: AsyncSession, user_id: uuid.UUID, session_id: 
             .where(User.id == user_id, UserSession.id == session_id, UserSession.revoked_at.is_(None))
         )
     ).first()
-    return row is not None and row[0] not in _BLOCKING and row[0] != AccountStatus.PENDING_2FA and not row[1]
+    return row is not None and row[0] not in _BLOCKING and row[0] != AccountStatus.PENDING_VERIFY and not row[1]
 
 
 async def current_user_any(db: DB, request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> User:

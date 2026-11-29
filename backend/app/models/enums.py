@@ -23,12 +23,18 @@ class RoleStatus(S):
 
 
 class AccountStatus(S):
-    PENDING_2FA = "pending_2fa"  # registered, authenticator not confirmed yet
+    PENDING_VERIFY = "pending_verify"  # has not yet proven identity with any one method
     PENDING_KYC = "pending_kyc"  # can browse/chat, cannot trade until admin verifies NID
     ACTIVE = "active"
     SUSPENDED = "suspended"
     BLOCKED = "blocked"
     CLOSED = "closed"  # NID rejected / grace period expired
+
+
+class EmailClaimStatus(S):
+    PENDING_ADMIN = "pending_admin"  # someone says "this address is mine": waiting for an admin
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
 
 class RecoveryStatus(S):

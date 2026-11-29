@@ -755,7 +755,7 @@
     "invalid_transition": "এখন এই কাজটি সম্ভব নয়।",
     "rate_limited": "অনেক বেশি অনুরোধ। একটু ধীরে।",
     "password_change_required": "আগে পাসওয়ার্ড বদলান।",
-    "totp_setup_required": "আগে অথেন্টিকেটর সেটআপ শেষ করুন।",
+    "verification_required": "আগে আপনার অ্যাকাউন্ট যাচাই করুন।",
     "account_exists": "এই ইমেইল বা ফোন নম্বর দিয়ে আগেই অ্যাকাউন্ট আছে।",
     "already_applied": "আপনি আগেই আবেদন করেছেন।",
     "already_reviewed": "আপনি ইতিমধ্যে রিভিউ দিয়েছেন।",
@@ -1204,7 +1204,7 @@
     "hello": "হ্যালো, {{name}}"
   },
   "account": {
-    "pending_2fa": "অথেন্টিকেটর সেট করা হয়নি",
+    "pending_verify": "এখনও যাচাই হয়নি",
     "pending_kyc": "এনআইডি যাচাই হয়নি",
     "active": "সক্রিয়",
     "suspended": "স্থগিত",

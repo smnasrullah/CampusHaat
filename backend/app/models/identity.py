@@ -27,6 +27,9 @@ class PendingRegistration(Base, IdMixin):
     batch_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     area_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("areas.id"), nullable=True)
     language: Mapped[str] = mapped_column(String(5), default="bn")
+    # verification chosen at sign-up: the TOTP secret waits here (encrypted) until the first code proves it
+    totp_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    verify_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     email_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)  # NULL once used
     email_token_expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
@@ -84,6 +87,8 @@ class RecoveryRequest(Base, IdMixin):
     usable_after: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     complete_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     cancel_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    # proves the browser that started the request is the one polling / completing it (stored hashed)
+    requester_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)

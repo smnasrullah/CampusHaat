@@ -755,7 +755,7 @@
     "invalid_transition": "That action isn't possible right now.",
     "rate_limited": "Too many requests. Slow down.",
     "password_change_required": "Please change your password first.",
-    "totp_setup_required": "Finish authenticator setup first.",
+    "verification_required": "Verify your account first.",
     "account_exists": "An account with this email or phone already exists.",
     "already_applied": "You have already applied.",
     "already_reviewed": "You have already reviewed this.",
@@ -1204,7 +1204,7 @@
     "hello": "Hello, {{name}}"
   },
   "account": {
-    "pending_2fa": "Authenticator not set up",
+    "pending_verify": "Not verified yet",
     "pending_kyc": "NID not verified",
     "active": "Active",
     "suspended": "Suspended",
