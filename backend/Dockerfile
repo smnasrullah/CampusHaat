@@ -8,5 +8,5 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 RUN useradd -m app && mkdir -p /app/storage /app/backups && chown -R app /app
 USER app
-EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && python -m app.seed.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-proxy-headers --ws-max-size 65536"]
+EXPOSE 10000
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed.seed && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --no-proxy-headers --ws-max-size 65536"]

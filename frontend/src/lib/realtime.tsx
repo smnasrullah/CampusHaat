@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '@/store/auth';
-import { api, refreshSession, type Conversation } from './api';
+import { api, apiWebSocketUrl, refreshSession, type Conversation } from './api';
 import { appendMessage, type MessagePages } from './chatCache';
 import { resyncPush } from './push';
 import { createLiveSocket, type LiveEvent } from './socket';
@@ -79,7 +79,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     };
 
     socket.current = createLiveSocket({
-      url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/ws`,
+      url: apiWebSocketUrl(),
       getToken: () => useAuth.getState().token,
       refresh: refreshSession,
       onEvent,

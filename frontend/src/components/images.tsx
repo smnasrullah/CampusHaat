@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { num } from '@/i18n';
-import type { ListingImage } from '@/lib/api';
+import { apiResourceUrl, type ListingImage } from '@/lib/api';
 import { addPhotos, moveItem, PHOTO_TYPES, MAX_PHOTOS } from '@/lib/photos';
 import { Alert } from './ui';
 
@@ -104,7 +104,7 @@ export function Gallery({ images, title, empty }: { images: ListingImage[]; titl
     <section className="min-w-0 space-y-3 self-start" aria-label={t('photos.gallery')} onKeyDown={onKey}>
       <div className="card relative aspect-[4/3] overflow-hidden bg-muted" tabIndex={0} role="group" aria-label={t('photos.position', { n: num(at + 1), total: num(images.length) })}>
         {/* not lazy: this is the largest thing on screen */}
-        <img key={images[at].id} src={images[at].url} fetchPriority="high" alt={`${title} (${t('photos.position', { n: num(at + 1), total: num(images.length) })})`} width={1600} height={1200} className="h-full w-full object-contain" />
+        <img key={images[at].id} src={apiResourceUrl(images[at].url)} fetchPriority="high" alt={`${title} (${t('photos.position', { n: num(at + 1), total: num(images.length) })})`} width={1600} height={1200} className="h-full w-full object-contain" />
         {images.length > 1 && (
           <>
             <button type="button" className={clsx(arrow, 'left-2')} onClick={() => go(at - 1)} aria-label={t('photos.previous')}><ChevronLeft className="h-5 w-5" /></button>
@@ -118,7 +118,7 @@ export function Gallery({ images, title, empty }: { images: ListingImage[]; titl
           {images.map((img, i) => (
             <li key={img.id}>
               <button type="button" onClick={() => setSelected(i)} aria-current={i === at} aria-label={t('photos.show', { n: num(i + 1) })} className={clsx('block aspect-square w-full overflow-hidden rounded-lg border-2 bg-muted', i === at ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100')}>
-                <img src={img.thumb_url} alt="" width={480} height={480} loading="lazy" className="h-full w-full object-cover" />
+                <img src={apiResourceUrl(img.thumb_url)} alt="" width={480} height={480} loading="lazy" className="h-full w-full object-cover" />
               </button>
             </li>
           ))}

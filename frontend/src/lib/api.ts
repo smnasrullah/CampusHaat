@@ -3,7 +3,22 @@ import type { TFunction } from 'i18next';
 import { useAuth } from '@/store/auth';
 import type { ChatMessage } from './socket';
 
-export const api = axios.create({ baseURL: '/api/v1', withCredentials: true, timeout: 20000 });
+/** Set VITE_API_BASE_URL to the deployed API prefix, e.g. https://api.example.com/api/v1.
+ *  The relative default keeps the local Vite proxy workflow unchanged. */
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+
+export function apiResourceUrl(path: string): string {
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;
+  return API_BASE_URL.startsWith('http') ? new URL(path, `${API_BASE_URL}/`).toString() : path;
+}
+
+export function apiWebSocketUrl(path = '/ws'): string {
+  const url = new URL(`${API_BASE_URL}${path}`, window.location.href);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.toString();
+}
+
+export const api = axios.create({ baseURL: API_BASE_URL, withCredentials: true, timeout: 20000 });
 
 api.interceptors.request.use((cfg) => {
   const t = useAuth.getState().token;
@@ -22,7 +37,7 @@ function oneTabAtATime<T>(run: () => Promise<T>): Promise<T> {
 
 /** Silent refresh using the httpOnly cookie. Shared promise => concurrent 401s trigger ONE refresh. */
 export async function refreshSession(): Promise<string | null> {
-  refreshing ??= oneTabAtATime(() => axios.post<{ access_token?: string } | ''>('/api/v1/auth/refresh', null, { withCredentials: true }))
+  refreshing ??= oneTabAtATime(() => axios.post<{ access_token?: string } | ''>(`${API_BASE_URL}/auth/refresh`, null, { withCredentials: true }))
     .then((r) => {
       const token = (r.data || undefined)?.access_token; // 204: nobody is signed in
       if (!token) {

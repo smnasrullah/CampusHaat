@@ -5,7 +5,7 @@ import { useId, useState, type InputHTMLAttributes, type KeyboardEvent, type Rea
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { setLanguage, taka } from '@/i18n';
-import type { Listing } from '@/lib/api';
+import { apiResourceUrl, type Listing } from '@/lib/api';
 import { useDebounced, useDistricts, useInstitution, useInstitutionSearch, useLocalName } from '@/lib/hooks';
 import { preconnect } from '@/lib/preconnect';
 import { useCart, useSetCart, useSetWish, useWishlist } from '@/lib/saved';
@@ -228,7 +228,7 @@ export function ListingCard({ l, eager, heading: Heading = 'h3' }: { l: Listing;
   const isNew = l.condition === 'new';
   const Icon = l.kind === 'book' ? BookOpen : Wrench;
   const cover = l.images[0];
-  if (cover) preconnect(cover.thumb_url);
+  if (cover) preconnect(apiResourceUrl(cover.thumb_url));
   const local = useLocalName();
   const university = local(l.institution), district = local(l.district);
   return (
@@ -237,7 +237,7 @@ export function ListingCard({ l, eager, heading: Heading = 'h3' }: { l: Listing;
       <TiltCard className="relative h-full overflow-hidden">
         <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-t-[var(--radius)] bg-muted">
           {cover
-            ? <img src={cover.thumb_url} alt="" width={480} height={360} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
+            ? <img src={apiResourceUrl(cover.thumb_url)} alt="" width={480} height={360} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
             : <Icon className="h-12 w-12 text-muted-fg" aria-hidden />}
         </div>
         <div className="space-y-2 p-3 sm:p-4">

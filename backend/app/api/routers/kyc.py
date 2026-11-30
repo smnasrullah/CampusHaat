@@ -2,19 +2,18 @@
 import re
 import uuid
 from datetime import date
-from pathlib import Path
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
-from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser, audit
 from app.core.errors import bad_request, conflict
 from app.core.images import check_decodable, read_image_upload
 from app.core.ratelimit import check_limit
 from app.core.security import blind_index, encrypt_str, normalize_nid
+from app.core.storage import get_kyc_storage
 from app.models import DeliveryProfile, KycSubmission, Shop, UserRole
 from app.models.enums import AccountStatus, KycStatus, Role, RoleStatus
 from app.schemas.api import DeliveryApplyIn, ShopApplyIn
@@ -30,12 +29,11 @@ async def read_nid_image(upload: UploadFile) -> tuple[bytes, str]:
     return data, ext
 
 
-def save_private_image(owner: uuid.UUID, data: bytes, ext: str) -> str:
+async def save_private_image(owner: uuid.UUID, data: bytes, ext: str) -> str:
     """Store outside any public path, under a random name."""
     key = f"kyc/{owner}/{uuid.uuid4().hex}{ext}"
-    path = Path(get_settings().storage_dir) / key
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    content_type = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[ext]
+    await get_kyc_storage().put(key, data, content_type)
     return key
 
 
@@ -83,7 +81,8 @@ async def submit_kyc(
     images = [await read_nid_image(u) for u in (front, back, selfie) if u]
     keys: list[str] = []
     try:
-        keys = [save_private_image(user.id, data, ext) for data, ext in images]
+        for data, ext in images:
+            keys.append(await save_private_image(user.id, data, ext))
         sub = KycSubmission(
             user_id=user.id,
             nid_enc=encrypt_str(nid),
@@ -100,7 +99,7 @@ async def submit_kyc(
         await db.commit()
     except Exception as e:
         for key in keys:
-            (Path(get_settings().storage_dir) / key).unlink(missing_ok=True)
+            await get_kyc_storage().delete(key)
         if isinstance(e, IntegrityError):
             mine = any(s in str(e.orig) for s in ("uq_kyc_live_user", "kyc_submissions.user_id"))
             raise (conflict("kyc_already_submitted") if mine else conflict("nid_already_used", "This NID is already linked to another account.")) from None

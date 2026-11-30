@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import func, or_, select
 
 from app.core.config import get_settings
@@ -21,6 +21,7 @@ from app.core.security import (
     normalize_bd_phone,
     normalize_email,
 )
+from app.core.storage import get_kyc_storage
 from app.models import (
     AuditLog,
     Contract,
@@ -255,14 +256,15 @@ async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminUser, request: Reque
 async def kyc_file(kyc_id: uuid.UUID, which: str, db: DB, admin: AdminUser, request: Request):
     k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
     key = {"front": k.front_key, "back": k.back_key, "selfie": k.selfie_key}.get(which) if k else None
-    if not key:
+    if not key or not key.startswith(f"kyc/{k.user_id}/"):
         raise not_found("file_not_found")
-    storage = Path(get_settings().storage_dir)
-    path = (storage / key).resolve()
-    if not path.is_relative_to((storage / "kyc").resolve()) or not path.is_file():
+    try:
+        stream = await get_kyc_storage().get_stream(key)
+    except FileNotFoundError:
         raise not_found("file_not_found")
     await audit(db, "admin.kyc_file_view", admin, "kyc", k.id, request, which=which)
-    return FileResponse(path, headers={"Cache-Control": "no-store"})
+    content_type = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}.get(Path(key).suffix.lower(), "application/octet-stream")
+    return StreamingResponse(stream, media_type=content_type, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/kyc/{kyc_id}/approve")

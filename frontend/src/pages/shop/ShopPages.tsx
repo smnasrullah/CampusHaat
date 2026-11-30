@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { Badge, Button, EmptyState, ErrorState, Input, LinkButton, Loading, PageHeader, QueryState } from '@/components/ui';
 import { DataTable } from '@/components/ui/DataTable';
 import { dateFmt, num, taka } from '@/i18n';
-import { api, errorMessage, type Listing, type Order, type Page } from '@/lib/api';
+import { api, apiResourceUrl, errorMessage, type Listing, type Order, type Page } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { OrdersList } from '@/pages/user/OrderPages';
 import { SellForm } from '@/pages/user/SellForm';
@@ -98,7 +98,7 @@ export function ShopListings() {
                     columns={[
                       { header: t('listing.title'), cell: (l) => {
                         const Icon = l.kind === 'book' ? BookOpen : Wrench;
-                        return <span className="flex items-center gap-3">{l.images[0] ? <img src={l.images[0].thumb_url} alt="" width={48} height={48} loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-muted"><Icon className="h-5 w-5 text-muted-fg" aria-hidden /></span>}<span className="min-w-0"><span className="block break-words font-semibold">{l.title}</span>{l.author && <span className="block text-xs font-normal text-muted-fg">{l.author}</span>}</span></span>;
+                        return <span className="flex items-center gap-3">{l.images[0] ? <img src={apiResourceUrl(l.images[0].thumb_url)} alt="" width={48} height={48} loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-muted"><Icon className="h-5 w-5 text-muted-fg" aria-hidden /></span>}<span className="min-w-0"><span className="block break-words font-semibold">{l.title}</span>{l.author && <span className="block text-xs font-normal text-muted-fg">{l.author}</span>}</span></span>;
                       } },
                       { header: t('listing.condition'), cell: (l) => t(`listing.conditions.${l.condition}`) },
                       { header: t('listing.price'), numeric: true, cell: (l) => taka(l.price) },
