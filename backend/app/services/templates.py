@@ -53,6 +53,11 @@ EMAIL: dict[str, dict[str, tuple[str, str]]] = {
         "en": ("A verification method was removed", "{method} was removed from your CampusHaat account at {when} (UTC) and every other device was logged out. It no longer works for logging in or for confirming actions.\n\nIf this was not you, change your password and contact support immediately."),
         "bn": ("একটি যাচাই পদ্ধতি সরানো হয়েছে", "{when} (UTC)-এ আপনার CampusHaat অ্যাকাউন্ট থেকে {method} সরানো হয়েছে এবং অন্য সব ডিভাইস থেকে লগআউট করা হয়েছে। লগইন বা কোনো কাজ নিশ্চিত করতে এটি আর কাজ করবে না।\n\nআপনি না হলে এখনই পাসওয়ার্ড বদলান এবং সাপোর্টে যোগাযোগ করুন।"),
     },
+    # ctx: when. An admin cleared every method after checking the owner's NID (lost phone and backup codes).
+    "methods_reset": {
+        "en": ("Your verification methods were reset", "At your request, an admin removed every verification method from your CampusHaat account at {when} (UTC): the authenticator app, codes by email and all backup codes. Every device was logged out.\n\nLog in with your password to set up a new method.\n\nIf you did not ask for this, change your password and contact support immediately."),
+        "bn": ("আপনার যাচাই পদ্ধতিগুলো রিসেট করা হয়েছে", "আপনার অনুরোধে {when} (UTC)-এ অ্যাডমিন আপনার CampusHaat অ্যাকাউন্ট থেকে সব যাচাই পদ্ধতি সরিয়ে দিয়েছেন: অথেনটিকেটর অ্যাপ, ইমেইলে কোড এবং সব ব্যাকআপ কোড। সব ডিভাইস থেকে লগআউট করা হয়েছে।\n\nনতুন পদ্ধতি সেট করতে পাসওয়ার্ড দিয়ে লগইন করুন।\n\nআপনি এটি না চেয়ে থাকলে এখনই পাসওয়ার্ড বদলান এবং সাপোর্টে যোগাযোগ করুন।"),
+    },
     "password_changed": {
         "en": ("Your password was changed", "The password of your CampusHaat account was changed at {when} (UTC) and every device was logged out.\n\nIf this was not you, reset your password with your authenticator app and contact support."),
         "bn": ("আপনার পাসওয়ার্ড বদলানো হয়েছে", "{when} (UTC)-এ আপনার CampusHaat অ্যাকাউন্টের পাসওয়ার্ড বদলানো হয়েছে এবং সব ডিভাইস থেকে লগআউট করা হয়েছে।\n\nআপনি না হলে অথেনটিকেটর অ্যাপ দিয়ে পাসওয়ার্ড রিসেট করুন এবং সাপোর্টে যোগাযোগ করুন।"),

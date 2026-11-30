@@ -25,6 +25,8 @@ from app.models.base import utcnow
 from app.schemas.api import (
     BackupCodesOut,
     CodeIn,
+    EmailClaimStartIn,
+    EmailClaimVerifyIn,
     EmailOtpSendIn,
     EmailOtpSent,
     LinkTokenIn,
@@ -81,7 +83,7 @@ from app.services.accounts import (
     when,
 )
 from app.services.common import user_email, user_phone
-from app.services.verification import enrolment, registry
+from app.services.verification import claims, enrolment, registry
 from app.services.verification.registry import require_method
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -308,6 +310,26 @@ async def recovery_complete(body: RecoveryCompleteIn, db: DB, request: Request):
 @router.post("/totp/reenrol/confirm", response_model=TokenOut, dependencies=[Depends(RateLimit(10, 600, "totp-reenrol"))])
 async def reenrol_confirm(body: TotpConfirmIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
     return await totp_reenrol.confirm(db, body.setup_token, body.code, request, response, bg)
+
+
+# ------------------------------------------------------------ email reclaim
+@router.post(
+    "/email-claim/start", response_model=EmailOtpSent, status_code=202,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(5, 3600, "email-claim-start")), Depends(CaptchaRequired())],
+)
+async def email_claim_start(body: EmailClaimStartIn, db: DB, request: Request, bg: BackgroundTasks):
+    """Public. "This address is mine": always the same 202. A code goes out only when an account holds the address and
+    has not verified it (see services/verification/claims.py)."""
+    return await claims.start(db, str(body.email), request, bg)
+
+
+@router.post(
+    "/email-claim/verify",
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "email-claim-verify"))],
+)
+async def email_claim_verify(body: EmailClaimVerifyIn, db: DB, request: Request):
+    """Public. The mailed code files a claim for an admin to decide; every failure is the same invalid_code."""
+    return await claims.verify(db, str(body.email), body.code, request)
 
 
 # --------------------------------------------------------------------- /me

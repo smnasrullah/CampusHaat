@@ -162,6 +162,15 @@ class MethodsOut(BaseModel):
     methods: list[MethodInfo]
 
 
+class EmailClaimStartIn(BaseModel):
+    email: EmailStr
+
+
+class EmailClaimVerifyIn(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=8)
+
+
 class EmailOtpSendIn(BaseModel):
     """signup: registration_token. login: mfa_token. password_reset: identifier (always the same answer)."""
 
@@ -749,6 +758,42 @@ class CreateAdminIn(BaseModel):
 class BlockIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
     status: str = Field(default="blocked", pattern="^(blocked|suspended)$")
+
+
+class VerificationResetIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+    totp_code: str = Field(min_length=6, max_length=8)  # the admin's own authenticator code (step-up)
+
+
+class AdminMethodOut(BaseModel):
+    key: str
+    enrolled_at: datetime | None
+    last_used_at: datetime | None
+    disabled_at: datetime | None
+
+
+class AdminVerificationOut(BaseModel):
+    """A user's verification methods as an admin sees them: no secret, hash, code or address."""
+
+    verified_via: str | None
+    email_verified_at: datetime | None
+    methods: list[AdminMethodOut]
+
+
+class EmailClaimAdminOut(BaseModel):
+    id: uuid.UUID
+    email: str  # masked (mask_email), never the full address
+    status: str
+    ip: str | None
+    created_at: datetime
+    reviewed_at: datetime | None
+    reject_reason: str | None
+    target_user_id: uuid.UUID
+    target_full_name: str
+    target_status: str
+    target_created_at: datetime
+    target_last_login_at: datetime | None
+    target_verified_via: str | None
 
 
 # -------------------------------------------------------------- jobs
