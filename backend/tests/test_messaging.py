@@ -164,9 +164,13 @@ def test_no_sms_left():
     from pathlib import Path
 
     app_dir = Path(__file__).resolve().parents[1] / "app"
-    pattern = re.compile(r"bulksms|send_sms|sms_backend", re.IGNORECASE)
-    hits = [f"{p.relative_to(app_dir)}:{n}" for p in app_dir.rglob("*.py") for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if pattern.search(line)]
+    repo = app_dir.parents[1]
+    # code: senders, gateways and any sms_* setting / SMS_* variable; config files: any SMS_* variable or sms_* name
+    pattern = re.compile(r"bulksms|send_sms|sms_\w+|SMS_\w+", re.IGNORECASE)
+    files = [*app_dir.rglob("*.py"), repo / ".env.example", *repo.glob("docker-compose*.yml")]
+    hits = [f"{p.name}:{n}" for p in files if p.exists() for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if pattern.search(line)]
     assert hits == []
+    assert (repo / ".env.example").exists()
     assert not hasattr(messaging, "send_sms")
     assert not hasattr(templates, "sms") and not hasattr(templates, "SMS")
     assert not (app_dir / "services" / "otp.py").exists()
@@ -177,3 +181,11 @@ def test_no_sms_left():
 def test_recovery_notice_mails_carry_only_the_sign_in_link(name, lang):
     subject, body = templates.email(name, lang, login="https://campushaat.example/login", usable_after="2026-12-01 10:00")
     assert "https://campushaat.example/login" in body and "/recover/" not in body and "{" not in subject + body
+
+
+@pytest.mark.parametrize("lang", ["en", "bn"])
+def test_recovery_cancelled_mail_is_true_for_both_cancel_paths(lang):
+    """The in-app cancel keeps the canceller's own session, so the mail must not claim every device was logged out."""
+    _, body = templates.email("recovery_cancelled", lang)
+    assert "every device" not in body and "সব ডিভাইস থেকে" not in body
+    assert ("except" in body) if lang == "en" else ("ছাড়া" in body)

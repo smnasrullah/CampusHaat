@@ -1,4 +1,4 @@
-"""Signed-in users written straight into the THROWAWAY cluster database (sign-up needs email and SMS).
+"""Signed-in users written straight into the THROWAWAY cluster database (sign-up needs an authenticator app or a Gmail code).
 
 Refuses to run anywhere else: no test data in a real database (CLAUDE.md).
 """

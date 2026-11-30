@@ -194,6 +194,8 @@ class Settings(BaseSettings):
             p.append("CAPTCHA_BACKEND=turnstile")
         if self.push_backend == "memory":
             p.append("PUSH_BACKEND=webpush or disabled")
+        if self.email_backend in ("console", "memory"):  # full mails (addresses, links) on disk / unbounded in memory
+            p.append("EMAIL_BACKEND (smtp, auto or disabled in production)")
         p.extend(self.push_problems())
         p.extend(self.payment_problems())
         if self.payment_mode_bkash == "api" and "sandbox" in self.bkash_base_url:
@@ -235,7 +237,10 @@ class Settings(BaseSettings):
         if self.email_otp_enabled and (backend == "smtp" or self.env == "production"):
             # with the console/memory backend (development, e2e) nothing real is sent, so SMTP is not required
             real_sender = "example.invalid" not in self.mail_from
-            missing = [n.upper() for n in ("smtp_host", "smtp_user", "smtp_password") if not getattr(self, n)]
+            # a local Mailpit trial (loopback / compose name, port 1025, not production) needs no SMTP login
+            mailpit = self.env != "production" and self.smtp_port == 1025 and self.smtp_host in ("localhost", "127.0.0.1", "mailpit")
+            needed = ("smtp_host",) if mailpit else ("smtp_host", "smtp_user", "smtp_password")
+            missing = [n.upper() for n in needed if not getattr(self, n)]
             if not real_sender or not self.mail_from:
                 missing.append("MAIL_FROM")
             if missing:

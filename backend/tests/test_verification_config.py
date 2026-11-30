@@ -141,3 +141,26 @@ def test_startup_does_not_warn_when_email_is_on(settings, caplog):
     with caplog.at_level(logging.WARNING):
         run_startup_checks()
     assert not [r for r in caplog.records if "email is disabled" in r.getMessage()]
+
+
+@pytest.mark.parametrize("backend", ["console", "memory"])
+def test_production_refuses_console_or_memory_email_even_with_email_otp_off(backend):  # I3
+    p = Settings(_env_file=None, env="production", **{**PROD_OK, "email_backend": backend}).production_problems()
+    assert any(x.startswith("EMAIL_BACKEND") for x in p), p
+
+
+@pytest.mark.parametrize("backend", ["auto", "smtp", "disabled"])
+def test_production_accepts_auto_smtp_or_disabled_email(backend):
+    p = Settings(_env_file=None, env="production", **{**PROD_OK, "email_backend": backend}).production_problems()
+    assert not any(x.startswith("EMAIL_BACKEND") for x in p), p
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "mailpit"])
+def test_local_mailpit_trial_needs_no_smtp_login(host):  # M-d
+    kw = dict(verification_methods="totp,email_otp", email_backend="smtp", smtp_host=host, smtp_port=1025, mail_from="CampusHaat <a@b.c>")
+    assert Settings(_env_file=None, env="development", **kw).verification_problems() == []
+    # anywhere else (or in production) the credentials are still demanded
+    p = Settings(_env_file=None, env="development", **{**kw, "smtp_port": 587}).verification_problems()
+    assert any("SMTP_USER" in x for x in p), p
+    p = Settings(_env_file=None, env="production", **{**PROD_OK, **kw}).verification_problems()
+    assert any("SMTP_USER" in x for x in p), p

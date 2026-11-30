@@ -37,8 +37,8 @@ EMAIL: dict[str, dict[str, tuple[str, str]]] = {
         "bn": ("অ্যাকাউন্ট পুনরুদ্ধার বাতিল", "অ্যাডমিন আপনার CampusHaat অ্যাকাউন্ট পুনরুদ্ধারের অনুরোধ প্রত্যাখ্যান করেছেন। কিছুই বদলানো হয়নি। ভুল মনে হলে সাপোর্টে যোগাযোগ করুন।"),
     },
     "recovery_cancelled": {
-        "en": ("Account recovery cancelled", "The recovery of your CampusHaat account was cancelled and every device was logged out. An admin will review what happened."),
-        "bn": ("অ্যাকাউন্ট পুনরুদ্ধার বাতিল হয়েছে", "আপনার CampusHaat অ্যাকাউন্টের পুনরুদ্ধার বাতিল করা হয়েছে এবং সব ডিভাইস থেকে লগআউট করা হয়েছে। অ্যাডমিন বিষয়টি দেখবেন।"),
+        "en": ("Account recovery cancelled", "The recovery of your CampusHaat account was cancelled. Your devices were logged out, except the one you cancelled it on if you were signed in there. An admin will review what happened."),
+        "bn": ("অ্যাকাউন্ট পুনরুদ্ধার বাতিল হয়েছে", "আপনার CampusHaat অ্যাকাউন্টের পুনরুদ্ধার বাতিল করা হয়েছে। আপনার ডিভাইসগুলো থেকে লগআউট করা হয়েছে, তবে যে ডিভাইসে লগইন অবস্থায় আপনি বাতিল করেছেন সেটি ছাড়া। অ্যাডমিন বিষয়টি দেখবেন।"),
     },
     "totp_reenrolled": {
         "en": ("New authenticator set up", "A new authenticator app was set up for your CampusHaat account at {when} (UTC). The old one and all old backup codes no longer work, and every other device was logged out.\n\nIf this was not you, contact support immediately."),

@@ -43,10 +43,6 @@ class Sent:
 outbox: list[Sent] = []
 
 
-class DeliveryError(Exception):
-    pass
-
-
 def _dev_outbox(msg: Sent) -> None:
     folder = Path(get_settings().storage_dir) / "dev-outbox"
     folder.mkdir(parents=True, exist_ok=True)
