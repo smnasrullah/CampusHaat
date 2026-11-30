@@ -794,6 +794,7 @@ class EmailClaimAdminOut(BaseModel):
     target_created_at: datetime
     target_last_login_at: datetime | None
     target_verified_via: str | None
+    has_open_business: bool  # open orders / contracts / postings or money held: approval is refused until settled
 
 
 # -------------------------------------------------------------- jobs

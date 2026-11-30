@@ -271,7 +271,8 @@ async def kyc_approve(kyc_id: uuid.UUID, db: DB, admin: AdminUser, request: Requ
         raise forbidden("cannot_review_own_kyc")
     u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
     k.status, k.reviewed_by, k.reviewed_at = KycStatus.APPROVED, admin.id, utcnow()
-    if u.status in (AccountStatus.PENDING_KYC, AccountStatus.CLOSED):
+    # an account closed because its address was reclaimed stays closed: only the audited reopen route undoes that
+    if u.status == AccountStatus.PENDING_KYC or (u.status == AccountStatus.CLOSED and u.blocked_reason != "email_claimed"):
         u.status = AccountStatus.ACTIVE
     u.kyc_deadline = None
     await notify(db, u.id, "kyc_approved")

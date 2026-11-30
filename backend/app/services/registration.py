@@ -50,7 +50,7 @@ from app.models.enums import AccountStatus, Role, RoleStatus
 from app.schemas.api import RegisterIn, TokenOut
 from app.services import templates
 from app.services.accounts import issue_session
-from app.services.verification import registry
+from app.services.verification import claims, registry
 from app.services.verification.base import Purpose, Subject
 
 
@@ -117,6 +117,8 @@ async def choose_method(db: AsyncSession, p: PendingRegistration, method: str, r
     m = registry.get(method)  # unknown or switched off -> 404 method_disabled
     if m.key == "email_otp":
         return await send_email_code(db, p, request, bg)
+    if await claims.address_reclaimed(db, p.email_idx):  # a reclaimed address must prove the mailbox again
+        raise bad_request("email_verification_required")
     if p.totp_secret_enc is None:  # one secret per sign-up: asking again shows the same one
         p.totp_secret_enc = encrypt_str(new_totp_secret())
     p.verify_method = "totp"
@@ -142,6 +144,8 @@ async def send_email_code(db: AsyncSession, p: PendingRegistration, request: Req
 
 async def confirm_totp(db: AsyncSession, p: PendingRegistration, code: str, request: Request, response: Response, bg: BackgroundTasks) -> TokenOut:
     registry.get("totp")
+    if await claims.address_reclaimed(db, p.email_idx):  # chosen before the address was released
+        raise bad_request("email_verification_required")
     s = get_settings()
     # 5 tries per sign-up, on top of the per-IP limit of the route
     if await kv.get_kv().incr(f"reg-totp-att:{p.id}", s.registration_hours * 3600) > s.otp_max_attempts:

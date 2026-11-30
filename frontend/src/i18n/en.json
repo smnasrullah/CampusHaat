@@ -857,6 +857,8 @@
     "cannot_reset_self": "You cannot reset your own verification methods.",
     "cannot_reset_admin": "An admin's verification methods cannot be reset here.",
     "admin_requires_totp": "Admins must keep the authenticator app. It cannot be removed.",
+    "email_verification_required": "This email address must be confirmed with a code sent to it. Choose \"Code by email\" to sign up.",
+    "claim_target_has_open_business": "The account still has open orders, contracts, postings or money. Settle them before approving the claim.",
     "recovery_not_pending": "This request has already been reviewed.",
     "recovery_not_found": "Recovery request not found.",
     "invalid_item_payment_method": "This payment option is not available for this delivery type.",

@@ -20,7 +20,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import BackgroundTasks, Request
-from sqlalchemy import delete, exists, select, update
+from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -29,10 +29,11 @@ from app.core.errors import AppError, bad_request, forbidden, not_found
 from app.core.messaging import send_email
 from app.core.net import client_ip, rate_key_ip
 from app.core.security import blind_index, decrypt_str, encrypt_str, mask_email, normalize_email
-from app.models import BackupCode, EmailClaim, EmailOtp, KycSubmission, User, UserVerificationMethod
+from app.models import BackupCode, Contract, EmailClaim, EmailOtp, KycSubmission, Order, Posting, User, UserVerificationMethod
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, EmailClaimStatus, KycStatus, Role
-from app.services import templates
+from app.models.enums import AccountStatus, ContractStatus, EmailClaimStatus, KycStatus, LedgerAccountKind, PostStatus, Role
+from app.services import ledger, templates
+from app.services import order_state as order_st
 from app.services.accounts import lock_user, mail_user, notify_admins, require_totp, revoke_all, when
 from app.services.notifications import notify
 from app.services.verification import registry
@@ -89,9 +90,45 @@ async def verify(db: AsyncSession, typed: str, code: str, request: Request) -> d
     return {"status": "pending_admin"}
 
 
+# ------------------------------------------------------- sign-up guard
+async def address_reclaimed(db: AsyncSession, email_idx: str) -> bool:
+    """An admin released this address to the person who proved the mailbox. While Gmail OTP is on, a sign-up with it
+    must prove the mailbox again (email OTP only), or the squatter could take it straight back with an authenticator."""
+    if not registry.get("email_otp", require_enabled=False).is_enabled():
+        return False
+    q = exists().where(EmailClaim.email_idx == email_idx, EmailClaim.status == EmailClaimStatus.APPROVED)
+    return bool((await db.execute(select(q))).scalar())
+
+
 # ------------------------------------------------------------------- admin
+# money the account is owed or holds; any non-zero balance means closing it would strand money
+_OWN_ACCOUNTS = (LedgerAccountKind.BUYER_FUNDS, LedgerAccountKind.REFUNDS, LedgerAccountKind.SELLER_PAYABLE, LedgerAccountKind.COURIER_PAYABLE)
+_OPEN_CONTRACT = (ContractStatus.ACTIVE, ContractStatus.DISPUTED)
+_OPEN_POSTING = (PostStatus.OPEN, PostStatus.IN_PROGRESS)
+
+
+async def has_open_business(db: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Open orders in any role, open contracts / postings, or a non-zero balance of the account's own ledger accounts.
+    Such an account is not closed by a claim: an admin settles that first."""
+    open_order = exists().where(
+        or_(Order.buyer_id == user_id, Order.seller_id == user_id, Order.courier_id == user_id), Order.status.notin_(list(order_st.TERMINAL))
+    )
+    open_contract = exists().where(or_(Contract.client_id == user_id, Contract.freelancer_id == user_id), Contract.status.in_(_OPEN_CONTRACT))
+    open_posting = exists().where(Posting.poster_id == user_id, Posting.status.in_(_OPEN_POSTING))
+    for q in (open_order, open_contract, open_posting):
+        if (await db.execute(select(q))).scalar():
+            return True
+    for kind in _OWN_ACCOUNTS:
+        if await ledger.balance(db, kind, user_id) != 0:
+            return True
+    return False
+
+
 async def _claim(db: AsyncSession, claim_id: uuid.UUID, admin: User) -> EmailClaim:
-    claim = (await db.execute(select(EmailClaim).where(EmailClaim.id == claim_id))).scalar_one_or_none()
+    stmt = select(EmailClaim).where(EmailClaim.id == claim_id)
+    if ledger.is_postgres(db):  # approve and reject of one claim cannot both commit: the status is re-read under the lock
+        stmt = stmt.with_for_update()
+    claim = (await db.execute(stmt.execution_options(populate_existing=True))).scalar_one_or_none()
     if claim is None:
         raise not_found("email_claim_not_found")
     if claim.target_user_id == admin.id:
@@ -117,6 +154,7 @@ async def list_claims(db: AsyncSession, status: EmailClaimStatus) -> list[dict]:
             "created_at": c.created_at, "reviewed_at": c.reviewed_at, "reject_reason": c.reject_reason,
             "target_user_id": str(t.id), "target_full_name": t.full_name, "target_status": t.status.value,
             "target_created_at": t.created_at, "target_last_login_at": t.last_login_at, "target_verified_via": t.verified_via,
+            "has_open_business": await has_open_business(db, t.id),
         })
     return out
 
@@ -128,6 +166,8 @@ async def approve(db: AsyncSession, admin: User, claim_id: uuid.UUID, request: R
         raise bad_request("email_already_verified")
     if target.email_idx != claim.email_idx:  # the address left this account in the meantime
         raise bad_request("email_claim_not_pending")
+    if await has_open_business(db, target.id):
+        raise bad_request("claim_target_has_open_business")
     now = utcnow()
     # free the address for a fresh sign-up; the account keeps a unique, undeliverable placeholder
     target.email_idx = blind_index(f"released:{claim.id}")
