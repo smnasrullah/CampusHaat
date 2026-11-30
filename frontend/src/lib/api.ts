@@ -66,6 +66,13 @@ export function errorCode(err: unknown): string {
   return 'generic';
 }
 
+/** Seconds to wait before trying again, from a 429's Retry-After header (null when there is none). */
+export function retryAfter(err: unknown): number | null {
+  const raw = (err as AxiosError).response?.headers?.['retry-after'];
+  const s = Number.parseInt(String(raw ?? ''), 10);
+  return Number.isFinite(s) && s > 0 ? s : null;
+}
+
 /** For the browser console: enough to debug with, and never the token, the query string or the bodies. */
 export function technicalDetail(err: unknown): string {
   const e = err as Partial<AxiosError>;
@@ -83,6 +90,8 @@ export function errorMessage(err: unknown, t: TFunction): string {
 }
 
 // ---- shared API types (keep in sync with backend/app/schemas/api.py) ----
+/** GET /auth/methods: every way of verifying the server knows, in config order; `enabled` is the admin's switch. */
+export interface VerificationMethodInfo { key: string; enabled: boolean }
 export interface Area { id: string; parent_id: string | null; level: number; name_en: string; name_bn: string | null; slug: string }
 export interface LocalName { name_en: string; name_bn: string | null }
 export interface Institution { id: string; name_en: string; name_bn: string | null; short_name: string | null; kind: string; city: string | null; area_id: string | null; slug: string; district?: LocalName | null }

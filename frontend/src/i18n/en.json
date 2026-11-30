@@ -729,6 +729,27 @@
       "other": "Other"
     }
   },
+  "verify": {
+    "chooseMethod": "How do you want to verify your account?",
+    "methods": {
+      "totp": {
+        "title": "Authenticator app",
+        "desc": "Free and works without internet. Codes come from an app such as Google Authenticator."
+      },
+      "email_otp": {
+        "title": "Gmail code",
+        "desc": "We email a 6-digit code to your Gmail address."
+      }
+    },
+    "comingSoon": "Coming soon",
+    "phoneNote": "We ask for your phone number so people can reach you and so one phone belongs to one account. It is never verified by SMS, and we never send you an SMS code.",
+    "codeLabel": "Verification code",
+    "digit": "Digit {{n}} of {{total}}",
+    "emailIntro": "We will email a 6-digit code to your Gmail address.",
+    "sendCode": "Send code",
+    "resend": "Send a new code",
+    "codeSent": "We sent a 6-digit code to your Gmail address. Check spam too."
+  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "Cannot reach the server. Check your internet and retry.",
