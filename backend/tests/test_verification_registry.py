@@ -10,7 +10,6 @@ from sqlalchemy import delete, func, select
 from app.core.db import SessionLocal
 from app.core.errors import AppError
 from app.models import User, UserVerificationMethod
-from app.services import totp_reenrol
 from app.services.verification import registry
 from app.services.verification.base import Purpose, Subject
 from app.services.verification.registry import MethodState
@@ -72,9 +71,8 @@ async def test_backup_code_single_use(account, db):
     assert await registry.verify_backup_code(db, user, u["backup_codes"][0]) is True
     assert await registry.verify_backup_code(db, user, u["backup_codes"][0]) is False
     assert await registry.verify_backup_code(db, user, "nope-nope-nope") is False
-    # the transition wrapper keeps working for existing callers: TOTP or backup code
-    assert await totp_reenrol.check_second_factor(db, user, u["backup_codes"][1].upper()) is True
-    assert await totp_reenrol.check_second_factor(db, user, u["backup_codes"][1]) is False
+    assert await registry.verify_backup_code(db, user, u["backup_codes"][1].upper()) is True  # case-insensitive
+    assert await registry.verify_backup_code(db, user, u["backup_codes"][1]) is False
 
 
 async def test_enrolled_enabled_hides_disabled_methods(account, db, settings):

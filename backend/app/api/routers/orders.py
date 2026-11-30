@@ -1,13 +1,14 @@
 """Buyer / seller / courier order endpoints. State rules live in services.order_state + order_service."""
 import uuid
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import or_, select
 
 from app.core.config import get_settings
 from app.core.deps import DB, ActiveUser, CourierUser, IdempotencyKey, audit
 from app.core.errors import bad_request, forbidden, not_found
+from app.core.ratelimit import RateLimit
 from app.core.security import decrypt_str, encrypt_str
 from app.models import DeliveryOffer, DeliveryProfile, DeliveryRule, Order, Payout, User
 from app.models.enums import (
@@ -234,9 +235,9 @@ async def my_wallet(db: DB, user: ActiveUser):
     return await payouts.earnings(db, user)
 
 
-@router.post("/wallet/payout-account", response_model=PayoutAccountOut, tags=["wallet"])
+@router.post("/wallet/payout-account", response_model=PayoutAccountOut, tags=["wallet"], dependencies=[Depends(RateLimit(10, 600, "wallet-payout-account"))])
 async def set_payout_account(body: PayoutAccountIn, db: DB, user: ActiveUser, request: Request):
-    acc = await payouts.set_payout_account(db, user, body.method, body.number, body.totp_code, request)
+    acc = await payouts.set_payout_account(db, user, body.method, body.number, body.totp_code, request, body.verify_method)
     await audit(db, "wallet.payout_account_set", user, "user", user.id, request, method=acc.method.value)
     return {"method": acc.method, "number": payouts.mask(decrypt_str(acc.number_enc)), "confirmed_at": acc.confirmed_at}
 

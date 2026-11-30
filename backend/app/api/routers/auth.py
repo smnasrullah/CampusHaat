@@ -23,13 +23,19 @@ from app.core.security import (
 from app.models import BackupCode, RefreshToken, User, UserSession
 from app.models.base import utcnow
 from app.schemas.api import (
+    BackupCodesOut,
+    CodeIn,
     EmailOtpSendIn,
     EmailOtpSent,
     LinkTokenIn,
     LoginIn,
     LoginVerifyIn,
+    MeEmailOtpSendIn,
     MeOut,
+    MeTotpConfirmIn,
+    MethodSetupConfirmIn,
     MethodSetupRequired,
+    MethodSetupSendIn,
     MethodsOut,
     MfaRequired,
     PasswordChangeIn,
@@ -43,13 +49,16 @@ from app.schemas.api import (
     RegistrationStarted,
     RegistrationCodeIn,
     RegistrationMethodIn,
+    RemoveMethodIn,
     RevokeAllIn,
     SessionOut,
+    StepUpIn,
     TokenOut,
     TotpConfirmIn,
     TotpEnrolInfo,
     TotpLoginIn,
     TotpSetupInfo,
+    VerificationOverview,
 )
 from app.services import accounts
 from app.services import recovery as recovery_svc
@@ -72,7 +81,7 @@ from app.services.accounts import (
     when,
 )
 from app.services.common import user_email, user_phone
-from app.services.verification import registry
+from app.services.verification import enrolment, registry
 from app.services.verification.registry import require_method
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -155,6 +164,25 @@ async def confirm_totp(body: TotpConfirmIn, db: DB, request: Request, response: 
     access = await issue_session(db, user, request, response, bg)
     await audit(db, "auth.totp_confirmed", user, "user", user.id, request)
     return TokenOut(access_token=access, must_change_password=user.must_change_password, backup_codes=codes)
+
+
+@router.post(
+    "/method-setup/email-otp/send", response_model=EmailOtpSent,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "method-setup-send"))],
+)
+async def method_setup_send(body: MethodSetupSendIn, db: DB, request: Request, bg: BackgroundTasks):
+    """Public, needs the setup token /login returns (next "method_setup") to an account without any method while the
+    authenticator app is switched off. Mails a code to the stored address."""
+    return await enrolment.setup_send(db, body.setup_token, request, bg)
+
+
+@router.post(
+    "/method-setup/email-otp/confirm", response_model=TokenOut,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "method-setup-confirm"))],
+)
+async def method_setup_confirm(body: MethodSetupConfirmIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
+    """Public, setup token + the mailed code: enrols Gmail OTP as the first method and signs in (like /totp/confirm)."""
+    return await enrolment.setup_confirm(db, body.setup_token, body.code, request, response, bg)
 
 
 # -------------------------------------------------------------------- login
@@ -294,6 +322,7 @@ def _me(user: User) -> MeOut:
         roles=user.role_names,
         must_change_password=user.must_change_password,
         kyc_deadline=user.kyc_deadline,
+        email_verified=user.email_verified_at is not None,
         profile=user.profile,  # type: ignore[arg-type]
         rating_as_seller=user.rating_as_seller,
         rating_as_buyer=user.rating_as_buyer,
@@ -325,6 +354,53 @@ async def update_me(body: ProfileUpdate, db: DB, user: CurrentUser):
 async def reenrol_start(body: ReenrolStartIn, db: DB, request: Request, user: CurrentUser):
     """New authenticator while signed in: password + a current code or a backup code. Confirm with /auth/totp/reenrol/confirm."""
     return await totp_reenrol.start_signed_in(db, user, body.password, body.code, request)
+
+
+# ------------------------------------------------- verification methods (security settings)
+@me_router.get("/verification", response_model=VerificationOverview)
+async def my_verification(db: DB, user: User = Depends(current_user_any)):
+    """The caller's own methods, whether each is switched on, and how many backup codes are left. No secrets."""
+    return await enrolment.overview(db, user)
+
+
+@me_router.post(
+    "/verification/email-otp/send", response_model=EmailOtpSent,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "me-email-otp-send"))],
+)
+async def my_email_otp_send(body: MeEmailOtpSendIn, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    """enrol: to add Gmail OTP ("Verify your email"). sensitive_action: a step-up code (Gmail OTP must be enrolled)."""
+    return await enrolment.send_email_code(db, user, body.purpose, request, bg)
+
+
+@me_router.post(
+    "/verification/email-otp/enrol", response_model=VerificationOverview,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "me-email-otp-enrol"))],
+)
+async def my_email_otp_enrol(body: CodeIn, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    return await enrolment.enrol_email(db, user, body.code, request, bg)
+
+
+@me_router.post("/verification/totp/start", response_model=TotpSetupInfo, dependencies=[Depends(RateLimit(10, 600, "me-totp-start"))])
+async def my_totp_start(body: StepUpIn, db: DB, request: Request, user: CurrentUser):
+    """Add an authenticator (users without one), proven with a method they have. Confirm with /me/verification/totp/confirm."""
+    return await enrolment.start_totp(db, user, body.proof_method, body.code, request)
+
+
+@me_router.post("/verification/totp/confirm", response_model=BackupCodesOut, dependencies=[Depends(RateLimit(10, 600, "me-totp-confirm"))])
+async def my_totp_confirm(body: MeTotpConfirmIn, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    return await enrolment.confirm_totp(db, user, body.setup_token, body.code, request, bg)
+
+
+@me_router.post("/verification/{method}/remove", response_model=VerificationOverview, dependencies=[Depends(RateLimit(10, 600, "me-method-remove"))])
+async def my_method_remove(method: str, body: RemoveMethodIn, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    """Proven with a DIFFERENT enrolled method; never the last one. No {id}: it only ever touches the caller's rows."""
+    return await enrolment.remove(db, user, method, body.proof_method, body.code, request, bg)
+
+
+@me_router.post("/backup-codes/regenerate", response_model=BackupCodesOut, dependencies=[Depends(RateLimit(10, 600, "me-backup-codes"))])
+async def my_backup_codes_regenerate(body: StepUpIn, db: DB, request: Request, user: CurrentUser):
+    """A fresh set of backup codes (authenticator users), proven with an enrolled method. The old set stops working."""
+    return await enrolment.regenerate_backup_codes(db, user, body.proof_method, body.code, request)
 
 
 @me_router.get("/sessions", response_model=list[SessionOut])

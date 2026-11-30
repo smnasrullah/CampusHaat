@@ -833,6 +833,9 @@
     "method_disabled": "This way of verifying is not available. Choose another one.",
     "method_not_enrolled": "You have not set up this way of verifying. Choose another one.",
     "no_method_available": "None of the ways you set up to verify your account is available right now. Please contact support.",
+    "method_already_enrolled": "You have already set up this way of verifying.",
+    "proof_must_be_other_method": "To remove this way of verifying, confirm with a different one you have set up. Backup codes do not count.",
+    "last_method": "This is your only way of verifying. Add another one before you remove it.",
     "sms_limit": "Too many codes were sent to this number today. Try again tomorrow.",
     "email_limit": "Too many emails were sent to this address today. Try again tomorrow.",
     "sms_unavailable": "SMS is temporarily unavailable. Please try again later.",
@@ -1343,10 +1346,13 @@
       "user_unblock": "User unblocked"
     },
     "auth": {
+      "backup_codes_regenerated": "New backup codes made",
       "email_verified": "Email confirmed",
       "identifiers_vouched": "Email and phone confirmed by admin",
       "login": "Signed in",
       "logout_all": "Signed out everywhere",
+      "method_enrolled": "Verification method added",
+      "method_removed": "Verification method removed",
       "password_change": "Password changed",
       "password_reset": "Password reset",
       "phone_verified": "Phone confirmed",
@@ -1355,7 +1361,9 @@
       "register_started": "Sign-up started",
       "session_revoked": "Device signed out",
       "sessions_revoked_all": "All devices signed out",
+      "step_up_failed": "Wrong verification code in security settings",
       "totp_confirmed": "Authenticator set up",
+      "totp_enrol_started": "Authenticator setup started",
       "totp_reenrol_started": "Authenticator change started",
       "totp_reenrolled": "Authenticator changed"
     },
@@ -1448,7 +1456,7 @@
     },
     "wallet": {
       "payout_account_set": "Payout wallet saved",
-      "step_up_failed": "Wrong authenticator code on the payout wallet"
+      "step_up_failed": "Wrong verification code on the payout wallet"
     },
     "webhook": {
       "refused": "Payment notice refused"

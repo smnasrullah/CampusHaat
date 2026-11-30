@@ -78,6 +78,24 @@ codes (anyone can ask for them without signing in) are capped at `EMAIL_OTP_PER_
 address a day; over it the answer is unchanged and nothing happens (no mail, no new code, the last code stays valid).
 Login codes are exempt, so strangers cannot use up the owner's budget.
 
+## 3b. Security settings (signed in)
+```mermaid
+flowchart TD
+  O[GET /me/verification: methods on / enrolled, email_verified, backup codes left] --> A{add}
+  A -->|Gmail OTP| AS[POST /me/verification/email-otp/send purpose=enrol] --> AE[POST .../email-otp/enrol code: enrolled + email_verified_at + mail]
+  A -->|authenticator, none yet| TS[POST /me/verification/totp/start proof_method + code: step-up] --> TC[POST .../totp/confirm setup_token + code from new app: enrolled, backup codes if none left]
+  O --> R[POST /me/verification/method/remove proof_method + code]
+  R -->|proof = same method or backup code| RX[proof_must_be_other_method, nothing checked]
+  R -->|no other usable method| RL[last_method]
+  R -->|other method proves it| RD[disabled_at set; TOTP secret + backup codes wiped; other sessions revoked; mail]
+  O --> BR[POST /me/backup-codes/regenerate proof_method + code: authenticator users only]
+  SU[step-up: wallet payout account verify_method totp or email_otp; email code via send purpose=sensitive_action] -->|wrong| SX[audited, one strike on the shared lockout]
+  MS[login of an account with no method while TOTP is off: next=method_setup] --> MSS[POST /auth/method-setup/email-otp/send setup_token] --> MSC[POST /auth/method-setup/email-otp/confirm: first method, email verified, session]
+```
+Every code check here runs `lock_user -> is_locked (refuse without checking) -> verify -> register_failure`. Codes are
+bound to their purpose: an `enrol` code is not a step-up code and the other way round. Admin step-up stays
+authenticator-only.
+
 ## 3a. Lost authenticator
 ```mermaid
 flowchart TD

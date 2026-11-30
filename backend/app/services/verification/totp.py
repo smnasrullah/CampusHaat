@@ -10,10 +10,10 @@ from app.core.config import get_settings
 from app.core.errors import not_found
 from app.core.security import decrypt_str, verify_totp
 from app.models import User, UserVerificationMethod
-from app.services.verification.base import Purpose, Subject, verify_backup_code
+from app.services.verification.base import Purpose, Subject
 
 
-def _is_totp_shaped(code: str) -> bool:
+def is_totp_shaped(code: str) -> bool:
     c = code.replace(" ", "")
     return len(c) == 6 and c.isascii() and c.isdigit()
 
@@ -56,11 +56,3 @@ class TotpMethod:
             return False
         return check_totp(subject.user, (proof or "").strip())
 
-
-async def check_second_factor(db: AsyncSession, user: User, code: str) -> bool:
-    """A current TOTP code (replay-protected) or an unused backup code (consumed). The pre-registry second factor,
-    kept for the callers in routers/auth.py and totp_reenrol.py until they move to the registry."""
-    code = (code or "").strip()
-    if _is_totp_shaped(code):
-        return check_totp(user, code)
-    return await verify_backup_code(db, user, code)

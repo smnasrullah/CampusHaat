@@ -47,6 +47,15 @@ EMAIL: dict[str, dict[str, tuple[str, str]]] = {
         "en": ("New authenticator set up", "A new authenticator app was set up for your CampusHaat account at {when} (UTC). The old one and all old backup codes no longer work, and every other device was logged out.\n\nIf this was not you, contact support immediately."),
         "bn": ("নতুন অথেনটিকেটর সেট করা হয়েছে", "{when} (UTC)-এ আপনার CampusHaat অ্যাকাউন্টে নতুন অথেনটিকেটর অ্যাপ সেট করা হয়েছে। পুরনোটি ও পুরনো ব্যাকআপ কোডগুলো আর কাজ করবে না, এবং অন্য সব ডিভাইস থেকে লগআউট করা হয়েছে।\n\nআপনি না হলে এখনই সাপোর্টে যোগাযোগ করুন।"),
     },
+    # ctx: method (a label from METHOD_LABEL in the same language), when
+    "method_added": {
+        "en": ("A verification method was added", "{method} was added to your CampusHaat account at {when} (UTC). You can now use it to log in, reset your password and confirm sensitive actions.\n\nIf this was not you, change your password and contact support immediately."),
+        "bn": ("নতুন যাচাই পদ্ধতি যোগ করা হয়েছে", "{when} (UTC)-এ আপনার CampusHaat অ্যাকাউন্টে {method} যোগ করা হয়েছে। এখন থেকে লগইন, পাসওয়ার্ড রিসেট ও গুরুত্বপূর্ণ কাজ নিশ্চিত করতে এটি ব্যবহার করতে পারবেন।\n\nআপনি না হলে এখনই পাসওয়ার্ড বদলান এবং সাপোর্টে যোগাযোগ করুন।"),
+    },
+    "method_removed": {
+        "en": ("A verification method was removed", "{method} was removed from your CampusHaat account at {when} (UTC) and every other device was logged out. It no longer works for logging in or for confirming actions.\n\nIf this was not you, change your password and contact support immediately."),
+        "bn": ("একটি যাচাই পদ্ধতি সরানো হয়েছে", "{when} (UTC)-এ আপনার CampusHaat অ্যাকাউন্ট থেকে {method} সরানো হয়েছে এবং অন্য সব ডিভাইস থেকে লগআউট করা হয়েছে। লগইন বা কোনো কাজ নিশ্চিত করতে এটি আর কাজ করবে না।\n\nআপনি না হলে এখনই পাসওয়ার্ড বদলান এবং সাপোর্টে যোগাযোগ করুন।"),
+    },
     "password_changed": {
         "en": ("Your password was changed", "The password of your CampusHaat account was changed at {when} (UTC) and every device was logged out.\n\nIf this was not you, reset your password with your authenticator app and contact support."),
         "bn": ("আপনার পাসওয়ার্ড বদলানো হয়েছে", "{when} (UTC)-এ আপনার CampusHaat অ্যাকাউন্টের পাসওয়ার্ড বদলানো হয়েছে এবং সব ডিভাইস থেকে লগআউট করা হয়েছে।\n\nআপনি না হলে অথেনটিকেটর অ্যাপ দিয়ে পাসওয়ার্ড রিসেট করুন এবং সাপোর্টে যোগাযোগ করুন।"),
@@ -83,6 +92,17 @@ OTP_PURPOSE: dict[str, dict[str, str]] = {
     "enrol": {"en": "adding a verification method", "bn": "নতুন যাচাই পদ্ধতি যোগ"},
     "email_claim": {"en": "claiming this email address", "bn": "ইমেইল ঠিকানা দাবি"},
 }
+
+
+# The name of a verification method in security emails ({method} of method_added / method_removed).
+METHOD_LABEL: dict[str, dict[str, str]] = {
+    "totp": {"en": "The authenticator app", "bn": "অথেনটিকেটর অ্যাপ"},
+    "email_otp": {"en": "Codes by email (Gmail)", "bn": "ইমেইলে (Gmail) কোড"},
+}
+
+
+def method_label(key: str, lang: str) -> str:
+    return METHOD_LABEL[key]["en" if lang == "en" else "bn"]
 
 
 def otp_purpose_label(purpose: str, lang: str) -> str:

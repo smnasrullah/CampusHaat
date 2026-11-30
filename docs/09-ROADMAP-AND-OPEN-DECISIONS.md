@@ -58,6 +58,9 @@
   - Password reset second factor, binding short-lived MFA tokens to the password, step-up for actions on admins, `HMAC_KEY` rotation (R-04 to R-06, R-08).
   - Separate database role for the app, off-host audit logs, TLS / HSTS / real client IP behind a front proxy, edge rate limits (R-09 to R-11).
   - Rate limits for chats and reports of unverified accounts, service-area check on offers, pinned dependencies and actions (R-12 to R-14).
+- Verification-method follow-ups (Phase 14):
+  - `PayoutAccountIn.totp_code` now carries the code of `verify_method` (authenticator or Gmail OTP); rename it to `code` together with the frontend.
+  - The security-settings screens for `/me/verification*` and the `method_setup` login step are backend-only until the frontend task lands.
 - Phase 9 follow-ups:
   - Create the GitHub repository, push, get a pull request green, then require the `ci-ok` check (`12-TESTING-AND-CI.md`).
   - CI stays red whenever the money property test below finds its case: take that decision first.

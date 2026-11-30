@@ -23,7 +23,6 @@ from app.core.security import (
     normalize_bd_phone,
     normalize_email,
     totp_uri,
-    verify_totp,
 )
 from app.models import KnownDevice, KycSubmission, Notification, RefreshToken, User, UserRole, UserSession
 from app.models.base import utcnow
@@ -31,6 +30,8 @@ from app.models.enums import AccountStatus, KycStatus, Role, RoleStatus
 from app.schemas.api import TotpSetupInfo
 from app.services import templates
 from app.services.common import user_email
+from app.services.verification import registry
+from app.services.verification.base import Purpose, Subject
 
 REFRESH_COOKIE = "ch_refresh"
 DEVICE_COOKIE = "ch_device"
@@ -76,21 +77,36 @@ async def lock_user(db: AsyncSession, user_id: uuid.UUID) -> User:
     return (await db.execute(stmt)).scalar_one()
 
 
-async def require_totp(db: AsyncSession, user: User, code: str, request: Request, action: str) -> User:
-    """Step-up for a signed-in user: a fresh authenticator code, replay-protected, counted towards the lockout."""
+async def require_step_up(db: AsyncSession, user: User, method: str, code: str, request: Request, action: str) -> User:
+    """Step-up for a signed-in user with ANY method they enrolled and that is switched on (purpose SENSITIVE_ACTION):
+    a fresh authenticator code (replay-protected) or a fresh email code. Backup codes are not accepted here.
+
+    Method off -> 404 method_disabled; not enrolled -> 400 method_not_enrolled (the caller knows their own methods).
+    Locked -> 403 invalid_code BEFORE any check, so a right code is not consumed. Wrong -> audited `action`, one strike
+    on the shared lockout counter, 403 invalid_code. Email codes that can no longer succeed raise otp_expired /
+    otp_attempts_exceeded. Caller contract of EmailOtpMethod.verify: lock_user -> is_locked -> verify ->
+    register_failure, and nothing writes this user's email_otps rows before verify."""
+    m = registry.get(method)
     user = await lock_user(db, user.id)
-    locked, step = is_locked(user), None
-    if not locked and user.totp_secret_enc:
-        step = verify_totp(decrypt_str(user.totp_secret_enc), code, user.totp_last_step)
-    if step is None:
-        await audit(db, action, user, "user", user.id, request)
-        if locked:
-            await db.commit()  # keep the audit row although the caller raises
-        else:
-            await register_failure(db, user)  # commits the counter and the audit row
+    if is_locked(user):
+        await audit(db, action, user, "user", user.id, request, method=method)
+        await db.commit()  # keep the audit row although the caller raises
         raise forbidden("invalid_code")
-    user.totp_last_step, user.failed_logins = step, 0
+    if not await m.is_enrolled(db, user):
+        raise bad_request("method_not_enrolled")
+    subject = Subject(user=user, subject_idx=user.email_idx, email=decrypt_str(user.email_enc))
+    if not await m.verify(db, subject, Purpose.SENSITIVE_ACTION, code):
+        await audit(db, action, user, "user", user.id, request, method=method)
+        await register_failure(db, user)  # commits the counter and the audit row
+        raise forbidden("invalid_code")
+    user.failed_logins = 0
+    await registry.mark_used(db, user, method)
     return user
+
+
+async def require_totp(db: AsyncSession, user: User, code: str, request: Request, action: str) -> User:
+    """Admin step-up stays authenticator-only (an inbox is a weaker factor for the highest-privilege act)."""
+    return await require_step_up(db, user, "totp", code, request, action)
 
 
 def check_account_open(user: User) -> None:

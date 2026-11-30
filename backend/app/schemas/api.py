@@ -177,6 +177,62 @@ class EmailOtpSendIn(BaseModel):
         return self
 
 
+# ------------------------------------------- security settings (/me/verification)
+class MethodStatus(BaseModel):
+    key: str
+    enabled: bool  # switched on in VERIFICATION_METHODS
+    enrolled: bool  # this user set it up (and did not remove it)
+    enrolled_at: datetime | None = None
+    last_used_at: datetime | None = None
+
+
+class VerificationOverview(BaseModel):
+    """The caller's own methods. Never a secret, a code or a hash."""
+
+    methods: list[MethodStatus]  # every known method, KNOWN_METHODS order
+    email_verified: bool
+    verified_via: str | None
+    backup_codes_left: int
+
+
+class MeEmailOtpSendIn(BaseModel):
+    purpose: Literal["enrol", "sensitive_action"]
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=8)
+
+
+class StepUpIn(BaseModel):
+    """Proof with a method the caller enrolled (a fresh code of it). Backup codes are not step-up proof."""
+
+    proof_method: Literal["totp", "email_otp"]
+    code: str = Field(min_length=6, max_length=8)
+
+
+class RemoveMethodIn(BaseModel):
+    # backup_code is accepted by the schema only so the service can refuse it with a clear code
+    proof_method: Literal["totp", "email_otp", "backup_code"]
+    code: str = Field(min_length=6, max_length=20)
+
+
+class MeTotpConfirmIn(BaseModel):
+    setup_token: str = Field(min_length=10, max_length=2048)
+    code: str = Field(min_length=6, max_length=8)
+
+
+class BackupCodesOut(BaseModel):
+    backup_codes: list[str] | None = None  # shown once; None = the user still had unused codes
+
+
+class MethodSetupSendIn(BaseModel):
+    setup_token: str = Field(min_length=10, max_length=2048)
+
+
+class MethodSetupConfirmIn(MethodSetupSendIn):
+    code: str = Field(min_length=6, max_length=8)
+
+
 class LinkTokenIn(BaseModel):
     token: str = Field(min_length=20, max_length=128)
 
@@ -254,6 +310,7 @@ class MeOut(BaseModel):
     roles: list[str]
     must_change_password: bool
     kyc_deadline: datetime | None
+    email_verified: bool = False
     profile: ProfileOut | None
     rating_as_seller: float
     rating_as_buyer: float
@@ -601,7 +658,8 @@ class PayoutDueOut(BaseModel):
 class PayoutAccountIn(BaseModel):
     method: PaymentMethod
     number: str = Field(min_length=10, max_length=20)
-    totp_code: str = Field(min_length=6, max_length=8)
+    verify_method: Literal["totp", "email_otp"] = "totp"
+    totp_code: str = Field(min_length=6, max_length=8)  # the code of verify_method (rename: docs/09 follow-up)
 
 
 class PayoutAccountOut(BaseModel):

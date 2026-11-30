@@ -33,14 +33,24 @@ from app.models.base import utcnow
 from app.models.enums import RecoveryStatus
 from app.schemas.api import TokenOut, TotpSetupInfo
 from app.services.accounts import check_account_open, is_locked, issue_session, lock_user, mail_user, register_failure, revoke_all, totp_setup_payload, when
-from app.services.verification.totp import check_second_factor  # re-exported for existing callers (removed by Task 7)
+from app.services.verification import registry
+from app.services.verification.base import Purpose, Subject
+from app.services.verification.totp import is_totp_shaped
+
+
+async def _current_factor(db: AsyncSession, user: User, code: str) -> bool:
+    """A current authenticator code (replay-protected) or an unused backup code (consumed)."""
+    code = (code or "").strip()
+    if is_totp_shaped(code):
+        return await registry.get("totp").verify(db, Subject(user=user), Purpose.SENSITIVE_ACTION, code)
+    return await registry.verify_backup_code(db, user, code)
 
 
 async def start_signed_in(db: AsyncSession, user: User, password: str, code: str, request: Request) -> TotpSetupInfo:
     user = await lock_user(db, user.id)
     if is_locked(user):
         raise bad_request("invalid_code")
-    if not verify_password(password, user.password_hash) or not await check_second_factor(db, user, code):
+    if not verify_password(password, user.password_hash) or not await _current_factor(db, user, code):
         await register_failure(db, user)
         raise bad_request("invalid_code")
     user.totp_pending_secret_enc = encrypt_str(new_totp_secret())
