@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Security settings (ways of verifying, backup codes), the verify-email banner, the in-app recovery notice and
  *  the wallet's step-up. The server answers through msw; every request is recorded. */
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -48,6 +49,9 @@ afterAll(() => server.close());
 
 /** The method's row on the security page, found by its heading. */
 const card = async (title: string) => (await screen.findByRole('heading', { name: title })).closest('li') as HTMLElement;
+/** Everything the mutation cache still holds, as text: secrets must not outlive the screen that showed them. */
+const mutationText = (client: QueryClient) => JSON.stringify(client.getMutationCache().getAll().map((m) => m.state));
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const description = (el: HTMLElement) => (el.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? '').join(' ');
 
 describe('SecurityPage', () => {
@@ -168,6 +172,57 @@ describe('SecurityPage', () => {
   });
 });
 
+describe('secrets leave the mutation cache', () => {
+  it('new backup codes are dropped once saved, and when the page goes away', async () => {
+    server.use(
+      overview([row('totp', true, true), row('email_otp', false, false)]),
+      http.post('*/api/v1/me/backup-codes/regenerate', () => HttpResponse.json({ backup_codes: ['dddd-4444'] })),
+    );
+    const make = async (client: QueryClient) => {
+      const user = userEvent.setup();
+      const view = renderApp(<SecurityPage />, client);
+      await user.click(await screen.findByRole('button', { name: 'Make new backup codes' }));
+      const panel = await screen.findByRole('region', { name: /Make new backup codes/ });
+      await user.click(within(panel).getAllByRole('textbox')[0]);
+      await user.paste('778899');
+      await user.click(within(panel).getByRole('button', { name: 'Make new codes' }));
+      expect(await screen.findByText('dddd-4444')).toBeTruthy();
+      return { user, view };
+    };
+    const saved = newClient();
+    const a = await make(saved);
+    await a.user.click(screen.getByRole('button', { name: 'I saved them' }));
+    await waitFor(() => expect(mutationText(saved)).not.toContain('dddd-4444'));
+    a.view.unmount();
+
+    const left = newClient();
+    const b = await make(left);
+    b.view.unmount(); // navigated away with the codes on screen
+    await waitFor(() => expect(mutationText(left)).not.toContain('dddd-4444'));
+  });
+
+  it('the authenticator setup secret is dropped once the setup is done', async () => {
+    server.use(
+      overview([row('totp', true, false), row('email_otp', true, true)]),
+      http.post('*/api/v1/me/verification/email-otp/send', () => HttpResponse.json({ resend_after: 60 })),
+      http.post('*/api/v1/me/verification/totp/start', () => HttpResponse.json({ setup_token: 'set-2', totp_uri: 'otpauth://totp/x?secret=SECRETXYZ', totp_secret: 'SECRETXYZ' })),
+      http.post('*/api/v1/me/verification/totp/confirm', () => HttpResponse.json({ backup_codes: ['eeee-5555'] })),
+    );
+    const client = newClient();
+    const user = userEvent.setup();
+    renderApp(<SecurityPage />, client);
+    await user.click(within(await card('Authenticator app')).getByRole('button', { name: 'Add' }));
+    await user.click(await screen.findByRole('button', { name: 'Send code' }));
+    await user.click((await screen.findAllByRole('textbox'))[0]);
+    await user.paste('112233');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click((await screen.findAllByRole('textbox'))[0]);
+    await user.paste('445566');
+    expect(await screen.findByText('eeee-5555')).toBeTruthy();
+    await waitFor(() => expect(mutationText(client)).not.toContain('SECRETXYZ'));
+  });
+});
+
 describe('VerifyEmailBanner', () => {
   it('verify-email banner only when enabled and unverified', async () => {
     server.use(authMethods(false));
@@ -202,6 +257,23 @@ describe('VerifyEmailBanner', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('link', { name: /Verify Gmail/ })).toBeNull();
     expect(window.localStorage.length).toBe(before);
+  });
+
+  it('a dismissal does not carry over to another account in the same tab', async () => {
+    const user = userEvent.setup();
+    useAuth.setState({ me: { ...ME, id: 'first-account' } });
+    const first = renderApp(<VerifyEmailBanner />);
+    await screen.findByRole('link', { name: /Verify Gmail/ });
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    first.unmount();
+    useAuth.setState({ me: { ...ME, id: 'second-account' } }); // signed out, someone else signed in
+    const second = renderApp(<VerifyEmailBanner />);
+    expect(await screen.findByRole('link', { name: /Verify Gmail/ })).toBeTruthy();
+    second.unmount();
+    useAuth.setState({ me: { ...ME, id: 'first-account' } }); // the first account's choice is kept
+    renderApp(<VerifyEmailBanner />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('link', { name: /Verify Gmail/ })).toBeNull();
   });
 });
 

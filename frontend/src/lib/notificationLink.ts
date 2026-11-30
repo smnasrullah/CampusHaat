@@ -6,6 +6,7 @@ export function notificationLink({ type, payload }: Pick<Notice, 'type' | 'paylo
   const order = id(payload.order_id), contract = id(payload.contract_id), posting = id(payload.posting_id);
   if (type === 'payout_paid' || type === 'payout_account_changed' || type === 'earning_released') return '/app/wallet';
   if (type.startsWith('kyc_')) return '/app/kyc';
+  if (type === 'email_claim_filed') return '/app/settings/sessions?add=email_otp';
   if (order) return `/app/orders/${order}`;
   if (contract) return `/app/contracts/${contract}`;
   if (posting) return `/jobs/${posting}`;

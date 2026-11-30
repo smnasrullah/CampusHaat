@@ -7,7 +7,7 @@ import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { renderApp, setupDom } from '@/test/setup';
 import { useAuth, type Me } from '@/store/auth';
-import { AdminEmailClaims, AdminUsers } from './AdminPages';
+import { AdminEmailClaims, AdminRecovery, AdminUsers } from './AdminPages';
 
 const server = setupServer();
 const seen: { line: string; body: unknown }[] = [];
@@ -102,9 +102,14 @@ describe('AdminEmailClaims', () => {
     await user.click(within(free).getByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/closes the account/i)).toBeTruthy();
+    // the admin's authenticator code is required (step-up) before anything is sent
+    const go = within(dialog).getByRole('button', { name: 'Approve and close the account' }) as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    await user.click(within(dialog).getAllByRole('textbox', { name: /Digit/ })[0]);
+    await user.paste('654321');
     expect(lines()).not.toContain('POST /admin/email-claims/c2/approve');
-    await user.click(within(dialog).getByRole('button', { name: 'Approve and close the account' }));
-    await waitFor(() => expect(lines()).toContain('POST /admin/email-claims/c2/approve'));
+    await user.click(go);
+    await waitFor(() => expect(bodyOf('POST /admin/email-claims/c2/approve')).toEqual({ totp_code: '654321' }));
   });
 
   it('reject needs a reason', async () => {
@@ -119,5 +124,37 @@ describe('AdminEmailClaims', () => {
     await user.type(within(dialog).getByLabelText('Reason'), 'holder proved it');
     await user.click(within(dialog).getByRole('button', { name: 'Reject claim' }));
     await waitFor(() => expect(bodyOf('POST /admin/email-claims/c2/reject')).toEqual({ reason: 'holder proved it' }));
+  });
+});
+
+describe('AdminRecovery', () => {
+  const RID = '11111111-2222-3333-4444-555555555555';
+  const request = (factors: Record<string, boolean>) => ({
+    id: RID, user_id: UID, full_name: 'Lost Phone', status: 'pending_admin', factors, account_status: 'active', account_created_at: '2026-10-01T10:00:00Z',
+    last_login_at: null, ip: '1.2.3.4', user_agent: 'ua', created_at: '2026-11-29T10:00:00Z', usable_after: null,
+  });
+  const open = async (factors: Record<string, boolean>) => {
+    server.use(
+      http.get('*/api/v1/admin/recovery', () => HttpResponse.json([request(factors)])),
+      http.get(`*/api/v1/admin/recovery/${RID}`, () => HttpResponse.json({ request: request(factors), recent_events: [] })),
+    );
+    const user = userEvent.setup();
+    renderApp(<AdminRecovery />);
+    await user.click(await screen.findByRole('button', { name: 'View' }));
+    return screen.findByRole('dialog');
+  };
+
+  it('with Gmail codes off (no email check) a request that passed every check can be approved; no SMS check is shown', async () => {
+    const dialog = await open({ nid: true, password: true, account_open: true });
+    await within(dialog).findByText(/NID matches/);
+    expect(within(dialog).queryByText(/SMS/)).toBeNull();
+    expect(within(dialog).queryByText(/Email link/)).toBeNull();
+    expect((within(dialog).getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('a failed or missing core check keeps approve disabled', async () => {
+    const dialog = await open({ email: true, nid: false, password: true, account_open: true });
+    await within(dialog).findByText(/Email link/);
+    expect((within(dialog).getByRole('button', { name: 'Approve' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

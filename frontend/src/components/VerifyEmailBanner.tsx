@@ -5,8 +5,9 @@ import { useAuth } from '@/store/auth';
 import { Alert, Button, LinkButton } from './ui';
 import { useVerificationMethods } from './verification';
 
-/** "Not now" lasts until the tab is closed or reloaded: kept in memory only, never in storage. */
-let dismissed = false;
+/** "Not now" lasts until the tab is closed or reloaded: kept in memory only, never in storage, and per account (an
+ *  account signed in later in the same tab is still asked). */
+const dismissed = new Set<string>();
 
 /**
  * Asks a signed-in person to prove their Gmail address, only while Gmail codes are switched on and the address is
@@ -16,11 +17,11 @@ export function VerifyEmailBanner() {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me);
   const { pathname } = useLocation();
-  const [hidden, setHidden] = useState(dismissed);
+  const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const methods = useVerificationMethods();
   const on = !!methods.data?.some((m) => m.key === 'email_otp' && m.enabled);
-  if (hidden || !me || me.email_verified !== false || !on || pathname === '/app/settings/sessions') return null;
-  const close = () => { dismissed = true; setHidden(true); };
+  if (!me || hiddenFor === me.id || dismissed.has(me.id) || me.email_verified !== false || !on || pathname === '/app/settings/sessions') return null;
+  const close = () => { dismissed.add(me.id); setHiddenFor(me.id); };
   return (
     <div className="mx-auto max-w-7xl px-4 pt-4">
       <Alert tone="primary" action={

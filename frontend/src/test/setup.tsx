@@ -17,8 +17,8 @@ export function setupDom() {
   afterEach(cleanup);
 }
 
-export function renderApp(ui: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** `client`: pass your own to inspect its caches (e.g. that no secret is left in the mutation cache). */
+export function renderApp(ui: ReactElement, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>{ui}</MemoryRouter>

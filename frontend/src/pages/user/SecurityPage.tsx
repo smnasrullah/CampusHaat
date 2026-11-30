@@ -133,11 +133,14 @@ function AddTotp({ choices, onDone, onClose }: { choices: string[]; onDone: () =
     mutationFn: async () => (await api.post<SetupInfo>('/me/verification/totp/start', { proof_method: method, code })).data,
     onSuccess: setInfo,
     onError: (x) => setErr(errorMessage(x, t)),
+    gcTime: 0, // the setup secret must not outlive its screen in the mutation cache
   });
+  const { reset: forgetSetup } = start;
+  useEffect(() => forgetSetup, [forgetSetup]);
   return (
     <ActionPanel title={t('security.addTotpTitle')} onClose={onClose}>
       {codes ? <BackupCodes codes={codes} onDone={onDone} />
-        : info ? <TotpSetup info={info} confirmPath="/me/verification/totp/confirm" body={{ setup_token: info.setup_token }} onDone={(_tok, backup) => { if (backup?.length) setCodes(backup); else onDone(); }} />
+        : info ? <TotpSetup info={info} confirmPath="/me/verification/totp/confirm" body={{ setup_token: info.setup_token }} onDone={(_tok, backup) => { forgetSetup(); setInfo(null); if (backup?.length) setCodes(backup); else onDone(); }} />
         : (
           <>
             <p className="text-sm text-muted-fg">{t('security.addTotpSub')}</p>
@@ -249,14 +252,17 @@ function BackupCodesCard({ o }: { o: VerificationOverview }) {
     mutationFn: async () => (await api.post<{ backup_codes: string[] }>('/me/backup-codes/regenerate', { proof_method: method, code })).data,
     onSuccess: (d) => { setCodes(d.backup_codes); close(); void qc.invalidateQueries({ queryKey: ['me', 'verification'] }); },
     onError: (x) => setErr(errorMessage(x, t)),
+    gcTime: 0, // the new codes must not outlive their screen in the mutation cache
   });
+  const { reset: forgetCodes } = go;
+  useEffect(() => forgetCodes, [forgetCodes]);
   return (
     <section className="card space-y-4 p-5">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-semibold"><KeyRound className="h-5 w-5" aria-hidden />{t('security.backupTitle')}</h2>
         <p className="text-sm text-muted-fg">{t('security.backupLeft', { n: num(o.backup_codes_left) })}</p>
       </div>
-      {codes ? <BackupCodes codes={codes} onDone={() => setCodes(null)} />
+      {codes ? <BackupCodes codes={codes} onDone={() => { setCodes(null); forgetCodes(); }} />
         : open ? (
           <ActionPanel title={t('security.backupNew')} onClose={close}>
             <Alert tone="warn">{t('security.backupNewWarn')}</Alert>
