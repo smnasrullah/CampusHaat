@@ -144,6 +144,8 @@ describe('LoginPage', () => {
     await login(user);
     await screen.findByRole('radiogroup');
     expect(screen.getAllByRole('radio')).toHaveLength(2);
+    // the person's own methods: the sign-up note about the phone number is off-topic here
+    expect(screen.queryByText(/never verified by SMS/i)).toBeNull();
     expect((screen.getByRole('radio', { name: /Gmail code/ }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole('button', { name: 'Send code' })).toBeTruthy();
 

@@ -1,11 +1,12 @@
-/** The development mailbox (EMAIL_BACKEND / SMS_BACKEND=console): one text file per message. */
-import { readdirSync, readFileSync } from 'node:fs';
+/** The development mailbox (EMAIL_BACKEND=console): one text file per message, oldest first. */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { expect } from '@playwright/test';
 import { OUTBOX } from './env.ts';
 
-export interface Message { kind: 'email' | 'sms'; to: string; template: string; body: string }
+export interface Message { to: string; template: string; body: string }
 
+/** Every mail to `to`, oldest first (file names are random: the order is the time the file was written). */
 export function messages(to: string): Message[] {
   let names: string[];
   try {
@@ -13,26 +14,36 @@ export function messages(to: string): Message[] {
   } catch {
     return []; // nothing has been sent yet
   }
-  const out: Message[] = [];
+  const out: (Message & { at: number })[] = [];
   for (const name of names) {
-    const text = readFileSync(path.join(OUTBOX, name), 'utf-8').replace(/\r\n/g, '\n');
+    const file = path.join(OUTBOX, name);
+    const text = readFileSync(file, 'utf-8').replace(/\r\n/g, '\n');
     const head = /^To: (.*)\nTemplate: (.*)\nSubject: .*\n\n/.exec(text);
-    if (head && head[1] === to) out.push({ kind: name.startsWith('sms') ? 'sms' : 'email', to, template: head[2], body: text.slice(head[0].length) });
+    if (head && head[1] === to) out.push({ to, template: head[2], body: text.slice(head[0].length), at: statSync(file).mtimeMs });
   }
-  return out;
+  return out.sort((a, b) => a.at - b.at).map(({ at: _, ...m }) => m);
 }
 
-/** Mail and SMS are sent after the response, so wait for it. */
-async function waitFor(to: string, template: string, pattern: RegExp): Promise<string> {
+/** How many mails `to` has had so far: pass it to emailOtp to wait for the NEXT code. */
+export const mailCount = (to: string) => messages(to.toLowerCase()).length;
+
+const CODE = /(?<!\d)(\d{6})(?!\d)/;
+
+/**
+ * The newest 6-digit email OTP sent to `to` (template email_otp; any purpose), once more than `after` mails have
+ * arrived. Mail is sent after the HTTP response, so this waits. Without `after` an older code would do, so a second
+ * code for the same address (a resend, another login) must pass the mailCount taken before asking for it.
+ * Needs VERIFICATION_METHODS to include email_otp (the email-otp project).
+ */
+export async function emailOtp(to: string, after = 0): Promise<string> {
+  const address = to.toLowerCase();
   let found: string | undefined;
   await expect
-    .poll(() => (found = messages(to).filter((m) => m.template === template).map((m) => pattern.exec(m.body)?.[1]).find(Boolean)), { message: `${template} message`, timeout: 20_000 })
+    .poll(() => {
+      // other mails (a new-device notice, say) may arrive in between: the newest code among the new ones
+      const newest = messages(address).slice(after).filter((m) => m.template === 'email_otp').at(-1);
+      return (found = newest && CODE.exec(newest.body)?.[1]);
+    }, { message: `email_otp message to ${address}`, timeout: 20_000 })
     .toBeTruthy();
   return found!;
 }
-
-export const emailLinkToken = (email: string) => waitFor(email.toLowerCase(), 'reg_verify', /verify-email\?t=([\w-]+)/);
-/** `phone` as typed (01XXXXXXXXX); SMS go to the international form. */
-export const smsCode = (phone: string) => waitFor(`+88${phone}`, 'reg_otp', /(?<!\d)(\d{6})(?!\d)/);
-/** The 6-digit email OTP sent to `to` (template email_otp; any purpose). Needs VERIFICATION_METHODS to include email_otp. */
-export const emailOtp = (to: string) => waitFor(to.toLowerCase(), 'email_otp', /(?<!\d)(\d{6})(?!\d)/);

@@ -11,6 +11,7 @@ if (!process.env.E2E_SKIP_BUILD) {
   const r = spawnSync(process.execPath, [vite, 'build'], { cwd: frontend, env, stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
-const web = spawn(process.execPath, [vite, 'preview', '--port', process.env.E2E_WEB_PORT ?? '4173', '--strictPort'], { cwd: frontend, env, stdio: 'inherit' });
+// --bypass-lock: the email-otp project runs a second preview of the same build, on its own port, in front of its own API
+const web = spawn(process.execPath, [vite, 'preview', '--port', process.env.E2E_WEB_PORT ?? '4173', '--strictPort', '--bypass-lock'], { cwd: frontend, env, stdio: 'inherit' });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => web.kill(sig));
 web.on('exit', (code) => process.exit(code ?? 0));

@@ -9,7 +9,7 @@ import { newPhone, newTrxId, tag } from '../support/data.ts';
 import { expect, test } from '../support/fixtures.ts';
 import { t } from '../support/i18n.ts';
 import { totp } from '../support/totp.ts';
-import { button, expectTimeline, field, heading, row } from '../support/ui.ts';
+import { button, expectTimeline, field, fillOtp, heading, row } from '../support/ui.ts';
 
 test('delivery order from listing to courier payout', async ({ actors }) => {
   const [seller, buyer, chosen, other] = await Promise.all([actors.verified('Seller'), actors.verified('Buyer'), actors.courier('Rider'), actors.courier('Spare')]);
@@ -37,6 +37,8 @@ test('delivery order from listing to courier payout', async ({ actors }) => {
 
   // ---- the buyer orders it with delivery
   await buyer.page.goto(listingUrl);
+  // the listing is public and shows before the session is restored: a click before that is a signed-out "buy"
+  await expect(buyer.page.getByRole('banner').getByText(buyer.fullName.split(' ')[0], { exact: true })).toBeVisible();
   await button(buyer.page, 'listing.buyNow').click();
   const checkout = buyer.page.getByRole('dialog');
   await field(checkout, 'checkout.dropArea').selectOption(dhaka);
@@ -114,7 +116,8 @@ test('delivery order from listing to courier payout', async ({ actors }) => {
   const wallet = newPhone();
   await chosen.page.goto('/delivery/earnings');
   await field(chosen.page, 'wallet.number').fill(wallet);
-  await field(chosen.page, 'admin.yourCode').fill(await totp(chosen.secret));
+  // the only way this courier has is the authenticator app: no picker, just its six boxes
+  await fillOtp(chosen.page, 'auth.totpEnter', await totp(chosen.secret));
   await button(chosen.page, 'common.save').click();
   await expect(chosen.page.getByText(t('wallet.saved'))).toBeVisible();
 

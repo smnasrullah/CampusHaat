@@ -6,8 +6,8 @@
 | Backend tests (SQLite) | rules, API, security; fast | `make test` |
 | Backend tests (PostgreSQL) | the same plus row locks, real concurrency, `pg_trgm` / full-text search | `make test-pg` |
 | Frontend unit, types, i18n | pure logic, strict TypeScript, `en.json` = `bn.json` | `cd frontend && npm test`, `make lint` |
-| Browser flows (Playwright) | each pipeline in real browsers against the real API and PostgreSQL | `make e2e` |
-| Visual regression | the four consoles, light / dark, 1280 px / 360 px, Bangla | `make e2e-visual` |
+| Browser flows (Playwright) | each pipeline in real browsers against the real API and PostgreSQL; project `flows` as shipped (authenticator only), project `email-otp` with Gmail codes on | `make e2e` |
+| Visual regression | the four consoles, light / dark, 1280 px / 360 px, Bangla; the verification screens, light / dark, 1280 px / 390 px, Bangla / English | `make e2e-visual` |
 | Compose stack | the browser flows against the images as shipped (nginx, 2 API workers, Redis, notifier, scheduler) | `make e2e-stack` |
 
 `make install` installs the browser suite's packages and Chromium.
@@ -15,8 +15,8 @@
 ## The browser suite (`e2e/`)
 | Spec | Pipeline |
 |---|---|
-| `a-signup-kyc` | register → email link + SMS code → authenticator → backup codes → NID → admin approves → active (a backup code logs in once); rejected → closed → admin re-opens → NID again |
-| `b-one-account` | dot / plus / `googlemail` aliases get no sign-up link and share one daily mail cap; a taken phone written another way cannot make a second account |
+| `a-signup-kyc` | register → method (authenticator) → code → backup codes → NID → admin approves → active (a backup code logs in once); rejected → closed → admin re-opens → NID again |
+| `b-one-account` | dot / plus / `googlemail` aliases of a taken Gmail, and a taken phone written another way, cannot make a second account (refused at the proof; nothing is mailed) |
 | `c-delivery-order` | list a book → order → two couriers offer → buyer picks → TrxID → admin verifies → delivered → confirmed → courier paid; the timeline is asserted after every step |
 | `d-pickup-order` | shop accepts → "ready" message and notification → handover |
 | `e-private-job` | private post visible to the invitee only → hire → milestone → payment record → close → both review |
@@ -24,13 +24,15 @@
 | `g-language-theme` | Bangla by default; language and dark / light persist; each console has its own skin |
 | `h-role-guards` | consoles and APIs closed to other roles; a courier sees only their own areas and the orders inside them |
 | `i-home-theme` | university picker (list, search, required at sign-up); unreachable server + Retry; listings under their categories, chips and URL; theme menu by mouse, keyboard and on a 360 px phone |
+| `j-verification-methods` | `flows`: the Gmail card is "coming soon" and every Gmail route is off; authenticator login without a picker. `email-otp` (tag `@email-otp`): sign-up by Gmail code (a resend kills the old code), login and password reset by Gmail, a taken Gmail gets "you already have an account" and no code, add the authenticator in the security settings, then remove Gmail |
 
 How it works:
 - **No demo data.** Every spec creates its own people through the API (`support/fixtures.ts`), with unique values. Each worker's admin is made with `app.scripts.create_admin`, as on a real server.
 - **Throwaway database only.** `E2E_DATABASE_URL` is required and its database name must end in `_e2e`. The API's environment is set in `scripts/stack-env.mjs`, which overrides everything in a developer's `.env` that could reach a real service.
-- **Mail and SMS** use the `console` backends; the specs read `storage/dev-outbox/`.
+- **Mail** uses the `console` backend; the specs read `storage/dev-outbox/` (`support/outbox.ts`: `emailOtp(to, mailCount(to))` waits for the next code and returns the newest). Mailpit is for people, not for the specs.
+- **Two APIs.** Playwright starts the API and web server of `flows` (`VERIFICATION_METHODS=totp`, ports 8100 / 4173), then a second pair with `totp,email_otp` (8101 / 4174) on the same database and outbox for the `email-otp` project. `npm test` runs both projects; `npm run test:email-otp` only the second.
 - **Authenticator codes** come from `otplib` (`support/totp.ts`), one time step per use, because the API refuses a replayed code.
-- Rate limits are off and the per-IP SMS cap is raised for the run. The per-address and per-phone caps stay on.
+- Rate limits are off. The Gmail-code limits are always on, so the run shortens the resend wait to 3 s and raises the per-hour send cap (every spec comes from 127.0.0.1); the per-address daily cap stays on.
 - Selectors use the strings in `en.json` / `bn.json`, so rewording does not break specs.
 
 Running part of it: `make e2e ARGS=c-delivery`. After a failure: `npx playwright show-report` in `e2e/`, or `npx playwright show-trace <trace.zip>`.

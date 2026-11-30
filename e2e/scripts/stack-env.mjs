@@ -23,6 +23,8 @@ export function databaseUrl() {
 
 export function apiEnv() {
   const web = `http://localhost:${process.env.E2E_WEB_PORT ?? '4173'}`;
+  // the shipped default; the email-otp project's second API sets totp,email_otp
+  const methods = process.env.E2E_VERIFICATION_METHODS ?? 'totp';
   return {
     ...process.env,
     ENV: 'development',
@@ -35,6 +37,11 @@ export function apiEnv() {
     ENCRYPTION_KEY: '',
     ENCRYPTION_KEYS: '',
     EMAIL_BACKEND: 'console',
+    VERIFICATION_METHODS: methods,
+    // the Gmail-code limits are always on (they ignore RATE_LIMIT_ENABLED) and every spec comes from 127.0.0.1:
+    // a short resend wait and room for a whole run's codes. The limits themselves are the backend tests' business.
+    EMAIL_OTP_RESEND_COOLDOWN: '3',
+    EMAIL_OTP_SENDS_PER_HOUR: '500',
     CAPTCHA_BACKEND: 'disabled',
     PUSH_BACKEND: 'disabled',
     PAYMENT_MODE_BKASH: 'manual',

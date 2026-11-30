@@ -283,7 +283,7 @@ function CodeEntry({ methods, initial, sendBody, onSubmit, busy, error, onClear 
   const pick = (k: string) => { setMethod(k); setCode(''); onClear(); };
   return (
     <div className="space-y-4">
-      {methods.length > 1 && !backup && <MethodCards methods={methods.map((key) => ({ key, enabled: true }))} available={methods} value={method} onChange={pick} />}
+      {methods.length > 1 && !backup && <MethodCards methods={methods.map((key) => ({ key, enabled: true }))} available={methods} value={method} onChange={pick} phoneNote={false} />}
       {backup ? (
         <form onSubmit={(e) => { e.preventDefault(); onSubmit('backup_code', code.trim()); }} className="space-y-4">
           <Field label={t('auth.backupCodeLabel')} error={error}><Input autoFocus autoComplete="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} className="font-mono" /></Field>

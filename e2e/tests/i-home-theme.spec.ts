@@ -200,6 +200,8 @@ test('theme menu on a 360 px phone: inside the menu sheet, and above a button at
 
   // signed in on a phone the button is inside the menu dialog
   await page.goto('/app');
+  // the menu's signed-in items arrive with the session: open it once the console is there
+  await expect(page.getByRole('heading', { level: 1, name: t('user.hello', { name: user.fullName.split(' ')[0] }) })).toBeVisible();
   await page.getByRole('button', { name: t('nav.menu'), exact: true }).click();
   const sheet = page.getByRole('dialog');
   await themeButton(page).last().scrollIntoViewIfNeeded();
