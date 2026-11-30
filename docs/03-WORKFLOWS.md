@@ -94,7 +94,7 @@ flowchart TD
   O[GET /me/verification: methods on / enrolled, email_verified, backup codes left] --> A{add}
   A -->|Gmail OTP| AS[POST /me/verification/email-otp/send purpose=enrol] --> AE[POST .../email-otp/enrol code: enrolled + email_verified_at + mail]
   A -->|authenticator, none yet| TS[POST /me/verification/totp/start proof_method + code: step-up] --> TC[POST .../totp/confirm setup_token + code from new app: enrolled, backup codes if none left]
-  O --> R[POST /me/verification/method/remove proof_method + code]
+  O --> R["POST /me/verification/{method}/remove proof_method + code"]
   R -->|proof = same method or backup code| RX[proof_must_be_other_method, nothing checked]
   R -->|no other usable method| RL[last_method]
   R -->|other method proves it| RD[disabled_at set, TOTP secret + backup codes wiped, other sessions revoked, mail]
@@ -126,7 +126,7 @@ flowchart TD
   PA -->|admin approve, not own| AP[approved: usable after 24 h, in-app notice, email mode mails complete + cancel links, key mode mails a warning with no token]
   AP -->|owner cancels: mail link, or in-app button| CX[cancelled, sessions revoked]
   AP -->|after 24 h: token + password| RE[new secret pending -> code from new app: POST /auth/totp/reenrol/confirm]
-  RE --> DONE[completed: new backup codes, all old sessions revoked, mail]
+  RE --> DONE[completed: new app registered as the totp method, account active again, new backup codes, all old sessions revoked, mail]
 ```
 Factors: NID matches the account's approved NID, password, account open, plus the mailed link only in email mode. There is
 no SMS factor. In key mode the response token proves no inbox, which is why the owner's inbox gets the warning mails at
@@ -148,10 +148,12 @@ sequenceDiagram
   O->>A: POST /auth/email-claim/verify {email, code}
   A-->>O: {status: pending_admin}  (every failure is invalid_code, one open claim per address)
   A->>Ad: notification email_claim_pending
+  A->>Q: in-app notification email_claim_filed (never mailed): verify the address in Security settings to keep it
   Ad->>A: GET /admin/email-claims
   alt approve
-    Ad->>A: POST /admin/email-claims/{id}/approve
-    Note over A,Q: refused while the account has open orders, contracts, postings or ledger balances<br/>otherwise: email released (placeholder left), account CLOSED (email_claimed), sessions revoked, phone NOT released
+    Ad->>A: POST /admin/email-claims/{id}/approve {totp_code}
+    Note over A,Q: needs the admin's fresh authenticator code, and refused once the holder verified the address
+    Note over A,Q: refused while the account has open orders, contracts, postings or ledger balances<br/>otherwise: email released (placeholder left), account CLOSED (email_claimed) unless BLOCKED or SUSPENDED (those keep their status), sessions revoked, phone NOT released
     A--)O: mail: you can now sign up with this address
     O->>A: sign-up with that address: must prove it by Gmail code (the authenticator path answers email_verification_required)
   else reject
@@ -165,8 +167,9 @@ with that account until an admin acts (`09-ROADMAP-AND-OPEN-DECISIONS.md`, open 
 ## 3d. Admin resets a user's methods
 `POST /admin/users/{id}/verification/reset {reason, totp_code}`: needs the admin's own fresh authenticator code, an
 approved NID on the target, and never targets oneself or another admin. All methods and backup codes are cleared, sessions
-are revoked, the account becomes `PENDING_VERIFY` (unless blocked, suspended or closed) and the user sets a method up at
-the next login. `GET /admin/users/{id}/verification` shows `verified_via`, the methods and their dates, never a secret.
+are revoked, open recovery requests are cancelled, the account becomes `PENDING_VERIFY` (unless blocked, suspended or
+closed) and the user sets a method up at the next login (always a NEW authenticator secret: a confirmed one is never shown
+on the password alone). `GET /admin/users/{id}/verification` shows `verified_via`, the methods and their dates, never a secret.
 
 ## 4. Order lifecycle — delivery path
 ```mermaid
@@ -240,7 +243,7 @@ sequenceDiagram
   A->>K: Execute (status=success) or Query (failure/cancel)
   A->>A: _confirm: ref + invoice + BDT + amount + fresh TrxID + amount due all match --> VERIFIED, COURIER_ASSIGNED (SYSTEM), ledger PAYMENT
   K-)A: IPN via AWS SNS (signed) --> verify signature/topic/age, dedupe MessageId --> Query --> _confirm
-  Note over A,K: safety net: poll (cron / admin button) - Query every open checkout older than 60 s;<br/>authorized but not executed --> Execute; past GATEWAY_PAYMENT_MINUTES --> FAILED (Query first)
+  Note over A,K: safety net: poll (cron / admin button) - Query every open checkout older than 60 s<br/>authorized but not executed --> Execute; past GATEWAY_PAYMENT_MINUTES --> FAILED (Query first)
 ```
 - A payment becomes FAILED only after a **successful Query** says it is not Completed, and a FAILED payment is never executed: a buyer is never charged for a checkout we gave up.
 - Any disagreement between bKash's answer and our record leaves the payment INITIATED with `gateway_status = "mismatch"`, audited, for an admin; the poll skips it.

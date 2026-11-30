@@ -77,9 +77,6 @@
   - Partial unique index so there is at most one open email claim per address (today enforced in code only; needs a migration).
   - Durable email outbox instead of in-process background tasks (a crash loses a code mail; the user presses resend).
   - Mailpit-backed `e2e-stack`: the `email-otp` Playwright project is not wired into the nightly compose run (`stack.mjs`); it reads the file outbox locally.
-  - Mailpit does not work with `email_otp` enabled: the start-up check demands `SMTP_USER` and `SMTP_PASSWORD`, and Mailpit has no AUTH, so `smtplib.login` fails. Relax the check for loopback port 1025 (the same exception `messaging._smtp_send` already makes). Until then use the console outbox for local trials (`ENABLE-EMAIL-OTP.md`).
-  - Unused SMS translation keys remain in `en.json` / `bn.json` (`sms`, `sms_limit`, `sms_unavailable`, `sms_not_sent`); remove them with the i18n check.
-  - Wording: the `recovery_cancelled` mail says every device was logged out, but the in-app cancel keeps the cancelling session.
   - Check with real SMTP: send a Gmail code through the real relay and through the sender domain's SPF/DKIM; click through the two-card method chooser (Gmail on) at 360 px, dark and light. The new verification screenshots are at 390 px and the selectable two-card chooser is not in the visual set.
 - Phase 9 follow-ups:
   - Create the GitHub repository, push, get a pull request green, then require the `ci-ok` check (`12-TESTING-AND-CI.md`).

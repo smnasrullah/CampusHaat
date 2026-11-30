@@ -1,7 +1,8 @@
 # Enabling Gmail (email) one-time codes
 
 Gmail OTP is fully built and **off by default**. Turning it on is configuration only: no migration, no code change.
-(The authenticator app, `totp`, is always available. Design: `10-IDENTITY-THREAT-MODEL.md`, flows: `03-WORKFLOWS.md`.)
+(The authenticator app, `totp`, is the default; it can be switched off too, and `VERIFICATION_METHODS=email_otp` alone
+is a valid configuration. Design: `10-IDENTITY-THREAT-MODEL.md`, flows: `03-WORKFLOWS.md`.)
 
 ## 1. Set these in `.env`
 ```
@@ -22,7 +23,9 @@ Optional tuning (defaults shown, `config.py`): `EMAIL_OTP_TTL_SECONDS=600`, `EMA
 `EMAIL_OTP_RESEND_COOLDOWN=60`, `EMAIL_OTP_SENDS_PER_HOUR=5`, `EMAIL_OTP_PER_ADDRESS_PER_DAY=20`.
 
 ## 2. What happens when something is missing
-The API refuses to start, in every environment, and the error names the settings. With the SMTP settings missing
+The API refuses to start, and the error names the settings: in any environment when `email_otp` is on but
+`EMAIL_BACKEND` resolves to `disabled`, and for missing SMTP settings in production, or whenever the backend resolves to
+`smtp` (a local Mailpit on port 1025 needs no `SMTP_USER` / `SMTP_PASSWORD`, see 4). With the SMTP settings missing
 and `ENV=production` it reads:
 ```
 RuntimeError: email_otp needs email to be sent, but EMAIL_BACKEND resolves to disabled (set EMAIL_BACKEND=smtp or auto with SMTP_HOST, or remove email_otp from VERIFICATION_METHODS); email_otp needs SMTP_HOST, SMTP_USER, SMTP_PASSWORD, MAIL_FROM (or remove email_otp from VERIFICATION_METHODS)
@@ -44,10 +47,9 @@ Development has two options.
   code there. This is what the browser tests use (`12-TESTING-AND-CI.md`).
 - **Mailpit** (a local mail catcher): `docker compose --profile dev up -d mailpit`, then `SMTP_HOST=localhost`,
   `SMTP_PORT=1025`; the inbox is http://localhost:8025. STARTTLS is skipped only for port 1025 on `localhost`,
-  `127.0.0.1` or `mailpit`, so a real relay can never be downgraded. Known limit (`09-ROADMAP-AND-OPEN-DECISIONS.md`,
-  known issues): the start-up check asks for `SMTP_USER` and `SMTP_PASSWORD` even here, and Mailpit has no login, so
-  with `email_otp` on the console outbox is the working local route until that check is relaxed for Mailpit.
-  Mailpit works today for the other mails (`VERIFICATION_METHODS=totp`).
+  `127.0.0.1` or `mailpit`, so a real relay can never be downgraded. Leave `SMTP_USER` and `SMTP_PASSWORD` empty:
+  Mailpit has no login, so none is attempted, and outside production the start-up check does not ask for them on that
+  host and port (it still asks for `MAIL_FROM`). This works with `email_otp` on as well as for the other mails.
 
 ## 5. What users see after switching on
 - **Sign-up:** the "Gmail code" card becomes selectable next to the authenticator. A code is mailed to the address typed at
@@ -60,7 +62,13 @@ Development has two options.
 - **Email claims become available** (`/claim-email`): the real owner of an address that someone else registered
   with the authenticator only can prove the mailbox by code and file a claim for an admin (Admin, Email claims).
 - **Recovery** of a lost authenticator gains the email-link factor (`03-WORKFLOWS.md`, 3a).
-- Admin step-up (creating admins, resetting a user's methods) stays authenticator-only.
+- **Claim notice:** when someone files a claim on an address, the account holding it gets an in-app notification (never
+  an email: the mailbox is the contested channel) asking them to verify the address in Security settings. Once they do,
+  the claim can no longer be approved.
+- **Send limits:** each address has two hourly budgets of `EMAIL_OTP_SENDS_PER_HOUR` codes: one for what anyone can start
+  without signing in (sign-up, password reset, email claim) and one for login, step-up and adding the method. Anonymous
+  reset or claim requests therefore cannot use up the owner's login codes.
+- Admin step-up (creating admins, resetting a user's methods, approving an email claim) stays authenticator-only.
 
 ## 6. Switching it off again
 Remove `email_otp` from `VERIFICATION_METHODS` and restart. Accounts whose only method is Gmail OTP then get

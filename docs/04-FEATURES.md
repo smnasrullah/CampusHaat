@@ -4,7 +4,7 @@ mindmap
   root((CampusHaat))
     Accounts
       Register: profession, university
-      Verify with ONE method: Google Authenticator or Gmail code (off by default)
+      Verify with ONE method: Google Authenticator or Gmail code, Gmail off by default
       Backup codes
       Forgot password via any enabled method or a backup code
       Email claim, recovery without SMS
