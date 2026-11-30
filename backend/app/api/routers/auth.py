@@ -283,14 +283,14 @@ async def password_change(body: PasswordChangeIn, db: DB, request: Request, bg: 
 # --------------------------------------------------- lost authenticator
 @router.post("/recovery/start", status_code=202, dependencies=[Depends(RateLimit(5, 3600, "recovery-start")), Depends(CaptchaRequired())])
 async def recovery_start(body: RecoveryStartIn, db: DB, request: Request, bg: BackgroundTasks):
-    """Always 202 with the same body, whether or not the account exists or can be recovered."""
-    await recovery_svc.start(db, body.identifier, request, bg)
-    return {"status": "sent"}
+    """Always 202 with the same body shape, whether or not the account exists or can be recovered. With Gmail OTP off the
+    body carries a `recovery_token` (a never-stored decoy when nothing was started); with it on, the link is emailed."""
+    return await recovery_svc.start(db, body.identifier, request, bg)
 
 
 @router.post("/recovery/verify", status_code=202, dependencies=[Depends(RateLimit(10, 3600, "recovery-verify"))])
 async def recovery_verify(body: RecoveryVerifyIn, db: DB, request: Request):
-    await recovery_svc.verify(db, body.token, body.sms_code, body.nid_number, body.password, request)
+    await recovery_svc.verify(db, body.token, body.nid_number, body.password, request)
     return {"status": "pending_admin"}
 
 
@@ -401,6 +401,13 @@ async def my_method_remove(method: str, body: RemoveMethodIn, db: DB, request: R
 async def my_backup_codes_regenerate(body: StepUpIn, db: DB, request: Request, user: CurrentUser):
     """A fresh set of backup codes (authenticator users), proven with an enrolled method. The old set stops working."""
     return await enrolment.regenerate_backup_codes(db, user, body.proof_method, body.code, request)
+
+
+@me_router.post("/recovery/{recovery_id}/cancel", dependencies=[Depends(RateLimit(10, 3600, "me-recovery-cancel"))])
+async def my_recovery_cancel(recovery_id: uuid.UUID, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    """Cancel an approved recovery of MY account (the in-app notice's button). Someone else's id looks like a missing one."""
+    await recovery_svc.cancel_signed_in(db, user, recovery_id, request, bg)
+    return {"status": "cancelled"}
 
 
 @me_router.get("/sessions", response_model=list[SessionOut])

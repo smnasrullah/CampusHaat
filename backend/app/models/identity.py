@@ -72,7 +72,7 @@ class KnownDevice(Base, IdMixin):
 
 
 class RecoveryRequest(Base, IdMixin):
-    """Lost authenticator AND no backup code: email link + SMS code + NID match + password, then admin approval,
+    """Lost authenticator AND no backup code: NID match + password (+ email link when Gmail OTP is on), then admin approval,
     then a cool-off period before re-enrolment. One try per request; every step audited."""
 
     __tablename__ = "recovery_requests"
@@ -80,7 +80,7 @@ class RecoveryRequest(Base, IdMixin):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     status: Mapped[RecoveryStatus] = mapped_column(enum_type(RecoveryStatus), default=RecoveryStatus.STARTED, index=True)
     email_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
-    factors: Mapped[dict] = mapped_column(JSON, default=dict)  # {"email": true, "sms": false, ...} - never values
+    factors: Mapped[dict] = mapped_column(JSON, default=dict)  # {"nid": true, "password": false, ...} - never values
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     reject_reason: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -24,8 +24,8 @@ EMAIL: dict[str, dict[str, tuple[str, str]]] = {
         "bn": ("কেউ আপনার ইমেইল দিয়ে নিবন্ধনের চেষ্টা করেছে", "কেউ এই ইমেইল দিয়ে CampusHaat অ্যাকাউন্ট খোলার চেষ্টা করেছে, কিন্তু আপনার আগে থেকেই অ্যাকাউন্ট আছে।\n\nআপনি হলে লগইন করুন: {login}\nআপনি না হলে এই ইমেইল উপেক্ষা করুন। আপনার অ্যাকাউন্টে কোনো পরিবর্তন হয়নি।"),
     },
     "recovery_verify": {
-        "en": ("Account recovery requested", "Someone asked to recover your CampusHaat account because the authenticator app was lost.\n\nIf it was you, open this link (valid 1 hour). You will also need the code we sent by SMS, your NID number and your password:\n\n{link}\n\nIf it was NOT you, ignore this email and consider changing your password."),
-        "bn": ("অ্যাকাউন্ট পুনরুদ্ধারের অনুরোধ", "অথেনটিকেটর অ্যাপ হারানোর কারণে কেউ আপনার CampusHaat অ্যাকাউন্ট পুনরুদ্ধারের অনুরোধ করেছে।\n\nআপনি হলে এই লিংকটি খুলুন (১ ঘণ্টা কার্যকর)। সাথে SMS-এ পাঠানো কোড, আপনার NID নম্বর ও পাসওয়ার্ড লাগবে:\n\n{link}\n\nআপনি না হলে এই ইমেইল উপেক্ষা করুন এবং পাসওয়ার্ড বদলানোর কথা ভাবুন।"),
+        "en": ("Account recovery requested", "Someone asked to recover your CampusHaat account because the authenticator app was lost.\n\nIf it was you, open this link (valid 1 hour). You will also need your NID number and your password:\n\n{link}\n\nIf it was NOT you, ignore this email and consider changing your password."),
+        "bn": ("অ্যাকাউন্ট পুনরুদ্ধারের অনুরোধ", "অথেনটিকেটর অ্যাপ হারানোর কারণে কেউ আপনার CampusHaat অ্যাকাউন্ট পুনরুদ্ধারের অনুরোধ করেছে।\n\nআপনি হলে এই লিংকটি খুলুন (১ ঘণ্টা কার্যকর)। সাথে আপনার NID নম্বর ও পাসওয়ার্ড লাগবে:\n\n{link}\n\nআপনি না হলে এই ইমেইল উপেক্ষা করুন এবং পাসওয়ার্ড বদলানোর কথা ভাবুন।"),
     },
     "recovery_unavailable": {
         "en": ("Account recovery is not available yet", "Someone asked to recover your CampusHaat account. Self-service recovery needs an NID that an admin has already verified, and your account does not have one yet.\n\nIf you still have a backup code, log in with it. Otherwise contact support. If this was not you, ignore this email."),

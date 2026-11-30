@@ -38,7 +38,7 @@ class EmailClaimStatus(S):
 
 
 class RecoveryStatus(S):
-    STARTED = "started"  # email link + SMS code sent, waiting for the user
+    STARTED = "started"  # recovery token handed out (or emailed), waiting for the user
     PENDING_ADMIN = "pending_admin"  # all factors passed, waiting for an admin
     APPROVED = "approved"  # admin approved; usable after the cool-off
     COMPLETED = "completed"  # new authenticator confirmed

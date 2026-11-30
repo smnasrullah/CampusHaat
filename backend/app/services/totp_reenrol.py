@@ -81,7 +81,7 @@ async def confirm(db: AsyncSession, setup_token: str, code: str, request: Reques
         rr = (await db.execute(select(RecoveryRequest).where(RecoveryRequest.id == uuid.UUID(rid), RecoveryRequest.user_id == user.id))).scalar_one_or_none()
         if rr is None or rr.status != RecoveryStatus.APPROVED:
             raise unauthorized("invalid_setup_token")  # cancelled in the meantime
-        rr.status, rr.complete_token_hash, rr.cancel_token_hash = RecoveryStatus.COMPLETED, None, None
+        rr.status, rr.complete_token_hash, rr.cancel_token_hash, rr.requester_token_hash = RecoveryStatus.COMPLETED, None, None, None
         await audit(db, "recovery.completed", user, "recovery", rr.id, request)
     user.totp_secret_enc, user.totp_pending_secret_enc = user.totp_pending_secret_enc, None
     user.totp_last_step, user.totp_confirmed_at = step, utcnow()

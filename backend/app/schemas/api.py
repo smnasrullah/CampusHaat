@@ -243,8 +243,7 @@ class RecoveryStartIn(BaseModel):
 
 
 class RecoveryVerifyIn(BaseModel):
-    token: str = Field(min_length=20, max_length=128)  # from the email link
-    sms_code: str = Field(min_length=6, max_length=8)
+    token: str = Field(min_length=20, max_length=128)  # the recovery token from /recovery/start, or from the email link
     nid_number: str = Field(min_length=10, max_length=30)
     password: str = Field(min_length=1, max_length=128)
 

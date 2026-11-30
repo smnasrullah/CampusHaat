@@ -69,6 +69,10 @@ async def test_login_reset_and_recovery_look_identical_for_known_and_unknown(cli
     ]
     for path, known, unknown in pairs:
         a, b = await client.post(path, json=known), await client.post(path, json=unknown)
+        if path == "/auth/recovery/start":  # each answer carries its own (real or decoy) recovery token of the same length
+            a_body, b_body = ({k: len(v) if k == "recovery_token" else v for k, v in r.json().items()} for r in (a, b))
+            assert (a.status_code, a_body) == (b.status_code, b_body), path
+            continue
         assert (a.status_code, a.json()) == (b.status_code, b.json()), path
     # a locked account answers exactly like an unknown one
     for _ in range(5):

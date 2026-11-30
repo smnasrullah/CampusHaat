@@ -1282,6 +1282,7 @@
     "refund_paid": "{{amount}} for order {{order_no}} was refunded to you.",
     "kyc_approved": "Your NID is verified.",
     "kyc_rejected": "Your NID was rejected.",
+    "recovery_approved": "A recovery of your account was approved. It can be used after {{usable_after}} (UTC). If this was not you, cancel it now.",
     "role_approved": "Your application was approved: {{role}}.",
     "role_rejected": "Your application was not approved: {{role}}.",
     "review_new": "You got a new review: {{rating}} stars.",
