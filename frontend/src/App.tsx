@@ -24,7 +24,7 @@ const delivM = () => import('@/pages/delivery/DeliveryPages');
 const shopM = () => import('@/pages/shop/ShopPages');
 
 const Auth = { Login: pick(authM, 'LoginPage'), Register: pick(authM, 'RegisterPage'), Forgot: pick(authM, 'ForgotPasswordPage'), Change: pick(authM, 'ChangePasswordPage') };
-const Recover = { Email: pick(recoverM, 'VerifyEmailPage'), Start: pick(recoverM, 'RecoverStartPage'), Verify: pick(recoverM, 'RecoverVerifyPage'), Complete: pick(recoverM, 'RecoverCompletePage'), Cancel: pick(recoverM, 'RecoverCancelPage') };
+const Recover = { Claim: pick(recoverM, 'ClaimEmailPage'), Start: pick(recoverM, 'RecoverStartPage'), Verify: pick(recoverM, 'RecoverVerifyPage'), Complete: pick(recoverM, 'RecoverCompletePage'), Cancel: pick(recoverM, 'RecoverCancelPage') };
 const Jobs = { Board: pick(jobsM, 'JobsBoard'), Detail: pick(jobsM, 'JobDetail'), Mine: pick(jobsM, 'MyPosts'), New: pick(jobsM, 'NewPost') };
 const Legal = { Terms: pick(legalM, 'TermsPage'), Privacy: pick(legalM, 'PrivacyPage') };
 const User = { Home: pick(userM, 'UserDashboard'), Orders: pick(userM, 'UserOrders'), Kyc: pick(userM, 'KycPage'), Profile: pick(userM, 'ProfilePage'), Delivery: pick(userM, 'ApplyDeliveryPage'), Shop: pick(userM, 'ApplyShopPage') };
@@ -104,7 +104,7 @@ export default function App() {
         <Route path="login" element={<Auth.Login />} />
         <Route path="register" element={<Auth.Register />} />
         <Route path="forgot" element={<Auth.Forgot />} />
-        <Route path="verify-email" element={<Recover.Email />} />
+        <Route path="claim-email" element={<Recover.Claim />} />
         <Route path="recover" element={<Recover.Start />} />
         <Route path="recover/verify" element={<Recover.Verify />} />
         <Route path="recover/complete" element={<Recover.Complete />} />

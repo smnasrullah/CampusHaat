@@ -1,107 +1,130 @@
-import { KeyRound, MailCheck, ShieldAlert } from 'lucide-react';
+import { KeyRound, MailQuestion, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Captcha, captchaHeaders, useAuthConfig } from '@/components/Captcha';
-import { Alert, Button, Field, Input } from '@/components/ui';
-import { api, errorMessage } from '@/lib/api';
+import { OtpInput } from '@/components/OtpInput';
+import { CopyButton } from '@/components/shared';
+import { Alert, Button, Field, Input, Loading } from '@/components/ui';
+import { useVerificationMethods } from '@/components/verification';
+import { api, errorCode, errorMessage } from '@/lib/api';
 import { completeLogin } from '@/lib/session';
 import { BackupCodes, TotpSetup, type SetupInfo } from '@/pages/auth/AuthPages';
 
 const Icon = ({ children }: { children: React.ReactNode }) => <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">{children}</div>;
 const BackToLogin = () => { const { t } = useTranslation(); return <p className="text-center text-sm"><Link className="link inline-block py-1" to="/login">{t('nav.login')}</Link></p>; };
 
-/** Opened from the sign-up email. Confirms only on an explicit click (mail scanners prefetch links). */
-export function VerifyEmailPage() {
-  const { t } = useTranslation();
+/**
+ * The recovery key: from an emailed link (?t=), handed over by the start page (router state, never the URL), or typed
+ * by the person (Gmail codes off: the key was shown once at the start and they kept it).
+ */
+function useRecoveryToken() {
   const [sp] = useSearchParams();
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'both'>('idle');
-  const [err, setErr] = useState('');
-  const confirm = async () => {
-    setState('busy'); setErr('');
-    try {
-      const { data } = await api.post<{ phone_verified: boolean }>('/auth/register/email/verify', { token: sp.get('t') ?? '' });
-      setState(data.phone_verified ? 'both' : 'done');
-    } catch (x) { setErr(errorMessage(x, t)); setState('idle'); }
-  };
-  return (
-    <div className="space-y-5 text-center">
-      <Icon><MailCheck className="h-6 w-6" /></Icon>
-      <h1 className="text-2xl font-bold">{t('auth.verifyEmailTitle')}</h1>
-      {state === 'done' || state === 'both' ? <Alert tone="success">{t(state === 'both' ? 'auth.verifyEmailPhoneToo' : 'auth.verifyEmailOk')}</Alert> : <>
-        <p className="text-sm text-muted-fg">{t('auth.verifyEmailSub')}</p>
-        {err && <Alert tone="danger">{err}</Alert>}
-        <Button size="lg" className="w-full" loading={state === 'busy'} onClick={confirm} disabled={!sp.get('t')}>{t('auth.verifyEmailButton')}</Button>
-      </>}
-    </div>
-  );
+  const loc = useLocation();
+  const given = sp.get('t') ?? (loc.state as { token?: string } | null)?.token ?? '';
+  const [typed, setTyped] = useState('');
+  return { given, token: given || typed.trim(), typed, setTyped };
 }
 
-/** Lost authenticator AND no backup code left. */
+function TokenField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation();
+  return <Field label={t('auth.recoverTokenLabel')} hint={t('auth.recoverTokenHint')}><Input value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" spellCheck={false} className="font-mono" required minLength={20} /></Field>;
+}
+
+/** Lost every way of verifying AND no backup code left. */
 export function RecoverStartPage() {
   const { t } = useTranslation();
+  const nav = useNavigate();
   const cfg = useAuthConfig();
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ token: string | null } | null>(null);
   const [err, setErr] = useState('');
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
   const { register, handleSubmit, formState: { isSubmitting } } = useForm<{ identifier: string }>();
   const submit = async (v: { identifier: string }) => {
     setErr('');
-    try { await api.post('/auth/recovery/start', v, captchaHeaders(captcha)); setSent(true); } catch (x) { setErr(errorMessage(x, t)); setCaptcha(null); setCaptchaKey((k) => k + 1); }
+    try {
+      const { data } = await api.post<{ status: string; recovery_token?: string }>('/auth/recovery/start', v, captchaHeaders(captcha));
+      setSent({ token: data.recovery_token ?? null });
+    } catch (x) { setErr(errorMessage(x, t)); setCaptcha(null); setCaptchaKey((k) => k + 1); }
   };
+  if (sent?.token) {
+    const token = sent.token;
+    return (
+      <div className="space-y-5">
+        <div className="text-center"><Icon><KeyRound className="h-6 w-6" aria-hidden /></Icon><h1 className="text-2xl font-bold">{t('auth.recoverTokenTitle')}</h1></div>
+        <Alert tone="warn">{t('auth.recoverTokenKeep')}</Alert>
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/50 p-3">
+          <code className="min-w-0 select-all break-all font-mono text-sm">{token}</code>
+          <CopyButton text={token} />
+        </div>
+        <Button size="lg" className="w-full" onClick={() => nav('/recover/verify', { state: { token } })}>{t('auth.continue')}</Button>
+        <BackToLogin />
+      </div>
+    );
+  }
   if (sent) return <div className="space-y-5"><Alert tone="success">{t('auth.recoverSent')}</Alert><BackToLogin /></div>;
   return (
     <form onSubmit={handleSubmit(submit)} className="space-y-4">
-      <div className="text-center"><Icon><KeyRound className="h-6 w-6" /></Icon><h1 className="text-2xl font-bold">{t('auth.recoverTitle')}</h1><p className="mt-2 text-sm text-muted-fg">{t('auth.recoverSub')}</p></div>
+      <div className="text-center"><Icon><KeyRound className="h-6 w-6" aria-hidden /></Icon><h1 className="text-2xl font-bold">{t('auth.recoverTitle')}</h1><p className="mt-2 text-sm text-muted-fg">{t('auth.recoverSub')}</p></div>
       <Alert tone="primary">{t('auth.recoverBackupFirst')}</Alert>
       {err && <Alert tone="danger">{err}</Alert>}
       <Field label={t('auth.identifier')}><Input {...register('identifier', { required: true })} autoComplete="username" /></Field>
       <Captcha key={captchaKey} onToken={setCaptcha} />
       <Button size="lg" className="w-full" loading={isSubmitting} disabled={cfg.data?.captcha === 'turnstile' && !captcha}>{t('common.submit')}</Button>
+      <p className="text-center text-sm"><Link className="link inline-block py-1" to="/recover/complete">{t('auth.recoverFinishLink')}</Link></p>
       <BackToLogin />
     </form>
   );
 }
 
-interface VerifyForm { sms_code: string; nid_number: string; password: string }
+interface VerifyForm { nid_number: string; password: string }
 
 export function RecoverVerifyPage() {
   const { t } = useTranslation();
-  const [sp] = useSearchParams();
+  const key = useRecoveryToken();
+  const fromLink = !!new URLSearchParams(useLocation().search).get('t');
   const [done, setDone] = useState(false);
   const [err, setErr] = useState('');
   const { register, handleSubmit, formState: { isSubmitting } } = useForm<VerifyForm>();
   const submit = async (v: VerifyForm) => {
     setErr('');
-    try { await api.post('/auth/recovery/verify', { ...v, token: sp.get('t') ?? '' }); setDone(true); } catch (x) { setErr(errorMessage(x, t)); }
+    try { await api.post('/auth/recovery/verify', { token: key.token, nid_number: v.nid_number, password: v.password }); setDone(true); } catch (x) { setErr(errorMessage(x, t)); }
   };
-  if (done) return <div className="space-y-5"><Alert tone="success">{t('auth.recoverSubmitted')}</Alert><BackToLogin /></div>;
+  if (done) {
+    return (
+      <div className="space-y-5">
+        <Alert tone="success">{t('auth.recoverSubmitted')}</Alert>
+        {!fromLink && <Alert tone="warn">{t('auth.recoverKeepKey')}</Alert>}
+        <BackToLogin />
+      </div>
+    );
+  }
   return (
     <form onSubmit={handleSubmit(submit)} className="space-y-4">
       <div><h1 className="text-2xl font-bold">{t('auth.recoverVerifyTitle')}</h1><p className="mt-2 text-sm text-muted-fg">{t('auth.recoverVerifySub')}</p></div>
       {err && <Alert tone="danger">{err}</Alert>}
-      <Field label={t('auth.smsCode')}><Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} {...register('sms_code', { required: true, minLength: 6 })} /></Field>
+      {!key.given && <TokenField value={key.typed} onChange={key.setTyped} />}
       <Field label={t('auth.nidNumber')}><Input inputMode="numeric" autoComplete="off" {...register('nid_number', { required: true, minLength: 10 })} /></Field>
       <Field label={t('auth.password')}><Input type="password" autoComplete="current-password" {...register('password', { required: true })} /></Field>
-      <Button size="lg" className="w-full" loading={isSubmitting}>{t('common.submit')}</Button>
+      <Button size="lg" className="w-full" loading={isSubmitting} disabled={key.token.length < 20}>{t('common.submit')}</Button>
     </form>
   );
 }
 
-/** After admin approval and the cool-off: password -> new authenticator -> new backup codes. */
+/** After admin approval and the cool-off: recovery key + password -> new authenticator -> new backup codes. */
 export function RecoverCompletePage() {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const [sp] = useSearchParams();
+  const key = useRecoveryToken();
   const [info, setInfo] = useState<SetupInfo | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [err, setErr] = useState('');
   const { register, handleSubmit, formState: { isSubmitting } } = useForm<{ password: string }>();
   const submit = async (v: { password: string }) => {
     setErr('');
-    try { setInfo((await api.post<SetupInfo>('/auth/recovery/complete', { ...v, token: sp.get('t') ?? '' })).data); } catch (x) { setErr(errorMessage(x, t)); }
+    try { setInfo((await api.post<SetupInfo>('/auth/recovery/complete', { password: v.password, token: key.token })).data); } catch (x) { setErr(errorMessage(x, t)); }
   };
   if (codes) return <BackupCodes codes={codes} onDone={() => nav('/app')} />;
   if (info) return <TotpSetup info={info} confirmPath="/auth/totp/reenrol/confirm" onDone={async (tok, backup) => { await completeLogin(tok); setCodes(backup ?? []); }} />;
@@ -109,8 +132,9 @@ export function RecoverCompletePage() {
     <form onSubmit={handleSubmit(submit)} className="space-y-4">
       <div><h1 className="text-2xl font-bold">{t('auth.recoverCompleteTitle')}</h1><p className="mt-2 text-sm text-muted-fg">{t('auth.recoverCompleteSub')}</p></div>
       {err && <Alert tone="danger">{err}</Alert>}
+      {!key.given && <TokenField value={key.typed} onChange={key.setTyped} />}
       <Field label={t('auth.password')}><Input type="password" autoComplete="current-password" {...register('password', { required: true })} /></Field>
-      <Button size="lg" className="w-full" loading={isSubmitting}>{t('auth.continue')}</Button>
+      <Button size="lg" className="w-full" loading={isSubmitting} disabled={key.token.length < 20}>{t('auth.continue')}</Button>
     </form>
   );
 }
@@ -127,7 +151,7 @@ export function RecoverCancelPage() {
   };
   return (
     <div className="space-y-5 text-center">
-      <Icon><ShieldAlert className="h-6 w-6" /></Icon>
+      <Icon><ShieldAlert className="h-6 w-6" aria-hidden /></Icon>
       <h1 className="text-2xl font-bold">{t('auth.recoverCancelTitle')}</h1>
       {done ? <Alert tone="success">{t('auth.recoverCancelled')}</Alert> : <>
         <p className="text-sm text-muted-fg">{t('auth.recoverCancelSub')}</p>
@@ -136,5 +160,82 @@ export function RecoverCancelPage() {
       </>}
       <BackToLogin />
     </div>
+  );
+}
+
+// ------------------------------------------------------------- Gmail reclaim
+/**
+ * "Someone signed up with my Gmail and never confirmed it": prove the mailbox with a code, then an admin decides.
+ * Every address gets the same answers (the server says nothing about who holds it). Needs Gmail codes switched on.
+ */
+export function ClaimEmailPage() {
+  const { t } = useTranslation();
+  const cfg = useAuthConfig();
+  const methodsQ = useVerificationMethods();
+  const [stage, setStage] = useState<'form' | 'code' | 'done' | 'off'>('form');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
+
+  const head = (
+    <div className="text-center"><Icon><MailQuestion className="h-6 w-6" aria-hidden /></Icon><h1 className="text-2xl font-bold">{t('auth.claimTitle')}</h1></div>
+  );
+  if (methodsQ.isPending) return <div className="space-y-5">{head}<Loading rows={2} className="h-20" /></div>;
+  const on = !!methodsQ.data?.some((m) => m.key === 'email_otp' && m.enabled);
+  if (!on || stage === 'off') return <div className="space-y-5">{head}<Alert tone="primary">{t('auth.claimUnavailable')}</Alert><BackToLogin /></div>;
+  if (stage === 'done') return <div className="space-y-5">{head}<Alert tone="success">{t('auth.claimPending')}</Alert><BackToLogin /></div>;
+
+  const start = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setErr('');
+    try {
+      await api.post('/auth/email-claim/start', { email: email.trim() }, captchaHeaders(captcha));
+      setCode('');
+      setStage('code');
+    } catch (x) {
+      if (errorCode(x) === 'method_disabled') setStage('off');
+      else setErr(errorMessage(x, t));
+    } finally {
+      setBusy(false);
+      setCaptcha(null);
+      setCaptchaKey((k) => k + 1);
+    }
+  };
+  const verify = async (c: string) => {
+    if (busy) return;
+    setBusy(true); setErr('');
+    try {
+      await api.post('/auth/email-claim/verify', { email: email.trim(), code: c });
+      setStage('done');
+    } catch (x) {
+      if (errorCode(x) === 'method_disabled') setStage('off');
+      else setErr(errorMessage(x, t));
+    } finally { setBusy(false); }
+  };
+
+  if (stage === 'code') {
+    return (
+      <div className="space-y-5">
+        {head}
+        <p className="text-sm text-muted-fg">{t('verify.codeSent')}</p>
+        <OtpInput value={code} onChange={(v) => { setCode(v); if (v.length === 6) void verify(v); }} label={t('verify.codeLabel')} error={err} disabled={busy} autoFocus />
+        <Button type="button" variant="secondary" className="w-full" onClick={() => { setErr(''); setStage('form'); }}>{t('verify.resend')}</Button>
+        <BackToLogin />
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={start} noValidate className="space-y-4">
+      {head}
+      <p className="text-sm text-muted-fg">{t('auth.claimSub')}</p>
+      {err && <Alert tone="danger">{err}</Alert>}
+      <Field label={t('auth.email')}><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></Field>
+      <Captcha key={captchaKey} onToken={setCaptcha} />
+      <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!email.includes('@') || (cfg.data?.captcha === 'turnstile' && !captcha)}>{t('verify.sendCode')}</Button>
+      <BackToLogin />
+    </form>
   );
 }
