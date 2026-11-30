@@ -13,7 +13,7 @@ export function apiResourceUrl(path: string): string {
 }
 
 export function apiWebSocketUrl(path = '/ws'): string {
-  const url = new URL(`${API_BASE_URL}${path}`, window.location.href);
+  const url = new URL(import.meta.env.VITE_WS_URL || `${API_BASE_URL}${path}`, window.location.href);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   return url.toString();
 }
