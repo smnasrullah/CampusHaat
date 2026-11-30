@@ -99,7 +99,8 @@
     "more": "More",
     "quick": "Quick links",
     "queue": "Order queue",
-    "shopOrders": "All orders"
+    "shopOrders": "All orders",
+    "emailClaims": "Gmail claims"
   },
   "role": {
     "user": "Student / Teacher",
@@ -583,7 +584,8 @@
       "reports_open": "Open reports",
       "recovery_pending": "Recoveries to review",
       "refunds_pending": "Refunds to handle",
-      "contract_disputes": "Contract disputes"
+      "contract_disputes": "Contract disputes",
+      "email_claims_pending": "Gmail claims to review"
     },
     "nidNumber": "NID",
     "viewDocs": "Documents",
@@ -705,6 +707,36 @@
       "reports": "No open reports",
       "disputes": "No disputed contracts",
       "audit": "The log is empty"
+    },
+    "verification": {
+      "open": "Verification",
+      "title": "Verification: {{name}}",
+      "via": "Verified at sign-up with",
+      "email": "Gmail address verified",
+      "emailNo": "Not verified",
+      "removedOn": "Removed {{date}}",
+      "none": "No way of verifying is set up.",
+      "resetHelp": "Only for a person whose NID is approved and who lost every way of verifying. They set up a new one at their next sign-in.",
+      "reset": "Reset ways of verifying",
+      "resetWarn": "This removes every way of verifying and all backup codes, and logs the person out everywhere.",
+      "resetConfirm": "Reset now",
+      "resetDone": "Reset done. Account status: {{status}}."
+    },
+    "claims": {
+      "title": "Gmail claims",
+      "sub": "Someone proved with a code that they own a Gmail address another, unverified account holds.",
+      "empty": "No claims here",
+      "holder": "Account holding the address",
+      "openBusiness": "Has open orders, contracts, postings or money",
+      "status": {
+        "pending_admin": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "approveTitle": "Approve the claim?",
+      "approveWarn": "This releases the address and closes the account holding it. That account is logged out everywhere.",
+      "approveConfirm": "Approve and close the account",
+      "reject": "Reject claim"
     }
   },
   "institution": {
@@ -993,7 +1025,36 @@
     "revokeAll": "Log out everywhere",
     "reenrolTitle": "Replace authenticator",
     "reenrolSub": "Moving to a new phone? Confirm with your password and a current code or a backup code.",
-    "reenrolDone": "New authenticator set up. Other devices were logged out."
+    "reenrolDone": "New authenticator set up. Other devices were logged out.",
+    "sub": "How you prove it is you, your backup codes and the devices you are signed in on.",
+    "methodsTitle": "Ways of verifying",
+    "methodsSub": "You need at least one. Two is safer: if you lose one, the other still works.",
+    "enrolled": "Set up",
+    "notEnrolled": "Not set up",
+    "addedOn": "Added {{date}}",
+    "lastUsed": "last used {{date}}",
+    "neverUsed": "not used yet",
+    "switchedOff": "Switched off for now. You can still remove it.",
+    "add": "Add",
+    "added": "{{method}} was added.",
+    "removed": "{{method}} was removed.",
+    "removeTitle": "Remove {{method}}?",
+    "removeWarn": "You will no longer be able to sign in or confirm actions with it. Your other devices will be logged out.",
+    "removeWarnTotp": "Your authenticator and all your backup codes will stop working, and your other devices will be logged out.",
+    "removeConfirm": "Remove for good",
+    "confirmWith": "Confirm with {{method}}",
+    "noProof": "You have no other way of verifying set up. Add one first.",
+    "addTotpTitle": "Add the authenticator app",
+    "addTotpSub": "First confirm it is you with a way you already have. Then scan the QR code with Google Authenticator.",
+    "addEmailTitle": "Add Gmail codes",
+    "backupTitle": "Backup codes",
+    "backupLeft": "Unused codes left: {{n}}. Each one works once, if you lose your authenticator.",
+    "backupNew": "Make new backup codes",
+    "backupNewWarn": "Your old codes stop working as soon as the new ones are made.",
+    "backupNewConfirm": "Make new codes",
+    "verifyEmailBanner": "Your Gmail address is not verified yet. Verify it to sign in with Gmail codes and to keep the address yours.",
+    "verifyEmailCta": "Verify Gmail",
+    "notNow": "Not now"
   },
   "wallet": {
     "title": "Wallet",
@@ -1005,10 +1066,10 @@
     "noAccount": "Add your bKash or Nagad number to get paid.",
     "number": "Wallet number",
     "change": "Change wallet",
-    "totpHint": "For your safety, confirm with your authenticator code.",
     "saved": "Payout wallet saved.",
     "history": "Payout history",
-    "noHistory": "No payouts yet"
+    "noHistory": "No payouts yet",
+    "stepUpHint": "For your safety, confirm with one of your ways of verifying."
   },
   "chat": {
     "online": "Online",
@@ -1324,7 +1385,12 @@
     "job_invite": "You are invited to apply: {{title}}.",
     "proposal_new": "New proposal on {{title}}.",
     "proposal_accepted": "You were hired: {{title}}.",
-    "proposal_rejected": "Your proposal was not selected: {{title}}."
+    "proposal_rejected": "Your proposal was not selected: {{title}}.",
+    "recoveryCancel": "Cancel this recovery",
+    "recoveryCancelAsk": "Cancel it? If it was not you, this stops the person who asked for it.",
+    "recoveryCancelYes": "Yes, cancel it",
+    "recoveryCancelNo": "No, keep it",
+    "recoveryCancelled": "The recovery was cancelled."
   },
   "shortcuts": {
     "title": "Shortcuts",

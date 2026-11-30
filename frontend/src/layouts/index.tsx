@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import {
-  BadgeCheck, BellRing, Briefcase, ClipboardList, CreditCard, FileClock, Flag, Heart, Home, KeyRound, LayoutDashboard, LogOut, MessageSquare, MoreHorizontal, Package, PlusCircle, ScrollText, Search, ShieldCheck, ShoppingCart, Store, Truck, UserCog, Users, Wallet, Wrench, Gavel, GraduationCap, Handshake, Menu, Scale, Undo2,
+  BadgeCheck, BellRing, Briefcase, Mail, ClipboardList, CreditCard, FileClock, Flag, Heart, Home, KeyRound, LayoutDashboard, LogOut, MessageSquare, MoreHorizontal, Package, PlusCircle, ScrollText, Search, ShieldCheck, ShoppingCart, Store, Truck, UserCog, Users, Wallet, Wrench, Gavel, GraduationCap, Handshake, Menu, Scale, Undo2,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
@@ -9,6 +9,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { COUNT, NotificationBell } from '@/components/NotificationBell';
 import { LangToggle, Logo, ThemeToggle } from '@/components/shared';
 import { PageTransition } from '@/components/fx/Motion';
+import { VerifyEmailBanner } from '@/components/VerifyEmailBanner';
 import { Alert, LinkButton, Loading, Modal, Select } from '@/components/ui';
 import { num } from '@/i18n';
 import { api } from '@/lib/api';
@@ -185,6 +186,7 @@ export function PublicLayout() {
         </nav>
       </Modal>
       <KycBanner />
+      <VerifyEmailBanner />
       <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:py-8">
         <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
       </main>
@@ -284,6 +286,7 @@ function Sidebar({ role, items, title }: { role: RoleName; items: NavItem[]; tit
             <button type="button" className="icon-btn lg:hidden" onClick={() => setMore(true)} aria-label={t('nav.menu')} aria-haspopup="dialog"><Menu className="h-5 w-5" aria-hidden /></button>
           </div>
         </header>
+        <VerifyEmailBanner />
         <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-28 outline-none lg:px-6 lg:pb-10">
           <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
         </main>
@@ -346,6 +349,7 @@ export function AdminLayout() {
     { to: '/admin/orders', label: t('admin.orders'), icon: Package },
     { to: '/admin/applications', label: t('nav.applications'), icon: Handshake },
     { to: '/admin/recovery', label: t('nav.recovery'), icon: KeyRound },
+    { to: '/admin/email-claims', label: t('nav.emailClaims'), icon: Mail },
     { to: '/admin/payouts', label: t('nav.payouts'), icon: Wallet },
     { to: '/admin/refunds', label: t('nav.refunds'), icon: Undo2 },
     { to: '/admin/reconciliation', label: t('nav.reconciliation'), icon: Scale },

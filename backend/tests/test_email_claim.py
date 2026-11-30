@@ -246,6 +246,20 @@ async def test_claim_reject_mails_the_claimant_and_changes_nothing(client, totp_
     assert [c.status for c in await _claims()] == [EmailClaimStatus.REJECTED, EmailClaimStatus.PENDING_ADMIN]
 
 
+async def test_stats_count_pending_email_claims(client, totp_clock, claim_room):
+    """The admin dashboard shows how many claims wait for a decision; a decided claim no longer counts."""
+    await _squatter(client, totp_clock, "count.me@gmail.com")
+    admin = await h.make_admin(client, totp_clock)
+    stats = (await client.get("/admin/stats", headers=admin["headers"])).json()
+    assert stats["email_claims_pending"] == 0
+    await _file_claim(client, "count.me@gmail.com", "count.me@gmail.com")
+    assert (await client.get("/admin/stats", headers=admin["headers"])).json()["email_claims_pending"] == 1
+    [claim] = await _claims()
+    r = await client.post(f"/admin/email-claims/{claim.id}/reject", headers=admin["headers"], json={"reason": "holder showed proof"})
+    assert r.status_code == 200, r.text
+    assert (await client.get("/admin/stats", headers=admin["headers"])).json()["email_claims_pending"] == 0
+
+
 async def test_admin_cannot_review_a_claim_on_their_own_account(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
     async with SessionLocal() as db:  # admins always have a verified address, so this only happens if data is odd

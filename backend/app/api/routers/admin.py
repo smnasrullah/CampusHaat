@@ -26,6 +26,7 @@ from app.models import (
     Contract,
     DeliveryProfile,
     DeliveryRule,
+    EmailClaim,
     Institution,
     KycSubmission,
     Message,
@@ -130,6 +131,7 @@ async def stats(db: DB, admin: AdminUser):
         "reports_open": await n(Report, Report.status == ReportStatus.OPEN),
         "contract_disputes": await n(Contract, Contract.status == ContractStatus.DISPUTED),
         "recovery_pending": await n(RecoveryRequest, RecoveryRequest.status == RecoveryStatus.PENDING_ADMIN),
+        "email_claims_pending": await n(EmailClaim, EmailClaim.status == EmailClaimStatus.PENDING_ADMIN),
     }
 
 

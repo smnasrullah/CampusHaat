@@ -39,7 +39,7 @@ const Wallet = pick(() => import('@/pages/user/WalletPage'), 'WalletPage');
 const Admin = {
   Home: pick(adminM, 'AdminHome'), Kyc: pick(adminM, 'AdminKyc'), Applications: pick(adminM, 'AdminApplications'), Payments: pick(adminM, 'AdminPayments'),
   Payouts: pick(adminM, 'AdminPayouts'), Orders: pick(adminM, 'AdminOrders'), Users: pick(adminM, 'AdminUsers'), Reports: pick(adminM, 'AdminReports'),
-  Rules: pick(adminM, 'AdminRules'), Audit: pick(adminM, 'AdminAudit'), CreateAdmin: pick(adminM, 'AdminCreateAdmin'), Recovery: pick(adminM, 'AdminRecovery'),
+  Rules: pick(adminM, 'AdminRules'), Audit: pick(adminM, 'AdminAudit'), CreateAdmin: pick(adminM, 'AdminCreateAdmin'), Recovery: pick(adminM, 'AdminRecovery'), EmailClaims: pick(adminM, 'AdminEmailClaims'),
   Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
 };
 const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules') };
@@ -137,6 +137,7 @@ export default function App() {
             <Route index element={<Admin.Home />} />
             <Route path="kyc" element={<Admin.Kyc />} />
             <Route path="recovery" element={<Admin.Recovery />} />
+            <Route path="email-claims" element={<Admin.EmailClaims />} />
             <Route path="applications" element={<Admin.Applications />} />
             <Route path="payments" element={<Admin.Payments />} />
             <Route path="payouts" element={<Admin.Payouts />} />

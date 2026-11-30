@@ -24,10 +24,12 @@ export function useVerificationMethods() {
  * Radio cards for choosing how to verify. `methods` is what the server lists; `available` is the subset it allows here
  * (for example the ones this person can use). A listed method that is switched off shows as a "coming soon" card that
  * cannot be chosen; one the server does not list, or does not allow here, is not shown at all.
- * Always says that the phone number is not verified by SMS.
+ * Says that the phone number is not verified by SMS (unless `phoneNote` is false).
  */
-export function MethodCards({ methods, available, value, onChange }: {
+export function MethodCards({ methods, available, value, onChange, phoneNote = true }: {
   methods: VerificationMethodInfo[]; available: string[]; value: string; onChange: (key: string) => void;
+  /** The "phone is never verified by SMS" line; off where only a signed-in person's own methods are offered. */
+  phoneNote?: boolean;
 }) {
   const { t } = useTranslation();
   const group = useId();
@@ -60,7 +62,7 @@ export function MethodCards({ methods, available, value, onChange }: {
           );
         })}
       </div>
-      <p className="text-xs text-muted-fg">{t('verify.phoneNote')}</p>
+      {phoneNote && <p className="text-xs text-muted-fg">{t('verify.phoneNote')}</p>}
     </div>
   );
 }
@@ -120,6 +122,41 @@ export function EmailCodeStep({ sendPath, sendBody, onCode, error, disabled }: {
       <Button type="button" variant={sent ? 'secondary' : 'primary'} className="w-full" loading={busy} disabled={disabled || left > 0} onClick={send}>
         {left > 0 ? t('auth.resendIn', { n: num(left) }) : t(sent ? 'verify.resend' : 'verify.sendCode')}
       </Button>
+    </div>
+  );
+}
+
+/** GET /me/verification: the signed-in person's own ways of verifying (never a secret). */
+export interface MyMethod { key: string; enabled: boolean; enrolled: boolean; enrolled_at: string | null; last_used_at: string | null }
+export interface VerificationOverview { methods: MyMethod[]; email_verified: boolean; verified_via: string | null; backup_codes_left: number }
+
+export function useMyVerification() {
+  return useQuery({ queryKey: ['me', 'verification'], queryFn: async () => (await api.get<VerificationOverview>('/me/verification')).data });
+}
+
+/** Keys this person can prove themselves with right now: set up, switched on and known to the UI (totp first). */
+export const usableMethods = (o: VerificationOverview | undefined): string[] =>
+  (o?.methods ?? []).filter((m) => m.enrolled && m.enabled && KNOWN[m.key]).map((m) => m.key).sort((a, b) => (a === 'totp' ? -1 : b === 'totp' ? 1 : 0));
+
+/**
+ * A code from one of `choices` (the person's own methods), for a sensitive action. More than one choice: radio cards;
+ * one: a line naming it. The authenticator gives six boxes; Gmail sends a `sensitive_action` code only when asked.
+ * The parent keeps `method` and `code`, and clears the code when the method changes.
+ */
+export function StepUpProof({ choices, method, onMethod, code, onCode, error, disabled }: {
+  choices: string[]; method: string; onMethod: (key: string) => void; code: string; onCode: (code: string) => void; error?: string; disabled?: boolean;
+}) {
+  const { t } = useTranslation();
+  if (!choices.length) return <p className="text-sm text-danger" role="alert">{t('security.noProof')}</p>;
+  return (
+    <div className="space-y-3">
+      {choices.length > 1
+        ? <MethodCards methods={choices.map((key) => ({ key, enabled: true }))} available={choices} value={method} onChange={onMethod} phoneNote={false} />
+        : null}
+      <p className="text-sm font-medium">{t('security.confirmWith', { method: t(`verify.methods.${method}.title`) })}</p>
+      {method === 'email_otp'
+        ? <EmailCodeStep key="email" sendPath="/me/verification/email-otp/send" sendBody={{ purpose: 'sensitive_action' }} onCode={onCode} error={error} disabled={disabled} />
+        : <OtpInput key="totp" value={code} onChange={onCode} label={t('auth.totpEnter')} error={error} disabled={disabled} />}
     </div>
   );
 }
