@@ -9,7 +9,7 @@ from sqlalchemy import func, select, update
 from app.core import messaging
 from app.core.db import SessionLocal
 from app.core.security import blind_index, encrypt_str, normalize_email
-from app.models import AuditLog, EmailClaim, EmailOtp, KycSubmission, Notification, User
+from app.models import AuditLog, EmailClaim, EmailOtp, KycSubmission, Notification, NotificationDelivery, User
 from app.models.base import utcnow
 from app.models.enums import AccountStatus, EmailClaimStatus, KycStatus
 from app.services.verification import email_otp as email_otp_mod
@@ -56,6 +56,12 @@ async def _file_claim(client, typed: str, stored: str) -> None:
     assert r.status_code == 200 and r.json() == {"status": "pending_admin"}, r.text
 
 
+async def _approve(client, totp_clock, admin: dict, claim_id, code: str | None = None):
+    """Approve with the admin's authenticator step-up (M-g)."""
+    body = {"totp_code": code or h.next_code(totp_clock, admin["secret"])}
+    return await client.post(f"/admin/email-claims/{claim_id}/approve", headers=admin["headers"], json=body)
+
+
 # ------------------------------------------------------------------ the flow
 async def test_claim_releases_address_from_unverified_squatter(client, totp_clock, claim_room):
     victim = "victim.name@gmail.com"
@@ -80,7 +86,7 @@ async def test_claim_releases_address_from_unverified_squatter(client, totp_cloc
     assert victim not in r.text and "victimname" not in r.text
     assert "admin.email_claims_viewed" in await _actions()
 
-    r = await client.post(f"/admin/email-claims/{claim.id}/approve", headers=admin["headers"])
+    r = await _approve(client, totp_clock, admin, claim.id)
     assert r.status_code == 200 and r.json() == {"status": "approved"}, r.text
     sq = await _user(squatter["id"])
     assert sq.status == AccountStatus.CLOSED and sq.blocked_reason == "email_claimed"
@@ -218,7 +224,7 @@ async def test_claim_approve_refused_once_the_target_verified_the_address(client
     async with SessionLocal() as db:  # the holder proved the address in the meantime (it was theirs after all)
         await db.execute(update(User).where(User.id == uuid.UUID(sq["id"])).values(email_verified_at=utcnow()))
         await db.commit()
-    r = await client.post(f"/admin/email-claims/{claim.id}/approve", headers=admin["headers"])
+    r = await _approve(client, totp_clock, admin, claim.id)
     assert r.status_code == 400 and _code(r) == "email_already_verified"
     user = await _user(sq["id"])
     assert user.status != AccountStatus.CLOSED and user.email_idx == claim.email_idx
@@ -238,7 +244,7 @@ async def test_claim_reject_mails_the_claimant_and_changes_nothing(client, totp_
     assert user.status == AccountStatus.PENDING_KYC and user.email_idx == claim.email_idx
     assert "admin.email_claim_reject" in await _actions()
     for action in ("approve", "reject"):  # decided once
-        r = await client.post(f"/admin/email-claims/{claim.id}/{action}", headers=admin["headers"], json={"reason": "again please"})
+        r = await client.post(f"/admin/email-claims/{claim.id}/{action}", headers=admin["headers"], json={"reason": "again please", "totp_code": "123456"})
         assert r.status_code == 400 and _code(r) == "email_claim_not_pending"
     # a fresh claim may be filed once the old one is decided
     kv_clock["t"] += 61
@@ -268,7 +274,7 @@ async def test_admin_cannot_review_a_claim_on_their_own_account(client, totp_clo
         db.add(c)
         await db.commit()
         cid = c.id
-    for action, body in (("approve", None), ("reject", {"reason": "not mine"})):
+    for action, body in (("approve", {"totp_code": "123456"}), ("reject", {"reason": "not mine"})):
         r = await client.post(f"/admin/email-claims/{cid}/{action}", headers=admin["headers"], json=body)
         assert r.status_code == 403 and _code(r) == "cannot_review_own_claim", r.text
 
@@ -284,7 +290,7 @@ async def test_released_address_cannot_be_retaken_with_totp(client, totp_clock, 
     setup = await h.choose_totp(client, early)
     await _file_claim(client, victim, victim)
     [claim] = await _claims()
-    assert (await client.post(f"/admin/email-claims/{claim.id}/approve", headers=admin["headers"])).status_code == 200
+    assert (await _approve(client, totp_clock, admin, claim.id)).status_code == 200
 
     # ... cannot finish it, and a new one cannot choose the authenticator, whatever the spelling
     r = await client.post("/auth/register/totp/confirm", json={"registration_token": early, "code": h.next_code(totp_clock, setup["totp_secret"])})
@@ -319,7 +325,7 @@ async def test_approve_refused_while_target_has_an_open_order(client, totp_clock
     [claim] = await _claims()
     [row] = (await client.get("/admin/email-claims", headers=admin["headers"])).json()
     assert row["has_open_business"] is True
-    r = await client.post(f"/admin/email-claims/{claim.id}/approve", headers=admin["headers"])
+    r = await _approve(client, totp_clock, admin, claim.id)
     assert r.status_code == 400 and _code(r) == "claim_target_has_open_business"
     user = await _user(sq["id"])
     assert user.status == AccountStatus.ACTIVE and user.email_idx == claim.email_idx
@@ -337,10 +343,73 @@ async def test_nid_approval_does_not_reopen_a_reclaimed_account(client, totp_clo
     kyc_id = r.json()["id"]
     await _file_claim(client, "nid.later@gmail.com", "nid.later@gmail.com")
     [claim] = await _claims()
-    assert (await client.post(f"/admin/email-claims/{claim.id}/approve", headers=admin["headers"])).status_code == 200
+    assert (await _approve(client, totp_clock, admin, claim.id)).status_code == 200
     r = await client.post(f"/admin/kyc/{kyc_id}/approve", headers=admin["headers"])
     assert r.status_code == 200, r.text
     user = await _user(sq["id"])
     assert user.status == AccountStatus.CLOSED and user.blocked_reason == "email_claimed"
     async with SessionLocal() as db:
         assert (await db.execute(select(KycSubmission.status).where(KycSubmission.id == uuid.UUID(kyc_id)))).scalar_one() == KycStatus.APPROVED
+
+
+async def test_filing_a_claim_tells_the_holder_in_the_app_only(client, totp_clock, claim_room, kv_clock):
+    """I2: the account holding the address gets an in-app notice (prove the address in Security settings to keep it).
+    Never by email: the mailbox is the contested channel."""
+    victim = "holder.notice@gmail.com"
+    squatter = await _squatter(client, totp_clock, victim)
+    sent_before = len(messaging.outbox)
+    await _file_claim(client, victim, victim)
+    async with SessionLocal() as db:
+        notes = (await db.execute(select(Notification).where(Notification.user_id == uuid.UUID(squatter["id"])))).scalars().all()
+        deliveries = (await db.execute(select(NotificationDelivery))).scalars().all()
+    assert [n.type for n in notes] == ["email_claim_filed"] and notes[0].payload == {}
+    assert deliveries == []  # no email / push outbox row
+    assert [m.template for m in messaging.outbox[sent_before:]] == ["email_otp"]  # only the claimant's code
+    # a second proof of the same open claim does not notify again
+    kv_clock["t"] += 61
+    await _file_claim(client, victim, victim)
+    async with SessionLocal() as db:
+        n = (await db.execute(select(Notification).where(Notification.user_id == uuid.UUID(squatter["id"])))).scalars().all()
+    assert len(n) == 1
+
+
+async def test_nid_rejection_keeps_the_reclaimed_marker(client, totp_clock, claim_room):
+    """M-a: rejecting the NID of a reclaimed account must not overwrite `email_claimed`, or a later approval would
+    reopen an account whose address was released."""
+    admin = await h.make_admin(client, totp_clock)
+    sq = await _squatter(client, totp_clock, "nid.reject@gmail.com")
+    r = await h.submit_kyc(client, sq, "1990000000456")
+    assert r.status_code == 201, r.text
+    kyc_id = uuid.UUID(r.json()["id"])
+    await _file_claim(client, "nid.reject@gmail.com", "nid.reject@gmail.com")
+    [claim] = await _claims()
+    assert (await _approve(client, totp_clock, admin, claim.id)).status_code == 200
+    r = await client.post(f"/admin/kyc/{kyc_id}/reject", headers=admin["headers"], json={"reason": "photo unreadable"})
+    assert r.status_code == 200, r.text
+    user = await _user(sq["id"])
+    assert user.status == AccountStatus.CLOSED and user.blocked_reason == "email_claimed"
+    # a later NID approval (here: the same submission back in the queue) still leaves it closed
+    async with SessionLocal() as db:
+        await db.execute(update(KycSubmission).where(KycSubmission.id == kyc_id).values(status=KycStatus.SUBMITTED))
+        await db.commit()
+    assert (await client.post(f"/admin/kyc/{kyc_id}/approve", headers=admin["headers"])).status_code == 200
+    user = await _user(sq["id"])
+    assert user.status == AccountStatus.CLOSED and user.blocked_reason == "email_claimed"
+
+
+async def test_claim_approve_needs_the_admins_authenticator(client, totp_clock, claim_room):
+    """M-g: approving closes an account and moves its address, so it needs the same step-up as a method reset."""
+    admin = await h.make_admin(client, totp_clock)
+    sq = await _squatter(client, totp_clock, "stepup.claim@gmail.com")
+    await _file_claim(client, "stepup.claim@gmail.com", "stepup.claim@gmail.com")
+    [claim] = await _claims()
+    r = await client.post(f"/admin/email-claims/{claim.id}/approve", headers=admin["headers"])
+    assert r.status_code == 422  # no code at all
+    right = h.next_code(totp_clock, admin["secret"])
+    r = await _approve(client, totp_clock, admin, claim.id, "000000" if right != "000000" else "111111")
+    assert r.status_code == 403 and _code(r) == "invalid_code"
+    assert "admin.step_up_failed" in await _actions()
+    assert (await _user(sq["id"])).status != AccountStatus.CLOSED
+    [claim] = await _claims()
+    assert claim.status == EmailClaimStatus.PENDING_ADMIN
+    assert (await _approve(client, totp_clock, admin, claim.id)).status_code == 200

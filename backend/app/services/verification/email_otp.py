@@ -80,8 +80,10 @@ class EmailOtpMethod:
         cd_key = f"eotp-cd:{subject.subject_idx}:{purpose}"
         if not await kv.set_nx(cd_key, "1", s.email_otp_resend_cooldown):
             raise too_many("otp_cooldown", retry_after=await kv.ttl(cd_key))
-        # both counters always move (no short-circuit): per address and per IP
-        sub_ok, sub_retry = await kv.hit(f"eotp-sub:{subject.subject_idx}", s.email_otp_sends_per_hour, 3600)
+        # both counters always move (no short-circuit): per address and per IP. The address has two hourly budgets:
+        # what anyone can trigger without signing in (sign-up, reset, claim) never uses up the owner's login / step-up
+        budget = "anon" if purpose in _DAY_CAPPED else "auth"
+        sub_ok, sub_retry = await kv.hit(f"eotp-sub:{subject.subject_idx}:{budget}", s.email_otp_sends_per_hour, 3600)
         ip_ok, ip_retry = await kv.hit(f"eotp-ip:{ip_key}", s.email_otp_sends_per_hour, 3600)
         if not (sub_ok and ip_ok):
             raise too_many("otp_send_limit", retry_after=max(sub_retry, ip_retry))

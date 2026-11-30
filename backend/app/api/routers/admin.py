@@ -63,6 +63,7 @@ from app.schemas.api import (
     CreateAdminIn,
     DeliveryRuleIn,
     EmailClaimAdminOut,
+    EmailClaimApproveIn,
     InstitutionIn,
     InstitutionOut,
     MessageOut,
@@ -290,7 +291,8 @@ async def kyc_reject(kyc_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser
         raise bad_request("kyc_not_pending")
     u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
     k.status, k.reviewed_by, k.reviewed_at, k.reject_reason = KycStatus.REJECTED, admin.id, utcnow(), body.reason
-    if u.status not in (AccountStatus.BLOCKED, AccountStatus.SUSPENDED):  # closing must not turn a block into "reopenable"
+    # closing must not turn a block into "reopenable", nor erase the reclaimed-address marker kyc_approve honours
+    if u.status not in (AccountStatus.BLOCKED, AccountStatus.SUSPENDED) and not (u.status == AccountStatus.CLOSED and u.blocked_reason == "email_claimed"):
         u.status, u.blocked_reason = AccountStatus.CLOSED, f"NID rejected: {body.reason}"
     await revoke_all(db, u.id, "kyc_rejected")
     await notify(db, u.id, "kyc_rejected")  # the admin's free-text reason is not mailed out
@@ -334,9 +336,10 @@ async def email_claims(db: DB, admin: AdminUser, request: Request, status: Email
 
 
 @router.post("/email-claims/{claim_id}/approve")
-async def email_claim_approve(claim_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, bg: BackgroundTasks):
-    """Release the address from the unverified account holding it (that account is CLOSED) so the claimant can sign up."""
-    c = await claims_svc.approve(db, admin, claim_id, request, bg)
+async def email_claim_approve(claim_id: uuid.UUID, body: EmailClaimApproveIn, db: DB, admin: AdminUser, request: Request, bg: BackgroundTasks):
+    """Release the address from the unverified account holding it (that account is CLOSED) so the claimant can sign up.
+    Needs the admin's authenticator code (step-up), like a method reset."""
+    c = await claims_svc.approve(db, admin, claim_id, body.totp_code, request, bg)
     return {"status": c.status.value}
 
 

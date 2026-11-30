@@ -46,7 +46,7 @@ async def test_non_admin_cannot_reach_claims_or_reset(client, totp_clock):
     rid = uuid.uuid4()
     calls = (
         ("get", "/admin/email-claims", None),
-        ("post", f"/admin/email-claims/{rid}/approve", None),
+        ("post", f"/admin/email-claims/{rid}/approve", {"totp_code": "123456"}),
         ("post", f"/admin/email-claims/{rid}/reject", {"reason": "not yours"}),
         ("get", f"/admin/users/{other['id']}/verification", None),
         ("post", f"/admin/users/{other['id']}/verification/reset", {"reason": "please reset", "totp_code": "123456"}),
@@ -65,7 +65,7 @@ async def test_unknown_ids_404(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
     rid = uuid.uuid4()
     for path, body, code in (
-        (f"/admin/email-claims/{rid}/approve", None, "email_claim_not_found"),
+        (f"/admin/email-claims/{rid}/approve", {"totp_code": "123456"}, "email_claim_not_found"),
         (f"/admin/email-claims/{rid}/reject", {"reason": "not yours"}, "email_claim_not_found"),
         (f"/admin/users/{rid}/verification/reset", {"reason": "please reset", "totp_code": "123456"}, "user_not_found"),
     ):

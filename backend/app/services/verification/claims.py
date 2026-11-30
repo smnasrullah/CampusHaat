@@ -86,6 +86,9 @@ async def verify(db: AsyncSession, typed: str, code: str, request: Request) -> d
         db.add(claim)
         await db.flush()
         await notify_admins(db, "email_claim_pending", claim_id=claim.id)
+        # the holder may be the real owner who never proved the address: tell them in the app (never by email, the
+        # mailbox is the contested channel) so they can verify it in Security settings, which blocks approval
+        await notify(db, target.id, "email_claim_filed")
         await audit(db, "auth.email_claim_submitted", None, "email_claim", claim.id, request, target=target.id)
     return {"status": "pending_admin"}
 
@@ -159,8 +162,9 @@ async def list_claims(db: AsyncSession, status: EmailClaimStatus) -> list[dict]:
     return out
 
 
-async def approve(db: AsyncSession, admin: User, claim_id: uuid.UUID, request: Request, bg: BackgroundTasks) -> EmailClaim:
+async def approve(db: AsyncSession, admin: User, claim_id: uuid.UUID, totp_code: str, request: Request, bg: BackgroundTasks) -> EmailClaim:
     claim = await _claim(db, claim_id, admin)
+    await require_totp(db, admin, totp_code, request, "admin.step_up_failed")  # closes an account: admin step-up
     target = await lock_user(db, claim.target_user_id)
     if target.email_verified_at is not None:  # the holder proved the address after all
         raise bad_request("email_already_verified")

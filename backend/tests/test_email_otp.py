@@ -303,3 +303,24 @@ async def test_method_disabled_by_default(client, db, user):
         await begin(db, subj(user))
     with pytest.raises(AppError, match="method_disabled"):
         await M.verify(db, subj(user), Purpose.LOGIN, "123456")
+
+
+async def test_anonymous_sends_do_not_use_up_the_login_budget(email_otp_on, db, user, kv_clock):
+    """I1: five password-reset sends an hour (anyone can trigger them) must not stop the owner's login code."""
+    for i in range(5):
+        await begin(db, subj(user), Purpose.PASSWORD_RESET, ip=f"anon-{i}")
+        kv_clock["t"] += 61
+    with pytest.raises(AppError) as e:  # the anonymous budget itself is still capped
+        await begin(db, subj(user), Purpose.EMAIL_CLAIM, ip="anon-x")
+    assert _code(e) == "otp_send_limit"
+    messaging.outbox.clear()
+    await begin(db, subj(user), Purpose.LOGIN, ip="owner-ip")
+    assert not h.no_email_code(user.email)
+    # and the authenticated budget is capped on its own
+    for i in range(4):
+        kv_clock["t"] += 61
+        await begin(db, subj(user), Purpose.SENSITIVE_ACTION if i % 2 else Purpose.ENROL, ip=f"owner-{i}")
+    kv_clock["t"] += 61
+    with pytest.raises(AppError) as e:
+        await begin(db, subj(user), Purpose.LOGIN, ip="owner-y")
+    assert _code(e) == "otp_send_limit"

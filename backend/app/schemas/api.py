@@ -765,6 +765,10 @@ class VerificationResetIn(BaseModel):
     totp_code: str = Field(min_length=6, max_length=8)  # the admin's own authenticator code (step-up)
 
 
+class EmailClaimApproveIn(BaseModel):
+    totp_code: str = Field(min_length=6, max_length=8)  # the admin's own authenticator code (step-up)
+
+
 class AdminMethodOut(BaseModel):
     key: str
     enrolled_at: datetime | None
