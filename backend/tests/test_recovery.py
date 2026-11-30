@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select, update
 
 from app.core.db import SessionLocal
-from app.models import AuditLog, BackupCode, RecoveryRequest
+from app.models import AuditLog, BackupCode, RecoveryRequest, User, UserVerificationMethod
 from app.models.base import utcnow
 from app.models.enums import RecoveryStatus
 from tests import helpers as h
@@ -373,3 +373,115 @@ async def test_email_link_path_sends_no_notice_mails(client, totp_clock, email_o
     await client.post(f"/admin/recovery/{await _pending_id(client, admin)}/approve", headers=admin["headers"])
     assert h.sent("email", "recovery_approved", u["email"])  # the link mail, as before
     assert not h.sent("email", "recovery_submitted_notice") and not h.sent("email", "recovery_approved_notice")
+
+
+# ------------------------------------------- C1: recovery meets an admin method reset
+async def _admin_reset(client, totp_clock, admin, u):
+    r = await client.post(
+        f"/admin/users/{u['id']}/verification/reset", headers=admin["headers"],
+        json={"reason": "lost phone, NID checked in person", "totp_code": h.next_code(totp_clock, admin["secret"])},
+    )
+    assert r.status_code == 200, r.text
+
+
+async def _password_login(client, u):
+    r = await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_admin_reset_cancels_an_approved_recovery(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    u, token, rid = await _approved(client, totp_clock, admin)
+    await _admin_reset(client, totp_clock, admin, u)
+    async with SessionLocal() as db:
+        rr = (await db.execute(select(RecoveryRequest))).scalar_one()
+        actions = [a for (a,) in (await db.execute(select(AuditLog.action))).all()]
+    assert rr.status == RecoveryStatus.CANCELLED
+    assert rr.complete_token_hash is None and rr.cancel_token_hash is None and rr.requester_token_hash is None and rr.email_token_hash is None
+    assert "recovery.cancelled_by_reset" in actions
+    await _end_cooloff()
+    r = await client.post("/auth/recovery/complete", json={"token": token, "password": h.PASSWORD})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "invalid_link"
+    # the reset's own path still works: a NEW secret at the next login, then the account is active again
+    setup = await _password_login(client, u)
+    assert setup["next"] == "totp_setup" and setup["totp_secret"] != u["secret"]
+    r = await client.post("/auth/totp/confirm", json={"setup_token": setup["setup_token"], "code": h.next_code(totp_clock, setup["totp_secret"])})
+    assert r.status_code == 200, r.text
+
+
+async def test_recovery_after_admin_reset_registers_the_new_authenticator(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    u = await _verified_user(client, totp_clock, admin)
+    await _admin_reset(client, totp_clock, admin, u)
+    token = await _start(client, u["email"])
+    assert (await _submit(client, token)).status_code == 202
+    assert (await client.post(f"/admin/recovery/{await _pending_id(client, admin)}/approve", headers=admin["headers"])).status_code == 200
+    await _end_cooloff()
+    setup = (await client.post("/auth/recovery/complete", json={"token": token, "password": h.PASSWORD})).json()
+    out = await _reenrol(client, totp_clock, setup)
+    # the session from re-enrolment is usable: the account proved a method again
+    me = await client.get("/me", headers={"Authorization": f"Bearer {out['access_token']}"})
+    assert me.status_code == 200 and me.json()["status"] == "active", me.text
+    # the password alone never re-discloses the confirmed secret: it asks for a code
+    body = await _password_login(client, u)
+    assert body["next"] != "totp_setup" and setup["totp_secret"] not in str(body)
+    assert [m["key"] for m in body["methods"]] == ["totp"]
+    u["secret"] = setup["totp_secret"]
+    await h.login(client, totp_clock, u)
+
+
+async def test_login_never_hands_out_a_confirmed_secret(client, totp_clock):
+    """Zero usable methods but a confirmed authenticator left behind (a disabled row): the setup is a NEW secret."""
+    u = await h.register(client, totp_clock)
+    async with SessionLocal() as db:
+        await db.execute(update(UserVerificationMethod).where(UserVerificationMethod.user_id == uuid.UUID(u["id"])).values(disabled_at=utcnow()))
+        await db.commit()
+    body = await _password_login(client, u)
+    assert body["next"] == "totp_setup" and body["totp_secret"] != u["secret"]
+    async with SessionLocal() as db:
+        user = (await db.execute(select(User).where(User.id == uuid.UUID(u["id"])))).scalar_one()
+    assert user.totp_confirmed_at is None and user.totp_last_step is None
+    # the old app's codes are dead; the new secret confirms normally
+    m = await client.post("/auth/totp/confirm", json={"setup_token": body["setup_token"], "code": h.next_code(totp_clock, u["secret"])})
+    assert m.status_code == 400
+    r = await client.post("/auth/totp/confirm", json={"setup_token": body["setup_token"], "code": h.next_code(totp_clock, body["totp_secret"])})
+    assert r.status_code == 200, r.text
+
+
+async def test_recovery_restores_an_email_only_user_after_the_flag_is_switched_off(client, totp_clock, settings, kv_clock):
+    settings(verification_methods="totp,email_otp", email_backend="memory", email_otp_sends_per_hour=50)
+    admin = await h.make_admin(client, totp_clock)
+    u = await _verified_user(client, totp_clock, admin)
+    # add Gmail OTP, then drop the authenticator (proof: an email code)
+    assert (await client.post("/me/verification/email-otp/send", headers=u["headers"], json={"purpose": "enrol"})).status_code == 200
+    r = await client.post("/me/verification/email-otp/enrol", headers=u["headers"], json={"code": h.email_code(u["email"])})
+    assert r.status_code == 200, r.text
+    kv_clock["t"] += 61
+    assert (await client.post("/me/verification/email-otp/send", headers=u["headers"], json={"purpose": "sensitive_action"})).status_code == 200
+    r = await client.post("/me/verification/totp/remove", headers=u["headers"], json={"proof_method": "email_otp", "code": h.email_code(u["email"])})
+    assert r.status_code == 200, r.text
+    settings(verification_methods="totp")  # Gmail OTP switched off: this account has nothing usable left
+    r = await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD})
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "no_method_available"
+
+    token = await _start(client, u["email"])
+    assert (await _submit(client, token)).status_code == 202
+    assert (await client.post(f"/admin/recovery/{await _pending_id(client, admin)}/approve", headers=admin["headers"])).status_code == 200
+    await _end_cooloff()
+    setup = (await client.post("/auth/recovery/complete", json={"token": token, "password": h.PASSWORD})).json()
+    await _reenrol(client, totp_clock, setup)
+    body = await _password_login(client, u)
+    assert [m["key"] for m in body["methods"]] == ["totp"], body
+    u["secret"] = setup["totp_secret"]
+    await h.login(client, totp_clock, u)
+
+
+async def test_disabled_totp_row_is_not_a_proof(client, totp_clock):
+    """M2: a confirmed secret behind a disabled method row proves nothing (here: signed-in re-enrolment)."""
+    u = await h.register(client, totp_clock)
+    async with SessionLocal() as db:
+        await db.execute(update(UserVerificationMethod).where(UserVerificationMethod.user_id == uuid.UUID(u["id"])).values(disabled_at=utcnow()))
+        await db.commit()
+    r = await client.post("/me/totp/reenrol", headers=u["headers"], json={"password": h.PASSWORD, "code": h.next_code(totp_clock, u["secret"])})
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "invalid_code"

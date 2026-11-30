@@ -32,7 +32,18 @@ from app.models import BackupCode, RecoveryRequest, User
 from app.models.base import utcnow
 from app.models.enums import RecoveryStatus
 from app.schemas.api import TokenOut, TotpSetupInfo
-from app.services.accounts import check_account_open, is_locked, issue_session, lock_user, mail_user, register_failure, revoke_all, totp_setup_payload, when
+from app.services.accounts import (
+    check_account_open,
+    is_locked,
+    issue_session,
+    lock_user,
+    mail_user,
+    register_failure,
+    revoke_all,
+    status_after_verify,
+    totp_setup_payload,
+    when,
+)
 from app.services.verification import registry
 from app.services.verification.base import Purpose, Subject
 from app.services.verification.totp import is_totp_shaped
@@ -86,6 +97,10 @@ async def confirm(db: AsyncSession, setup_token: str, code: str, request: Reques
     user.totp_secret_enc, user.totp_pending_secret_enc = user.totp_pending_secret_enc, None
     user.totp_last_step, user.totp_confirmed_at = step, utcnow()
     user.failed_logins, user.locked_until = 0, None
+    # the new app IS the authenticator method again (a reset or removal left its row disabled), and proving it counts
+    # like a first method: PENDING_VERIFY after an admin reset becomes ACTIVE / PENDING_KYC
+    await registry.enrol(db, user, "totp")
+    await status_after_verify(db, user)
     await db.execute(delete(BackupCode).where(BackupCode.user_id == user.id))
     codes = new_backup_codes()
     for c in codes:

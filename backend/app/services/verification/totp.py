@@ -52,7 +52,7 @@ class TotpMethod:
     async def verify(self, db: AsyncSession, subject: Subject, purpose: Purpose, proof: str) -> bool:
         if not self.is_enabled():
             raise not_found("method_disabled")
-        if subject.user is None:
-            return False
+        if subject.user is None or not await self.is_enrolled(db, subject.user):
+            return False  # a secret behind a disabled method row proves nothing
         return check_totp(subject.user, (proof or "").strip())
 

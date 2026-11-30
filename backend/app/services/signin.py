@@ -109,8 +109,11 @@ async def login(db: AsyncSession, body: LoginIn, request: Request) -> MfaRequire
     if not await enrolled_keys(db, user):  # no method yet: set one up (as before)
         enabled = [m.key for m in registry.enabled_methods()]
         if "totp" in enabled:
-            if not user.totp_secret_enc:
+            # never hand out a CONFIRMED secret on the password alone (one left behind a disabled method row is still
+            # live in the owner's app): only an unconfirmed setup secret is shown again
+            if not user.totp_secret_enc or user.totp_confirmed_at is not None:
                 user.totp_secret_enc = encrypt_str(new_totp_secret())
+                user.totp_confirmed_at = user.totp_last_step = None
             return totp_setup_payload(user)
         return MethodSetupRequired(setup_token=create_jwt(str(user.id), "method_setup", get_settings().mfa_token_minutes * 2), methods=enabled)
     states = await registry.enrolled_enabled(db, user)

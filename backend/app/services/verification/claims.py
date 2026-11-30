@@ -29,9 +29,9 @@ from app.core.errors import AppError, bad_request, forbidden, not_found
 from app.core.messaging import send_email
 from app.core.net import client_ip, rate_key_ip
 from app.core.security import blind_index, decrypt_str, encrypt_str, mask_email, normalize_email
-from app.models import BackupCode, Contract, EmailClaim, EmailOtp, KycSubmission, Order, Posting, User, UserVerificationMethod
+from app.models import BackupCode, Contract, EmailClaim, EmailOtp, KycSubmission, Order, Posting, RecoveryRequest, User, UserVerificationMethod
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, ContractStatus, EmailClaimStatus, KycStatus, LedgerAccountKind, PostStatus, Role
+from app.models.enums import AccountStatus, ContractStatus, EmailClaimStatus, KycStatus, LedgerAccountKind, PostStatus, RecoveryStatus, Role
 from app.services import ledger, templates
 from app.services import order_state as order_st
 from app.services.accounts import lock_user, mail_user, notify_admins, require_totp, revoke_all, when
@@ -240,6 +240,16 @@ async def admin_reset(db: AsyncSession, admin: User, user_id: uuid.UUID, reason:
         update(EmailOtp).where(EmailOtp.user_id == user.id, EmailOtp.consumed_at.is_(None)).values(consumed_at=now).execution_options(synchronize_session=False)
     )
     user.failed_logins, user.locked_until = 0, None
+    # an open recovery must not re-enrol behind the reset's back: the user starts over from the next login
+    open_rr = (
+        await db.execute(select(RecoveryRequest).where(
+            RecoveryRequest.user_id == user.id, RecoveryRequest.status.in_((RecoveryStatus.STARTED, RecoveryStatus.PENDING_ADMIN, RecoveryStatus.APPROVED)),
+        ))
+    ).scalars().all()
+    for rr in open_rr:
+        rr.status = RecoveryStatus.CANCELLED
+        rr.email_token_hash = rr.complete_token_hash = rr.cancel_token_hash = rr.requester_token_hash = None
+        await audit(db, "recovery.cancelled_by_reset", admin, "recovery", rr.id, request)
     if user.status not in _KEEP_STATUS:
         user.status = AccountStatus.PENDING_VERIFY
     await revoke_all(db, user.id, "verification_reset")
