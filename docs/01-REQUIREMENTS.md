@@ -10,8 +10,8 @@
 | 6 | Orders, ratings, reviews | order state machine, `reviews` | ✅ |
 | 7 | Hire flow ≠ take flow | hire: invite, accept proposal → contract, review work, record payment, close; take: search, save searches, apply / edit / withdraw, deliver, confirm payment | ✅ |
 | 8 | Signup with profession + university | `profiles.profession/institution_id` | ✅ |
-| 9 | Google Authenticator for verify + forgot password | pyotp TOTP, `/auth/totp/confirm`, `/auth/password/reset` (TOTP or backup code) | ✅ |
-| 10 | 1 Gmail + 1 phone = 1 account | HMAC blind indexes `email_idx`, `phone_idx` (unique); Gmail dot/plus canonicalisation | ✅ |
+| 9 | TOTP or Email OTP, no SMS | one enabled method proves identity at sign-up, login, password reset and step-up: pyotp TOTP (default) or Gmail code (`email_otp`, built, off until `VERIFICATION_METHODS` lists it: `ENABLE-EMAIL-OTP.md`); `/auth/register/*`, `/auth/login/verify`, `/auth/password/reset`, `/me/verification*`; SMS removed everywhere | ✅ |
+| 10 | 1 Gmail + 1 phone = 1 account | HMAC blind indexes `email_idx`, `phone_idx` (unique); Gmail dot/plus canonicalisation. Uniqueness only; ownership of the address / phone is not proven by the authenticator (email claim when Gmail OTP is on; none for phones: `06-SECURITY.md`) | ✅ |
 | 11 | High security, everything hashed | argon2id, Fernet-encrypted PII, hashed tokens — see `06-SECURITY.md` | ✅ |
 | 12 | Delivery partner applies with area (admin-only visible) | `delivery_profiles`; area fields only in admin endpoints | ✅ |
 | 13 | Separate delivery UI + rules | `DeliveryLayout`, admin-published `delivery_rules`, must acknowledge before bidding | ✅ |

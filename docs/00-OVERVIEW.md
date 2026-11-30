@@ -13,7 +13,7 @@ A marketplace + freelance platform for students and teachers of every Bangladesh
 ## Read in this order
 1. `01-REQUIREMENTS.md` – every requirement from the brief → where it is implemented
 2. `02-ARCHITECTURE.md` – stack, decisions (ADRs)
-3. `03-WORKFLOWS.md` – sign-up/TOTP, KYC, order, courier bidding, escrow, jobs, dispute (mermaid)
+3. `03-WORKFLOWS.md` – sign-up with one verification method, recovery, email claim, KYC, order, courier bidding, escrow, jobs, dispute (mermaid)
 4. `04-FEATURES.md` – feature / sub-feature tree
 5. `05-DATA-MODEL.md` – ER diagram
 6. `06-SECURITY.md` – hash vs encrypt, auth, threat list

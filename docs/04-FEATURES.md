@@ -4,9 +4,10 @@ mindmap
   root((CampusHaat))
     Accounts
       Register: profession, university
-      Google Authenticator
+      Verify with ONE method: Google Authenticator or Gmail code (off by default)
       Backup codes
-      Forgot password via TOTP
+      Forgot password via any enabled method or a backup code
+      Email claim, recovery without SMS
       NID KYC
       Lockout and rate limits
     Marketplace

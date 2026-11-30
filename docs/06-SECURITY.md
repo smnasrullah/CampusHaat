@@ -4,8 +4,8 @@
 | Data | Stored as | Why |
 |---|---|---|
 | password | **argon2id** hash | never needs to be read back |
-| refresh token, backup codes, email/recovery link tokens, device cookie | **HMAC-SHA256** (keyed with `HMAC_KEY`) of a high-entropy random value | DB leak ≠ session theft |
-| SMS one-time codes | HMAC bound to purpose + challenge id, in Redis with a 5 min TTL | never in the DB, never logged |
+| refresh token, backup codes, recovery tokens (emailed link or the one handed to the requester), device cookie | **HMAC-SHA256** (keyed with `HMAC_KEY`) of a high-entropy random value | DB leak ≠ session theft |
+| Gmail one-time codes (`email_otps.code_hash`) | HMAC of (purpose, row id, code), 10 min TTL | the code itself is never stored, never logged |
 | TOTP secret, NID number, DOB, phone, email | **Fernet (AES-128-CBC+HMAC) encrypted**, `MultiFernet` so keys can rotate | admin must *read* NID to verify; TOTP needs the secret |
 | email/phone/NID uniqueness + lookup | **HMAC-SHA256 blind index** | "1 Gmail + 1 phone = 1 account" without plaintext in an index |
 | backup codes | HMAC-hashed, single-use (8 per user) | |
@@ -14,22 +14,45 @@
 
 ## Controls
 - Uploads: 5 MB limit, magic-byte check, 40-megapixel limit before decoding, owner-only, rate limited. `/media` serves only server-generated listing-photo key names, so NID files are unreachable through it.
-- **Ownership proof (Phase 3):** an account exists only after the email (single-use link, 24 h, consumed by an explicit POST so mail scanners cannot click it) **and** the phone (6-digit SMS code) are proven. Uniqueness is enforced on verified identifiers only; unverified sign-ups reserve nothing and vanish after 48 h. Threat model: `10-IDENTITY-THREAT-MODEL.md`.
-- SMS codes: 5 attempts per code (counted atomically before comparing), 5 min, 60 s resend cooldown, 3 SMS per sign-up/recovery, 5 SMS per phone per day, 10 per IP per hour, a global daily cap, Bangladeshi mobile numbers only. Emails: 3 per address per day.
-- No enumeration: register, login, password reset and recovery start answer the same for known and unknown accounts (a locked account looks like a wrong password); mail and SMS go out after the response.
+- **Identity proof (Phase 14):** an account exists only after ONE enabled verification method proves it: the authenticator app (`totp`, default) or a Gmail code (`email_otp`, built, off until `VERIFICATION_METHODS` lists it; `ENABLE-EMAIL-OTP.md`). Unproven sign-ups reserve nothing and vanish after 48 h. **SMS is removed everywhere**: no SMS code, gateway, setting or template remains, and the phone number is collected and uniqueness-checked but never verified. Threat model: `10-IDENTITY-THREAT-MODEL.md`.
+- No enumeration: register, login, password reset and recovery start answer the same for known and unknown accounts (a locked account looks like a wrong password); mail goes out after the response.
 - Access JWT 15 min, kept **in memory** (not localStorage), bound to a `user_sessions` row (`sid`) that is checked on every request, so logout / "log out that device" / password change take effect immediately. Refresh = httpOnly + SameSite=Strict cookie, rotated every use, **reuse of an old token revokes that session**.
 - Email to the owner on new-device sign-in (`ch_device` cookie), password change/reset, authenticator re-enrolment and every recovery step.
-- Lost authenticator: backup code → self-service re-enrolment; otherwise recovery = email link + SMS + NID (admin-approved one) + password, one try, admin approval (not one's own), 24 h cool-off with a cancel link, then re-enrolment with new backup codes and every session revoked. All steps audited without PII.
+- Lost authenticator: backup code → self-service re-enrolment; otherwise recovery = NID (admin-approved one) + password + account open (+ the mailed link only while Gmail OTP is on), one try, admin approval (not one's own), 24 h cool-off with a cancel option, then re-enrolment with new backup codes and every session revoked. No SMS factor. All steps audited without PII; the mode with email off is described under "Verification methods" below.
 - TOTP replay protection (`totp_last_step`), ±1 step window, 5 failed logins → 15 min lock.
 - Login and forgot-password accept any ONE enrolled + enabled method (TOTP, Gmail OTP) or a backup code (`services/signin.py`). Wrong codes of every method feed the same lockout counter; a locked account answers `invalid_code` before any check, so a correct code is not consumed. Enrolled methods that are all switched off give `403 no_method_available`, never a new authenticator on the password alone.
 - Security settings (`services/verification/enrolment.py`, `/me/verification*`): the overview never contains a secret, code or hash. Adding Gmail OTP needs a code mailed to the stored address (purpose `enrol`) and marks the email verified. Removing a method needs a fresh code of a DIFFERENT enrolled method (a code of the same method or a backup code gives `proof_must_be_other_method`), never removes the last usable one (`last_method`, re-checked under the row lock), revokes every other session and mails the owner. Removing the authenticator wipes its secret, replay step, pending secret and the backup codes, so the zero-method setup path can never hand the old secret back.
 - Rate limits: sliding windows in Redis (memory only for tests/dev), per IP (IPv6 per /64) and per identifier blind index; `Retry-After` on 429. Redis errors fail closed (503). Client IP comes from `X-Forwarded-For` only when the direct peer is in `TRUSTED_PROXIES`.
-- CAPTCHA (Cloudflare Turnstile) always on register, SMS/email resend and recovery start; on login and password reset after 3 failures per IP or per identifier (unknown identifiers count too).
+- CAPTCHA (Cloudflare Turnstile) always on register, recovery start and email-claim start; on login and password reset after 3 failures per IP or per identifier (unknown identifiers count too).
 - Strict role dependencies on every route; admin creation needs the creator's fresh TOTP; admin actions + PII views written to `audit_logs`.
 - The service worker stores the app files and the PUBLIC reference data only (`/areas`, `/institutions`, `/categories`). Never add an authenticated or personal response to its cache (`frontend/vite.config.ts`).
 - A write is committed before the response is sent (`Depends(get_db, scope="function")`), so a failed commit is never reported as success.
 - Security headers, generic 500 handler (no stack traces), CORS allow-list, CI runs `pip-audit`, `npm audit`, gitleaks.
 - `.env` and `storage/` are gitignored and excluded from the zip.
+
+## Verification methods (Phase 14)
+One method proves identity at sign-up, login, password reset and step-up (`services/verification/`, `signin.py`,
+`registration.py`). The authenticator app is always there; Gmail OTP is off until `VERIFICATION_METHODS=totp,email_otp`
+and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.md`).
+
+**Gmail OTP controls**
+- 6 digits from `secrets`; only an HMAC bound to the purpose and the row id is stored; single use; 10 minutes (`EMAIL_OTP_TTL_SECONDS`); constant-time compare; the code goes only into the mail body and is never logged.
+- 5 wrong tries per code (`EMAIL_OTP_MAX_ATTEMPTS`), then the code is destroyed. The counter is written on a separate connection, so a rolled-back request cannot refund a try.
+- Resend cooldown 60 s and 5 sends an hour per identifier subject and per IP. These limits are keyed on the blind index of the typed identifier, so an unknown address is limited exactly like a known one and a 429 reveals nothing.
+- Codes are bound to a purpose (`signup`, `login`, `password_reset`, `sensitive_action`, `enrol`, `email_claim`): a code for one act never works for another.
+- Mail delivery retries 3 times with a timeout. A retry can overlap a slow first SMTP attempt, so the same code may arrive twice (harmless: both are the same code).
+- A silent daily cap of `EMAIL_OTP_PER_ADDRESS_PER_DAY` (20) mails per destination address applies only to the purposes anyone can trigger without signing in (sign-up, password reset, email claim). Over it nothing changes and nothing is sent, with the same answer. Residual risk: an anonymous party can exhaust those three flows for one address for 24 h. Login and step-up mails are exempt, so a stranger cannot stop the owner signing in.
+- Password reset by Gmail code keys its limits on the identifier as typed, so the phone and the email of one account cannot be linked through cooldowns; the reset must use the same identifier string as the send.
+
+**Lockout and administration**
+- Every wrong code of any method (authenticator, Gmail, backup code) counts on the one `failed_logins` counter. A locked account is refused before any code is checked, so a correct code is not consumed.
+- Admins can see `verified_via`, the enrolled methods and their dates, never a secret, hash or code. An admin may reset a user's methods only after an approved NID, with their own fresh authenticator code, never for themselves or another admin; the user then sets a method up again at next login (`PENDING_VERIFY`). `verified_via` is kept as history. Admins cannot remove their own authenticator, and admin step-up is authenticator-only.
+
+**Residual risks (written down, not hidden)**
+1. *TOTP sign-up does not prove the Gmail address or the phone.* While Gmail OTP is off anyone can register with someone else's email or phone and hold it. Email: once Gmail OTP is on, the real owner proves the mailbox and files an email claim; an admin approves (refused while the squatter's account has open orders, contracts, postings or ledger balances), the squatter account is CLOSED (`email_claimed`; an NID approval does not reopen it; an admin "reopen" leaves a placeholder email, so only phone login remains), and only the email is released, not the phone. **Phones have no equivalent**: a squatter can hold someone's number until an admin acts. Open decision in `09-ROADMAP-AND-OPEN-DECISIONS.md`.
+2. *`identifier_in_use` after only a TOTP proof.* Completing a sign-up tells the caller when the email or the phone is already on another account (the Gmail path also reveals phones). It takes a CAPTCHA'd `/auth/register` (10 an hour per IP) and a valid authenticator code, which bounds the oracle but does not remove it. Accepted risk, the user is informed; whether to keep it long-term is an open decision.
+3. *Recovery with Gmail OTP off.* The requester gets a recovery key in the response (a decoy for unknown accounts), so the mailbox is not a factor; the factors are NID match, password and an open account, then admin approval and the 24 h cool-off. The owner's inbox gets token-free warning mails at submit and at approval, and the in-app notice has a cancel button. Anyone who knows an identifier can burn the 7-day recovery failure limit (3 failed requests). A request started with email off completes without the email factor even if email is turned on later. The in-app cancel keeps the cancelling session and revokes the others, but the shared cancel mail says every device was logged out (known issue in `09`).
+4. *Email claims:* claimant mails are in Bangla (no stored language).
 
 ## Rules added by the security audit (Phase 10, `SECURITY-AUDIT.md`)
 - Every password or one-time-code check reads the account through `accounts.lock_user` (row lock). A signed-in step-up uses `accounts.require_step_up(db, user, method, code, ...)` with any enrolled + enabled method (purpose `sensitive_action`; lockout checked first, replay protection, audited failures, one strike on the shared counter). Admin step-up stays authenticator-only (`accounts.require_totp`). Backup codes are not step-up proof. Do not call `verify_totp` on a user row directly.
@@ -90,16 +113,16 @@ Things the public docs leave open; confirm each in the sandbox and update `payme
 `HMAC_KEY` cannot be rotated this way: the blind indexes (email/phone/NID uniqueness) and token hashes are derived from it (roadmap).
 
 ## Known limits (be honest)
-1. Email/phone ownership is proven at sign-up only. Changing the email or phone later is not built yet (roadmap); when it is, it must repeat the proof.
+1. With the authenticator (default) sign-up proves neither the Gmail address nor the phone, and the phone is never verified; see "Verification methods" below. Changing the email or phone later is not built yet (roadmap); when it is, it must repeat the proof.
 2. Recovery needs an admin-approved NID; an account still waiting for NID review has no self-service recovery (by decision). A user who lost the password too needs an in-person / video check outside the app.
 3. Keep `ENCRYPTION_KEY` / `HMAC_KEY` backed up outside the server. `HMAC_KEY` rotation is not built.
 4. NID images are on local disk (the S3 backend covers listing photos only): use an encrypted volume in production.
 5. Bangladesh NID data is personal data — follow the Personal Data Protection law/rules in force; get legal advice before launch.
 6. Listing photo URLs are cached for a year, so a deleted photo can survive in browser or proxy caches. Photo contents are not moderated.
 7. The 5 MB limit is applied after the request body has been received; nginx caps bodies at 12 MB, so do not expose the API without it.
-8. The BulkSMSBD request format (`api_key`, `type`, `number`, `senderid`, `message`; success = `response_code` 202) is from their usual public API but was **not checked against their current docs** (behind a login). Send one test SMS before going live.
-9. SIM swap: someone who takes over the victim's number and mailbox, knows the NID and the password still needs an admin to approve, and the real owner gets 24 h and an email to cancel. That is a delay, not a guarantee — admins must read the recent-events list before approving.
-10. Email and SMS are sent from in-process background tasks after the response: a crash in that moment loses the message (the user presses "resend"). A durable outbox for them is still to be built (roadmap).
+8. (Removed in Phase 14: there is no SMS gateway any more.)
+9. Mailbox takeover: someone who controls the victim's mailbox and knows the NID and the password still needs an admin to approve a recovery, and the real owner gets 24 h, an in-app notice and an email to cancel. That is a delay, not a guarantee — admins must read the recent-events list before approving.
+10. Email is sent from in-process background tasks after the response (3 attempts, 20 s timeout each): a crash in that moment loses the message (the user presses "resend"). A durable outbox is still to be built (roadmap).
 11. The bKash integration was built from the public docs and tested against a fake built from their samples, **not** against the real sandbox (no credentials yet). Work through the sandbox checklist above before turning `api` on. Calls to bKash happen inside the DB transaction that holds the payment/order row locks (≤ 30 s timeout); if the commit fails after bKash captured, the payment stays INITIATED and Query (return page, IPN or poll) settles it.
 12. Chat content is stored unencrypted in the database and is not moderated; photos are not scanned. There is no admin view of a whole order chat for disputes (roadmap).
 13. Browser push was tested up to the push service (real `pywebpush` encryption with the HTTP call faked, and the service worker with an injected push); delivery through Google / Mozilla / Apple has **not** been tried.

@@ -11,12 +11,12 @@ sequenceDiagram
   W->>A: GET /auth/methods  -> every method + enabled (VERIFICATION_METHODS, default totp)
   U->>W: email, phone, password, profession, university (+ CAPTCHA)
   W->>A: POST /auth/register
-  A->>A: canonicalise gmail + BD phone; pending_registrations row (reserves nothing, sends nothing)
+  A->>A: canonicalise gmail + BD phone, pending_registrations row (reserves nothing, sends nothing)
   A-->>W: 202 {registration_token, expires_at, methods}  (same answer for every valid input)
   U->>W: picks one enabled method
   W->>A: POST /auth/register/method {registration_token, method}
   alt totp
-    A-->>W: {totp_uri, totp_secret}  (secret kept encrypted on the pending row; same secret on repeat)
+    A-->>W: {totp_uri, totp_secret}  (secret kept encrypted on the pending row, same secret on repeat)
     U->>W: scan QR, enter 6-digit code
     W->>A: POST /auth/register/totp/confirm  (5 tries per sign-up)
     A-->>W: access token + 8 backup codes (shown once)
@@ -49,7 +49,17 @@ stateDiagram-v2
   ACTIVE --> BLOCKED: admin
   SUSPENDED --> ACTIVE: admin unblock
   BLOCKED --> ACTIVE: admin unblock
+  ACTIVE --> PENDING_VERIFY: admin resets the user's methods (NID approved)
+  PENDING_KYC --> PENDING_VERIFY: admin resets the user's methods (NID approved)
+  PENDING_VERIFY --> ACTIVE: user sets up a method at next login (status_after_verify, NID already approved)
+  PENDING_VERIFY --> PENDING_KYC: same, NID not approved yet (new deadline)
+  PENDING_KYC --> CLOSED: email claim approved (email_claimed)
+  ACTIVE --> CLOSED: email claim approved (email_claimed)
 ```
+`PENDING_VERIFY` (formerly `PENDING_2FA`, renamed by migration 0011) means "no verification method yet": every signed-in route answers `403 verification_required`,
+and the password at login only leads to setting a method up. It is entered only by an admin method reset; a blocked, suspended or closed
+account keeps its status through a reset. An email claim closes the squatting account with `blocked_reason = email_claimed`;
+a later NID approval does not reopen it, and an admin "reopen" leaves it on a placeholder email (phone login only).
 
 ## 3. Login, sessions, forgot password
 ```mermaid
@@ -87,30 +97,76 @@ flowchart TD
   O --> R[POST /me/verification/method/remove proof_method + code]
   R -->|proof = same method or backup code| RX[proof_must_be_other_method, nothing checked]
   R -->|no other usable method| RL[last_method]
-  R -->|other method proves it| RD[disabled_at set; TOTP secret + backup codes wiped; other sessions revoked; mail]
+  R -->|other method proves it| RD[disabled_at set, TOTP secret + backup codes wiped, other sessions revoked, mail]
   O --> BR[POST /me/backup-codes/regenerate proof_method + code: authenticator users only]
-  SU[step-up: wallet payout account verify_method totp or email_otp; email code via send purpose=sensitive_action] -->|wrong| SX[audited, one strike on the shared lockout]
+  SU[step-up: wallet payout account verify_method totp or email_otp, email code via send purpose=sensitive_action] -->|wrong| SX[audited, one strike on the shared lockout]
   MS[login of an account with no method while TOTP is off: next=method_setup] --> MSS[POST /auth/method-setup/email-otp/send setup_token] --> MSC[POST /auth/method-setup/email-otp/confirm: first method, email verified, session]
 ```
 Every code check here runs `lock_user -> is_locked (refuse without checking) -> verify -> register_failure`. Codes are
 bound to their purpose: an `enrol` code is not a step-up code and the other way round. Admin step-up stays
 authenticator-only.
 
-## 3a. Lost authenticator
+## 3a. Lost authenticator (no SMS)
+A user who still has a backup code or another enrolled method does not need this: log in and use `/me/totp/reenrol`, or
+add / remove methods in the security settings. Recovery is for someone with **no usable proof left**.
 ```mermaid
 flowchart TD
-  B{backup code left?} -->|yes| BC[log in with it -> /me/totp/reenrol password + code -> confirm new app]
-  B -->|no| RS[POST /auth/recovery/start + CAPTCHA: always 202]
-  RS -->|account exists, approved NID, < 3 failures in 7 days| E[email link + SMS code to STORED email/phone]
-  E --> V[POST /auth/recovery/verify: link + SMS + NID + password, one try]
-  V -->|any factor wrong| FL[failed, generic answer]
-  V -->|all pass| PA[pending_admin]
-  PA -->|admin reject| RJ[rejected + email]
-  PA -->|admin approve, not own| AP[approved: usable after 24 h; email + SMS with cancel link]
-  AP -->|owner cancels| CX[cancelled, all sessions revoked]
-  AP -->|after 24 h: link + password| RE[new secret pending -> code from new app]
-  RE --> DONE[completed: new backup codes, all old sessions revoked, email]
+  B{backup code or other method left?} -->|yes| BC[log in with it -> /me/totp/reenrol password + code -> confirm new app]
+  B -->|no| RS[POST /auth/recovery/start identifier + CAPTCHA: always 202, same shape]
+  RS -->|account exists, not blocked, approved NID, under 3 failures in 7 days, none open| MODE{Gmail OTP enabled?}
+  RS -->|anything else| DEC[same 202, with email off a decoy token that is never stored]
+  MODE -->|yes: email mode| EM[link mailed to the STORED address]
+  MODE -->|no: key mode| KEY[recovery_token in the response, shown once]
+  EM --> V
+  KEY --> V
+  V[POST /auth/recovery/verify token + NID + password, ONE try]
+  V -->|any factor wrong| FL[failed, one generic recovery_failed]
+  V -->|all pass| PA[pending_admin: owner mailed a token-free warning in key mode]
+  PA -->|admin reject| RJ[rejected + mail]
+  PA -->|admin approve, not own| AP[approved: usable after 24 h, in-app notice, email mode mails complete + cancel links, key mode mails a warning with no token]
+  AP -->|owner cancels: mail link, or in-app button| CX[cancelled, sessions revoked]
+  AP -->|after 24 h: token + password| RE[new secret pending -> code from new app: POST /auth/totp/reenrol/confirm]
+  RE --> DONE[completed: new backup codes, all old sessions revoked, mail]
 ```
+Factors: NID matches the account's approved NID, password, account open, plus the mailed link only in email mode. There is
+no SMS factor. In key mode the response token proves no inbox, which is why the owner's inbox gets the warning mails at
+submit and at approval, and why the cool-off and the cancel button matter. A request started in one mode completes in that
+mode (flipping `VERIFICATION_METHODS` mid-request does not add the email factor). The in-app cancel keeps the session
+that cancelled and revokes the others; the mailed cancel link revokes every device.
+
+## 3c. Email claim (only while Gmail OTP is on)
+A TOTP sign-up proves neither the Gmail address nor the phone. The real owner of an address can reclaim it.
+```mermaid
+sequenceDiagram
+  actor O as Real owner
+  participant A as API
+  actor Ad as Admin
+  actor Q as Squatter account
+  O->>A: POST /auth/email-claim/start {email} + CAPTCHA
+  A-->>O: 202 (same body for every address)
+  A--)O: 6-digit code, only if an account holds the address and has NOT verified it
+  O->>A: POST /auth/email-claim/verify {email, code}
+  A-->>O: {status: pending_admin}  (every failure is invalid_code, one open claim per address)
+  A->>Ad: notification email_claim_pending
+  Ad->>A: GET /admin/email-claims
+  alt approve
+    Ad->>A: POST /admin/email-claims/{id}/approve
+    Note over A,Q: refused while the account has open orders, contracts, postings or ledger balances<br/>otherwise: email released (placeholder left), account CLOSED (email_claimed), sessions revoked, phone NOT released
+    A--)O: mail: you can now sign up with this address
+    O->>A: sign-up with that address: must prove it by Gmail code (the authenticator path answers email_verification_required)
+  else reject
+    Ad->>A: POST /admin/email-claims/{id}/reject {reason}
+    A--)O: mail without the reason
+  end
+```
+Claimant mails are in Bangla (no stored language). Nothing exists for phones: a number registered by someone else stays
+with that account until an admin acts (`09-ROADMAP-AND-OPEN-DECISIONS.md`, open decisions).
+
+## 3d. Admin resets a user's methods
+`POST /admin/users/{id}/verification/reset {reason, totp_code}`: needs the admin's own fresh authenticator code, an
+approved NID on the target, and never targets oneself or another admin. All methods and backup codes are cleared, sessions
+are revoked, the account becomes `PENDING_VERIFY` (unless blocked, suspended or closed) and the user sets a method up at
+the next login. `GET /admin/users/{id}/verification` shows `verified_via`, the methods and their dates, never a secret.
 
 ## 4. Order lifecycle — delivery path
 ```mermaid

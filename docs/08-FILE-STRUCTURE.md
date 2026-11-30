@@ -68,7 +68,14 @@ backend/alembic/versions/0005_identity_hardening.py
 backend/app/services/accounts.py
 backend/app/services/geo.py
 backend/app/services/listing_images.py
-backend/app/services/otp.py
+backend/app/services/signin.py
+backend/app/services/verification/__init__.py
+backend/app/services/verification/base.py
+backend/app/services/verification/registry.py
+backend/app/services/verification/totp.py
+backend/app/services/verification/email_otp.py
+backend/app/services/verification/enrolment.py
+backend/app/services/verification/claims.py
 backend/app/services/recovery.py
 backend/app/services/registration.py
 backend/app/services/templates.py
@@ -93,7 +100,14 @@ backend/tests/test_key_rotation.py
 backend/tests/test_kv_ratelimit.py
 backend/tests/test_order_flow.py
 backend/tests/test_order_state.py
-backend/tests/test_otp_abuse.py
+backend/tests/test_email_otp.py
+backend/tests/test_email_claim.py
+backend/tests/test_admin_verification.py
+backend/tests/test_me_verification.py
+backend/tests/test_verification_config.py
+backend/tests/test_verification_login_reset.py
+backend/tests/test_verification_registry.py
+backend/tests/test_migration_0011.py
 backend/tests/test_recovery.py
 backend/tests/test_registration.py
 backend/tests/test_security.py
@@ -202,9 +216,9 @@ e2e/visual/    (console screenshots and their baselines)
 
 | Path | Purpose |
 |---|---|
-| `backend/app/core/` | config, security primitives (argon2, MultiFernet, HMAC, JWT, TOTP), DB session, error codes, rate limiter, auth dependencies, `kv.py` (Redis / memory store), `net.py` (client IP behind trusted proxies), `messaging.py` (email/SMS backends), `captcha.py` (Turnstile), `images.py` (upload checks, re-encoding), `storage.py` (local / S3, public and private), `realtime.py` (WebSocket hub, Redis pub/sub, presence), `events.py` (publish after commit), `webpush.py` |
+| `backend/app/core/` | config, security primitives (argon2, MultiFernet, HMAC, JWT, TOTP), DB session, error codes, rate limiter, auth dependencies, `kv.py` (Redis / memory store), `net.py` (client IP behind trusted proxies), `messaging.py` (email backends: smtp, console, memory, disabled), `captcha.py` (Turnstile), `images.py` (upload checks, re-encoding), `storage.py` (local / S3, public and private), `realtime.py` (WebSocket hub, Redis pub/sub, presence), `events.py` (publish after commit), `webpush.py` |
 | `backend/app/models/` | SQLAlchemy tables (users/KYC, identity: pending sign-ups/sessions/devices/recovery, geo, catalog, orders, jobs, social, notification outbox, search columns) |
-| `backend/app/services/` | `order_state.py` (pure transition table), `order_service.py` (place/offer/select/release), money: `money_rules.py` (pure commission, settlement split and ledger lines), `ledger.py` (the only writer of ledger rows, balances), `payments.py` (manual channel: submit/verify/reject), `gateway_payments.py` (API channel: checkout, return, bKash IPN, poll), `payment_providers/` (`PaymentProvider` interface; `manual`, `bkash`, `nagad` stub, `sns` signature check), `refunds.py`, `payouts.py` (wallet, weekly batch), `reconciliation.py` (report + CSV), `idempotency.py` (Idempotency-Key, TrxID registry), `money_view.py`, `common.py` (PII helpers, `notify`), `chat.py` (chat rules), `notifications.py` (preferences, push subscriptions, digest, delivery), `search.py` + `search_text.py` (filters, ranking, Bangla/English normaliser), `postings.py` (visibility), `jobs.py` (invitations, proposals, hiring, saved searches), `contract_state.py` (pure contract + milestone tables), `contracts.py` (workspace), `scheduled.py` (timed jobs), `backup.py` (pg_dump), `saved_items.py` (wishlist, cart), `listing_images.py` (photo limit, ordering, file cleanup), `registration.py`, `otp.py`, `recovery.py`, `totp_reenrol.py`, `accounts.py` (sessions, devices, lockout), `templates.py` (security email/SMS and notification texts) |
+| `backend/app/services/` | `order_state.py` (pure transition table), `order_service.py` (place/offer/select/release), money: `money_rules.py` (pure commission, settlement split and ledger lines), `ledger.py` (the only writer of ledger rows, balances), `payments.py` (manual channel: submit/verify/reject), `gateway_payments.py` (API channel: checkout, return, bKash IPN, poll), `payment_providers/` (`PaymentProvider` interface; `manual`, `bkash`, `nagad` stub, `sns` signature check), `refunds.py`, `payouts.py` (wallet, weekly batch), `reconciliation.py` (report + CSV), `idempotency.py` (Idempotency-Key, TrxID registry), `money_view.py`, `common.py` (PII helpers, `notify`), `chat.py` (chat rules), `notifications.py` (preferences, push subscriptions, digest, delivery), `search.py` + `search_text.py` (filters, ranking, Bangla/English normaliser), `postings.py` (visibility), `jobs.py` (invitations, proposals, hiring, saved searches), `contract_state.py` (pure contract + milestone tables), `contracts.py` (workspace), `scheduled.py` (timed jobs), `backup.py` (pg_dump), `saved_items.py` (wishlist, cart), `listing_images.py` (photo limit, ordering, file cleanup), `registration.py` (sign-up), `signin.py` (login, password reset with any method), `verification/` (`VerificationMethod` interface, `registry.py`, `totp.py`, `email_otp.py`, `enrolment.py` for the security settings, `claims.py` for email claims and admin resets), `recovery.py`, `totp_reenrol.py`, `accounts.py` (sessions, devices, lockout), `templates.py` (security email and notification texts) |
 | `backend/app/api/routers/` | HTTP only: auth, kyc+applications, listings, saved (wishlist + cart), orders+delivery, jobs, contracts, social (reviews, reports), chat, realtime (WebSocket), notifications, admin, reference, media (public listing photos) |
 | `frontend/src/components/ui/` | `Field`, `Modal`, `QueryState`, `DataTable`, buttons and badges |
 | `frontend/src/lib/` | API client, sockets, push, wishlist/cart (`saved*.ts`), effects preference, toasts, admin shortcuts; tests sit beside the files |
