@@ -34,13 +34,7 @@ class Settings(BaseSettings):
     frontend_base_url: str = "http://localhost:5173"  # links in emails point here
     registration_hours: int = 48  # unverified registrations disappear after this
     email_token_hours: int = 24
-    otp_minutes: int = 5
-    otp_max_attempts: int = 5
-    otp_resend_seconds: int = 60
-    otp_max_sends: int = 3  # SMS per challenge (registration / recovery)
-    sms_per_phone_per_day: int = 5
-    sms_per_ip_per_hour: int = 10
-    sms_daily_cap: int = 2000  # global circuit breaker against SMS-pumping cost attacks
+    otp_max_attempts: int = 5  # wrong codes per setup token (authenticator set-up / re-enrolment)
     email_per_address_per_day: int = 3
     recovery_cooloff_hours: int = 24
     recovery_window_hours: int = 72  # after the cool-off, how long the approved recovery stays usable
@@ -63,12 +57,6 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     mail_from: str = "CampusHaat <no-reply@example.invalid>"
-
-    # --- SMS: console (dev) | memory (tests) | bulksmsbd ---
-    sms_backend: Literal["console", "memory", "bulksmsbd"] = "console"
-    bulksmsbd_url: str = "https://bulksmsbd.net/api/smsapi"
-    bulksmsbd_api_key: str = ""
-    bulksmsbd_sender_id: str = ""
 
     # --- CAPTCHA: disabled (dev/tests) | turnstile (Cloudflare) ---
     captcha_backend: Literal["disabled", "turnstile"] = "disabled"

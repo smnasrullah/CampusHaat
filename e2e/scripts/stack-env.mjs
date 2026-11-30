@@ -1,5 +1,5 @@
 // The environment of the API under test. Every setting that could reach the outside world is overridden, so a
-// developer's .env can never make a test send real mail or SMS, or touch their database or bucket.
+// developer's .env can never make a test send real mail, or touch their database or bucket.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +35,6 @@ export function apiEnv() {
     ENCRYPTION_KEY: '',
     ENCRYPTION_KEYS: '',
     EMAIL_BACKEND: 'console',
-    SMS_BACKEND: 'console',
     CAPTCHA_BACKEND: 'disabled',
     PUSH_BACKEND: 'disabled',
     PAYMENT_MODE_BKASH: 'manual',
@@ -44,8 +43,6 @@ export function apiEnv() {
     ADMIN_PASSWORD: '',
     // one test machine signs up many people
     RATE_LIMIT_ENABLED: 'false',
-    SMS_PER_IP_PER_HOUR: '100000',
-    SMS_DAILY_CAP: '100000',
     COOKIE_SECURE: 'false',
     TRUSTED_PROXIES: '[]',
     FRONTEND_BASE_URL: web,

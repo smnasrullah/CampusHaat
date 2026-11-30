@@ -77,7 +77,7 @@ async def test_sa01_create_admin_code_guessing_locks_and_is_audited(client, totp
 def _production(**kw) -> list[str]:
     good = dict(
         env="production", secret_key="s" * 48, hmac_key="h" * 48, encryption_key="k", redis_url="redis://r", email_backend="smtp",
-        sms_backend="bulksmsbd", captcha_backend="turnstile", turnstile_secret="t", cookie_secure=True, cors_origins=["https://campushaat.example"],
+        captcha_backend="turnstile", turnstile_secret="t", cookie_secure=True, cors_origins=["https://campushaat.example"],
         push_backend="disabled", payment_mode_bkash="manual", payment_mode_nagad="manual",
     )
     return Settings(_env_file=None, **(good | kw)).production_problems()

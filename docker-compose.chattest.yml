@@ -14,7 +14,6 @@ x-api: &api
     SECRET_KEY: cluster-only-secret-key-not-used-anywhere-else
     HMAC_KEY: cluster-only-hmac-key
     EMAIL_BACKEND: memory
-    SMS_BACKEND: memory
     PUSH_BACKEND: disabled
     WS_REVALIDATE_SECONDS: "2"
     CH_THROWAWAY: "yes" # cluster/seed.py refuses to write test users without this

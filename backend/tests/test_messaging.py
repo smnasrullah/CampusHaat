@@ -156,3 +156,17 @@ def test_email_claim_approved_links_to_login():
 
 def test_unknown_language_falls_back_to_bangla():
     assert templates.email("email_otp", "fr", code=CODE, minutes=10, purpose_label="x") == templates.email("email_otp", "bn", code=CODE, minutes=10, purpose_label="x")
+
+
+def test_no_sms_left():
+    """SMS is gone everywhere: no sender, no gateway, no setting, in any file under backend/app."""
+    import re
+    from pathlib import Path
+
+    app_dir = Path(__file__).resolve().parents[1] / "app"
+    pattern = re.compile(r"bulksms|send_sms|sms_backend", re.IGNORECASE)
+    hits = [f"{p.relative_to(app_dir)}:{n}" for p in app_dir.rglob("*.py") for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if pattern.search(line)]
+    assert hits == []
+    assert not hasattr(messaging, "send_sms")
+    assert not hasattr(templates, "sms") and not hasattr(templates, "SMS")
+    assert not (app_dir / "services" / "otp.py").exists()

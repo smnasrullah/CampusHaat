@@ -43,13 +43,7 @@ def sent(kind: str, template: str, to: str | None = None):
     return None
 
 
-def sms_code(phone: str, template: str = "reg_otp") -> str:
-    m = sent("sms", template, normalize_bd_phone(phone))
-    assert m is not None, f"no {template} SMS to {phone}"
-    return m.meta["code"]
-
-
-def email_token(email: str, template: str = "reg_verify", key: str = "token") -> str:
+def email_token(email: str, template: str, key: str = "token") -> str:
     m = sent("email", template, email.strip().lower())
     assert m is not None, f"no {template} email to {email}"
     return m.meta[key]

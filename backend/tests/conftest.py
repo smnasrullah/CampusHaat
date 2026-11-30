@@ -14,12 +14,11 @@ os.environ.update(
     RATE_LIMIT_ENABLED="false",
     SECRET_KEY="test-secret-key-test-secret-key-1234",
     HMAC_KEY="test-hmac-key",
-    # never reach real Redis, mail, SMS or Cloudflare from tests, whatever a developer's .env says
+    # never reach real Redis, mail or Cloudflare from tests, whatever a developer's .env says
     REDIS_URL="",
     ENCRYPTION_KEY="",  # dev key; a developer's real key must not be used (or needed) by tests
     ENCRYPTION_KEYS="",
     EMAIL_BACKEND="memory",
-    SMS_BACKEND="memory",
     CAPTCHA_BACKEND="disabled",
     PUSH_BACKEND="memory",  # never reach a real push service
     TRUSTED_PROXIES="[]",

@@ -1,24 +1,12 @@
-"""Text of security emails and SMS, and of notification emails / push, Bangla and English.
+"""Text of security emails, and of notification emails / push, Bangla and English.
 
-SMS are ASCII English on purpose: one 160-character part each (Bangla SMS are Unicode, 70 characters a part, and
-cost more), and every phone can show them. Emails follow the user's language. Bangla text needs a native review
-(same roadmap item as the UI strings).
+Emails follow the user's language. Bangla text needs a native review (same roadmap item as the UI strings).
 """
 from __future__ import annotations
-
-SMS = {
-    "reg_otp": "CampusHaat code: {code}. Valid {minutes} min. Never share it with anyone.",
-    "recovery_otp": "CampusHaat account RECOVERY code: {code}. Valid {minutes} min. Did not ask? Ignore this and tell support.",
-    "recovery_approved": "CampusHaat: an account recovery was approved. Not you? Open the email we sent and cancel it now.",
-}
 
 _SIGN = {"en": "\n\n— CampusHaat security", "bn": "\n\n— CampusHaat নিরাপত্তা"}
 
 EMAIL: dict[str, dict[str, tuple[str, str]]] = {
-    "reg_verify": {
-        "en": ("Confirm your email for CampusHaat", "Open this link to confirm your email address (valid {hours} hours):\n\n{link}\n\nIf you did not sign up, ignore this email; nothing will be created."),
-        "bn": ("CampusHaat-এর জন্য আপনার ইমেইল নিশ্চিত করুন", "আপনার ইমেইল ঠিকানা নিশ্চিত করতে এই লিংকটি খুলুন ({hours} ঘণ্টা কার্যকর):\n\n{link}\n\nআপনি নিবন্ধন না করে থাকলে এই ইমেইলটি উপেক্ষা করুন; কোনো অ্যাকাউন্ট তৈরি হবে না।"),
-    },
     "reg_already": {
         "en": ("Someone tried to sign up with your email", "Someone tried to create a CampusHaat account with this email address, but you already have one.\n\nIf it was you, log in instead: {login}\nIf it was not you, you can ignore this email. Your account was not changed."),
         "bn": ("কেউ আপনার ইমেইল দিয়ে নিবন্ধনের চেষ্টা করেছে", "কেউ এই ইমেইল দিয়ে CampusHaat অ্যাকাউন্ট খোলার চেষ্টা করেছে, কিন্তু আপনার আগে থেকেই অ্যাকাউন্ট আছে।\n\nআপনি হলে লগইন করুন: {login}\nআপনি না হলে এই ইমেইল উপেক্ষা করুন। আপনার অ্যাকাউন্টে কোনো পরিবর্তন হয়নি।"),
@@ -170,7 +158,3 @@ def notification_email(kind: str, lang: str, link: str, settings_link: str, **pa
     lang = lang if lang in ("bn", "en") else "bn"
     title, body = notification_text(kind, lang, **params)
     return title, body + _NOTIFY_FOOTER[lang].format(link=link, settings=settings_link)
-
-
-def sms(name: str, **ctx: object) -> str:
-    return SMS[name].format(**ctx)
