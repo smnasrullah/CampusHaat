@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { num } from '@/i18n';
 
 const LENGTH = 6;
-const onlyDigits = (s: string) => s.replace(/\D/g, '');
+/** Bangla digits (U+09E6-09EF, what a Bangla keyboard or a copied code may carry) count as 0-9; anything else is dropped. */
+const onlyDigits = (s: string) => s.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6)).replace(/\D/g, '');
 
 /**
  * Six boxes for a 6-digit code. `value` is the digits typed so far (no gaps, at most six): box i shows value[i].
@@ -20,10 +21,13 @@ export function OtpInput({ value, onChange, autoFocus, disabled, label, error }:
   const note = error ? `${id}-error` : undefined;
   const focus = (i: number) => refs.current[Math.max(0, Math.min(LENGTH - 1, i))]?.focus();
 
-  /** Put `digits` at box `at` (never past the first empty box, so the code stays gap-free) and follow the caret. */
+  /**
+   * Put `digits` at box `at` (never past the first empty box, so the code stays gap-free) and follow the caret.
+   * A whole code (six digits: a paste, or one-time-code autofill landing in any box) replaces everything.
+   */
   const put = (at: number, digits: string) => {
     if (!digits) return;
-    const start = Math.min(at, code.length);
+    const start = digits.length >= LENGTH ? 0 : Math.min(at, code.length);
     const next = (code.slice(0, start) + digits + code.slice(start + digits.length)).slice(0, LENGTH);
     onChange(next);
     focus(start + digits.length);

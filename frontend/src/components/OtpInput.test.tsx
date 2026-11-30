@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The six-box code field: paste, typing, Backspace, autofill hints and the names a screen reader hears. */
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -33,6 +33,68 @@ describe('OtpInput', () => {
     await user.click(boxes()[3]);
     await user.paste('123 456');
     expect(digits()).toBe('1|2|3|4|5|6');
+  });
+
+  it('a pasted full code replaces a full code, wherever the focus is', async () => {
+    const user = userEvent.setup();
+    renderApp(<Harness />);
+    await user.click(boxes()[0]);
+    await user.paste('123456');
+    await user.click(boxes()[5]);
+    await user.paste('654321');
+    expect(digits()).toBe('6|5|4|3|2|1');
+    expect(changed).toHaveBeenLastCalledWith('654321');
+  });
+
+  it('a pasted full code replaces a partial one', async () => {
+    const user = userEvent.setup();
+    renderApp(<Harness />);
+    await user.click(boxes()[0]);
+    await user.keyboard('1');
+    expect(document.activeElement).toBe(boxes()[1]);
+    await user.paste('987654');
+    expect(digits()).toBe('9|8|7|6|5|4');
+  });
+
+  it('a short paste continues the code instead of replacing it', async () => {
+    const user = userEvent.setup();
+    renderApp(<Harness />);
+    await user.click(boxes()[0]);
+    await user.keyboard('12');
+    await user.paste('34');
+    expect(digits()).toBe('1|2|3|4||');
+  });
+
+  it('autofill of a whole code into one box fills every box', async () => {
+    const user = userEvent.setup();
+    renderApp(<Harness />);
+    await user.click(boxes()[0]);
+    await user.keyboard('1');
+    fireEvent.change(boxes()[3], { target: { value: '246810' } }); // what one-time-code autofill does
+    expect(digits()).toBe('2|4|6|8|1|0');
+    expect(changed).toHaveBeenLastCalledWith('246810');
+  });
+
+  it('reads Bangla digits as 0-9 when pasted, typed or autofilled', async () => {
+    const user = userEvent.setup();
+    renderApp(<Harness />);
+    await user.click(boxes()[0]);
+    await user.paste('১২৩৪৫৬');
+    expect(digits()).toBe('1|2|3|4|5|6');
+    await user.click(boxes()[0]);
+    await user.paste('০৯');
+    expect(digits()).toBe('0|9|3|4|5|6');
+    fireEvent.change(boxes()[2], { target: { value: '৯৮৭৬৫৪' } });
+    expect(digits()).toBe('9|8|7|6|5|4');
+  });
+
+  it('types a Bangla digit as its ASCII digit', async () => {
+    const user = userEvent.setup();
+    renderApp(<Harness />);
+    await user.click(boxes()[0]);
+    await user.keyboard('৭');
+    expect(digits()).toBe('7|||||');
+    expect(changed).toHaveBeenLastCalledWith('7');
   });
 
   it('has one-time-code autocomplete on the first box only', () => {
