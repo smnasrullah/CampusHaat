@@ -170,3 +170,10 @@ def test_no_sms_left():
     assert not hasattr(messaging, "send_sms")
     assert not hasattr(templates, "sms") and not hasattr(templates, "SMS")
     assert not (app_dir / "services" / "otp.py").exists()
+
+
+@pytest.mark.parametrize("name", ["recovery_submitted_notice", "recovery_approved_notice"])
+@pytest.mark.parametrize("lang", ["en", "bn"])
+def test_recovery_notice_mails_carry_only_the_sign_in_link(name, lang):
+    subject, body = templates.email(name, lang, login="https://campushaat.example/login", usable_after="2026-12-01 10:00")
+    assert "https://campushaat.example/login" in body and "/recover/" not in body and "{" not in subject + body

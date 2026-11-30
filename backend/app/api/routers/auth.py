@@ -289,8 +289,8 @@ async def recovery_start(body: RecoveryStartIn, db: DB, request: Request, bg: Ba
 
 
 @router.post("/recovery/verify", status_code=202, dependencies=[Depends(RateLimit(10, 3600, "recovery-verify"))])
-async def recovery_verify(body: RecoveryVerifyIn, db: DB, request: Request):
-    await recovery_svc.verify(db, body.token, body.nid_number, body.password, request)
+async def recovery_verify(body: RecoveryVerifyIn, db: DB, request: Request, bg: BackgroundTasks):
+    await recovery_svc.verify(db, body.token, body.nid_number, body.password, request, bg)
     return {"status": "pending_admin"}
 
 

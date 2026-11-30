@@ -348,3 +348,28 @@ async def test_signed_in_reenrolment_with_a_backup_code(client, totp_clock):
     assert r.status_code == 200
     async with SessionLocal() as db:
         assert len((await db.execute(select(BackupCode).where(BackupCode.used_at.is_(None)))).scalars().all()) == 8
+
+
+async def test_owner_is_warned_by_mail_without_any_token_email_off(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    u, token, rid = await _approved(client, totp_clock, admin)
+    submitted = h.sent("email", "recovery_submitted_notice", u["email"])
+    approved = h.sent("email", "recovery_approved_notice", u["email"])
+    assert submitted and approved
+    async with SessionLocal() as db:
+        rr = (await db.execute(select(RecoveryRequest))).scalar_one()
+    assert rr.complete_token_hash is None and rr.cancel_token_hash is None  # no completion / cancel token exists to leak
+    for m in (submitted, approved):
+        assert token not in m.body and token not in str(m.meta) and "/recover/" not in m.body
+        assert "http://web.test/login" in m.body
+    assert approved.meta["usable_after"] in approved.body
+    assert not h.sent("email", "recovery_approved", u["email"])
+
+
+async def test_email_link_path_sends_no_notice_mails(client, totp_clock, email_otp_on):
+    admin = await h.make_admin(client, totp_clock)
+    u = await _verified_user(client, totp_clock, admin)
+    assert (await _submit(client, await _start_email(client, u))).status_code == 202
+    await client.post(f"/admin/recovery/{await _pending_id(client, admin)}/approve", headers=admin["headers"])
+    assert h.sent("email", "recovery_approved", u["email"])  # the link mail, as before
+    assert not h.sent("email", "recovery_submitted_notice") and not h.sent("email", "recovery_approved_notice")

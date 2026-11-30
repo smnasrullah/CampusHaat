@@ -23,6 +23,15 @@ EMAIL: dict[str, dict[str, tuple[str, str]]] = {
         "en": ("Account recovery approved — usable after {usable_after}", "An admin approved the recovery of your CampusHaat account. For your safety it can be completed only after {usable_after} (UTC).\n\nThen open this link to set up a new authenticator:\n{complete}\n\nIF THIS WAS NOT YOU, cancel it now. Cancelling also logs out every device:\n{cancel}"),
         "bn": ("অ্যাকাউন্ট পুনরুদ্ধার অনুমোদিত — {usable_after}-এর পরে ব্যবহারযোগ্য", "অ্যাডমিন আপনার CampusHaat অ্যাকাউন্ট পুনরুদ্ধার অনুমোদন করেছেন। নিরাপত্তার জন্য এটি {usable_after} (UTC)-এর পরে সম্পন্ন করা যাবে।\n\nতখন নতুন অথেনটিকেটর সেট করতে এই লিংকটি খুলুন:\n{complete}\n\nআপনি না হলে এখনই বাতিল করুন। বাতিল করলে সব ডিভাইস থেকে লগআউট হবে:\n{cancel}"),
     },
+    # Gmail OTP off: warnings only. No token, no link that moves the recovery forward; ctx: login (the sign-in page)
+    "recovery_submitted_notice": {
+        "en": ("Account recovery requested — waiting for review", "Someone passed the checks to recover your CampusHaat account (lost authenticator) and the request is waiting for an admin.\n\nIf this was NOT you, sign in now, change your password and contact support: {login}\n\nIf it was you, nothing to do: we will tell you when an admin has decided."),
+        "bn": ("অ্যাকাউন্ট পুনরুদ্ধারের অনুরোধ — পর্যালোচনার অপেক্ষায়", "কেউ আপনার CampusHaat অ্যাকাউন্ট পুনরুদ্ধারের (অথেনটিকেটর হারানো) যাচাই পার করেছে এবং অনুরোধটি অ্যাডমিনের অপেক্ষায় আছে।\n\nআপনি না হলে এখনই লগইন করুন, পাসওয়ার্ড বদলান এবং সাপোর্টে যোগাযোগ করুন: {login}\n\nআপনি হলে কিছু করতে হবে না: অ্যাডমিন সিদ্ধান্ত নিলে আমরা জানাব।"),
+    },
+    "recovery_approved_notice": {
+        "en": ("Account recovery approved — usable after {usable_after}", "An admin approved the recovery of your CampusHaat account. It can be completed after {usable_after} (UTC).\n\nIF THIS WAS NOT YOU, sign in now and cancel it from the notice in the app, then change your password: {login}"),
+        "bn": ("অ্যাকাউন্ট পুনরুদ্ধার অনুমোদিত — {usable_after}-এর পরে ব্যবহারযোগ্য", "অ্যাডমিন আপনার CampusHaat অ্যাকাউন্ট পুনরুদ্ধার অনুমোদন করেছেন। এটি {usable_after} (UTC)-এর পরে সম্পন্ন করা যাবে।\n\nআপনি না হলে এখনই লগইন করে অ্যাপের নোটিশ থেকে এটি বাতিল করুন, তারপর পাসওয়ার্ড বদলান: {login}"),
+    },
     "recovery_rejected": {
         "en": ("Account recovery rejected", "An admin rejected the request to recover your CampusHaat account. Nothing was changed. Contact support if you think this is a mistake."),
         "bn": ("অ্যাকাউন্ট পুনরুদ্ধার বাতিল", "অ্যাডমিন আপনার CampusHaat অ্যাকাউন্ট পুনরুদ্ধারের অনুরোধ প্রত্যাখ্যান করেছেন। কিছুই বদলানো হয়নি। ভুল মনে হলে সাপোর্টে যোগাযোগ করুন।"),

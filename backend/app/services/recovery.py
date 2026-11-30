@@ -10,6 +10,7 @@ verify   : token + NID number + password, all in one go, ONE try per request. Fa
            dead and counts towards the 7-day failure limit.
 admin    : approve / reject (never their own request). Approval starts a cool-off; the owner gets an in-app notice
            (cancel button: POST /me/recovery/{id}/cancel), and with an emailed start also an email with complete + cancel links.
+           Gmail OTP off: the owner's stored address still gets a warning (no token) at submit and at approval.
 complete : after the cool-off, token + password -> new authenticator secret (pending until proven with a code).
            The token is the mailed completion link (emailed start) or the requester's recovery token (Gmail OTP off).
 Every step is audited, without PII or tokens. No SMS.
@@ -105,7 +106,7 @@ async def _open_request(db: AsyncSession, identifier: str, raw: str, by_email: b
     return user
 
 
-async def verify(db: AsyncSession, token: str, nid_number: str, password: str, request: Request) -> None:
+async def verify(db: AsyncSession, token: str, nid_number: str, password: str, request: Request, bg: BackgroundTasks) -> None:
     stmt = select(RecoveryRequest).where(RecoveryRequest.email_token_hash == hash_token(token or ""))
     if db.bind is not None and db.bind.dialect.name == "postgresql":
         stmt = stmt.with_for_update()  # one try per token, also for parallel requests
@@ -130,6 +131,8 @@ async def verify(db: AsyncSession, token: str, nid_number: str, password: str, r
     rr.status = R.PENDING_ADMIN
     rr.expires_at = utcnow() + timedelta(days=7)
     await notify_admins(db, "recovery_pending", recovery_id=rr.id)
+    if rr.requester_token_hash:  # no start mail went out: warn the owner's inbox now (no token, only the sign-in page)
+        mail_user(bg, user, "recovery_submitted_notice", login=f"{get_settings().frontend_base_url}/login")
     await audit(db, "recovery.submitted", None, "recovery", rr.id, request)
 
 
@@ -163,6 +166,8 @@ async def approve(db: AsyncSession, admin: User, rid, request: Request, bg: Back
             complete=f"{s.frontend_base_url}/recover/complete?t={complete_raw}", cancel=f"{s.frontend_base_url}/recover/cancel?t={cancel_raw}",
             complete_token=complete_raw, cancel_token=cancel_raw,
         )
+    else:  # token handed to the requester: the owner's inbox gets a warning with no token, only the sign-in page
+        mail_user(bg, user, "recovery_approved_notice", usable_after=usable_after, login=f"{s.frontend_base_url}/login")
     await audit(db, "admin.recovery_approve", admin, "recovery", rr.id, request)
     return rr
 
