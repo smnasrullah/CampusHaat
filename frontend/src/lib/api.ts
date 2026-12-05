@@ -61,9 +61,27 @@ export function errorCode(err: unknown): string {
   if (!e.response) return 'network';
   const d = e.response.data?.detail;
   if (d && typeof d === 'object' && !Array.isArray(d) && 'code' in d && d.code) return d.code;
-  if (e.response.status === 422) return 'validation';
+  if (e.response.status === 422) return 'validation_error';
   if ([502, 503, 504].includes(e.response.status)) return 'network'; // a proxy answered for a server that is not there
+  if (e.response.status >= 500) return 'server_error';
   return 'generic';
+}
+
+type ErrorDetail = { detail?: { request_id?: unknown; fields?: unknown } };
+const responseOf = (err: unknown) => (err as AxiosError<ErrorDetail> | undefined)?.response;
+
+/** The id the server gave this request (X-Request-ID): what to quote so the failure can be found in its log. */
+export function requestId(err: unknown): string | null {
+  const r = responseOf(err);
+  const id = r?.data?.detail?.request_id ?? r?.headers?.['x-request-id'];
+  return typeof id === 'string' && id ? id : null;
+}
+
+export interface FieldError { field: string; code: string }
+/** What a validation_error answer says about each field (backend core/diagnostics.py). */
+export function fieldErrors(err: unknown): FieldError[] {
+  const fields = responseOf(err)?.data?.detail?.fields;
+  return Array.isArray(fields) ? (fields as FieldError[]) : [];
 }
 
 /** Seconds to wait before trying again, from a 429's Retry-After header (null when there is none). */
@@ -81,11 +99,14 @@ export function technicalDetail(err: unknown): string {
   return `${e.config?.method?.toUpperCase() ?? ''} ${path} -> ${e.response?.status ?? 'no answer'} (${e.code}: ${e.message})`;
 }
 
-/** Human message in the current language; falls back to generic. */
+/** Human message in the current language; falls back to generic. A server problem quotes its reference id. */
 export function errorMessage(err: unknown, t: TFunction): string {
   const code = errorCode(err);
-  const key = `errors.${code}`;
-  const msg = t(key, { defaultValue: '' });
+  if (code === 'server_error' || code === 'internal_error') { // internal_error: an API older than request ids
+    const id = requestId(err);
+    return id ? t('errors.server_error_ref', { id }) : t('errors.server_error');
+  }
+  const msg = t(`errors.${code}`, { defaultValue: '' });
   return msg || t('errors.generic');
 }
 

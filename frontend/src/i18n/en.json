@@ -52,7 +52,8 @@
     "pagination": "Pages",
     "refresh": "Check again",
     "sendApplication": "Send application",
-    "showingFirst": "Showing {{n}} of {{total}}"
+    "showingFirst": "Showing {{n}} of {{total}}",
+    "reference": "Reference"
   },
   "nav": {
     "home": "Home",
@@ -210,7 +211,22 @@
     "claimSub": "If someone signed up with your Gmail address and never confirmed it, prove the mailbox is yours with a code. An admin then frees the address so you can sign up.",
     "claimPending": "Thank you. An admin will review your request and email you the result.",
     "claimUnavailable": "Claiming a Gmail address is not available yet, because codes by email are switched off. Please contact support.",
-    "claimLink": "Someone else signed up with your Gmail?"
+    "claimLink": "Someone else signed up with your Gmail?",
+    "passwordRules": {
+      "length": "10 characters or more",
+      "upper": "An uppercase letter (A–Z)",
+      "lower": "A lowercase letter (a–z)",
+      "digit": "A number (0–9)"
+    },
+    "ruleMet": "met",
+    "ruleNotMet": "not yet",
+    "strength": "Strength: {{level}}",
+    "strengthLevel": {
+      "weak": "weak",
+      "fair": "fair",
+      "good": "good",
+      "strong": "strong"
+    }
   },
   "kyc": {
     "title": "Verify your NID",
@@ -987,7 +1003,10 @@
     "cannot_resolve_own_dispute": "Another admin must decide a dispute you are part of.",
     "wishlist_full": "Your saved list is full (200). Remove some first.",
     "cart_full": "Your cart is full (50). Order or remove some first.",
-    "guest_page_limit": "Log in to see more results."
+    "guest_page_limit": "Log in to see more results.",
+    "validation_error": "Some details are missing or not valid. Check what you entered and try again.",
+    "server_error": "Server problem — please try again.",
+    "server_error_ref": "Server problem — please try again. Reference: {{id}}"
   },
   "photos": {
     "title": "Photos",
@@ -1471,7 +1490,8 @@
       "totp_confirmed": "Authenticator set up",
       "totp_enrol_started": "Authenticator setup started",
       "totp_reenrol_started": "Authenticator change started",
-      "totp_reenrolled": "Authenticator changed"
+      "totp_reenrolled": "Authenticator changed",
+      "register_resumed": "Unfinished sign-up completed"
     },
     "contract": {
       "cancel": "Contract cancelled",
@@ -1581,5 +1601,19 @@
     "jobGone": "This post isn't open to visitors",
     "jobGoneText": "It may be finished or limited to certain people. If someone shared it with you, log in.",
     "goBack": "Go back to where you were"
+  },
+  "fieldErrors": {
+    "required": "This field is required.",
+    "too_short": "Too short.",
+    "too_long": "Too long.",
+    "invalid": "This value is not valid.",
+    "invalid_email": "Enter a valid email address, e.g. name@gmail.com.",
+    "invalid_phone": "Enter a Bangladeshi mobile number: 11 digits starting 013–019.",
+    "weak_password": "The password does not meet all the rules below.",
+    "invalid_number": "Enter a number.",
+    "out_of_range": "This number is out of the allowed range.",
+    "batch_year": "Enter a year from 1990 to 2100.",
+    "invalid_choice": "Choose one of the options.",
+    "terms": "Tick the box to accept the terms."
   }
 }

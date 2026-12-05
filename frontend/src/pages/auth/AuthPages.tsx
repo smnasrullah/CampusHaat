@@ -1,19 +1,21 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { Download, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Captcha, captchaHeaders, useAuthConfig } from '@/components/Captcha';
+import { FormError, PasswordMeter, type FormProblem } from '@/components/forms';
 import { OtpInput } from '@/components/OtpInput';
 import { CopyButton, InstitutionPicker } from '@/components/shared';
 import { Alert, Button, Field, Input, Loading, Select } from '@/components/ui';
 import { EmailCodeStep, MethodCards, useVerificationMethods } from '@/components/verification';
 import { num } from '@/i18n';
-import { api, errorCode, errorMessage } from '@/lib/api';
-import { safeNext } from '@/lib/safeNext';
+import { api, errorCode, errorMessage, fieldErrors } from '@/lib/api';
+import { safeNext, withNext } from '@/lib/safeNext';
 import { completeLogin } from '@/lib/session';
 import { toast } from '@/lib/toast';
+import { isBdPhone, isEmail, isStrongPassword } from '@/lib/validate';
 import { WORKSPACE_HOME, useAuth } from '@/store/auth';
 
 export interface SetupInfo { setup_token: string; totp_uri: string; totp_secret: string }
@@ -112,6 +114,24 @@ interface RegForm { email: string; phone: string; password: string; full_name: s
 interface Reg { token: string; methods: string[] }
 type TotpInfo = { totp_uri: string; totp_secret: string };
 
+/** The sign-up fields in the order they are on screen: the first one with a problem gets the focus. */
+const REG_FIELDS = ['full_name', 'email', 'phone', 'password', 'batch_year', 'institution_id', 'department', 'accept_terms'] as const;
+type RegField = (typeof REG_FIELDS)[number];
+const isRegField = (f: string): f is RegField => (REG_FIELDS as readonly string[]).includes(f);
+/** Refusals that are about one field (the server's codes). */
+const FIELD_OF: Record<string, RegField> = { weak_password: 'password', invalid_phone: 'phone', unknown_institution: 'institution_id' };
+function focusFirst(bad: readonly string[]) {
+  const first = REG_FIELDS.find((f) => bad.includes(f));
+  const el = first ? document.getElementById(`reg-${first}`) : null;
+  el?.scrollIntoView({ block: 'center' });
+  el?.focus({ preventScroll: true }); // on the university this opens its list right there
+}
+const lengthProblem = (v: string, min: number, max: number) => {
+  const n = [...v.trim()].length;
+  return n === 0 ? 'required' : n < min ? 'too_short' : n > max ? 'too_long' : true;
+};
+const batchOk = (v: string) => !v || (Number.isInteger(Number(v)) && Number(v) >= 1990 && Number(v) <= 2100) || 'batch_year';
+
 /** Step 3 by email: a code is mailed only when the person asks; it verifies itself at six digits. */
 function RegisterEmailProof({ reg, onDone, onExpired }: { reg: Reg; onDone: () => void; onExpired: (msg: string) => void }) {
   const { t } = useTranslation();
@@ -139,14 +159,18 @@ function RegisterEmailProof({ reg, onDone, onExpired }: { reg: Reg; onDone: () =
 export function RegisterPage() {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
+  const [sp] = useSearchParams();
+  const next = sp.get('next');
+  const toKyc = () => nav(withNext('/app/kyc', next)); // the NID step keeps the way back
   const [step, setStep] = useState<'form' | 'choose' | 'proof' | 'backup'>('form');
   const [reg, setReg] = useState<Reg | null>(null);
   const [method, setMethod] = useState('');
   const [totp, setTotp] = useState<TotpInfo | null>(null);
   const [codes, setCodes] = useState<string[]>([]);
   const [institution, setInstitution] = useState<string | null>(null);
-  const [noInstitution, setNoInstitution] = useState(false); // submitted without one
-  const [err, setErr] = useState('');
+  const [institutionBad, setInstitutionBad] = useState(false); // the picker is not a react-hook-form field
+  const [problem, setProblem] = useState<FormProblem>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [chooseErr, setChooseErr] = useState('');
   const [choosing, onceChoose] = useOnce();
   const [captcha, setCaptcha] = useState<string | null>(null);
@@ -154,9 +178,13 @@ export function RegisterPage() {
   const cfg = useAuthConfig();
   const methodsQ = useVerificationMethods();
   const emailOn = !!methodsQ.data?.some((m) => m.key === 'email_otp' && m.enabled);
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<RegForm>({ defaultValues: { profession: 'student' } });
+  const { register, handleSubmit, setError, control, formState: { errors, isSubmitting } } = useForm<RegForm>({
+    defaultValues: { profession: 'student', password: '' }, mode: 'onTouched', shouldFocusError: false,
+  });
+  const password = useWatch({ control, name: 'password' });
+  const fieldError = (f: Exclude<RegField, 'institution_id'>) => (errors[f] ? t(`fieldErrors.${errors[f]?.message || 'invalid'}`) : undefined);
 
-  const restart = (msg: string) => { setErr(msg); setReg(null); setTotp(null); setMethod(''); setStep('form'); };
+  const restart = (msg: string) => { setProblem({ text: msg }); setReg(null); setTotp(null); setMethod(''); setStep('form'); };
   /** A reclaimed Gmail address may only sign up by an emailed code: say so and switch to it. */
   const needsEmail = (x: unknown) => {
     if (errorCode(x) !== 'email_verification_required' || !reg?.methods.includes('email_otp')) return false;
@@ -166,17 +194,31 @@ export function RegisterPage() {
     return true;
   };
 
+  /** Shows each refusal under its field; whatever is about no field on this page goes into the banner. */
+  const refused = (x: unknown) => {
+    const about = FIELD_OF[errorCode(x)];
+    const listed = about ? [{ field: about as string, code: errorCode(x) }] : fieldErrors(x);
+    const shown = listed.filter((e) => isRegField(e.field));
+    for (const e of shown) {
+      const code = e.field === 'batch_year' && e.code === 'out_of_range' ? 'batch_year' : e.code;
+      if (e.field === 'institution_id') setInstitutionBad(true);
+      else setError(e.field as Exclude<RegField, 'institution_id'>, { type: 'server', message: code });
+    }
+    if (shown.length && shown.length === listed.length) setTimeout(() => focusFirst(shown.map((e) => e.field)));
+    else setProblem({ error: x });
+  };
+
   const onSubmit = async (v: RegForm) => {
-    setErr('');
+    setProblem(null);
     if (!institution) {
-      setNoInstitution(true);
-      document.getElementById('reg-institution')?.focus(); // opens the list right there
+      setInstitutionBad(true);
+      focusFirst(['institution_id']);
       return;
     }
     try {
       const { data } = await api.post<{ registration_token: string; methods: string[] }>(
         '/auth/register',
-        { ...v, batch_year: v.batch_year ? Number(v.batch_year) : null, department: v.department || null, institution_id: institution, language: i18n.language === 'en' ? 'en' : 'bn' },
+        { ...v, batch_year: v.batch_year ? Number(v.batch_year) : null, department: v.department.trim() || null, institution_id: institution, language: i18n.language === 'en' ? 'en' : 'bn' },
         captchaHeaders(captcha),
       );
       setReg({ token: data.registration_token, methods: data.methods });
@@ -184,10 +226,15 @@ export function RegisterPage() {
       setChooseErr('');
       setStep('choose');
     } catch (x) {
-      setErr(errorMessage(x, t));
+      refused(x);
       setCaptcha(null);
       setCaptchaKey((k) => k + 1);
     }
+  };
+  const onInvalid = (bad: object) => {
+    setProblem(null);
+    if (!institution) setInstitutionBad(true);
+    focusFirst([...Object.keys(bad), ...(institution ? [] : ['institution_id'])]);
   };
 
   const choose = () => onceChoose(async () => {
@@ -204,7 +251,7 @@ export function RegisterPage() {
     }
   });
 
-  if (step === 'backup') return <BackupCodes codes={codes} onDone={() => nav('/app/kyc')} />;
+  if (step === 'backup') return <BackupCodes codes={codes} onDone={toKyc} />;
 
   if (step === 'proof' && reg) {
     return (
@@ -216,9 +263,9 @@ export function RegisterPage() {
             return needsEmail(x);
           }} onDone={async (tok, backup) => {
             await completeLogin(tok);
-            if (backup?.length) { setCodes(backup); setStep('backup'); } else nav('/app/kyc');
+            if (backup?.length) { setCodes(backup); setStep('backup'); } else toKyc();
           }} />
-          : <RegisterEmailProof reg={reg} onDone={() => nav('/app/kyc')} onExpired={restart} />}
+          : <RegisterEmailProof reg={reg} onDone={toKyc} onExpired={restart} />}
         <Button type="button" variant="ghost" className="w-full" onClick={() => setStep('choose')}>{t('common.back')}</Button>
       </div>
     );
@@ -238,33 +285,48 @@ export function RegisterPage() {
 
   return (
     // noValidate: the messages are ours, in the chosen language; a missing university is flagged with the other fields
-    <form noValidate onSubmit={handleSubmit(onSubmit, () => setNoInstitution(!institution))} className="space-y-4">
+    <form ref={formRef} noValidate onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
       <div><h1 className="text-3xl font-bold">{t('auth.registerTitle')}</h1><StepNote n={1} /></div>
-      {err && <Alert tone="danger">{err}</Alert>}
-      <Field label={t('auth.fullName')} error={errors.full_name && t('common.required')}><Input {...register('full_name', { required: true, minLength: 2 })} autoComplete="name" /></Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('auth.email')} error={errors.email && t('common.required')}><Input type="email" {...register('email', { required: true })} autoComplete="email" /></Field>
-        <Field label={t('auth.phone')} hint={t('verify.phoneNote')} error={errors.phone && t('common.required')}><Input type="tel" placeholder="01XXXXXXXXX" {...register('phone', { required: true })} autoComplete="tel" /></Field>
-      </div>
-      <Field label={t('auth.password')} hint={t('auth.passwordHint')} error={errors.password && t('auth.passwordHint')}>
-        <Input type="password" {...register('password', { required: true, minLength: 10 })} autoComplete="new-password" />
+      <Field label={t('auth.fullName')} error={fieldError('full_name')}>
+        <Input id="reg-full_name" {...register('full_name', { validate: (v = '') => lengthProblem(v, 2, 120) })} autoComplete="name" />
       </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('auth.email')} error={fieldError('email')}>
+          <Input id="reg-email" type="email" {...register('email', { validate: (v = '') => (!v.trim() ? 'required' : isEmail(v) || 'invalid_email') })} autoComplete="email" />
+        </Field>
+        <Field label={t('auth.phone')} hint={t('verify.phoneNote')} error={fieldError('phone')}>
+          <Input id="reg-phone" type="tel" placeholder="01XXXXXXXXX" {...register('phone', { validate: (v = '') => (!v.trim() ? 'required' : isBdPhone(v) || 'invalid_phone') })} autoComplete="tel" />
+        </Field>
+      </div>
+      <div>
+        <Field label={t('auth.password')} error={fieldError('password')}>
+          <Input id="reg-password" type="password" {...register('password', { validate: (v = '') => (!v ? 'required' : isStrongPassword(v) || 'weak_password') })} autoComplete="new-password" />
+        </Field>
+        <PasswordMeter value={password ?? ''} />
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('auth.profession')}>
           <Select {...register('profession')}><option value="student">{t('auth.student')}</option><option value="teacher">{t('auth.teacher')}</option></Select>
         </Field>
-        <Field label={t('auth.batch')}><Input type="number" {...register('batch_year')} placeholder="2022" /></Field>
+        <Field label={t('auth.batch')} error={fieldError('batch_year')}><Input id="reg-batch_year" type="number" inputMode="numeric" {...register('batch_year', { validate: batchOk })} placeholder="2022" /></Field>
       </div>
-      <Field label={t('auth.university')} error={noInstitution && !institution ? t('auth.chooseUniversity') : undefined}><InstitutionPicker id="reg-institution" value={institution} onChange={setInstitution} /></Field>
-      <Field label={t('auth.department')}><Input {...register('department')} /></Field>
+      <Field label={t('auth.university')} error={institutionBad ? t('auth.chooseUniversity') : undefined}>
+        <InstitutionPicker id="reg-institution_id" value={institution} onChange={(v) => { setInstitution(v); setInstitutionBad(false); }} />
+      </Field>
+      <Field label={t('auth.department')} error={fieldError('department')}><Input id="reg-department" {...register('department', { validate: (v = '') => [...v.trim()].length <= 120 || 'too_long' })} /></Field>
       <div>
-        <label className="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" aria-invalid={errors.accept_terms ? true : undefined} {...register('accept_terms', { required: true })} />{t('auth.terms')}</label>
+        <label className="flex min-h-11 items-start gap-2 text-sm">
+          <input id="reg-accept_terms" type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" aria-invalid={errors.accept_terms ? true : undefined}
+            aria-describedby={errors.accept_terms ? 'reg-accept_terms-note' : undefined} {...register('accept_terms', { validate: (v) => v || 'terms' })} />
+          {t('auth.terms')}
+        </label>
         <p className="flex gap-4 pl-7 text-sm"><Link className="link underline" to="/terms" target="_blank">{t('legal.terms')}</Link><Link className="link underline" to="/privacy" target="_blank">{t('legal.privacy')}</Link></p>
-        {errors.accept_terms && <p className="text-xs text-danger" role="alert">{t('common.required')}</p>}
+        {errors.accept_terms && <p id="reg-accept_terms-note" className="text-xs text-danger" role="alert">{t('fieldErrors.terms')}</p>}
       </div>
       <Captcha key={captchaKey} onToken={setCaptcha} />
+      <FormError problem={problem} onRetry={() => formRef.current?.requestSubmit()} />
       <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={cfg.data?.captcha === 'turnstile' && !captcha}>{t('auth.createAccount')}</Button>
-      <p className="text-center text-sm text-muted-fg">{t('auth.haveAccount')} <Link className="link underline" to="/login">{t('nav.login')}</Link></p>
+      <p className="text-center text-sm text-muted-fg">{t('auth.haveAccount')} <Link className="link underline" to={withNext('/login', next)}>{t('nav.login')}</Link></p>
       {emailOn && <p className="text-center text-sm"><Link className="link inline-block py-1" to="/claim-email">{t('auth.claimLink')}</Link></p>}
     </form>
   );
@@ -398,7 +460,7 @@ export function LoginPage() {
       <div className="text-right text-sm"><Link className="link inline-block py-1" to="/forgot">{t('auth.forgot')}</Link></div>
       {needCaptcha && <Captcha key={captchaKey} onToken={setCaptcha} />}
       <Button size="lg" className="w-full" loading={isSubmitting}>{t('nav.login')}</Button>
-      <p className="text-center text-sm text-muted-fg">{t('auth.noAccount')} <Link className="link underline" to="/register">{t('nav.register')}</Link></p>
+      <p className="text-center text-sm text-muted-fg">{t('auth.noAccount')} <Link className="link underline" to={withNext('/register', sp.get('next'))}>{t('nav.register')}</Link></p>
     </form>
   );
 }
