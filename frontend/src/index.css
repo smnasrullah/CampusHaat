@@ -38,14 +38,15 @@
     --e3: 0 0 0 1px hsl(0 0% 100% / .06), 0 16px 48px -12px hsl(0 0% 0% / .7);
   }
   /* shop: a catalogue counter. Indigo ink, squarer corners. */
-  [data-role='shop'] { --primary: 236 62% 44%; --primary-soft: 236 60% 94%; --accent: 332 78% 62%; --radius: 8px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; }
-  .dark[data-role='shop'] { --primary: 232 92% 76%; --primary-fg: 232 45% 10%; --primary-soft: 232 40% 18%; }
+  /* data-skin: the same skins on one element (the Join chooser shows all three account types side by side) */
+  [data-role='shop'], [data-skin='shop'] { --primary: 236 62% 44%; --primary-soft: 236 60% 94%; --accent: 332 78% 62%; --radius: 8px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; }
+  .dark[data-role='shop'], .dark [data-skin='shop'] { --primary: 232 92% 76%; --primary-fg: 232 45% 10%; --primary-soft: 232 40% 18%; }
   /* delivery: read at arm's length, tapped with one thumb. Bigger controls. */
-  [data-role='delivery'] { --primary: 17 88% 35%; --primary-soft: 20 80% 93%; --accent: 48 100% 52%; --radius: 18px; --control-h: 3.25rem; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; }
-  .dark[data-role='delivery'] { --primary: 22 96% 62%; --primary-fg: 18 60% 8%; --primary-soft: 20 50% 15%; }
+  [data-role='delivery'], [data-skin='delivery'] { --primary: 17 88% 35%; --primary-soft: 20 80% 93%; --accent: 48 100% 52%; --radius: 18px; --control-h: 3.25rem; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; }
+  .dark[data-role='delivery'], .dark [data-skin='delivery'] { --primary: 22 96% 62%; --primary-fg: 18 60% 8%; --primary-soft: 20 50% 15%; }
   /* admin: dense and quiet. */
-  [data-role='admin'] { --primary: 218 76% 40%; --primary-soft: 218 70% 94%; --accent: 262 60% 48%; --accent-fg: 0 0% 100%; --radius: 6px; --control-h: 2.5rem; --cell-y: 0.5rem; --r-sm: 6px; --r-md: 8px; --r-lg: 10px; }
-  .dark[data-role='admin'] { --primary: 214 90% 70%; --primary-fg: 218 50% 9%; --primary-soft: 214 45% 17%; }
+  [data-role='admin'], [data-skin='admin'] { --primary: 218 76% 40%; --primary-soft: 218 70% 94%; --accent: 262 60% 48%; --accent-fg: 0 0% 100%; --radius: 6px; --control-h: 2.5rem; --cell-y: 0.5rem; --r-sm: 6px; --r-md: 8px; --r-lg: 10px; }
+  .dark[data-role='admin'], .dark [data-skin='admin'] { --primary: 214 90% 70%; --primary-fg: 218 50% 9%; --primary-soft: 214 45% 17%; }
 
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }

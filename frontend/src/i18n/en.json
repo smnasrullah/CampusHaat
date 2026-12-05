@@ -104,7 +104,11 @@
     "shopOrders": "All orders",
     "emailClaims": "Gmail claims",
     "accountShort": "Account",
-    "signedInAs": "Signed in as {{name}}"
+    "signedInAs": "Signed in as {{name}}",
+    "accountType": "Account type",
+    "console_delivery": "Delivery console",
+    "console_shop": "Shop console",
+    "console_admin": "Admin console"
   },
   "role": {
     "user": "Student / Teacher",
@@ -125,7 +129,7 @@
     "jobsSub": "Post a job, a quick task or a project. Classmates and verified people bid for it.",
     "howTitle": "How it works",
     "how1": "Verify once",
-    "how1d": "Google Authenticator + NID check keeps everyone real.",
+    "how1d": "Google Authenticator protects every account; couriers and shops are NID-checked by an admin.",
     "how2": "Buy, sell or hire",
     "how2d": "One account does it all — buyer and seller, client and freelancer.",
     "how3": "Pick your courier",
@@ -180,11 +184,11 @@
     "captchaHint": "Please complete the security check.",
     "lostAuthenticator": "Lost your authenticator app?",
     "recoverTitle": "Recover your account",
-    "recoverSub": "Lost every way of verifying and every backup code? You need your NID number and your password, and an admin must approve the request.",
+    "recoverSub": "Lost every way of verifying and every backup code? You need your password (and, for a delivery or shop account, your NID number), and an admin must approve the request.",
     "recoverBackupFirst": "Still have a backup code? Log in with it instead — it is much faster.",
     "recoverSent": "If this account can be recovered, we sent an email. Open the link in it.",
     "recoverVerifyTitle": "Confirm it's you",
-    "recoverVerifySub": "Enter your NID number and your password. Each recovery key or link allows one try only.",
+    "recoverVerifySub": "Enter your password, and your NID number if this is a delivery or shop account. Each recovery key or link allows one try only.",
     "nidNumber": "NID number",
     "recoverSubmitted": "Request submitted. An admin will review it and we will email you the result.",
     "recoverCompleteTitle": "Set up a new authenticator",
@@ -229,7 +233,8 @@
       "fair": "fair",
       "good": "good",
       "strong": "strong"
-    }
+    },
+    "nidOnlyCourierShop": "Delivery and shop accounts only. Leave it empty for a student / teacher account."
   },
   "kyc": {
     "title": "Verify your NID",
@@ -734,7 +739,7 @@
       "emailNo": "Not verified",
       "removedOn": "Removed {{date}}",
       "none": "No way of verifying is set up.",
-      "resetHelp": "Only for a person whose NID is approved and who lost every way of verifying. They set up a new one at their next sign-in.",
+      "resetHelp": "Only for a person who lost every way of verifying: a delivery or shop account needs its NID approved first; check a student or teacher another way. They set up a new method at their next sign-in.",
       "reset": "Reset ways of verifying",
       "resetWarn": "This removes every way of verifying and all backup codes, and logs the person out everywhere.",
       "resetConfirm": "Reset now",
@@ -755,7 +760,9 @@
       "approveWarn": "This releases the address and closes the account holding it. That account is logged out everywhere.",
       "approveConfirm": "Approve and close the account",
       "reject": "Reject claim"
-    }
+    },
+    "applicationsSub": "Delivery and shop accounts. Approve the NID first, then the account.",
+    "nidStep": "NID"
   },
   "institution": {
     "division": "Division",
@@ -1009,7 +1016,16 @@
     "guest_page_limit": "Log in to see more results.",
     "validation_error": "Some details are missing or not valid. Check what you entered and try again.",
     "server_error": "Server problem — please try again.",
-    "server_error_ref": "Server problem — please try again. Reference: {{id}}"
+    "server_error_ref": "Server problem — please try again. Reference: {{id}}",
+    "kyc_not_required": "This account type does not verify with an NID.",
+    "account_type_forbidden": "This account type cannot do that. Use the right account for it.",
+    "application_pending": "An admin has not approved this account yet.",
+    "application_rejected": "This account was not approved by an admin.",
+    "application_suspended": "This account is suspended by an admin.",
+    "application_not_found": "No delivery or shop account with that id.",
+    "application_not_pending": "This account is not waiting for a decision.",
+    "cannot_review_own_application": "You cannot decide on your own account.",
+    "unknown_area": "Choose a district from the list."
   },
   "photos": {
     "title": "Photos",
@@ -1470,7 +1486,10 @@
       "user_block": "User blocked",
       "user_unblock": "User unblocked",
       "verification_reset": "Verification methods reset",
-      "verification_viewed": "Verification methods viewed"
+      "verification_viewed": "Verification methods viewed",
+      "application_approve": "Delivery / shop account approved",
+      "application_reject": "Delivery / shop account rejected",
+      "application_suspend": "Delivery / shop account suspended"
     },
     "auth": {
       "backup_codes_regenerated": "New backup codes made",
@@ -1603,7 +1622,10 @@
     "applyTitle": "Verify your NID to apply",
     "jobGone": "This post isn't open to visitors",
     "jobGoneText": "It may be finished or limited to certain people. If someone shared it with you, log in.",
-    "goBack": "Go back to where you were"
+    "goBack": "Go back to where you were",
+    "otherTypeTitle": "This needs a student / teacher account",
+    "otherTypeText": "Buying, the cart and jobs belong to a student / teacher account. It is a separate account with its own sign-in.",
+    "userAccountCta": "Sign in to my student / teacher account"
   },
   "fieldErrors": {
     "required": "This field is required.",
@@ -1657,8 +1679,8 @@
     "title": "Categories"
   },
   "footer": {
-    "trustNid": "NID-verified members",
-    "trustNidText": "Buying and selling open only after an admin checks the member’s NID.",
+    "trustNid": "Checked couriers and shops",
+    "trustNidText": "Every account signs in with an authenticator. Couriers and shops start only after an admin checks their NID.",
     "trustCourier": "You choose the courier",
     "trustCourierText": "Couriers offer a fee and a time. You see each offer before you pay.",
     "trustCampus": "Built for campuses",
@@ -1675,5 +1697,81 @@
     "removed": "Removed: {{title}}",
     "undo": "Undo",
     "onePerSeller": "Each seller is a separate order."
+  },
+  "join": {
+    "title": "Join CampusHaat",
+    "sub": "Choose the account you need. Each one has its own sign-up, sign-in and pages.",
+    "signedInNote": "You are signed in to your {{type}} account. Opening another account signs you out of this one in this browser.",
+    "haveOne": "I already have one: sign in",
+    "separate": "You can open one account of each kind with the same Gmail and phone. Each has its own password and authenticator.",
+    "otherTypes": "Sign up as a delivery man or a shop instead",
+    "signedOutOther": "You were signed out of your {{type}} account in this browser.",
+    "user": {
+      "title": "Student or teacher",
+      "text": "Buy and sell books and instruments, post jobs and take on work.",
+      "needs": "Your university and department. No NID needed.",
+      "cta": "Sign up as a student or teacher",
+      "loginHere": "Student or teacher? Log in here"
+    },
+    "delivery": {
+      "title": "Delivery man",
+      "text": "Pick up orders near you, offer your fee and earn after each delivery.",
+      "needs": "Your vehicle, districts and address, then your NID and an admin’s approval.",
+      "cta": "Sign up as a delivery man",
+      "loginHere": "Are you a delivery man? Log in here",
+      "registerTitle": "Become a delivery man",
+      "loginTitle": "Delivery man sign-in",
+      "hero": "Deliver books and instruments between campuses.",
+      "point1": "See requests from the districts you serve and offer your fee and time.",
+      "point2": "Your NID is checked once by an admin. Your address stays with the admins.",
+      "point3": "The fee is paid to CampusHaat first; you are paid after delivery.",
+      "servedHint": "Your base district is always included. Tap more districts you also cover."
+    },
+    "shop": {
+      "title": "Shop",
+      "text": "Sell in bulk to students and teachers and prepare orders for pickup.",
+      "needs": "Shop name, address and district, then the owner’s NID and an admin’s approval. Trade licence optional.",
+      "cta": "Sign up as a shop",
+      "loginHere": "Running a shop? Log in here",
+      "registerTitle": "Open your shop",
+      "loginTitle": "Shop sign-in",
+      "hero": "Bring your shop to every campus near you.",
+      "point1": "List your stock once and sell to students and teachers nearby.",
+      "point2": "The owner’s NID is checked once by an admin.",
+      "point3": "Prepare orders for pickup or hand them to a delivery man.",
+      "district": "District"
+    },
+    "admin": {
+      "loginTitle": "Admin sign-in",
+      "hero": "CampusHaat administration",
+      "point1": "Admin accounts are created by another admin."
+    }
+  },
+  "onboarding": {
+    "delivery": {
+      "title": "Almost ready to deliver",
+      "sub": "Your delivery account opens once these steps are done."
+    },
+    "shop": {
+      "title": "Almost ready to sell",
+      "sub": "Your shop opens once these steps are done."
+    },
+    "verified": "Account verified",
+    "nid": "NID checked by an admin",
+    "approval": "Account approved by an admin",
+    "approvalWaiting": "An admin is looking at your details. We will notify you.",
+    "approval_rejected": "Your account was not approved. Contact support to ask why.",
+    "approval_suspended": "Your account is suspended. Contact support.",
+    "approval_pending": "Waiting for an admin.",
+    "rules": "Read and accept the delivery rules",
+    "rulesText": "Before your first offer, the delivery console asks you to accept the rules.",
+    "state": {
+      "done": "done",
+      "now": "to do now",
+      "waiting": "waiting",
+      "blocked": "stopped",
+      "later": "later"
+    },
+    "nidWaiting": "Your NID is waiting for an admin. We will notify you when it is checked."
   }
 }

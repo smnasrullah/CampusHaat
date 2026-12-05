@@ -1,25 +1,35 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { Download, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useController, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Captcha, captchaHeaders, useAuthConfig } from '@/components/Captcha';
 import { FormError, PasswordMeter, type FormProblem } from '@/components/forms';
 import { OtpInput } from '@/components/OtpInput';
-import { CopyButton, InstitutionPicker } from '@/components/shared';
-import { Alert, Button, Field, Input, Loading, Select } from '@/components/ui';
+import { CopyButton, DistrictSelect, InstitutionPicker } from '@/components/shared';
+import { Alert, Button, Field, Input, Loading, Select, Textarea } from '@/components/ui';
 import { EmailCodeStep, MethodCards, useVerificationMethods } from '@/components/verification';
 import { num } from '@/i18n';
+import { useDistricts, useLocalName } from '@/lib/hooks';
 import { api, errorCode, errorMessage, fieldErrors } from '@/lib/api';
 import { safeNext, withNext } from '@/lib/safeNext';
 import { completeLogin } from '@/lib/session';
 import { toast } from '@/lib/toast';
 import { isBdPhone, isEmail, isStrongPassword } from '@/lib/validate';
-import { WORKSPACE_HOME, useAuth } from '@/store/auth';
+import type { TFunction } from 'i18next';
+import { HOME, LOGIN_PATH, REGISTER_PATH, needsOnboarding, useAuth, type AccountType } from '@/store/auth';
 
 export interface SetupInfo { setup_token: string; totp_uri: string; totp_secret: string }
-interface TokenOut { access_token: string; must_change_password?: boolean; backup_codes?: string[] | null }
+interface TokenOut { access_token: string; must_change_password?: boolean; backup_codes?: string[] | null; replaced_account_type?: AccountType | null }
+
+/** An account type that signs up by itself (admins are created by an admin). */
+export type JoinType = Exclude<AccountType, 'admin'>;
+
+/** This sign-in ended the browser's session of another account: say which one, once. */
+function announceReplaced(t: TFunction, replaced?: AccountType | null) {
+  if (replaced) toast.success(t('join.signedOutOther', { type: t(`role.${replaced}`) }));
+}
 
 const HeaderIcon = ({ children }: { children: React.ReactNode }) => <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">{children}</div>;
 const StepNote = ({ n }: { n: number }) => { const { t } = useTranslation(); return <p className="text-sm text-muted-fg">{t('auth.step', { n: num(n), total: num(3) })}</p>; };
@@ -110,16 +120,35 @@ function MethodsGate({ children }: { children: (methods: NonNullable<ReturnType<
 }
 
 // ------------------------------------------------------------------ Register
-interface RegForm { email: string; phone: string; password: string; full_name: string; profession: string; department: string; batch_year: string; accept_terms: boolean }
+interface RegForm {
+  email: string; phone: string; password: string; full_name: string; accept_terms: boolean;
+  profession: string; department: string; batch_year: string; // user
+  vehicle: string; base_area_id: string; address: string; // delivery
+  shop_name: string; shop_address: string; area_id: string; trade_license: string; // shop
+}
 interface Reg { token: string; methods: string[] }
 type TotpInfo = { totp_uri: string; totp_secret: string };
 
 /** The sign-up fields in the order they are on screen: the first one with a problem gets the focus. */
-const REG_FIELDS = ['full_name', 'email', 'phone', 'password', 'batch_year', 'institution_id', 'department', 'accept_terms'] as const;
+const REG_FIELDS = [
+  'full_name', 'email', 'phone', 'password', 'batch_year', 'institution_id', 'department',
+  'vehicle', 'base_area_id', 'service_area_ids', 'address', 'shop_name', 'shop_address', 'area_id', 'trade_license', 'accept_terms',
+] as const;
 type RegField = (typeof REG_FIELDS)[number];
 const isRegField = (f: string): f is RegField => (REG_FIELDS as readonly string[]).includes(f);
 /** Refusals that are about one field (the server's codes). */
 const FIELD_OF: Record<string, RegField> = { weak_password: 'password', invalid_phone: 'phone', unknown_institution: 'institution_id' };
+/** The server names nested fields by their place in the body (delivery.address, shop.name): the form's own names. */
+const SERVER_FIELD: Record<string, RegField> = Object.fromEntries([
+  ...(['vehicle', 'base_area_id', 'service_area_ids', 'address'] as const).map((f) => [['delivery', f].join('.'), f]),
+  ...([['name', 'shop_name'], ['address', 'shop_address'], ['area_id', 'area_id'], ['trade_license', 'trade_license']] as const).map(([f, mine]) => [['shop', f].join('.'), mine]),
+]);
+/** The parts of the form only one account type has. */
+const TYPE_FIELDS: Record<JoinType, readonly RegField[]> = {
+  user: ['batch_year', 'institution_id', 'department'],
+  delivery: ['vehicle', 'base_area_id', 'service_area_ids', 'address'],
+  shop: ['shop_name', 'shop_address', 'area_id', 'trade_license'],
+};
 function focusFirst(bad: readonly string[]) {
   const first = REG_FIELDS.find((f) => bad.includes(f));
   const el = first ? document.getElementById(`reg-${first}`) : null;
@@ -142,6 +171,7 @@ function RegisterEmailProof({ reg, onDone, onExpired }: { reg: Reg; onDone: () =
     try {
       const { data } = await api.post<TokenOut>('/auth/register/email-otp/verify', { registration_token: reg.token, code });
       await completeLogin(data.access_token);
+      announceReplaced(t, data.replaced_account_type);
       onDone();
     } catch (x) {
       if (errorCode(x) === 'registration_expired') onExpired(errorMessage(x, t));
@@ -156,12 +186,28 @@ function RegisterEmailProof({ reg, onDone, onExpired }: { reg: Reg; onDone: () =
   );
 }
 
-export function RegisterPage() {
+/** The districts a courier serves: a row of toggles (the base district is always served). */
+function ServedDistricts({ value, onChange, base }: { value: string[]; onChange: (ids: string[]) => void; base: string }) {
+  const { data: districts = [] } = useDistricts();
+  const local = useLocalName();
+  return (
+    <div id="reg-service_area_ids" tabIndex={-1} className="flex max-h-56 flex-wrap gap-2 overflow-auto rounded-ui-md border border-field-border p-3">
+      {districts.map((d) => {
+        const on = d.id === base || value.includes(d.id);
+        return <button type="button" key={d.id} className="chip" aria-pressed={on} disabled={d.id === base} onClick={() => onChange(on ? value.filter((x) => x !== d.id) : [...value, d.id])}>{local(d)}</button>;
+      })}
+    </div>
+  );
+}
+
+export function RegisterPage({ type = 'user' }: { type?: JoinType }) {
   const { t, i18n } = useTranslation();
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const next = sp.get('next');
-  const toKyc = () => nav(withNext('/app/kyc', next)); // the NID step keeps the way back
+  // a student / teacher goes straight in; a courier or a shop goes on to the NID and the admin's approval
+  const toKyc = () => nav(type === 'user' ? safeNext(next) ?? HOME.user : `/${type}/onboarding`);
+  const [served, setServed] = useState<string[]>([]);
   const [step, setStep] = useState<'form' | 'choose' | 'proof' | 'backup'>('form');
   const [reg, setReg] = useState<Reg | null>(null);
   const [method, setMethod] = useState('');
@@ -179,10 +225,17 @@ export function RegisterPage() {
   const methodsQ = useVerificationMethods();
   const emailOn = !!methodsQ.data?.some((m) => m.key === 'email_otp' && m.enabled);
   const { register, handleSubmit, setError, control, formState: { errors, isSubmitting } } = useForm<RegForm>({
-    defaultValues: { profession: 'student', password: '' }, mode: 'onTouched', shouldFocusError: false,
+    defaultValues: { profession: 'student', password: '', vehicle: 'motorbike', base_area_id: '', area_id: '' }, mode: 'onTouched', shouldFocusError: false,
   });
+  const base = useWatch({ control, name: 'base_area_id' });
+  // district pickers: the <select> itself is the Field's child, so the label names it
+  const district = { validate: (v: string) => !!v || 'required' };
+  const baseField = useController({ control, name: 'base_area_id', rules: type === 'delivery' ? district : {} }).field;
+  const areaField = useController({ control, name: 'area_id', rules: type === 'shop' ? district : {} }).field;
   const password = useWatch({ control, name: 'password' });
-  const fieldError = (f: Exclude<RegField, 'institution_id'>) => (errors[f] ? t(`fieldErrors.${errors[f]?.message || 'invalid'}`) : undefined);
+  type FormField = Exclude<RegField, 'institution_id' | 'service_area_ids'>;
+  const fieldError = (f: FormField) => (errors[f] ? t(`fieldErrors.${errors[f]?.message || 'invalid'}`) : undefined);
+  const mine = (f: string) => !(Object.values(TYPE_FIELDS).flat() as string[]).includes(f) || TYPE_FIELDS[type].includes(f as RegField);
 
   const restart = (msg: string) => { setProblem({ text: msg }); setReg(null); setTotp(null); setMethod(''); setStep('form'); };
   /** A reclaimed Gmail address may only sign up by an emailed code: say so and switch to it. */
@@ -197,30 +250,37 @@ export function RegisterPage() {
   /** Shows each refusal under its field; whatever is about no field on this page goes into the banner. */
   const refused = (x: unknown) => {
     const about = FIELD_OF[errorCode(x)];
-    const listed = about ? [{ field: about as string, code: errorCode(x) }] : fieldErrors(x);
-    const shown = listed.filter((e) => isRegField(e.field));
+    const listed = (about ? [{ field: about as string, code: errorCode(x) }] : fieldErrors(x)).map((e) => ({ ...e, field: SERVER_FIELD[e.field] ?? e.field }));
+    const shown = listed.filter((e) => isRegField(e.field) && mine(e.field) && e.field !== 'service_area_ids');
     for (const e of shown) {
       const code = e.field === 'batch_year' && e.code === 'out_of_range' ? 'batch_year' : e.code;
       if (e.field === 'institution_id') setInstitutionBad(true);
-      else setError(e.field as Exclude<RegField, 'institution_id'>, { type: 'server', message: code });
+      else setError(e.field as FormField, { type: 'server', message: code });
     }
     if (shown.length && shown.length === listed.length) setTimeout(() => focusFirst(shown.map((e) => e.field)));
     else setProblem({ error: x });
   };
 
+  const body = (v: RegForm) => {
+    const common = { account_type: type, email: v.email, phone: v.phone, password: v.password, full_name: v.full_name, accept_terms: v.accept_terms, language: i18n.language === 'en' ? 'en' : 'bn' };
+    if (type === 'delivery') {
+      return { ...common, delivery: { vehicle: v.vehicle, base_area_id: v.base_area_id, address: v.address.trim(), service_area_ids: [v.base_area_id, ...served.filter((d) => d !== v.base_area_id)] } };
+    }
+    if (type === 'shop') {
+      return { ...common, shop: { name: v.shop_name.trim(), address: v.shop_address.trim(), area_id: v.area_id, trade_license: v.trade_license.trim() || null } };
+    }
+    return { ...common, profession: v.profession, batch_year: v.batch_year ? Number(v.batch_year) : null, department: v.department.trim() || null, institution_id: institution };
+  };
+
   const onSubmit = async (v: RegForm) => {
     setProblem(null);
-    if (!institution) {
+    if (type === 'user' && !institution) {
       setInstitutionBad(true);
       focusFirst(['institution_id']);
       return;
     }
     try {
-      const { data } = await api.post<{ registration_token: string; methods: string[] }>(
-        '/auth/register',
-        { ...v, batch_year: v.batch_year ? Number(v.batch_year) : null, department: v.department.trim() || null, institution_id: institution, language: i18n.language === 'en' ? 'en' : 'bn' },
-        captchaHeaders(captcha),
-      );
+      const { data } = await api.post<{ registration_token: string; methods: string[] }>('/auth/register', body(v), captchaHeaders(captcha));
       setReg({ token: data.registration_token, methods: data.methods });
       setMethod(data.methods.length === 1 ? data.methods[0] : ''); // one way only: chosen for them, but still shown
       setChooseErr('');
@@ -233,8 +293,9 @@ export function RegisterPage() {
   };
   const onInvalid = (bad: object) => {
     setProblem(null);
-    if (!institution) setInstitutionBad(true);
-    focusFirst([...Object.keys(bad), ...(institution ? [] : ['institution_id'])]);
+    const noUniversity = type === 'user' && !institution;
+    if (noUniversity) setInstitutionBad(true);
+    focusFirst([...Object.keys(bad), ...(noUniversity ? ['institution_id'] : [])]);
   };
 
   const choose = () => onceChoose(async () => {
@@ -286,7 +347,7 @@ export function RegisterPage() {
   return (
     // noValidate: the messages are ours, in the chosen language; a missing university is flagged with the other fields
     <form ref={formRef} noValidate onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
-      <div><h1 className="text-3xl font-bold">{t('auth.registerTitle')}</h1><StepNote n={1} /></div>
+      <div><h1 className="text-3xl font-bold">{t(type === 'user' ? 'auth.registerTitle' : `join.${type}.registerTitle`)}</h1><StepNote n={1} /></div>
       <Field label={t('auth.fullName')} error={fieldError('full_name')}>
         <Input id="reg-full_name" {...register('full_name', { validate: (v = '') => lengthProblem(v, 2, 120) })} autoComplete="name" />
       </Field>
@@ -304,16 +365,48 @@ export function RegisterPage() {
         </Field>
         <PasswordMeter value={password ?? ''} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('auth.profession')}>
-          <Select {...register('profession')}><option value="student">{t('auth.student')}</option><option value="teacher">{t('auth.teacher')}</option></Select>
+      {type === 'user' && <>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('auth.profession')}>
+            <Select {...register('profession')}><option value="student">{t('auth.student')}</option><option value="teacher">{t('auth.teacher')}</option></Select>
+          </Field>
+          <Field label={t('auth.batch')} error={fieldError('batch_year')}><Input id="reg-batch_year" type="number" inputMode="numeric" {...register('batch_year', { validate: batchOk })} placeholder="2022" /></Field>
+        </div>
+        <Field label={t('auth.university')} error={institutionBad ? t('auth.chooseUniversity') : undefined}>
+          <InstitutionPicker id="reg-institution_id" value={institution} onChange={(v) => { setInstitution(v); setInstitutionBad(false); }} />
         </Field>
-        <Field label={t('auth.batch')} error={fieldError('batch_year')}><Input id="reg-batch_year" type="number" inputMode="numeric" {...register('batch_year', { validate: batchOk })} placeholder="2022" /></Field>
-      </div>
-      <Field label={t('auth.university')} error={institutionBad ? t('auth.chooseUniversity') : undefined}>
-        <InstitutionPicker id="reg-institution_id" value={institution} onChange={(v) => { setInstitution(v); setInstitutionBad(false); }} />
-      </Field>
-      <Field label={t('auth.department')} error={fieldError('department')}><Input id="reg-department" {...register('department', { validate: (v = '') => [...v.trim()].length <= 120 || 'too_long' })} /></Field>
+        <Field label={t('auth.department')} error={fieldError('department')}><Input id="reg-department" {...register('department', { validate: (v = '') => [...v.trim()].length <= 120 || 'too_long' })} /></Field>
+      </>}
+      {type === 'delivery' && <>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('delivery.vehicle')} error={fieldError('vehicle')}>
+            <Select id="reg-vehicle" {...register('vehicle', { required: 'required' })}>{['walk', 'bicycle', 'motorbike', 'van'].map((k) => <option key={k} value={k}>{t(`delivery.vehicles.${k}`)}</option>)}</Select>
+          </Field>
+          <Field label={t('delivery.baseArea')} error={fieldError('base_area_id')}>
+            <DistrictSelect id="reg-base_area_id" value={baseField.value} onChange={baseField.onChange} onBlur={baseField.onBlur} />
+          </Field>
+        </div>
+        <Field label={t('delivery.serviceAreas')} hint={t('join.delivery.servedHint')} group>
+          <ServedDistricts value={served} onChange={setServed} base={base} />
+        </Field>
+        <Field label={t('delivery.address')} hint={t('delivery.addressHint')} error={fieldError('address')}>
+          <Textarea id="reg-address" rows={2} {...register('address', { validate: (v = '') => lengthProblem(v, 8, 500) })} autoComplete="street-address" />
+        </Field>
+      </>}
+      {type === 'shop' && <>
+        <Field label={t('shop.name')} error={fieldError('shop_name')}><Input id="reg-shop_name" {...register('shop_name', { validate: (v = '') => lengthProblem(v, 2, 160) })} autoComplete="organization" /></Field>
+        <Field label={t('shop.address')} error={fieldError('shop_address')}>
+          <Textarea id="reg-shop_address" rows={2} {...register('shop_address', { validate: (v = '') => lengthProblem(v, 8, 500) })} autoComplete="street-address" />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('join.shop.district')} error={fieldError('area_id')}>
+            <DistrictSelect id="reg-area_id" value={areaField.value} onChange={areaField.onChange} onBlur={areaField.onBlur} />
+          </Field>
+          <Field label={t('shop.license')} hint={t('common.optional')} error={fieldError('trade_license')}>
+            <Input id="reg-trade_license" {...register('trade_license', { validate: (v = '') => [...v.trim()].length <= 60 || 'too_long' })} />
+          </Field>
+        </div>
+      </>}
       <div>
         <label className="flex min-h-11 items-start gap-2 text-sm">
           <input id="reg-accept_terms" type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" aria-invalid={errors.accept_terms ? true : undefined}
@@ -326,7 +419,8 @@ export function RegisterPage() {
       <Captcha key={captchaKey} onToken={setCaptcha} />
       <FormError problem={problem} onRetry={() => formRef.current?.requestSubmit()} />
       <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={cfg.data?.captcha === 'turnstile' && !captcha}>{t('auth.createAccount')}</Button>
-      <p className="text-center text-sm text-muted-fg">{t('auth.haveAccount')} <Link className="link underline" to={withNext('/login', next)}>{t('nav.login')}</Link></p>
+      <p className="text-center text-sm text-muted-fg">{t('auth.haveAccount')} <Link className="link underline" to={withNext(LOGIN_PATH[type], next)}>{t('nav.login')}</Link></p>
+      <p className="text-center text-sm"><Link className="link inline-block py-1" to="/join">{t('join.otherTypes')}</Link></p>
       {emailOn && <p className="text-center text-sm"><Link className="link inline-block py-1" to="/claim-email">{t('auth.claimLink')}</Link></p>}
     </form>
   );
@@ -376,7 +470,18 @@ type LoginStage =
   | { k: 'method_setup'; token: string }
   | { k: 'backup'; codes: string[]; token: string; mustChange: boolean };
 
-export function LoginPage() {
+/** "Are you a delivery man? Log in here": the sign-in pages of the other account types. */
+function OtherLogins({ type }: { type: AccountType }) {
+  const { t } = useTranslation();
+  const others = (['user', 'delivery', 'shop'] as const).filter((k) => k !== type);
+  return (
+    <ul className="space-y-1 border-t border-border pt-4 text-center text-sm">
+      {others.map((k) => <li key={k}><Link className="link inline-block py-1" to={LOGIN_PATH[k]}>{t(`join.${k}.loginHere`)}</Link></li>)}
+    </ul>
+  );
+}
+
+export function LoginPage({ type = 'user' }: { type?: AccountType }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const [sp] = useSearchParams();
@@ -387,19 +492,19 @@ export function LoginPage() {
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
   const { register, handleSubmit, formState: { isSubmitting } } = useForm<{ identifier: string; password: string }>();
-  const { workspace } = useAuth();
 
-  const finish = async (token: string, mustChange: boolean) => {
+  const finish = async (token: string, mustChange: boolean, replaced?: AccountType | null) => {
     const me = await completeLogin(token);
+    announceReplaced(t, replaced);
     if (mustChange) return nav('/change-password');
-    const ws = me?.roles.includes(workspace) ? workspace : 'user';
-    nav(safeNext(sp.get('next')) ?? WORKSPACE_HOME[ws]);
+    if (me && needsOnboarding(me)) return nav(`/${me.account_type}/onboarding`);
+    nav(safeNext(sp.get('next')) ?? HOME[me?.account_type ?? type]);
   };
 
   const creds = async (v: { identifier: string; password: string }) => {
     setErr('');
     try {
-      const { data } = await api.post('/auth/login', v, captchaHeaders(captcha));
+      const { data } = await api.post('/auth/login', { ...v, account_type: type }, captchaHeaders(captcha));
       if (data.next === 'totp_setup') setStage({ k: 'totp_setup', info: data });
       else if (data.next === 'method_setup') setStage({ k: 'method_setup', token: data.setup_token });
       else {
@@ -419,7 +524,7 @@ export function LoginPage() {
     setErr('');
     try {
       const { data } = await api.post<TokenOut>(path, body);
-      await finish(data.access_token, !!data.must_change_password);
+      await finish(data.access_token, !!data.must_change_password, data.replaced_account_type);
     } catch (x) {
       setErr(errorMessage(x, t));
     }
@@ -447,20 +552,21 @@ export function LoginPage() {
         <CodeEntry methods={stage.methods} initial={stage.def} busy={busy} error={err} onClear={() => setErr('')}
           sendBody={() => ({ purpose: 'login', mfa_token: stage.mfa })}
           onSubmit={(method, code) => void post('/auth/login/verify', { mfa_token: stage.mfa, method, code })} />
-        <p className="text-center text-sm"><Link className="link inline-block py-1" to="/recover">{t('auth.lostAuthenticator')}</Link></p>
+        {type !== 'admin' && <p className="text-center text-sm"><Link className="link inline-block py-1" to={type === 'user' ? '/recover' : `/recover?type=${type}`}>{t('auth.lostAuthenticator')}</Link></p>}
       </div>
     );
   }
   return (
     <form onSubmit={handleSubmit(creds)} className="space-y-4">
-      <h1 className="text-3xl font-bold">{t('auth.loginTitle')}</h1>
+      <h1 className="text-3xl font-bold">{t(type === 'user' ? 'auth.loginTitle' : `join.${type}.loginTitle`)}</h1>
       {err && <Alert tone="danger">{err}</Alert>}
       <Field label={t('auth.identifier')}><Input {...register('identifier', { required: true })} autoComplete="username" autoFocus /></Field>
       <Field label={t('auth.password')}><Input type="password" {...register('password', { required: true })} autoComplete="current-password" /></Field>
-      <div className="text-right text-sm"><Link className="link inline-block py-1" to="/forgot">{t('auth.forgot')}</Link></div>
+      <div className="text-right text-sm"><Link className="link inline-block py-1" to={type === 'user' ? '/forgot' : `/forgot?type=${type}`}>{t('auth.forgot')}</Link></div>
       {needCaptcha && <Captcha key={captchaKey} onToken={setCaptcha} />}
       <Button size="lg" className="w-full" loading={isSubmitting}>{t('nav.login')}</Button>
-      <p className="text-center text-sm text-muted-fg">{t('auth.noAccount')} <Link className="link underline" to={withNext('/register', sp.get('next'))}>{t('nav.register')}</Link></p>
+      {type !== 'admin' && <p className="text-center text-sm text-muted-fg">{t('auth.noAccount')} <Link className="link underline" to={withNext(REGISTER_PATH[type], sp.get('next'))}>{t('nav.register')}</Link></p>}
+      {type !== 'admin' && <OtherLogins type={type} />}
     </form>
   );
 }
@@ -471,9 +577,17 @@ export function LoginPage() {
  * every method that is switched on, plus a backup code. The email code is sent for, and the reset is made with,
  * exactly the identifier string that was typed (the server ties the code to it).
  */
+/** ?type=delivery|shop|admin on the reset and recovery pages: which of the person's accounts it is about. */
+export function useAccountTypeParam(): AccountType {
+  const [sp] = useSearchParams();
+  const v = sp.get('type');
+  return v === 'delivery' || v === 'shop' || v === 'admin' ? v : 'user';
+}
+
 export function ForgotPasswordPage() {
   const { t } = useTranslation();
   const nav = useNavigate();
+  const type = useAccountTypeParam();
   const methodsQ = useVerificationMethods();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -497,8 +611,8 @@ export function ForgotPasswordPage() {
     void once(async () => {
       setErr('');
       try {
-        await api.post('/auth/password/reset', { identifier, method: backup ? 'backup_code' : chosen, code: backup ? code.trim() : code, new_password: password }, captchaHeaders(captcha));
-        nav('/login', { state: { reset: true } });
+        await api.post('/auth/password/reset', { identifier, account_type: type, method: backup ? 'backup_code' : chosen, code: backup ? code.trim() : code, new_password: password }, captchaHeaders(captcha));
+        nav(LOGIN_PATH[type], { state: { reset: true } });
       } catch (x) {
         if (['captcha_required', 'captcha_failed'].includes(errorCode(x))) setNeedCaptcha(true);
         setErr(errorMessage(x, t));
@@ -521,7 +635,7 @@ export function ForgotPasswordPage() {
             {backup ? (
               <Field label={t('auth.backupCodeLabel')}><Input autoComplete="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} className="font-mono" /></Field>
             ) : chosen === 'email_otp' ? (
-              <EmailCodeStep key={chosen} sendPath="/auth/email-otp/send" sendBody={{ purpose: 'password_reset', identifier }} onCode={setCode} disabled={identifier.trim().length < 3} />
+              <EmailCodeStep key={chosen} sendPath="/auth/email-otp/send" sendBody={{ purpose: 'password_reset', identifier, account_type: type }} onCode={setCode} disabled={identifier.trim().length < 3} />
             ) : chosen ? (
               <OtpInput value={code} onChange={setCode} label={t('auth.totpEnter')} />
             ) : null}
@@ -534,8 +648,8 @@ export function ForgotPasswordPage() {
       <Field label={t('auth.newPassword')} hint={t('auth.passwordHint')}><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required /></Field>
       {needCaptcha && <Captcha key={captchaKey} onToken={setCaptcha} />}
       <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!ready}>{t('common.submit')}</Button>
-      <p className="text-center text-sm"><Link className="link inline-flex items-center gap-1 py-1" to="/recover"><KeyRound className="h-4 w-4" aria-hidden />{t('auth.lostAuthenticator')}</Link></p>
-      <p className="text-center text-sm"><Link className="link inline-block py-1" to="/login">{t('common.back')}</Link></p>
+      {type !== 'admin' && <p className="text-center text-sm"><Link className="link inline-flex items-center gap-1 py-1" to={type === 'user' ? '/recover' : `/recover?type=${type}`}><KeyRound className="h-4 w-4" aria-hidden />{t('auth.lostAuthenticator')}</Link></p>}
+      <p className="text-center text-sm"><Link className="link inline-block py-1" to={LOGIN_PATH[type]}>{t('common.back')}</Link></p>
     </form>
   );
 }
@@ -551,7 +665,7 @@ export function ChangePasswordPage() {
       await api.post('/auth/password/change', v);
       toast.success(t('auth.resetOk'));
       // leave the guarded page first: clearing the session while still on it would redirect with ?next=/change-password
-      nav('/login', { replace: true });
+      nav(LOGIN_PATH[useAuth.getState().me?.account_type ?? 'user'], { replace: true });
       useAuth.getState().clear();
     } catch (x) {
       setErr(errorMessage(x, t));

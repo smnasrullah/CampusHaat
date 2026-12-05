@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { renderApp, setupDom } from '@/test/setup';
 import { RegisterPage } from './AuthPages';
 
-vi.mock('@/lib/session', () => ({ completeLogin: vi.fn(async () => ({ roles: ['user'] })) }));
+vi.mock('@/lib/session', () => ({ completeLogin: vi.fn(async () => ({ account_type: 'user', status: 'active', approval_status: null })) }));
 
 const server = setupServer(
   http.get('*/api/v1/auth/config', () => HttpResponse.json({ captcha: 'disabled', turnstile_site_key: null, email_otp_minutes: 10, registration_hours: 48 })),

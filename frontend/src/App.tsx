@@ -4,7 +4,7 @@ import { Loading } from '@/components/ui';
 import { AdminLayout, AuthLayout, DeliveryLayout, PublicLayout, ShopLayout, UserArea } from '@/layouts';
 import { HomePage } from '@/pages/public/HomePage';
 import { BrowsePage, ListingDetailPage, UniversitiesPage } from '@/pages/public/PublicPages';
-import { useAuth, type RoleName } from '@/store/auth';
+import { HOME, LOGIN_PATH, needsOnboarding, useAuth, type AccountType } from '@/store/auth';
 
 // The marketplace's public pages ship in the main bundle; everything else arrives when it is first opened.
 // Role consoles are separate chunks: a student never downloads the admin code.
@@ -23,11 +23,17 @@ const adminM = () => import('@/pages/admin/AdminPages');
 const delivM = () => import('@/pages/delivery/DeliveryPages');
 const shopM = () => import('@/pages/shop/ShopPages');
 
-const Auth = { Login: pick(authM, 'LoginPage'), Register: pick(authM, 'RegisterPage'), Forgot: pick(authM, 'ForgotPasswordPage'), Change: pick(authM, 'ChangePasswordPage') };
+const typesM = () => import('@/pages/auth/AccountTypePages');
+const Auth = {
+  Login: pick(typesM, 'UserLogin'), DeliveryLogin: pick(typesM, 'DeliveryLogin'), ShopLogin: pick(typesM, 'ShopLogin'), AdminLogin: pick(typesM, 'AdminLogin'),
+  Register: pick(typesM, 'UserRegister'), DeliveryRegister: pick(typesM, 'DeliveryRegister'), ShopRegister: pick(typesM, 'ShopRegister'),
+  Join: pick(typesM, 'JoinPage'), Onboarding: pick(typesM, 'OnboardingPage'),
+  Forgot: pick(authM, 'ForgotPasswordPage'), Change: pick(authM, 'ChangePasswordPage'),
+};
 const Recover = { Claim: pick(recoverM, 'ClaimEmailPage'), Start: pick(recoverM, 'RecoverStartPage'), Verify: pick(recoverM, 'RecoverVerifyPage'), Complete: pick(recoverM, 'RecoverCompletePage'), Cancel: pick(recoverM, 'RecoverCancelPage') };
 const Jobs = { Board: pick(jobsM, 'JobsBoard'), Detail: pick(jobsM, 'JobDetail'), Mine: pick(jobsM, 'MyPosts'), New: pick(jobsM, 'NewPost') };
 const Legal = { Terms: pick(legalM, 'TermsPage'), Privacy: pick(legalM, 'PrivacyPage') };
-const User = { Home: pick(userM, 'UserDashboard'), Orders: pick(userM, 'UserOrders'), Kyc: pick(userM, 'KycPage'), Profile: pick(userM, 'ProfilePage'), Delivery: pick(userM, 'ApplyDeliveryPage'), Shop: pick(userM, 'ApplyShopPage') };
+const User = { Home: pick(userM, 'UserDashboard'), Orders: pick(userM, 'UserOrders'), Profile: pick(userM, 'ProfilePage') };
 const Sell = pick(() => import('@/pages/user/SellForm'), 'SellForm');
 const Saved = { Wishlist: pick(savedM, 'WishlistPage'), Cart: pick(savedM, 'CartPage') };
 const Contracts = { List: pick(contractM, 'ContractsPage'), One: pick(contractM, 'ContractPage') };
@@ -48,21 +54,35 @@ const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'),
 // /dev/ui: development builds only. import.meta.env.DEV is false in production, so the route and its chunk are dropped.
 const UiGallery = import.meta.env.DEV ? lazy(() => import('@/pages/dev/UiGallery')) : null;
 
+/** The sign-in page of the console a path belongs to (a guest opening /delivery/... signs in as a courier). */
+const loginFor = (path: string) => (['delivery', 'shop', 'admin'] as const).map((k) => (path.startsWith(`/${k}`) ? LOGIN_PATH[k] : null)).find(Boolean) ?? LOGIN_PATH.user;
+
 function RequireAuth() {
   const { me, ready } = useAuth();
   const loc = useLocation();
   if (!ready) return <div className="p-10"><Loading className="h-24" /></div>;
-  if (!me) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  if (!me) return <Navigate to={`${loginFor(loc.pathname)}?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
   if (me.must_change_password && loc.pathname !== '/change-password') return <Navigate to="/change-password" replace />;
   return <Outlet />;
 }
 
-function RequireRole({ role }: { role: RoleName }) {
+/**
+ * Only these account types; anyone else goes to their own home. `ready`: a delivery / shop account whose NID or
+ * approval is still pending goes to its onboarding screen instead of the console.
+ */
+function RequireType({ types, ready = false }: { types: AccountType[]; ready?: boolean }) {
   const me = useAuth((s) => s.me);
-  if (!me || me.status !== 'active' || !me.roles.includes(role)) {
-    return <Navigate to={me && me.status !== 'active' ? '/app/kyc' : '/app'} replace />;
-  }
+  if (!me) return null;
+  if (!types.includes(me.account_type)) return <Navigate to={HOME[me.account_type]} replace />;
+  if (ready && needsOnboarding(me)) return <Navigate to={`/${me.account_type}/onboarding`} replace />;
   return <Outlet />;
+}
+
+/** Old links (/app/kyc, the apply pages): the account's own place now. */
+function OldAccountLink() {
+  const me = useAuth((s) => s.me);
+  if (!me) return null;
+  return <Navigate to={me.account_type === 'delivery' || me.account_type === 'shop' ? `/${me.account_type}/onboarding` : HOME[me.account_type]} replace />;
 }
 
 export default function App() {
@@ -81,43 +101,57 @@ export default function App() {
 
         <Route element={<RequireAuth />}>
           <Route path="app" element={<UserArea />}>
-            <Route index element={<User.Home />} />
-            <Route path="orders" element={<User.Orders />} />
+            {/* the student / teacher account's own pages */}
+            <Route element={<RequireType types={['user']} />}>
+              <Route index element={<User.Home />} />
+              <Route path="orders" element={<User.Orders />} />
+              <Route path="orders/:id/pay/:method" element={<Order.Return />} />
+              <Route path="cart" element={<Saved.Cart />} />
+              <Route path="wishlist" element={<Saved.Wishlist />} />
+              <Route path="sell" element={<Sell />} />
+              <Route path="posts" element={<Jobs.Mine />} />
+              <Route path="posts/new" element={<Jobs.New />} />
+              <Route path="contracts" element={<Contracts.List />} />
+              <Route path="contracts/:id" element={<Contracts.One />} />
+            </Route>
+            {/* every account type: messages, its own settings, its order pages and wallet */}
             <Route path="orders/:id" element={<Order.One />} />
-            <Route path="orders/:id/pay/:method" element={<Order.Return />} />
-            <Route path="cart" element={<Saved.Cart />} />
-            <Route path="wishlist" element={<Saved.Wishlist />} />
-            <Route path="sell" element={<Sell />} />
-            <Route path="posts" element={<Jobs.Mine />} />
-            <Route path="posts/new" element={<Jobs.New />} />
-            <Route path="contracts" element={<Contracts.List />} />
-            <Route path="contracts/:id" element={<Contracts.One />} />
             <Route path="messages" element={<Messages />} />
-            <Route path="kyc" element={<User.Kyc />} />
             <Route path="profile" element={<User.Profile />} />
             <Route path="settings/sessions" element={<Security />} />
             <Route path="settings/notifications" element={<Notifications />} />
             <Route path="wallet" element={<Wallet />} />
-            <Route path="apply-delivery" element={<User.Delivery />} />
-            <Route path="apply-shop" element={<User.Shop />} />
+            <Route path="kyc" element={<OldAccountLink />} />
+            <Route path="apply-delivery" element={<OldAccountLink />} />
+            <Route path="apply-shop" element={<OldAccountLink />} />
           </Route>
         </Route>
       </Route>
 
       <Route element={<AuthLayout />}>
+        <Route path="join" element={<Auth.Join />} />
         <Route path="login" element={<Auth.Login />} />
         <Route path="register" element={<Auth.Register />} />
+        <Route path="delivery/login" element={<Auth.DeliveryLogin />} />
+        <Route path="delivery/register" element={<Auth.DeliveryRegister />} />
+        <Route path="shop/login" element={<Auth.ShopLogin />} />
+        <Route path="shop/register" element={<Auth.ShopRegister />} />
+        <Route path="admin/login" element={<Auth.AdminLogin />} />
         <Route path="forgot" element={<Auth.Forgot />} />
         <Route path="claim-email" element={<Recover.Claim />} />
         <Route path="recover" element={<Recover.Start />} />
         <Route path="recover/verify" element={<Recover.Verify />} />
         <Route path="recover/complete" element={<Recover.Complete />} />
         <Route path="recover/cancel" element={<Recover.Cancel />} />
-        <Route element={<RequireAuth />}><Route path="change-password" element={<Auth.Change />} /></Route>
+        <Route element={<RequireAuth />}>
+          <Route path="change-password" element={<Auth.Change />} />
+          <Route element={<RequireType types={['delivery']} />}><Route path="delivery/onboarding" element={<Auth.Onboarding />} /></Route>
+          <Route element={<RequireType types={['shop']} />}><Route path="shop/onboarding" element={<Auth.Onboarding />} /></Route>
+        </Route>
       </Route>
 
       <Route element={<RequireAuth />}>
-        <Route element={<RequireRole role="delivery" />}>
+        <Route element={<RequireType types={['delivery']} ready />}>
           <Route path="delivery" element={<DeliveryLayout />}>
             <Route index element={<Delivery.Home />} />
             <Route path="requests" element={<Delivery.Requests />} />
@@ -127,7 +161,7 @@ export default function App() {
             <Route path="rules" element={<Delivery.Rules />} />
           </Route>
         </Route>
-        <Route element={<RequireRole role="shop" />}>
+        <Route element={<RequireType types={['shop']} ready />}>
           <Route path="shop" element={<ShopLayout />}>
             <Route index element={<Shop.Home />} />
             <Route path="orders" element={<Shop.Orders />} />
@@ -136,7 +170,7 @@ export default function App() {
             <Route path="sell" element={<Shop.Sell />} />
           </Route>
         </Route>
-        <Route element={<RequireRole role="admin" />}>
+        <Route element={<RequireType types={['admin']} />}>
           <Route path="admin" element={<AdminLayout />}>
             <Route index element={<Admin.Home />} />
             <Route path="kyc" element={<Admin.Kyc />} />

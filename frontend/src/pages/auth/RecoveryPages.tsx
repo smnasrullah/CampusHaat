@@ -10,10 +10,14 @@ import { Alert, Button, Field, Input, Loading } from '@/components/ui';
 import { useVerificationMethods } from '@/components/verification';
 import { api, errorCode, errorMessage } from '@/lib/api';
 import { completeLogin } from '@/lib/session';
-import { BackupCodes, TotpSetup, type SetupInfo } from '@/pages/auth/AuthPages';
+import { BackupCodes, TotpSetup, useAccountTypeParam, type SetupInfo } from '@/pages/auth/AuthPages';
+import { HOME, LOGIN_PATH } from '@/store/auth';
 
 const Icon = ({ children }: { children: React.ReactNode }) => <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">{children}</div>;
-const BackToLogin = () => { const { t } = useTranslation(); return <p className="text-center text-sm"><Link className="link inline-block py-1" to="/login">{t('nav.login')}</Link></p>; };
+const BackToLogin = () => {
+  const { t } = useTranslation();
+  return <p className="text-center text-sm"><Link className="link inline-block py-1" to={LOGIN_PATH[useAccountTypeParam()]}>{t('nav.login')}</Link></p>;
+};
 
 /**
  * The recovery key: from an emailed link (?t=), handed over by the start page (router state, never the URL), or typed
@@ -41,11 +45,12 @@ export function RecoverStartPage() {
   const [err, setErr] = useState('');
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaKey, setCaptchaKey] = useState(0);
+  const type = useAccountTypeParam();
   const { register, handleSubmit, formState: { isSubmitting } } = useForm<{ identifier: string }>();
   const submit = async (v: { identifier: string }) => {
     setErr('');
     try {
-      const { data } = await api.post<{ status: string; recovery_token?: string }>('/auth/recovery/start', v, captchaHeaders(captcha));
+      const { data } = await api.post<{ status: string; recovery_token?: string }>('/auth/recovery/start', { ...v, account_type: type }, captchaHeaders(captcha));
       setSent({ token: data.recovery_token ?? null });
     } catch (x) { setErr(errorMessage(x, t)); setCaptcha(null); setCaptchaKey((k) => k + 1); }
   };
@@ -59,7 +64,7 @@ export function RecoverStartPage() {
           <code className="min-w-0 select-all break-all font-mono text-sm">{token}</code>
           <CopyButton text={token} />
         </div>
-        <Button size="lg" className="w-full" onClick={() => nav('/recover/verify', { state: { token } })}>{t('auth.continue')}</Button>
+        <Button size="lg" className="w-full" onClick={() => nav(`/recover/verify?type=${type}`, { state: { token } })}>{t('auth.continue')}</Button>
         <BackToLogin />
       </div>
     );
@@ -85,12 +90,16 @@ export function RecoverVerifyPage() {
   const { t } = useTranslation();
   const key = useRecoveryToken();
   const fromLink = !!new URLSearchParams(useLocation().search).get('t');
+  // a user account has no NID; from an emailed link the type is not known, so the NID is asked as optional
+  const type = new URLSearchParams(useLocation().search).get('type');
+  const askNid = type !== 'user';
   const [done, setDone] = useState(false);
   const [err, setErr] = useState('');
   const { register, handleSubmit, formState: { isSubmitting } } = useForm<VerifyForm>();
   const submit = async (v: VerifyForm) => {
     setErr('');
-    try { await api.post('/auth/recovery/verify', { token: key.token, nid_number: v.nid_number, password: v.password }); setDone(true); } catch (x) { setErr(errorMessage(x, t)); }
+    const nid = askNid ? v.nid_number.trim() : '';
+    try { await api.post('/auth/recovery/verify', { token: key.token, nid_number: nid || null, password: v.password }); setDone(true); } catch (x) { setErr(errorMessage(x, t)); }
   };
   if (done) {
     return (
@@ -106,7 +115,11 @@ export function RecoverVerifyPage() {
       <div><h1 className="text-2xl font-bold">{t('auth.recoverVerifyTitle')}</h1><p className="mt-2 text-sm text-muted-fg">{t('auth.recoverVerifySub')}</p></div>
       {err && <Alert tone="danger">{err}</Alert>}
       {!key.given && <TokenField value={key.typed} onChange={key.setTyped} />}
-      <Field label={t('auth.nidNumber')}><Input inputMode="numeric" autoComplete="off" {...register('nid_number', { required: true, minLength: 10 })} /></Field>
+      {askNid && (
+        <Field label={t('auth.nidNumber')} hint={t('auth.nidOnlyCourierShop')}>
+          <Input inputMode="numeric" autoComplete="off" {...register('nid_number', { required: type === 'delivery' || type === 'shop', minLength: 10 })} />
+        </Field>
+      )}
       <Field label={t('auth.password')}><Input type="password" autoComplete="current-password" {...register('password', { required: true })} /></Field>
       <Button size="lg" className="w-full" loading={isSubmitting} disabled={key.token.length < 20}>{t('common.submit')}</Button>
     </form>
@@ -126,8 +139,15 @@ export function RecoverCompletePage() {
     setErr('');
     try { setInfo((await api.post<SetupInfo>('/auth/recovery/complete', { password: v.password, token: key.token })).data); } catch (x) { setErr(errorMessage(x, t)); }
   };
-  if (codes) return <BackupCodes codes={codes} onDone={() => nav('/app')} />;
-  if (info) return <TotpSetup info={info} confirmPath="/auth/totp/reenrol/confirm" onDone={async (tok, backup) => { await completeLogin(tok); setCodes(backup ?? []); }} />;
+  const [home, setHome] = useState(HOME.user);
+  if (codes) return <BackupCodes codes={codes} onDone={() => nav(home)} />;
+  if (info) {
+    return <TotpSetup info={info} confirmPath="/auth/totp/reenrol/confirm" onDone={async (tok, backup) => {
+      const me = await completeLogin(tok);
+      if (me) setHome(HOME[me.account_type]);
+      setCodes(backup ?? []);
+    }} />;
+  }
   return (
     <form onSubmit={handleSubmit(submit)} className="space-y-4">
       <div><h1 className="text-2xl font-bold">{t('auth.recoverCompleteTitle')}</h1><p className="mt-2 text-sm text-muted-fg">{t('auth.recoverCompleteSub')}</p></div>

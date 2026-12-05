@@ -13,7 +13,7 @@ import { renderApp, setupDom } from '@/test/setup';
 import { ForgotPasswordPage, LoginPage, RegisterPage } from './AuthPages';
 import { ClaimEmailPage, RecoverStartPage, RecoverVerifyPage } from './RecoveryPages';
 
-vi.mock('@/lib/session', () => ({ completeLogin: vi.fn(async () => ({ roles: ['user'] })) }));
+vi.mock('@/lib/session', () => ({ completeLogin: vi.fn(async () => ({ account_type: 'user', status: 'active', approval_status: null })) }));
 
 const TOTP: VerificationMethodInfo = { key: 'totp', enabled: true };
 const EMAIL_OFF: VerificationMethodInfo = { key: 'email_otp', enabled: false };
@@ -196,7 +196,7 @@ describe('ForgotPasswordPage', () => {
     await user.type(screen.getByLabelText('New password', { exact: false }), 'Bb2bbbbbbbbb');
     expect(lines().filter((l) => l !== 'GET /auth/methods')).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(bodyOf('POST /auth/password/reset')).toEqual({ identifier: 'person@gmail.com', method: 'totp', code: '123456', new_password: 'Bb2bbbbbbbbb' }));
+    await waitFor(() => expect(bodyOf('POST /auth/password/reset')).toEqual({ identifier: 'person@gmail.com', account_type: 'user', method: 'totp', code: '123456', new_password: 'Bb2bbbbbbbbb' }));
     expect(lines().filter((l) => l !== 'GET /auth/methods')).toEqual(['POST /auth/password/reset']);
   });
 
@@ -212,12 +212,12 @@ describe('ForgotPasswordPage', () => {
     await user.type(screen.getByLabelText('Email or mobile number'), typed);
     await user.click(await screen.findByText('Gmail code'));
     await user.click(screen.getByRole('button', { name: 'Send code' }));
-    await waitFor(() => expect(bodyOf('POST /auth/email-otp/send')).toEqual({ purpose: 'password_reset', identifier: typed }));
+    await waitFor(() => expect(bodyOf('POST /auth/email-otp/send')).toEqual({ purpose: 'password_reset', identifier: typed, account_type: 'user' }));
     await user.click((await screen.findAllByRole('textbox'))[1]);
     await user.paste('777888');
     await user.type(screen.getByLabelText('New password', { exact: false }), 'Bb2bbbbbbbbb');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
-    await waitFor(() => expect(bodyOf('POST /auth/password/reset')).toEqual({ identifier: typed, method: 'email_otp', code: '777888', new_password: 'Bb2bbbbbbbbb' }));
+    await waitFor(() => expect(bodyOf('POST /auth/password/reset')).toEqual({ identifier: typed, account_type: 'user', method: 'email_otp', code: '777888', new_password: 'Bb2bbbbbbbbb' }));
   });
 
   it('offers only switched-on methods', async () => {
