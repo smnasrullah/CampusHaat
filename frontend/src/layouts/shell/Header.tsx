@@ -1,0 +1,92 @@
+import { clsx } from 'clsx';
+import { Heart, PlusCircle, ShoppingCart } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NavLink } from 'react-router-dom';
+import { Logo } from '@/components/brand/Logo';
+import { useHere } from '@/components/guest';
+import { NotificationBell } from '@/components/NotificationBell';
+import { LangToggle, ThemeToggle } from '@/components/shared';
+import { IconButton, LinkButton } from '@/components/ui';
+import { useCart } from '@/lib/saved';
+import { withNext } from '@/lib/safeNext';
+import { useAuth } from '@/store/auth';
+import { AccountMenu } from './account';
+import { MegaMenu } from './MegaMenu';
+import { MiniCart } from './MiniCart';
+import { SearchBar } from './SearchBar';
+
+/** Past this many pixels the header lifts off the page (shadow and a little blur). */
+const LIFT_AT = 8;
+
+function useScrolled() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const check = () => setScrolled(scrollY > LIFT_AT);
+    check();
+    addEventListener('scroll', check, { passive: true });
+    return () => removeEventListener('scroll', check);
+  }, []);
+  return scrolled;
+}
+
+function CartButton() {
+  const { t } = useTranslation();
+  const me = useAuth((s) => s.me);
+  const here = useHere();
+  const [open, setOpen] = useState(false);
+  const count = useCart().data?.length ?? 0;
+  if (!me) return <IconButton label={t('nav.cart')} icon={ShoppingCart} to={withNext('/login', here)} />;
+  if (me.status !== 'active') return null; // buying opens after the NID check (the banner says so)
+  return (
+    <>
+      <IconButton label={t('nav.cart')} icon={ShoppingCart} badge={count} onClick={() => setOpen(true)} aria-haspopup="dialog" />
+      <MiniCart open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+/**
+ * The public header. Its first row (logo, search, tools) stays at the top; the second row (categories and links)
+ * scrolls away with the page, so the header gets shorter without anything being resized. On phones the search sits on
+ * its own row and the tab bar at the bottom holds the rest.
+ */
+export function Header() {
+  const { t } = useTranslation();
+  const me = useAuth((s) => s.me);
+  const here = useHere();
+  const scrolled = useScrolled();
+  const link = ({ isActive }: { isActive: boolean }) => clsx('flex min-h-11 items-center rounded-ui-sm px-3 text-sm font-medium hover:bg-muted', isActive && 'text-primary');
+  return (
+    <>
+      <header className={clsx('sticky top-0 z-40 border-b transition-[background-color,box-shadow,border-color] duration-quick',
+        scrolled ? 'border-transparent bg-bg/85 shadow-e2 backdrop-blur-md' : 'border-border bg-bg')}>
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
+          <Logo className="max-[419px]:[&>span]:sr-only" />
+          <SearchBar variant="header" className="min-w-0 flex-1 max-lg:hidden" />
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <LangToggle />
+            <ThemeToggle className="max-sm:hidden" />
+            <IconButton label={t('nav.wishlist')} icon={Heart} to={me ? '/app/wishlist' : withNext('/login', here)} className="max-sm:hidden" />
+            <CartButton />
+            {me && <NotificationBell />}
+            {/* members reach their pages from the tab bar on phones; guests keep Log in at hand */}
+            <div className={me ? 'max-lg:hidden' : undefined}><AccountMenu /></div>
+          </div>
+        </div>
+        <div className="px-3 pb-2 lg:hidden"><SearchBar variant="mobile" /></div>
+      </header>
+      <nav aria-label={t('nav.main')} className="border-b border-border bg-bg max-lg:hidden">
+        <div className="mx-auto flex h-12 max-w-7xl items-center gap-1 px-4">
+          <MegaMenu />
+          <NavLink to="/browse" className={link}>{t('nav.browse')}</NavLink>
+          <NavLink to="/jobs" className={link}>{t('nav.jobs')}</NavLink>
+          <NavLink to="/universities" className={link}>{t('nav.universities')}</NavLink>
+          <LinkButton to={me ? '/app/sell' : withNext('/login', here)} size="sm" variant="secondary" className="ml-auto">
+            <PlusCircle className="h-4 w-4" aria-hidden />{t('nav.sell')}
+          </LinkButton>
+        </div>
+      </nav>
+    </>
+  );
+}

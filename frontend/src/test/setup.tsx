@@ -12,6 +12,9 @@ export function setupDom() {
     window.matchMedia ??= (query: string) => ({ matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false });
     window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
     Element.prototype.scrollIntoView ??= function () {};
+    // jsdom has no <dialog> behaviour (Modal, Sheet)
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute('open'); };
     await setLanguage('en');
   });
   afterEach(cleanup);

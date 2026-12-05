@@ -5,18 +5,21 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { COUNT, NotificationBell } from '@/components/NotificationBell';
 import { GuestBanner, useHere } from '@/components/guest';
+import { doLogout, WorkspaceSwitcher } from './shell/account';
+import { Footer } from './shell/Footer';
+import { Header } from './shell/Header';
+import { TabBar } from './shell/TabBar';
 import { LangToggle, Logo, ThemeToggle } from '@/components/shared';
 import { PageTransition } from '@/components/fx/Motion';
 import { VerifyEmailBanner } from '@/components/VerifyEmailBanner';
-import { Alert, LinkButton, Loading, Modal, Select } from '@/components/ui';
+import { Alert, LinkButton, Loading, Modal } from '@/components/ui';
 import { num } from '@/i18n';
 import { api } from '@/lib/api';
 import { useUnreadMessages } from '@/lib/realtime';
 import { withNext } from '@/lib/safeNext';
-import { useCart } from '@/lib/saved';
 import { useAuth, WORKSPACE_HOME, type RoleName } from '@/store/auth';
 
 const AdminShortcuts = lazy(() => import('@/pages/admin/AdminShortcuts'));
@@ -48,32 +51,6 @@ function SkipLink() {
   return <a href="#main" className="sr-only z-[60] rounded-lg bg-primary px-4 py-3 font-medium text-primary-fg focus:not-sr-only focus:fixed focus:left-3 focus:top-3">{t('common.skipToContent')}</a>;
 }
 
-async function doLogout() {
-  try {
-    await api.post('/auth/logout');
-  } finally {
-    useAuth.getState().clear();
-    location.href = '/';
-  }
-}
-
-function WorkspaceSwitcher({ className }: { className?: string }) {
-  const { t } = useTranslation();
-  const { me, workspace, setWorkspace } = useAuth();
-  const nav = useNavigate();
-  if (!me || me.roles.length < 2) return null;
-  return (
-    <Select
-      aria-label={t('nav.workspace')}
-      value={me.roles.includes(workspace) ? workspace : 'user'}
-      onChange={(e) => { const w = e.target.value as RoleName; setWorkspace(w); nav(WORKSPACE_HOME[w]); }}
-      className={clsx('!w-auto min-w-0', className)}
-    >
-      {me.roles.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-    </Select>
-  );
-}
-
 function CountLink({ to, label, count, icon: Icon, className }: { to: string; label: string; count: number; icon: typeof Home; className?: string }) {
   return (
     <Link to={to} className={clsx('icon-btn', className)}>
@@ -88,13 +65,6 @@ function CountLink({ to, label, count, icon: Icon, className }: { to: string; la
 function MessagesLink({ className }: { className?: string }) {
   const { t } = useTranslation();
   return <CountLink to="/app/messages" label={t('nav.messages')} icon={MessageSquare} count={useUnreadMessages()} className={className} />;
-}
-
-function CartLink() {
-  const { t } = useTranslation();
-  const active = useAuth((s) => s.me?.status === 'active');
-  const count = useCart().data?.length ?? 0;
-  return active ? <CountLink to="/app/cart" label={t('nav.cart')} icon={ShoppingCart} count={count} /> : null;
 }
 
 /** Not verified yet: ask for the NID, or say it is being checked once it has been sent. */
@@ -120,86 +90,22 @@ const PageFallback = () => <div className="py-4"><Loading className="h-24" /></d
 const menuLink = ({ isActive }: { isActive: boolean }) => clsx('flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted', isActive && 'bg-primary/12 text-primary');
 
 export function PublicLayout() {
-  const { t } = useTranslation();
-  const { me } = useAuth();
-  const [open, setOpen] = useState(false);
   const loc = useLocation();
-  const here = useHere();
   const main = useRef<HTMLElement>(null);
-  const unread = useUnreadMessages();
-  useEffect(() => setOpen(false), [loc.pathname]);
   useRoleSkin('user');
   useRouteFocus(main);
-  const link = ({ isActive }: { isActive: boolean }) => clsx('flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted', isActive && 'text-primary underline decoration-2 underline-offset-8');
-  const browse = [
-    { to: '/browse', label: t('nav.browse'), icon: Search },
-    { to: '/jobs', label: t('nav.jobs'), icon: Briefcase },
-    { to: '/universities', label: t('nav.universities'), icon: GraduationCap },
-  ];
   return (
     <div className="flex min-h-screen flex-col">
       <SkipLink />
-      <header className="sticky top-0 z-40 border-b border-border bg-bg">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:px-4">
-          <Logo />
-          <nav aria-label={t('nav.main')} className="ml-4 hidden items-center gap-1 lg:flex">
-            {browse.map((i) => <NavLink key={i.to} to={i.to} className={link}>{i.label}</NavLink>)}
-          </nav>
-          <div className="ml-auto flex min-w-0 items-center gap-0.5 sm:gap-1.5">
-            <LangToggle />
-            <ThemeToggle className="max-sm:hidden" />
-            {me ? (
-              <>
-                <MessagesLink className="max-sm:hidden" />
-                <CartLink />
-                <NotificationBell />
-                <WorkspaceSwitcher className="max-lg:hidden" />
-                <LinkButton to="/app/sell" size="sm" className="max-md:hidden"><PlusCircle className="h-4 w-4" aria-hidden />{t('nav.sell')}</LinkButton>
-                <Link to="/app" className="hidden h-11 max-w-32 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted md:flex"><span className="truncate">{me.full_name.split(' ')[0]}</span></Link>
-                <button type="button" className="icon-btn max-lg:hidden" onClick={doLogout} aria-label={t('nav.logout')}><LogOut className="h-[18px] w-[18px]" aria-hidden /></button>
-              </>
-            ) : (
-              <>
-                <LinkButton to={withNext('/login', here)} variant="ghost" size="sm" className="whitespace-nowrap">{t('nav.login')}</LinkButton>
-                <LinkButton to={withNext('/register', here)} size="sm" className="whitespace-nowrap max-sm:hidden">{t('nav.register')}</LinkButton>
-              </>
-            )}
-            <button type="button" className="icon-btn lg:hidden" onClick={() => setOpen(true)} aria-label={t('nav.menu')} aria-haspopup="dialog">
-              <Menu className="h-5 w-5" aria-hidden />
-              {unread > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-danger sm:hidden" aria-hidden />}
-            </button>
-          </div>
-        </div>
-      </header>
-      <Modal variant="sheet" open={open} onClose={() => setOpen(false)} title={t('nav.menu')}>
-        <nav aria-label={t('nav.menu')} className="space-y-1">
-          {browse.map((i) => <NavLink key={i.to} to={i.to} className={menuLink}><i.icon className="h-5 w-5" aria-hidden />{i.label}</NavLink>)}
-          {me ? (
-            <>
-              {userItems(t).map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={menuLink}><i.icon className="h-5 w-5" aria-hidden />{i.label}</NavLink>)}
-              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3"><WorkspaceSwitcher /><ThemeToggle /></div>
-              <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted" onClick={doLogout}><LogOut className="h-5 w-5" aria-hidden />{t('nav.logout')}</button>
-            </>
-          ) : (
-            <div className="space-y-2 border-t border-border pt-3">
-              <LinkButton to={withNext('/register', here)} className="w-full">{t('nav.register')}</LinkButton>
-              <LinkButton to={withNext('/login', here)} variant="secondary" className="w-full">{t('nav.login')}</LinkButton>
-              <ThemeToggle />
-            </div>
-          )}
-        </nav>
-      </Modal>
+      <Header />
       <GuestBanner />
       <KycBanner />
       <VerifyEmailBanner />
       <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:py-8">
         <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
       </main>
-      <footer className="border-t border-border px-4 py-6 text-center text-sm text-muted-fg">
-        <p>© {num(new Date().getFullYear(), { useGrouping: false })} {t('app.name')}</p>
-        <p>{t('app.tagline')}</p>
-        <p className="mt-2 flex justify-center gap-4"><Link to="/terms" className="link">{t('legal.terms')}</Link><Link to="/privacy" className="link">{t('legal.privacy')}</Link></p>
-      </footer>
+      <Footer />
+      <TabBar />
     </div>
   );
 }

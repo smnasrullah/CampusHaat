@@ -101,7 +101,9 @@
     "quick": "Quick links",
     "queue": "Order queue",
     "shopOrders": "All orders",
-    "emailClaims": "Gmail claims"
+    "emailClaims": "Gmail claims",
+    "accountShort": "Account",
+    "signedInAs": "Signed in as {{name}}"
   },
   "role": {
     "user": "Student / Teacher",
@@ -1652,5 +1654,25 @@
     "allIn": "All in {{name}}",
     "empty": "No categories yet",
     "title": "Categories"
+  },
+  "footer": {
+    "trustNid": "NID-verified members",
+    "trustNidText": "Buying and selling open only after an admin checks the member’s NID.",
+    "trustCourier": "You choose the courier",
+    "trustCourierText": "Couriers offer a fee and a time. You see each offer before you pay.",
+    "trustCampus": "Built for campuses",
+    "trustCampusText": "For students and teachers of Bangladeshi universities and medical colleges.",
+    "explore": "Explore",
+    "company": "CampusHaat",
+    "settings": "Language and theme"
+  },
+  "miniCart": {
+    "title": "Your cart",
+    "subtotal": "Subtotal",
+    "checkout": "Go to checkout",
+    "order": "Order {{n}} (one seller)",
+    "removed": "Removed: {{title}}",
+    "undo": "Undo",
+    "onePerSeller": "Each seller is a separate order."
   }
 }

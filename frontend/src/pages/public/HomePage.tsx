@@ -159,7 +159,7 @@ export function HomePage() {
 
       <div>
         {/* stays under the header while the sections scroll by */}
-        <div className="sticky top-16 z-20 -mx-4 mb-3 border-b border-border bg-bg px-4 py-1.5">
+        <div className="sticky top-[var(--header-h)] z-20 -mx-4 mb-3 border-b border-border bg-bg px-4 py-1.5">
           <CategoryChips categories={chipCategories(categories, sections.data ?? [], active)} activeId={active?.id ?? null} onSelect={(c) => set('cat', c?.slug ?? '')} />
         </div>
         <div role="group" aria-label={t('listing.filters')} className="mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">

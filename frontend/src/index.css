@@ -60,6 +60,8 @@
   /* keyboard focus must never hide under the sticky header or the bottom bar */
   html { scroll-padding-block: 5rem 6rem; }
   html[data-role='delivery'] body { font-size: 1.0625rem; }
+  /* the public header: one row on wide screens, logo row + search row below 1024 px (layouts/shell/Header.tsx) */
+  @media (max-width: 1023px) { html[data-role='user'] { --header-h: 7.3rem; } }
 }
 
 @layer components {
