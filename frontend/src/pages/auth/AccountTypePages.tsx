@@ -8,10 +8,11 @@ import { BadgeCheck, Check, Clock, GraduationCap, LogOut, ShieldCheck, Store, Tr
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Field, Input, LinkButton, Loading } from '@/components/ui';
 import { dateFmt } from '@/i18n';
 import { api, errorMessage } from '@/lib/api';
+import { withNext } from '@/lib/safeNext';
 import { loadMe } from '@/lib/session';
 import { doLogout } from '@/layouts/shell/account';
 import { HOME, LOGIN_PATH, REGISTER_PATH, needsOnboarding, useAuth, type AccountType } from '@/store/auth';
@@ -35,6 +36,7 @@ const ICON: Record<JoinType, typeof Truck> = { user: GraduationCap, delivery: Tr
 export function JoinPage() {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me);
+  const next = useSearchParams()[0].get('next'); // a guest sent here from a gate goes back there after signing up
   return (
     <div className="space-y-6">
       <div>
@@ -57,8 +59,8 @@ export function JoinPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-3">
-                  <LinkButton to={REGISTER_PATH[k]}>{t(`join.${k}.cta`)}</LinkButton>
-                  <Link to={LOGIN_PATH[k]} className="link inline-block py-1 text-sm">{t('join.haveOne')}</Link>
+                  <LinkButton to={withNext(REGISTER_PATH[k], next)}>{t(`join.${k}.cta`)}</LinkButton>
+                  <Link to={withNext(LOGIN_PATH[k], next)} className="link inline-block py-1 text-sm">{t('join.haveOne')}</Link>
                 </div>
               </article>
             </li>

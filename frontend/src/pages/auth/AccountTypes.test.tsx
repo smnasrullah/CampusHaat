@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 /** One account per type: the Join chooser, each type's sign-up fields and sign-in page, the type badge. */
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -48,6 +50,12 @@ describe('JoinPage', () => {
     expect(signUps.map((name) => screen.getByRole('link', { name }).getAttribute('href'))).toEqual(['/register', '/delivery/register', '/shop/register']);
     expect(screen.getAllByRole('link', { name: 'I already have one: sign in' }).map((a) => a.getAttribute('href'))).toEqual(['/login', '/delivery/login', '/shop/login']);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Student or teacher', 'Delivery man', 'Shop']);
+  });
+
+  it('keeps the way back to the page a guest came from', () => {
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['/join?next=%2Flisting%2Fabc']}><JoinPage /></MemoryRouter></QueryClientProvider>);
+    expect(screen.getByRole('link', { name: 'Sign up as a student or teacher' }).getAttribute('href')).toBe('/register?next=%2Flisting%2Fabc');
+    expect(screen.getAllByRole('link', { name: 'I already have one: sign in' })[1].getAttribute('href')).toBe('/delivery/login?next=%2Flisting%2Fabc');
   });
 });
 

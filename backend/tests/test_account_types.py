@@ -291,3 +291,11 @@ async def test_nid_expiry_never_closes_a_user_account(client, totp_clock):
     assert by_type[AccountType.USER] == AccountStatus.ACTIVE and by_type[AccountType.DELIVERY] == AccountStatus.CLOSED
     assert (await client.get("/me", headers=u["headers"])).status_code == 200
     assert code(await client.get("/me", headers=c["headers"])) in ("account_closed", "session_revoked")
+
+
+async def test_public_profile_of_a_courier_or_shop_has_no_profession(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    viewer = await h.register(client, totp_clock)
+    for account in (await h.make_courier(client, totp_clock, admin, 1, ["Dhaka"]), await h.make_shop(client, totp_clock, admin)):
+        r = await client.get(f"/users/{account['id']}", headers=viewer["headers"])
+        assert r.status_code == 200 and r.json()["profession"] is None, r.text

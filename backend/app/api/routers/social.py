@@ -74,7 +74,7 @@ async def public_profile(user_id: uuid.UUID, db: DB, viewer: CurrentUser):
     if u is None:
         raise not_found("user_not_found")
     return PublicUserOut(
-        id=u.id, display_name=u.full_name, institution_id=u.profile.institution_id if u.profile else None, profession=u.profile.profession.value if u.profile else None,
+        id=u.id, display_name=u.full_name, institution_id=u.profile.institution_id if u.profile else None, profession=u.profile.profession.value if u.profile and u.profile.profession else None,
         rating_as_seller=u.rating_as_seller, rating_as_buyer=u.rating_as_buyer, rating_count=u.rating_count, member_since=u.created_at,
     )
 

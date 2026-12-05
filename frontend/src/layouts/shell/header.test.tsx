@@ -124,6 +124,6 @@ describe('on a phone (jsdom matches no min-width query)', () => {
 describe('Footer', () => {
   it('states the three trust facts', () => {
     shell(<Footer />);
-    for (const text of ['NID-verified members', 'You choose the courier', 'Built for campuses']) expect(screen.getByText(text)).toBeTruthy();
+    for (const text of ['Checked couriers and shops', 'You choose the courier', 'Built for campuses']) expect(screen.getByText(text)).toBeTruthy();
   });
 });
