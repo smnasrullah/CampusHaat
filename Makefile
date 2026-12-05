@@ -30,7 +30,7 @@ api:
 	cd backend && $(PY) -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --ws-max-size 65536
 dev: db-up migrate seed  ## everything for local work: database, migrations, reference data, then API + web together
 	node scripts/dev.mjs
-doctor:         ## why is the site empty or broken? API, database, migrations, reference data. ARGS="--api http://..."
+doctor:         ## why is the site empty or broken? .env, secrets, database, migrations, data, API, proxy. ARGS="--api ... --web ..."
 	cd backend && $(PY) -m app.scripts.doctor $(ARGS)
 notify:         ## notification worker (emails, browser push, message digests); the compose "notifier" service does this
 	cd backend && $(PY) -m app.scripts.deliver_notifications --loop

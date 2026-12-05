@@ -11,7 +11,7 @@ make db-up migrate seed         # PostgreSQL in Docker; seeds universities/medic
 make admin                      # prints a one-time password; first login forces a password change + Google Authenticator setup
 make dev                        # database, migrations, seed, then API + web in one terminal (Ctrl+C stops both)
 # or one terminal each:  make api (http://127.0.0.1:8000/docs)   make web (http://localhost:5173)
-make doctor                     # empty lists or "cannot reach the server"? says which part is missing
+make doctor                     # sign-up or lists failing? checks .env, secrets, database, migrations, data, API
 make notify                     # notification emails, browser push, message digests (a worker; leave it running)
 make scheduler                  # timed jobs and the daily backup (leave it running; needs pg_dump on PATH for backups)
 make test lint build

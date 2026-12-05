@@ -2,12 +2,21 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
+from cryptography.fernet import Fernet
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 MIN_SECRET = 32  # production: SECRET_KEY signs sessions, HMAC_KEY keys every blind index and token hash
 KNOWN_METHODS = ("totp", "email_otp")  # account verification methods VERIFICATION_METHODS may name
+
+
+def _is_fernet_key(key: str) -> bool:
+    try:
+        Fernet(key.encode())
+    except ValueError:  # wrong length, or not base64
+        return False
+    return True
 
 
 class Settings(BaseSettings):
@@ -170,6 +179,19 @@ class Settings(BaseSettings):
     admin_password: str = ""
     admin_name: str = "Platform Admin"
 
+
+    def secret_problems(self) -> list[str]:
+        """Secrets that are set but unusable (checked at startup in every environment). A secret that is not set at all
+        keeps its development default, which production_problems refuses. Values are never part of the message."""
+        p = []
+        for name in ("secret_key", "hmac_key"):
+            value = getattr(self, name)
+            if value != type(self).model_fields[name].default and len(value) < MIN_SECRET:
+                p.append(f"{name.upper()} is " + ("empty" if not value else f"shorter than {MIN_SECRET} characters"))
+        name = "encryption_keys" if self.encryption_keys.strip() else "encryption_key"
+        if not all(_is_fernet_key(k.strip()) for k in getattr(self, name).split(",") if k.strip()):
+            p.append(f"{name.upper()} is not a Fernet key (url-safe base64 of 32 bytes)")
+        return p
 
     def production_problems(self) -> list[str]:
         """Settings that must be fixed before the API may start with ENV=production."""

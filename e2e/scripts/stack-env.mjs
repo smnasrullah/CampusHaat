@@ -33,7 +33,7 @@ export function apiEnv() {
     STORAGE_DIR: path.join(e2eDir, '.state', 'storage'),
     STORAGE_BACKEND: 'local',
     SECRET_KEY: 'e2e-secret-key-e2e-secret-key-e2e-secret',
-    HMAC_KEY: 'e2e-hmac-key',
+    HMAC_KEY: 'e2e-hmac-key-e2e-hmac-key-e2e-hmac',
     ENCRYPTION_KEY: '',
     ENCRYPTION_KEYS: '',
     EMAIL_BACKEND: 'console',

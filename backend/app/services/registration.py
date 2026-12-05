@@ -4,7 +4,8 @@ register         -> pending_registrations row (reserves nothing, sends nothing) 
 register/method  -> totp: a secret is stored (encrypted) on the pending row and shown once per call (same secret)
                     email_otp: a 6-digit code is mailed to the address (or "you already have an account" if it has one)
 proof            -> register/totp/confirm or register/email-otp/verify: re-check that neither identifier belongs to an
-                    account, INSERT users (UNIQUE indexes are the final arbiter) straight into PENDING_KYC.
+                    account, INSERT users (UNIQUE indexes are the final arbiter) straight into PENDING_KYC. An account
+                nobody ever finished verifying is taken over instead (docs/03 "Unfinished accounts").
 
 Every Subject is built from the STORED pending row, never from request input. The HTTP answers of /auth/register and
 of the email send are the same for every valid input: whether the address already has an account is never revealed
@@ -44,14 +45,17 @@ from app.core.security import (
     validate_password_strength,
     verify_totp,
 )
-from app.models import BackupCode, Institution, PendingRegistration, Profile, User, UserRole
+from app.models import BackupCode, Institution, KycSubmission, PendingRegistration, Profile, User, UserRole, UserSession, UserVerificationMethod
 from app.models.base import utcnow
 from app.models.enums import AccountStatus, Role, RoleStatus
 from app.schemas.api import RegisterIn, TokenOut
 from app.services import templates
-from app.services.accounts import issue_session
+from app.services.accounts import issue_session, lock_user
 from app.services.verification import claims, registry
 from app.services.verification.base import Purpose, Subject
+
+
+RESUME_AFTER = timedelta(hours=1)  # an unfinished account sharing only one identifier must be at least this old
 
 
 def _token_for(p: PendingRegistration) -> str:
@@ -134,6 +138,7 @@ async def send_email_code(db: AsyncSession, p: PendingRegistration, request: Req
     p.verify_method = "email_otp"
     subject = _subject(p)
     taken = (await db.execute(select(User.id).where(User.email_idx == p.email_idx))).first() is not None
+    taken = taken and await _unfinished_account(db, p, via="email_otp") is None  # whoever proves the mailbox may finish that one
     out = await method.begin(db, subject, Purpose.SIGNUP, ip_key=rate_key_ip(request), bg=BackgroundTasks() if taken else bg)
     if taken:
         s = get_settings()
@@ -170,25 +175,69 @@ async def verify_email_code(db: AsyncSession, p: PendingRegistration, code: str,
     return TokenOut(access_token=access, must_change_password=user.must_change_password)
 
 
+async def _unfinished_account(db: AsyncSession, p: PendingRegistration, *, via: str, lock: bool = False) -> User | None:
+    """The account this sign-up may finish instead of being refused (docs/03 "Unfinished accounts"), or None.
+
+    Only ONE account may hold the email or the phone, and nobody may ever have got anywhere with it. The same email and
+    phone pair resumes at once; one of the two only after RESUME_AFTER. An account whose mailbox or phone was proven
+    (sign-up before 0011) is finished only by proving that mailbox again: an authenticator proves neither."""
+    ids = (await db.execute(select(User.id).where(or_(User.email_idx == p.email_idx, User.phone_idx == p.phone_idx)))).scalars().all()
+    if len(ids) != 1:
+        return None
+    user = await lock_user(db, ids[0]) if lock else (await db.execute(select(User).where(User.id == ids[0]))).scalar_one()
+    if user.status != AccountStatus.PENDING_VERIFY or user.must_change_password:
+        return None
+    if any((user.verified_via, user.totp_confirmed_at, user.last_login_at, user.blocked_reason, user.username)):
+        return None
+    if any(r.role != Role.USER for r in user.roles):
+        return None
+    for model in (UserVerificationMethod, KycSubmission, UserSession):
+        if (await db.execute(select(model.id).where(model.user_id == user.id).limit(1))).first():
+            return None
+    if (user.email_verified_at or user.phone_verified_at) and not (via == "email_otp" and user.email_idx == p.email_idx):
+        return None
+    same_pair = user.email_idx == p.email_idx and user.phone_idx == p.phone_idx
+    return user if same_pair or user.created_at <= utcnow() - RESUME_AFTER else None
+
+
 async def _complete(db: AsyncSession, p: PendingRegistration, request: Request, *, via: str, totp_step: int | None = None) -> User:
-    """Identity proven with `via`: turn the pending row into an account, unless the email or phone is already taken."""
+    """Identity proven with `via`: turn the pending row into an account, unless the email or phone is already taken.
+    An account nobody ever finished is taken over instead (_unfinished_account)."""
     clash = (await db.execute(select(User.id).where(or_(User.email_idx == p.email_idx, User.phone_idx == p.phone_idx)))).first()
+    unfinished = await _unfinished_account(db, p, via=via, lock=True) if clash else None
     user = None
-    if not clash:
-        now = utcnow()
-        user = User(
+    if not clash or unfinished:
+        now, totp = utcnow(), via == "totp"
+        values = dict(
             email_enc=p.email_enc, email_idx=p.email_idx, phone_enc=p.phone_enc, phone_idx=p.phone_idx,
             email_verified_at=now if via == "email_otp" else None, phone_verified_at=None,
             password_hash=p.password_hash, full_name=p.full_name, status=AccountStatus.PENDING_KYC,
             kyc_deadline=now + timedelta(days=get_settings().kyc_grace_days), verified_via=via,
+            totp_secret_enc=p.totp_secret_enc if totp else None, totp_confirmed_at=now if totp else None,
+            totp_last_step=totp_step if totp else None, totp_pending_secret_enc=None, failed_logins=0, locked_until=None,
         )
-        if via == "totp":
-            user.totp_secret_enc, user.totp_confirmed_at, user.totp_last_step = p.totp_secret_enc, now, totp_step
-        user.profile = Profile(profession=p.profession, institution_id=p.institution_id, department=p.department, batch_year=p.batch_year, area_id=p.area_id, language=p.language)
-        user.roles.append(UserRole(role=Role.USER, status=RoleStatus.APPROVED))
+        profile = dict(
+            profession=p.profession, institution_id=p.institution_id, department=p.department, batch_year=p.batch_year,
+            area_id=p.area_id, language=p.language,
+        )
         try:
             async with db.begin_nested():
-                db.add(user)
+                if unfinished is None:
+                    user = User(**values)
+                    user.profile = Profile(**profile)
+                    user.roles.append(UserRole(role=Role.USER, status=RoleStatus.APPROVED))
+                    db.add(user)
+                else:
+                    user = unfinished
+                    for name, value in values.items():
+                        setattr(user, name, value)
+                    if user.profile is None:
+                        user.profile = Profile(**profile)
+                    for name, value in profile.items():
+                        setattr(user.profile, name, value)
+                    if not user.roles:
+                        user.roles.append(UserRole(role=Role.USER, status=RoleStatus.APPROVED))
+                    await db.execute(delete(BackupCode).where(BackupCode.user_id == user.id))
                 await db.flush()
         except IntegrityError:  # lost a race with a parallel sign-up for the same email/phone
             user = None
@@ -199,6 +248,8 @@ async def _complete(db: AsyncSession, p: PendingRegistration, request: Request, 
         raise conflict("identifier_in_use", "This email or phone already has an account. Log in, or contact support.")
     await registry.enrol(db, user, via)
     p.completed_user_id, p.password_hash, p.totp_secret_enc = user.id, "", None  # these now live only on the user
+    if unfinished is not None:
+        await audit(db, "auth.register_resumed", user, "user", user.id, request, via=via)
     await audit(db, "auth.register", user, "user", user.id, request, via=via)
     return user
 

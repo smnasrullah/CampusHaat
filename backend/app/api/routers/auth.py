@@ -153,6 +153,8 @@ async def confirm_totp(body: TotpConfirmIn, db: DB, request: Request, response: 
     check_account_open(user)
     if user.totp_confirmed_at is not None:
         raise bad_request("totp_already_confirmed")
+    if user.totp_secret_enc is None:  # the setup it was issued for is gone (the account was finished another way)
+        raise unauthorized("invalid_setup_token")
     step = verify_totp(decrypt_str(user.totp_secret_enc), body.code)  # type: ignore[arg-type]
     if step is None:
         raise bad_request("invalid_code")

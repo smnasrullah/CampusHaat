@@ -176,7 +176,7 @@ async def test_email_signup_for_taken_address_sends_reg_already_and_same_body(cl
     a = await client.post("/auth/register/method", json={"registration_token": taken, "method": "email_otp"})
     b = await client.post("/auth/register/method", json={"registration_token": free, "method": "email_otp"})
     assert a.status_code == b.status_code == 200 and a.json() == b.json()
-    hdr = lambda r: {k: v for k, v in r.headers.items() if k not in ("date", "content-length", "set-cookie")}  # noqa: E731
+    hdr = lambda r: {k: v for k, v in r.headers.items() if k not in ("date", "content-length", "set-cookie", "x-request-id")}  # noqa: E731
     assert hdr(a) == hdr(b)
     assert h.sent("email", "reg_already", owner["email"]) and h.no_email_code(owner["email"])
     assert h.email_code("free@example.com") and not h.sent("email", "reg_already", "free@example.com")

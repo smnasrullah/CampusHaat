@@ -46,6 +46,16 @@ class RegisterIn(BaseModel):
     accept_terms: bool
     language: str = Field(default="bn", pattern="^(bn|en)$")  # language of the verification email
 
+    @field_validator("department", "batch_year", "area_id", mode="before")
+    @classmethod
+    def _blank_is_not_given(cls, v: object) -> object:
+        return (v.strip() or None) if isinstance(v, str) else v
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def _trimmed(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
     @field_validator("accept_terms")
     @classmethod
     def _terms(cls, v: bool) -> bool:

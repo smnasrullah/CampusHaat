@@ -3,10 +3,10 @@ import base64
 import itertools
 
 import pyotp
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.core import messaging, security
-from app.core.db import SessionLocal
+from app.core.db import SessionLocal, engine
 from app.core.security import blind_index, encrypt_str, hash_password, new_totp_secret, normalize_bd_phone, normalize_email
 from app.models import Institution, User, UserRole
 from app.models.enums import AccountStatus, Role, RoleStatus
@@ -59,6 +59,14 @@ def email_code(to: str) -> str:
 def no_email_code(to: str) -> bool:
     """True when no `email_otp` mail went to that address."""
     return sent("email", "email_otp", to.strip().lower()) is None
+
+
+async def stamp(revision: str) -> None:
+    """The tests build tables without Alembic; this records the revision a migrated database would."""
+    async with engine.begin() as conn:
+        await conn.execute(text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)"))
+        await conn.execute(text("DELETE FROM alembic_version"))
+        await conn.execute(text("INSERT INTO alembic_version (version_num) VALUES (:r)"), {"r": revision})
 
 
 def reg_body(email: str, phone: str, institution_id: str, **kw) -> dict:

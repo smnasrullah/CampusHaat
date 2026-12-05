@@ -141,6 +141,17 @@ async def test_one_nid_cannot_back_two_accounts(client, totp_clock):
     assert r.status_code == 409 and r.json()["detail"]["code"] == "nid_already_used"
 
 
+@pytest.mark.parametrize(
+    "first,second",
+    [("1990123456789", "১৯৯০১২৩৪৫৬৭৮৯"), ("১৯৯০১২৩৪৫৬৭৮৯", "1990123456789"), ("1990123456789", "1990-১২৩৪-56789")],
+)
+async def test_one_nid_in_any_digits_cannot_back_two_accounts(client, totp_clock, first, second):
+    a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    assert (await h.submit_kyc(client, a, first)).status_code == 201
+    r = await h.submit_kyc(client, b, second)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "nid_already_used", r.text
+
+
 async def test_kyc_rejection_closes_the_account(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
     u = await h.register(client, totp_clock)

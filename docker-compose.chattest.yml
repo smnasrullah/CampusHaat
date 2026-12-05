@@ -12,7 +12,7 @@ x-api: &api
     DATABASE_URL: postgresql+asyncpg://cluster:cluster@db:5432/campushaat_cluster
     REDIS_URL: redis://redis:6379/0
     SECRET_KEY: cluster-only-secret-key-not-used-anywhere-else
-    HMAC_KEY: cluster-only-hmac-key
+    HMAC_KEY: cluster-only-hmac-key-not-used-anywhere-else
     EMAIL_BACKEND: memory
     PUSH_BACKEND: disabled
     WS_REVALIDATE_SECONDS: "2"

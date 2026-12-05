@@ -13,7 +13,7 @@ os.environ.update(
     STORAGE_BACKEND="local",  # a developer's .env must never point tests at a real bucket
     RATE_LIMIT_ENABLED="false",
     SECRET_KEY="test-secret-key-test-secret-key-1234",
-    HMAC_KEY="test-hmac-key",
+    HMAC_KEY="test-hmac-key-test-hmac-key-12345",
     # never reach real Redis, mail or Cloudflare from tests, whatever a developer's .env says
     REDIS_URL="",
     ENCRYPTION_KEY="",  # dev key; a developer's real key must not be used (or needed) by tests
@@ -28,6 +28,7 @@ os.environ.update(
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
 from app.core import security  # noqa: E402
 from app.core.db import SessionLocal, engine  # noqa: E402
@@ -46,6 +47,7 @@ def _cleanup():
 async def fresh_db(request):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+        await conn.execute(text("DROP TABLE IF EXISTS alembic_version"))  # not a model: a test that stamps it must not leak
         await conn.run_sync(Base.metadata.create_all)
     async with SessionLocal() as db:
         await seed_reference(db)

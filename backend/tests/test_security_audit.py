@@ -355,7 +355,7 @@ def test_sa18_access_logs_leave_out_query_strings():
 # ------------------------------------------------------------ SA-19 / SA-20 nothing personal in errors and logs
 async def test_sa19_validation_errors_do_not_echo_the_input(client):
     r = await client.post("/auth/login", json={"identifier": "someone@example.com", "password": "S3cret-Password" * 20})
-    assert r.status_code == 422 and "S3cret-Password" not in r.text and r.json()["detail"][0]["msg"]
+    assert r.status_code == 422 and "S3cret-Password" not in r.text and r.json()["detail"]["fields"][0]["message"]
 
 
 def test_sa20_database_errors_do_not_carry_parameters():

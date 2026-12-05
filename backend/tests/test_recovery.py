@@ -117,6 +117,15 @@ async def test_full_recovery_replaces_the_authenticator(client, totp_clock):
     assert rr.status == RecoveryStatus.COMPLETED and rr.requester_token_hash is None
 
 
+@pytest.mark.parametrize("stored,typed", [(NID, "১৯৯০১২৩৪৫৬৭৮৯"), ("১৯৯০১২৩৪৫৬৭৮৯", NID)])
+async def test_recovery_matches_the_nid_in_either_digits(client, totp_clock, stored, typed):
+    admin = await h.make_admin(client, totp_clock)
+    u = await _verified_user(client, totp_clock, admin, nid=stored)
+    assert (await _submit(client, await _start(client, u["email"]), nid=typed)).status_code == 202
+    detail = (await client.get(f"/admin/recovery/{await _pending_id(client, admin)}", headers=admin["headers"])).json()
+    assert detail["request"]["factors"]["nid"] is True
+
+
 async def test_full_recovery_with_email_link(client, totp_clock, email_otp_on):
     admin = await h.make_admin(client, totp_clock)
     u = await _verified_user(client, totp_clock, admin)
