@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The public shell: guests are sent to log in and come back; members see their cart; the footer says what is true. */
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -85,6 +85,23 @@ describe('a member', () => {
     expect(within(panel).getByText('Algebra notes')).toBeTruthy();
     expect(within(panel).getByText('Lab coat')).toBeTruthy();
     expect(within(panel).getByRole('link', { name: 'Go to checkout' }).getAttribute('href')).toBe('/app/cart');
+  });
+
+  it('removes a line with an Undo inside the mini-cart (a toast would sit under the dialog)', async () => {
+    const sent: string[] = [];
+    server.use(
+      http.delete('*/api/v1/cart/:id', ({ params }) => { sent.push(`DELETE ${params.id}`); return new HttpResponse(null, { status: 204 }); }),
+      http.put('*/api/v1/cart/:id', async ({ params, request }) => { sent.push(`PUT ${params.id} ${JSON.stringify(await request.json())}`); return new HttpResponse(null, { status: 204 }); }),
+    );
+    useAuth.setState({ me: member, token: 't' });
+    const user = userEvent.setup();
+    shell(<Header />);
+    await user.click(await screen.findByRole('button', { name: 'Cart (2)' }));
+    const panel = screen.getByRole('dialog', { name: 'Your cart' });
+    await user.click(within(panel).getByRole('button', { name: /remove: algebra notes/i }));
+    expect(within(panel).getByRole('status').textContent).toMatch(/Removed: Algebra notes/);
+    await user.click(within(panel).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(sent).toEqual(['DELETE a', 'PUT a {"quantity":1}']));
   });
 
   it('reads the cart count in Bangla digits in Bangla', async () => {

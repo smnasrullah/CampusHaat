@@ -170,7 +170,8 @@ export function Modal({ open, onClose, title, children, variant = 'modal', wide 
       ref={ref}
       aria-labelledby={heading}
       className={clsx(variant === 'sheet' ? 'sheet' : 'modal', wide && 'modal-wide')}
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      // stopPropagation: React passes cancel up to a dialog this one was opened from, which would close it too
+      onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
       onKeyDown={trapTab}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} // the backdrop
     >

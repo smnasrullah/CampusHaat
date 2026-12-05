@@ -109,6 +109,30 @@ describe('Sheet', () => {
     await waitFor(() => expect(locked()).toBe(false));
   });
 
+  it('Esc in a dialog opened from the sheet closes that dialog only', async () => {
+    const user = userEvent.setup();
+    renderApp(<Nested />);
+    await user.click(screen.getByRole('button', { name: 'open modal' }));
+    const modal = screen.getByRole('dialog', { name: 'Remove?' });
+    act(() => { modal.dispatchEvent(new Event('cancel', { cancelable: true })); }); // what Esc fires on the top dialog
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Remove?' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Cart' })).toBeTruthy();
+  });
+
+  it('when the browser closes the sheet itself (back gesture, second Esc), it unmounts and unlocks the page', async () => {
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return <><Sheet open={open} onClose={() => setOpen(false)} side="right" title="Cart"><p>x</p></Sheet><button type="button" onClick={() => setOpen(true)}>reopen</button></>;
+    }
+    renderApp(<Harness />);
+    const dialog = screen.getByRole('dialog', { name: 'Cart' }) as HTMLDialogElement;
+    act(() => { dialog.removeAttribute('open'); dialog.dispatchEvent(new Event('close')); });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Cart' })).toBeNull());
+    expect(document.documentElement.classList.contains('modal-open')).toBe(false);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'reopen' }));
+    expect(screen.getByRole('dialog', { name: 'Cart' }).hasAttribute('open')).toBe(true);
+  });
+
   it('keeps Tab inside the sheet', async () => {
     const user = userEvent.setup();
     renderApp(<Sheet open onClose={() => {}} side="bottom" title="Filters"><button type="button">one</button><button type="button">two</button></Sheet>);
