@@ -27,6 +27,8 @@
 | `j-verification-methods` | `flows`: the Gmail card is "coming soon" and every Gmail route is off; authenticator login without a picker. `email-otp` (tag `@email-otp`): sign-up by Gmail code (a resend kills the old code), login and password reset by Gmail, a taken Gmail gets "you already have an account" and no code, add the authenticator in the security settings, then remove Gmail |
 | `k-guest-browsing` | a visitor browses by category and opens a product; job teasers and gate; private and university posts never appear; captured API answers hold only the whitelisted keys; Buy → log in → back with checkout open; sign up from a gate → NID → back, limited; `E2E_SHOTS=<folder>` saves the screenshots |
 | `l-signup-errors` | empty form marks every field and focuses the first; leave at the QR step, start again (new key) and finish; a 500 shows its reference id, a lost connection offers Retry; `E2E_SHOTS=<folder>` saves the screenshots |
+| `m-storefront-shell` | Phase 17 shell: axe (serious / critical) on Browse and the open mini-cart, en light 1280 and bn dark 390; no sideways scroll at 360 px in Bangla (member and guest, Home / Browse / product); reduced motion makes the mini-cart appear without its slide (animation 0 vs 320 ms); a guest's cart button asks to log in and comes back; `E2E_SHOTS=<folder>` saves Home, Browse, mini-cart and mega-menu or category sheet at 390 / 768 / 1280 / 1920, bn / en, light / dark |
+| `n-lighthouse` | only with `E2E_LIGHTHOUSE=<folder>`: Lighthouse (fetched by `npx`, run on Playwright's Chromium) on Home, Browse and a product made through the API, 5 runs each, median kept; soft-fails under 90 in any category, CLS ≥ 0.05 or LCP ≥ 2.5 s; `summary.json` and every report go to the folder |
 
 How it works:
 - **No demo data.** Every spec creates its own people through the API (`support/fixtures.ts`), with unique values. Each worker's admin is made with `app.scripts.create_admin`, as on a real server.
@@ -37,7 +39,11 @@ How it works:
 - Rate limits are off. The Gmail-code limits are always on, so the run shortens the resend wait to 3 s and raises the per-hour send cap (every spec comes from 127.0.0.1); the per-address daily cap stays on.
 - Selectors use the strings in `en.json` / `bn.json`, so rewording does not break specs.
 
-Running part of it: `make e2e ARGS=c-delivery`. After a failure: `npx playwright show-report` in `e2e/`, or `npx playwright show-trace <trace.zip>`.
+Running part of it: `make e2e ARGS=c-delivery`. Do not run `npm run build` in `frontend/` while the suite runs: it serves `frontend/dist` and a rebuild swaps the files under it.
+
+Bundle budget: `cd frontend && npm run build && npm run budget` prints the gzipped first-load JavaScript and fails above 250 kB. Brand files: `cd e2e && node scripts/make-icons.mjs` redraws the favicon, app icons and `og.png` from the Arcade mark.
+
+After a failure: `npx playwright show-report` in `e2e/`, or `npx playwright show-trace <trace.zip>`.
 
 Against a stack you started yourself, set `E2E_BASE_URL`, `E2E_OUTBOX` (its dev outbox folder) and `E2E_ADMIN_CMD` (a command that runs `create_admin` there). `scripts/stack.mjs` does this for compose. Use it on throwaway stacks only: the specs create accounts and publish delivery rules.
 

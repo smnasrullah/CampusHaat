@@ -41,6 +41,9 @@ export class Api {
   post(url: string, data?: object, headers?: Record<string, string>) {
     return this.request.post(API + url, { headers: this.headers(headers), data });
   }
+  put(url: string, data?: object) {
+    return this.request.put(API + url, { headers: this.headers(), data });
+  }
   /** Money endpoints need one Idempotency-Key per action. */
   money(url: string, data?: object) {
     return this.post(url, data, { 'Idempotency-Key': `e2e-${tag()}${tag()}` });

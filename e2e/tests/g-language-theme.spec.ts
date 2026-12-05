@@ -22,7 +22,7 @@ test('language and theme persist', async ({ actors }) => {
 
   await chooseTheme(page, 'bn', 'system', 'dark');
   await expect(html(page)).toHaveClass(/dark/);
-  await page.getByRole('button', { name: 'EN', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'EN', exact: true }).click(); // the footer has one too
   await expect(html(page)).toHaveAttribute('lang', 'en');
 
   await page.reload();
@@ -36,7 +36,7 @@ test('language and theme persist', async ({ actors }) => {
   await expect(html(page)).toHaveAttribute('lang', 'en');
 
   // back to Bangla and light, and that persists too
-  await page.getByRole('button', { name: 'বাংলা', exact: true }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'বাংলা', exact: true }).click();
   await chooseTheme(page, 'bn', 'dark', 'system'); // which is light here
   await page.reload();
   await expect(html(page)).toHaveAttribute('lang', 'bn');

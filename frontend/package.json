@@ -45,6 +45,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "i18n": "node scripts/check-i18n.mjs"
+    "i18n": "node scripts/check-i18n.mjs",
+    "budget": "node scripts/check-bundle.mjs"
   }
 }

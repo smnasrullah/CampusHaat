@@ -129,7 +129,8 @@ const choice = (page: Page, mode: 'light' | 'dark' | 'system') => page.getByRole
 
 /** The menu is next to its button and wholly on the screen. */
 async function expectAnchored(page: Page, side: 'below' | 'above') {
-  const menu = (await page.getByRole('menu').boundingBox())!, at = (await themeButton(page).last().boundingBox())!, view = page.viewportSize()!;
+  // the header's button (the footer has one too)
+  const menu = (await page.getByRole('menu').boundingBox())!, at = (await themeButton(page).first().boundingBox())!, view = page.viewportSize()!;
   expect(menu.x).toBeGreaterThanOrEqual(0);
   expect(menu.x + menu.width).toBeLessThanOrEqual(view.width);
   expect(menu.y).toBeGreaterThanOrEqual(0);
@@ -190,7 +191,7 @@ test('theme menu: three choices at the button, applied and remembered, by mouse 
   expect(errors).toEqual([]);
 });
 
-test('theme menu on a 360 px phone: inside the menu sheet, and above a button at the bottom', async ({ actors }) => {
+test('theme menu on a 360 px phone: in the footer, and above a button at the bottom', async ({ actors }) => {
   const user = await actors.user('Phone', { viewport: { width: 360, height: 640 } });
   const { page } = user;
   await page.goto('/register');
@@ -198,19 +199,17 @@ test('theme menu on a 360 px phone: inside the menu sheet, and above a button at
   await expectAnchored(page, 'below');
   await page.keyboard.press('Escape');
 
-  // signed in on a phone the button is inside the menu dialog
+  // signed in on a phone (Phase 17) the theme menu is in the footer, above the tab bar
   await page.goto('/app');
-  // the menu's signed-in items arrive with the session: open it once the console is there
   await expect(page.getByRole('heading', { level: 1, name: t('user.hello', { name: user.fullName.split(' ')[0] }) })).toBeVisible();
-  await page.getByRole('button', { name: t('nav.menu'), exact: true }).click();
-  const sheet = page.getByRole('dialog');
-  await themeButton(page).last().scrollIntoViewIfNeeded();
-  await themeButton(page).last().click();
+  const footerTheme = page.getByRole('contentinfo').getByRole('button', { name: new RegExp(`^${t('common.theme')}:`) });
+  await footerTheme.scrollIntoViewIfNeeded();
+  await footerTheme.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
-  await expect(sheet).toBeVisible(); // Esc closed the menu only
-  await themeButton(page).last().click();
+  await expect(footerTheme).toBeFocused();
+  await footerTheme.click();
   await choice(page, 'dark').click();
   await expect(html(page)).toHaveClass(/dark/);
   // and it is saved to the account

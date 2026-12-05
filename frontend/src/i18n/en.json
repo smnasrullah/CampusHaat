@@ -2,7 +2,8 @@
   "app": {
     "name": "CampusHaat",
     "tagline": "Books, instruments & work — by students, for students",
-    "documentTitle": "CampusHaat — books, instruments and work on campus"
+    "documentTitle": "CampusHaat — books, instruments and work on campus",
+    "wordmark": "CampusHaat"
   },
   "common": {
     "search": "Search",
@@ -1637,10 +1638,10 @@
   "search": {
     "label": "Search CampusHaat",
     "placeholder": "Search books, instruments, course codes…",
-    "category": "Category",
+    "category": "In category",
     "allCategories": "All categories",
     "anyUniversity": "Any university",
-    "submit": "Search",
+    "submit": "Start search",
     "listings": "Listings",
     "courseCodes": "Course codes",
     "categories": "Categories",

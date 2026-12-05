@@ -2,7 +2,8 @@
   "app": {
     "name": "ক্যাম্পাসহাট",
     "tagline": "শিক্ষার্থীদের জন্য বই, যন্ত্রপাতি ও কাজ — শিক্ষার্থীদের হাতেই",
-    "documentTitle": "CampusHaat — ক্যাম্পাসের বই, যন্ত্রপাতি ও কাজ"
+    "documentTitle": "CampusHaat — ক্যাম্পাসের বই, যন্ত্রপাতি ও কাজ",
+    "wordmark": "CampusHaat"
   },
   "common": {
     "search": "খুঁজুন",
@@ -1637,10 +1638,10 @@
   "search": {
     "label": "CampusHaat-এ খুঁজুন",
     "placeholder": "বই, যন্ত্রপাতি, কোর্স কোড খুঁজুন…",
-    "category": "ক্যাটাগরি",
+    "category": "যে ক্যাটাগরিতে",
     "allCategories": "সব ক্যাটাগরি",
     "anyUniversity": "যেকোনো বিশ্ববিদ্যালয়",
-    "submit": "খুঁজুন",
+    "submit": "খোঁজা শুরু করুন",
     "listings": "পণ্য",
     "courseCodes": "কোর্স কোড",
     "categories": "ক্যাটাগরি",

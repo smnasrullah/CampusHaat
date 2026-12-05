@@ -35,7 +35,7 @@ export function Logo({ to = '/', compact, className }: { to?: string; compact?: 
     <Link to={to} className={clsx('flex min-h-11 shrink-0 items-center gap-2', className)}>
       <ArcadeMark className="h-9 w-9" />
       <span className={clsx('flex flex-col leading-none', compact && 'sr-only')}>
-        <span className="text-lg font-semibold tracking-[-0.03em]">{t('app.name')}</span>
+        <span className="text-lg font-semibold tracking-[-0.03em]" lang="en">{t('app.wordmark')}</span>
         <span className="mt-0.5 font-bn text-[11px] font-semibold text-muted-fg" aria-hidden>ক্যাম্পাসহাট</span>
       </span>
     </Link>
