@@ -45,6 +45,9 @@ const Admin = {
 const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules') };
 const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Listings: pick(shopM, 'ShopListings'), Sell: pick(shopM, 'ShopSell') };
 
+// /dev/ui: development builds only. import.meta.env.DEV is false in production, so the route and its chunk are dropped.
+const UiGallery = import.meta.env.DEV ? lazy(() => import('@/pages/dev/UiGallery')) : null;
+
 function RequireAuth() {
   const { me, ready } = useAuth();
   const loc = useLocation();
@@ -74,6 +77,7 @@ export default function App() {
         <Route path="jobs/:id" element={<Jobs.Detail />} />
         <Route path="terms" element={<Legal.Terms />} />
         <Route path="privacy" element={<Legal.Privacy />} />
+        {UiGallery && <Route path="dev/ui" element={<UiGallery />} />}
 
         <Route element={<RequireAuth />}>
           <Route path="app" element={<UserArea />}>
