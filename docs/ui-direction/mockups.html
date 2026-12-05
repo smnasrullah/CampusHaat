@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CampusHaat — Phase 17 design options (wireframes)</title>
+<!-- Design-review wireframes only. Not product code. Every product slot is a labelled placeholder: no invented
+     products, prices, counts or reviews. Open with ?opt=a|b|c&theme=light|dark -->
+<style>
+@font-face { font-family: Inter; font-weight: 400; src: url(../../frontend/node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2); }
+@font-face { font-family: Inter; font-weight: 600; src: url(../../frontend/node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2); }
+@font-face { font-family: Inter; font-weight: 700; src: url(../../frontend/node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2); }
+@font-face { font-family: Hind; font-weight: 400; src: url(../../frontend/node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-400-normal.woff2); }
+@font-face { font-family: Hind; font-weight: 600; src: url(../../frontend/node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-600-normal.woff2); }
+@font-face { font-family: Hind; font-weight: 700; src: url(../../frontend/node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-700-normal.woff2); }
+
+/* ---------------- proposed core tokens (light). Options override only what they change. ---------------- */
+:root {
+  --bg: #f6f4ee; --surface: #ffffff; --surface-2: #efece4; --fg: #16212e; --fg-2: #4a5563; --line: #dcd7cb;
+  --primary: #076a55; --primary-ink: #ffffff; --primary-soft: #dff1eb;
+  --accent: #ffb52e; --accent-ink: #3b2706; --danger: #b42318; --success: #146c3c; --rating: #b45f06;
+  --r-sm: 8px; --r-md: 12px; --r-lg: 18px;
+  --e1: 0 1px 0 rgb(22 33 46 / .06), 0 1px 2px rgb(22 33 46 / .06);
+  --e2: 0 2px 4px rgb(22 33 46 / .06), 0 8px 20px -6px rgb(22 33 46 / .14);
+  --e3: 0 12px 40px -12px rgb(22 33 46 / .28);
+  --font: Inter, Hind, system-ui, sans-serif; --bn: Hind, Inter, sans-serif;
+}
+.dark {
+  --bg: #0f1719; --surface: #162023; --surface-2: #1d2a2e; --fg: #eef0ea; --fg-2: #a9b6b8; --line: #2b3a3e;
+  --primary: #33cfac; --primary-ink: #06201a; --primary-soft: #12352d; --accent: #fdbf45; --accent-ink: #2a1a02; --rating: #fdbf45;
+  --e1: 0 0 0 1px rgb(255 255 255 / .04); --e2: 0 0 0 1px rgb(255 255 255 / .05), 0 10px 24px -8px rgb(0 0 0 / .6); --e3: 0 16px 48px -12px rgb(0 0 0 / .7);
+}
+/* option B overrides: ink and highlighter */
+.opt-b { --primary: #23408e; --primary-soft: #e3e8f7; --accent: #f2e15b; --accent-ink: #2b2700; --bg: #f7f7f3; --r-md: 6px; --r-lg: 10px; }
+.opt-b.dark { --primary: #93a9ff; --primary-ink: #0b1433; --primary-soft: #1c2650; --accent: #e9d94f; --bg: #10131c; --surface: #171b27; --surface-2: #1f2434; --line: #2c3246; }
+/* option C overrides: bright, tight, dense */
+.opt-c { --bg: #eef1f0; --r-md: 8px; --r-lg: 10px; }
+.opt-c.dark { --bg: #0c1213; }
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 var(--font); color: var(--fg); background: #d9d6ce; }
+.sheet[hidden] { display: none; }
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0; max-width: 1580px; margin: 0 auto; }
+.frame { background: var(--bg); color: var(--fg); overflow: hidden; min-height: 100vh; }
+.notes { background: #1b1b1b; color: #eee; padding: 24px 20px; font-size: 13px; line-height: 1.5; }
+.notes h1 { font-size: 18px; margin: 0 0 4px; } .notes p.sub { color: #bbb; margin: 0 0 16px; }
+.notes ol { padding-left: 0; list-style: none; margin: 0; } .notes li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; margin-bottom: 12px; }
+.notes .tradeoff { margin-top: 18px; padding-top: 14px; border-top: 1px solid #444; } .notes .tradeoff b { color: #ffd27a; }
+.pin { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #e8336d; color: #fff; font: 700 11px/1 Inter; font-style: normal; flex: none; vertical-align: middle; }
+.notes .pin { margin-top: 1px; }
+.ph { background: repeating-linear-gradient(135deg, var(--surface-2) 0 10px, color-mix(in srgb, var(--surface-2) 70%, var(--line)) 10px 20px); color: var(--fg-2); display: grid; place-items: center; font-size: 12px; text-align: center; }
+.slot { color: var(--fg-2); font-style: italic; }
+.bar { height: 10px; border-radius: 4px; background: var(--line); }
+svg.i { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+button, .btn { font: inherit; border: 0; cursor: pointer; }
+.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: calc(var(--r-md) * .8); font-weight: 600; background: var(--primary); color: var(--primary-ink); text-decoration: none; }
+.btn.ghost { background: transparent; color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+.icon-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; color: var(--fg); background: transparent; }
+.badge-dot { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font: 700 11px/18px Inter; text-align: center; }
+h2.sec { font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+.row-head { display: flex; align-items: end; justify-content: space-between; margin: 0 0 12px; gap: 12px; }
+.row-head .meta { font-size: 13px; color: var(--fg-2); }
+.link { color: var(--primary); font-weight: 600; font-size: 14px; text-decoration: none; }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.grid6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.arrows { display: flex; gap: 6px; } .arrows span { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); box-shadow: var(--e1); }
+
+/* ---------- shared header ---------- */
+.hdr { position: relative; z-index: 2; background: var(--surface); box-shadow: var(--e1); }
+.hdr .wrap { display: flex; align-items: center; gap: 16px; height: 68px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 19px; letter-spacing: -.02em; color: var(--fg); text-decoration: none; white-space: nowrap; }
+.logo small { display: block; font: 600 11px/1 var(--bn); color: var(--fg-2); letter-spacing: 0; margin-top: 2px; }
+.search { flex: 1; display: flex; align-items: stretch; height: 46px; border-radius: 999px; background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--line); overflow: hidden; }
+.search .scope { display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 13px; font-weight: 600; border-right: 1px solid var(--line); white-space: nowrap; }
+.search .q { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--fg-2); font-size: 14px; }
+.search .go { display: grid; place-items: center; width: 54px; background: var(--primary); color: var(--primary-ink); }
+.hdr .tools { display: flex; align-items: center; gap: 2px; }
+.subnav { border-top: 1px solid var(--line); } .subnav .wrap { height: 44px; display: flex; gap: 22px; align-items: center; font-size: 14px; font-weight: 600; color: var(--fg-2); }
+.subnav .all { display: flex; gap: 6px; align-items: center; color: var(--fg); }
+
+/* ---------- mobile bits ---------- */
+.m-only { display: none; }
+.tabbar { position: sticky; bottom: 0; display: none; grid-template-columns: repeat(5, 1fr); background: var(--surface); box-shadow: 0 -1px 0 var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); z-index: 5; }
+.tabbar a { display: grid; justify-items: center; gap: 2px; font-size: 11px; color: var(--fg-2); text-decoration: none; padding: 4px 0; position: relative; }
+.tabbar a.on { color: var(--primary); font-weight: 600; } .tabbar a.on::before { content: ''; position: absolute; top: -6px; width: 28px; height: 3px; border-radius: 0 0 3px 3px; background: var(--primary); }
+.tabbar a.sell span.plus { width: 40px; height: 32px; border-radius: 12px; background: var(--primary); color: var(--primary-ink); display: grid; place-items: center; }
+
+/* ================= OPTION A: Haat stall ================= */
+.a-hero { position: relative; background: var(--primary); color: var(--primary-ink); padding: 34px 0 54px; }
+.a-hero::after { /* the awning scallop: the brand signature, kept from the current skin and made the hero edge */
+  content: ''; position: absolute; left: 0; right: 0; bottom: -15px; height: 16px;
+  background: radial-gradient(14px 15px at 50% 0, var(--primary) 98%, transparent) 0 0 / 28px 16px repeat-x; }
+.a-hero h1 { font: 600 44px/1.08 var(--font); letter-spacing: -.025em; margin: 0; max-width: 15ch; }
+.a-hero .bn { font: 600 22px/1.4 var(--bn); opacity: .9; margin: 8px 0 0; }
+.a-hero .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 40px; align-items: end; }
+.ledger { background: color-mix(in srgb, var(--primary-ink) 10%, transparent); border-radius: var(--r-lg); padding: 18px 20px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-ink) 22%, transparent); }
+.ledger .lbl { font-size: 12px; opacity: .85; display: flex; align-items: center; gap: 6px; }
+.ledger .live { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+.ledger dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 0 0; gap: 10px; }
+.ledger dt { font-size: 12px; opacity: .85; } .ledger dd { margin: 0; font: 600 30px/1.1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.a-ctas { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+.a-ctas .btn { background: var(--surface); color: var(--fg); } .a-ctas .btn.hi { background: var(--accent); color: var(--accent-ink); }
+.a-cats { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; margin: 44px 0 0; }
+.a-cat { display: grid; justify-items: center; gap: 8px; padding: 14px 6px; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--e1); font-size: 13px; font-weight: 600; text-align: center; }
+.a-cat i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--primary-soft); color: var(--primary); }
+.chipbar { position: sticky; top: 0; z-index: 3; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); margin-top: 28px; }
+.chipbar .wrap { display: flex; gap: 8px; padding-top: 10px; padding-bottom: 10px; overflow: hidden; }
+.chip { flex: none; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); background: var(--surface); }
+.chip.on { background: var(--fg); color: var(--bg); box-shadow: none; }
+.section { margin: 30px 0 0; }
+
+/* Option A card: photo, tag hanging over the photo edge */
+.card-a { position: relative; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--e1); overflow: hidden; }
+.card-a .ph { aspect-ratio: 4 / 5; }
+.card-a .tag { position: absolute; left: 12px; top: calc(100% * 0 + 0px); }
+.card-a .body { padding: 16px 14px 14px; position: relative; }
+.price-tag { position: absolute; top: -17px; left: 10px; display: inline-flex; align-items: center; background: var(--accent); color: var(--accent-ink); font: 600 16px/1 var(--font); font-variant-numeric: tabular-nums; padding: 8px 12px 8px 22px; clip-path: polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%); border-radius: 0 6px 6px 0; }
+.price-tag::before { content: ''; position: absolute; left: 10px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--surface); }
+.cond { position: absolute; left: 10px; top: 10px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface); box-shadow: var(--e1); }
+.heart { position: absolute; right: 8px; top: 8px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); box-shadow: var(--e1); }
+.title2 { font-weight: 600; font-size: 15px; line-height: 1.35; margin: 4px 0 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.where { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--fg-2); }
+.where svg.i { width: 14px; height: 14px; }
+.stars { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--fg-2); margin-top: 4px; } .stars b { color: var(--rating); }
+.card-a.hover { box-shadow: var(--e2); transform: translateY(-3px); }
+.qv { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 7px 12px; border-radius: 999px; background: var(--surface); box-shadow: var(--e2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+.how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 40px 0; }
+.how li { list-style: none; background: var(--surface); border-radius: var(--r-lg); padding: 18px; box-shadow: var(--e1); }
+.how b.n { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); margin-bottom: 8px; }
+.trust { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 22px 0; border-top: 1px solid var(--line); font-size: 13px; color: var(--fg-2); }
+.trust div { display: flex; gap: 10px; align-items: start; } .trust strong { display: block; color: var(--fg); font-size: 14px; }
+
+/* ================= OPTION B: Course shelf ================= */
+.b-hero { padding: 36px 0 26px; border-bottom: 1px solid var(--line); background:
+  linear-gradient(transparent 31px, color-mix(in srgb, var(--primary) 9%, transparent) 32px) 0 0 / 100% 32px; }
+.b-hero h1 { font: 600 46px/1.1 var(--font); letter-spacing: -.03em; margin: 0; }
+.b-hero h1 mark { background: none; }
+.b-hero .bn { font: 600 21px/1.4 var(--bn); color: var(--fg-2); margin: 6px 0 0; }
+.shelf-pick { margin-top: 22px; display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 0; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--e2); overflow: hidden; }
+.shelf-pick > div { padding: 12px 16px; border-right: 1px solid var(--line); } .shelf-pick label { display: block; font-size: 12px; color: var(--fg-2); }
+.shelf-pick b { font-size: 15px; } .shelf-pick .btn { border-radius: 0; height: 100%; padding: 0 24px; }
+.b-facts { display: flex; gap: 28px; margin-top: 16px; font-size: 13px; color: var(--fg-2); } .b-facts b { color: var(--fg); font-size: 15px; }
+.b-tabs { display: flex; gap: 4px; margin: 22px 0 0; border-bottom: 1px solid var(--line); }
+.b-tabs span { padding: 10px 14px; font-weight: 600; font-size: 14px; color: var(--fg-2); }
+.b-tabs span.on { color: var(--fg); box-shadow: inset 0 -3px 0 var(--primary); }
+.b-layout { display: grid; grid-template-columns: 220px 1fr; gap: 28px; margin-top: 22px; }
+.b-dept { list-style: none; padding: 0; margin: 0; font-size: 14px; } .b-dept li { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 6px; color: var(--fg-2); }
+.b-dept li.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.card-b { position: relative; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--e1); display: grid; grid-template-columns: 8px 1fr; overflow: hidden; }
+.card-b .spine { background: var(--primary); } .card-b .spine.k2 { background: #b45f06; }
+.card-b .inner { padding: 12px; }
+.card-b .top { display: flex; gap: 12px; } .card-b .ph { width: 84px; aspect-ratio: 3 / 4; border-radius: 4px; flex: none; }
+.code { display: inline-block; font: 600 12px/1 var(--font); padding: 4px 7px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); }
+.card-b .price { font: 600 18px/1 var(--font); font-variant-numeric: tabular-nums; margin-top: 10px; }
+.card-b .foot { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12.5px; color: var(--fg-2); }
+
+/* ================= OPTION C: Dense bazaar ================= */
+.c-top { display: grid; grid-template-columns: 230px 1fr 260px; gap: 12px; margin-top: 14px; }
+.c-rail { background: var(--surface); border-radius: var(--r-md); padding: 8px; box-shadow: var(--e1); font-size: 13.5px; }
+.c-rail div { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 6px; } .c-rail div.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.c-hero { position: relative; border-radius: var(--r-md); background: linear-gradient(120deg, var(--primary), color-mix(in srgb, var(--primary) 70%, #000)); color: var(--primary-ink); padding: 30px; display: grid; align-content: end; min-height: 300px; overflow: hidden; }
+.c-hero h1 { font: 600 34px/1.1 var(--font); margin: 0; letter-spacing: -.02em; max-width: 16ch; }
+.c-hero .dots { display: flex; gap: 6px; margin-top: 18px; } .c-hero .dots i { width: 22px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--primary-ink) 35%, transparent); } .c-hero .dots i.on { width: 40px; background: var(--primary-ink); }
+.c-side { display: grid; gap: 12px; } .c-side > div { background: var(--surface); border-radius: var(--r-md); padding: 16px; box-shadow: var(--e1); font-size: 13px; }
+.c-side b.big { display: block; font: 600 26px/1.1 var(--font); }
+.c-strip { margin-top: 14px; background: var(--surface); border-radius: var(--r-md); padding: 14px; box-shadow: var(--e1); }
+.card-c { background: var(--surface); border-radius: var(--r-sm); overflow: hidden; position: relative; }
+.card-c .ph { aspect-ratio: 1; }
+.card-c .body { padding: 8px 10px 10px; }
+.card-c .title2 { font-size: 13px; font-weight: 400; margin: 0 0 4px; }
+.card-c .price { color: var(--primary); font: 600 16px/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.card-c .cond { top: 6px; left: 6px; font-size: 11px; padding: 2px 7px; }
+
+/* ---------- 390 px ---------- */
+@media (max-width: 600px) {
+  .sheet { grid-template-columns: 1fr; } .notes { order: 2; }
+  .wrap { padding: 0 16px; }
+  .hdr .wrap { height: auto; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; gap: 10px; }
+  .hdr .search { order: 3; flex-basis: 100%; height: 44px; } .search .scope { display: none; }
+  .hdr .tools .d-only, .subnav, .d-only { display: none !important; }
+  .m-only { display: initial; } .tabbar { display: grid; }
+  .logo { flex: 1; }
+  .a-hero { padding: 22px 0 40px; } .a-hero h1 { font-size: 30px; } .a-hero .bn { font-size: 17px; }
+  .a-hero .grid { grid-template-columns: 1fr; gap: 18px; } .ledger dd { font-size: 22px; }
+  .a-cats { grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 34px; } .a-cat { padding: 10px 2px; font-size: 11.5px; } .a-cat i { width: 40px; height: 40px; }
+  .a-cats .a-cat:nth-child(n+9) { display: none; }
+  .grid4 { display: flex; overflow: hidden; gap: 12px; margin-right: -16px; } .grid4 > * { flex: 0 0 64%; }
+  .how, .trust { grid-template-columns: 1fr; }
+  .b-hero h1 { font-size: 30px; } .shelf-pick { grid-template-columns: 1fr; } .shelf-pick > div { border-right: 0; border-bottom: 1px solid var(--line); } .shelf-pick .btn { height: 48px; justify-content: center; }
+  .b-layout { grid-template-columns: 1fr; } .b-dept { display: flex; gap: 6px; overflow: hidden; } .b-dept li { flex: none; box-shadow: inset 0 0 0 1px var(--line); border-radius: 999px; } .b-dept li span { display: none; }
+  .b-facts { flex-wrap: wrap; gap: 6px 16px; } .b-cards { grid-template-columns: 1fr !important; }
+  .c-top { grid-template-columns: 1fr; } .c-rail { display: none; } .c-hero { min-height: 190px; padding: 20px; } .c-hero h1 { font-size: 24px; }
+  .c-side { grid-template-columns: 1fr 1fr; } .grid6 { grid-template-columns: repeat(2, 1fr); }
+  .grid6 > :nth-child(n+5) { display: none; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></symbol>
+  <symbol id="cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h3l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1Z"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+  <symbol id="steth" viewBox="0 0 24 24"><path d="M5 3v6a5 5 0 0 0 10 0V3"/><path d="M10 14v2a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></symbol>
+  <symbol id="calc" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8"/></symbol>
+  <symbol id="brief" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="ruler" viewBox="0 0 24 24"><path d="m3 17 14-14 4 4L7 21Z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></symbol>
+  <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4 20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1L14 9V3"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="chevl" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.6l-3.5-4.4A1 1 0 0 0 17.5 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="cap" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="lang" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
+  <symbol id="mark" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="var(--primary)" stroke="none"/><path d="M6 15h28v2.6a3.5 3.5 0 0 1-7 0 3.5 3.5 0 0 1-7 0 3.5 3.5 0 0 1-7 0 3.5 3.5 0 0 1-7 0Z" fill="var(--accent)" stroke="none"/><path d="M8 15 11 9h18l3 6" fill="none" stroke="var(--primary-ink)" stroke-width="2"/><path d="M11 23v9h18v-9" fill="none" stroke="var(--primary-ink)" stroke-width="2"/><path d="M17 32v-5h6v5" fill="none" stroke="var(--primary-ink)" stroke-width="2"/></symbol>
+</svg>
+
+<!-- ======================= shared header (used by every option) ======================= -->
+<template id="header">
+  <header class="hdr">
+    <div class="wrap">
+      <a class="logo" href="#"><svg width="38" height="38"><use href="#mark"/></svg><span>CampusHaat<small>ক্যাম্পাসহাট</small></span></a>
+      <div class="search">
+        <div class="scope">All categories <svg class="i" style="width:14px"><use href="#down"/></svg></div>
+        <div class="scope"><svg class="i" style="width:15px"><use href="#cap"/></svg>Any university <svg class="i" style="width:14px"><use href="#down"/></svg></div>
+        <div class="q"><svg class="i m-only" style="width:16px"><use href="#search"/></svg>Search books, instruments, course codes…</div>
+        <div class="go d-only"><svg class="i"><use href="#search"/></svg></div>
+      </div>
+      <div class="tools">
+        <span class="icon-btn d-only"><svg class="i"><use href="#lang"/></svg></span>
+        <span class="icon-btn d-only"><svg class="i"><use href="#sun"/></svg></span>
+        <span class="icon-btn d-only"><svg class="i"><use href="#heart"/></svg></span>
+        <span class="icon-btn"><svg class="i"><use href="#cart"/></svg><b class="badge-dot">n</b></span>
+        <span class="icon-btn d-only"><svg class="i"><use href="#user"/></svg></span>
+      </div>
+    </div>
+    <nav class="subnav"><div class="wrap"><span class="all"><svg class="i"><use href="#menu"/></svg>All categories</span><span>Books</span><span>Medical instruments</span><span>Engineering tools</span><span>Jobs &amp; tasks</span><span>Universities</span><span style="margin-left:auto">Sell on CampusHaat</span></div></nav>
+  </header>
+</template>
+<template id="tabbar">
+  <nav class="tabbar"><a class="on"><svg class="i"><use href="#home"/></svg>Home</a><a><svg class="i"><use href="#grid"/></svg>Categories</a><a class="sell"><span class="plus"><svg class="i"><use href="#plus"/></svg></span>Sell</a><a><svg class="i"><use href="#msg"/></svg>Messages</a><a><svg class="i"><use href="#user"/></svg>Account</a></nav>
+</template>
+
+<!-- ======================= OPTION A ======================= -->
+<div class="sheet" id="opt-a" hidden>
+  <div class="frame opt-a">
+    <div data-use="header"></div>
+    <section class="a-hero">
+      <div class="wrap grid">
+        <div>
+          <h1>Your campus, on one stall. <i class="pin">1</i></h1>
+          <p class="bn">ক্যাম্পাসের বই, যন্ত্রপাতি আর কাজ — এক জায়গায়</p>
+          <div class="a-ctas"><a class="btn hi">Browse books</a><a class="btn">Sell yours</a><a class="btn">Find a job</a></div>
+          <div class="c-hero" style="all:unset;display:flex;gap:6px;margin-top:18px"><i style="width:40px;height:4px;border-radius:2px;background:var(--primary-ink)"></i><i style="width:22px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--primary-ink) 35%,transparent)"></i><i style="width:22px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--primary-ink) 35%,transparent)"></i></div>
+        </div>
+        <div class="ledger">
+          <div class="lbl"><span class="live"></span>Live on CampusHaat today <i class="pin">2</i></div>
+          <dl><div><dt>listings</dt><dd>{n}</dd></div><div><dt>universities</dt><dd>{n}</dd></div><div><dt>verified members</dt><dd>{n}</dd></div></dl>
+        </div>
+      </div>
+    </section>
+    <div class="wrap">
+      <div class="a-cats">
+        <div class="a-cat"><i><svg class="i"><use href="#book"/></svg></i>Textbooks</div>
+        <div class="a-cat"><i><svg class="i"><use href="#steth"/></svg></i>Medical</div>
+        <div class="a-cat"><i><svg class="i"><use href="#calc"/></svg></i>Calculators</div>
+        <div class="a-cat"><i><svg class="i"><use href="#ruler"/></svg></i>Drawing tools</div>
+        <div class="a-cat"><i><svg class="i"><use href="#flask"/></svg></i>Lab kit</div>
+        <div class="a-cat"><i><svg class="i"><use href="#book"/></svg></i>Admission guides</div>
+        <div class="a-cat"><i><svg class="i"><use href="#brief"/></svg></i>Jobs &amp; tasks</div>
+        <div class="a-cat"><i><svg class="i"><use href="#grid"/></svg></i>All <i class="pin">3</i></div>
+      </div>
+    </div>
+    <div class="chipbar"><div class="wrap"><span class="chip on">All</span><span class="chip">Category from API</span><span class="chip">Category from API</span><span class="chip">Category from API</span><span class="chip">Category from API</span><span class="chip">Category from API</span><i class="pin">4</i></div></div>
+    <div class="wrap">
+      <section class="section">
+        <div class="row-head"><div><h2 class="sec">New near {your university} <i class="pin">5</i></h2><div class="meta">{n} listings · from GET /listings?institution_id=…</div></div><div class="arrows d-only"><span><svg class="i"><use href="#chevl"/></svg></span><span><svg class="i"><use href="#chev"/></svg></span></div></div>
+        <div class="grid4">
+          <article class="card-a hover"><div class="ph" style="position:relative">listing photo<br>4:5, blur-up<span class="qv" style="bottom:28px">Quick view <i class="pin">6</i></span></div><span class="cond">Used</span><span class="heart"><svg class="i"><use href="#heart"/></svg></span>
+            <div class="body"><span class="price-tag">৳ price</span><div class="title2 slot">Listing title from the API, two lines at most, then an ellipsis</div><div class="where"><svg class="i"><use href="#pin"/></svg>University · District</div><div class="stars"><svg class="i" style="width:13px;fill:var(--rating);stroke:none"><use href="#star"/></svg><b>seller ★</b>(n)</div></div></article>
+          <article class="card-a"><div class="ph">listing photo</div><span class="cond">New</span><span class="heart"><svg class="i"><use href="#heart"/></svg></span>
+            <div class="body"><span class="price-tag">৳ price</span><div class="title2 slot">Listing title from the API</div><div class="where"><svg class="i"><use href="#pin"/></svg>University · District</div><div class="stars"><b>seller ★</b>(n)</div></div></article>
+          <article class="card-a"><div class="ph">listing photo</div><span class="cond">Like new</span><span class="heart"><svg class="i"><use href="#heart"/></svg></span>
+            <div class="body"><span class="price-tag">৳ price</span><div class="title2 slot">Listing title from the API</div><div class="where"><svg class="i"><use href="#pin"/></svg>University · District</div><div class="stars"><b>seller ★</b>(n)</div></div></article>
+          <article class="card-a"><div class="ph">listing photo</div><span class="cond">Good</span><span class="heart"><svg class="i"><use href="#heart"/></svg></span>
+            <div class="body"><span class="price-tag">৳ price</span><div class="title2 slot">Listing title from the API</div><div class="where"><svg class="i"><use href="#pin"/></svg>University · District</div><div class="stars"><b>seller ★</b>(n)</div></div></article>
+        </div>
+      </section>
+      <section class="section">
+        <div class="row-head"><div><h2 class="sec">{Category name}</h2><div class="meta">{n} listings</div></div><a class="link">See all</a></div>
+        <div class="grid4"><div class="ph" style="height:120px;border-radius:var(--r-lg)">one row per category (GET /listings/by-category)</div><div class="ph" style="height:120px;border-radius:var(--r-lg)"></div><div class="ph" style="height:120px;border-radius:var(--r-lg)"></div><div class="ph" style="height:120px;border-radius:var(--r-lg)"></div></div>
+      </section>
+      <ol class="how" style="padding:0"><li><b class="n">১</b><strong>Verify once</strong><div class="where">Authenticator + NID check</div></li><li><b class="n">২</b><strong>Buy, sell or hire</strong><div class="where">One account does it all</div></li><li><b class="n">৩</b><strong>Pick your courier</strong><div class="where">Couriers offer a fee and time; you choose</div></li></ol>
+      <div class="trust"><div><svg class="i"><use href="#shield"/></svg><span><strong>NID-verified members</strong>Every seller passes an ID check</span></div><div><svg class="i"><use href="#truck"/></svg><span><strong>You choose the courier</strong>See each fee before you pay</span></div><div><svg class="i"><use href="#cap"/></svg><span><strong>Students and teachers only</strong>Bangladeshi universities and medical colleges</span></div></div>
+    </div>
+    <div data-use="tabbar"></div>
+  </div>
+  <aside class="notes">
+    <h1>A · Haat stall, sharpened</h1>
+    <p class="sub">Keeps today's green, amber price tags and the awning, and makes them the brand. Medium density.</p>
+    <ol>
+      <li><i class="pin">1</i><span>Hero is a solid green stall front with the awning scallop as its bottom edge (the one memorable shape). Three true messages (Browse books · Sell yours · Find a job) take turns in place: fixed height, cross-fade, pause on hover/focus, swipe, progress dots; static under reduced motion. No carousel library, no layout shift.</span></li>
+      <li><i class="pin">2</i><span>"Live today" board: three real counts from the API that count up once when seen. Placeholders until a count exists; a count of 0 is hidden, never faked.</span></li>
+      <li><i class="pin">3</i><span>Category tiles: line icons in soft green squares. On hover or focus the icon nudges 2px (120 ms).</span></li>
+      <li><i class="pin">4</i><span>Sticky chip bar with blur, under a header that shrinks on scroll.</span></li>
+      <li><i class="pin">5</i><span>"New near your university" first for members with a university; guests see the category rows only.</span></li>
+      <li><i class="pin">6</i><span>Card: 4:5 photo, the amber tag hangs over the photo edge, condition top-left, heart top-right, 2-line title, place, seller rating. Hover: lift 3px + deeper shadow + Quick view; the second photo fades in if there is one.</span></li>
+    </ol>
+    <div class="tradeoff"><b>Trade-off:</b> the most "CampusHaat" and calmest to read. Fewer cards above the fold than C (4 vs 6 per row).<br><br><b>Recommended.</b></div>
+  </aside>
+</div>
+
+<!-- ======================= OPTION B ======================= -->
+<div class="sheet" id="opt-b" hidden>
+  <div class="frame opt-b">
+    <div data-use="header"></div>
+    <section class="b-hero">
+      <div class="wrap">
+        <h1>What's on your campus shelf? <i class="pin">1</i></h1>
+        <p class="bn">তোমার বিশ্ববিদ্যালয়, বিভাগ আর কোর্সের বই আগে</p>
+        <div class="shelf-pick"><div><label>University</label><b class="slot">Pick from the real list</b></div><div><label>Department</label><b class="slot">Any</b></div><div><label>Course code</label><b class="slot">e.g. from listings</b></div><a class="btn">Show my shelf</a></div>
+        <div class="b-facts"><span><b>{n}</b> universities</span><span><b>{n}</b> listings</span><span><b>{n}</b> verified members</span><i class="pin">2</i></div>
+      </div>
+    </section>
+    <div class="wrap">
+      <div class="b-tabs"><span class="on">Books</span><span>Instruments</span><span>Jobs &amp; tasks</span><i class="pin">3</i></div>
+      <div class="b-layout">
+        <ul class="b-dept"><li class="on">All departments<span>{n}</span></li><li>Department<span>{n}</span></li><li>Department<span>{n}</span></li><li>Department<span>{n}</span></li><li>Department<span>{n}</span></li></ul>
+        <div class="b-cards" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+          <article class="card-b"><div class="spine"></div><div class="inner"><div class="top"><div class="ph">photo</div><div><span class="code">COURSE CODE</span> <i class="pin">4</i><div class="title2 slot">Listing title from the API</div><div class="where">Author / edition</div><div class="price">৳ price</div></div></div><div class="foot"><span>Used · University</span><span>seller ★ (n)</span></div></div></article>
+          <article class="card-b"><div class="spine k2"></div><div class="inner"><div class="top"><div class="ph">photo</div><div><span class="code">COURSE CODE</span><div class="title2 slot">Listing title from the API</div><div class="where">Author / edition</div><div class="price">৳ price</div></div></div><div class="foot"><span>New · University</span><span>seller ★ (n)</span></div></div></article>
+          <article class="card-b"><div class="spine"></div><div class="inner"><div class="top"><div class="ph">photo</div><div><span class="code">COURSE CODE</span><div class="title2 slot">Listing title from the API</div><div class="where">Author / edition</div><div class="price">৳ price</div></div></div><div class="foot"><span>Good · University</span><span>seller ★ (n)</span></div></div></article>
+          <article class="card-b"><div class="spine k2"></div><div class="inner"><div class="top"><div class="ph">photo</div><div><span class="code">COURSE CODE</span><div class="title2 slot">Listing title from the API</div><div class="where">Author / edition</div><div class="price">৳ price</div></div></div><div class="foot"><span>Fair · University</span><span>seller ★ (n)</span></div></div></article>
+        </div>
+      </div>
+      <div style="height:40px"></div>
+    </div>
+    <div data-use="tabbar"></div>
+  </div>
+  <aside class="notes">
+    <h1>B · Course shelf</h1>
+    <p class="sub">Built around how students actually look for things: university → department → course code. Ink blue + highlighter yellow (a brand change).</p>
+    <ol>
+      <li><i class="pin">1</i><span>Hero is a ruled-paper band with a three-part shelf picker. The picker is the hero element.</span></li>
+      <li><i class="pin">2</i><span>Real counts shown as plain text, not a board.</span></li>
+      <li><i class="pin">3</i><span>Tabs by kind, a left list of departments with counts.</span></li>
+      <li><i class="pin">4</i><span>Card = catalogue card: a coloured spine by kind, a highlighted course-code tab, a small photo, price in bold ink. Wide cards, 2 per row.</span></li>
+    </ol>
+    <div class="tradeoff"><b>Trade-off:</b> the most student-specific, but <b>department and course-code counts need new API aggregates</b>, and many listings have no course code today (the field is optional), so the shelf could look empty. Small photos sell instruments poorly. Replaces the green brand.</div>
+  </aside>
+</div>
+
+<!-- ======================= OPTION C ======================= -->
+<div class="sheet" id="opt-c" hidden>
+  <div class="frame opt-c">
+    <div data-use="header"></div>
+    <div class="wrap">
+      <div class="c-top">
+        <div class="c-rail"><div class="on">Category from API <svg class="i" style="width:14px"><use href="#chev"/></svg></div><div>Category from API <svg class="i" style="width:14px"><use href="#chev"/></svg></div><div>Category from API <svg class="i" style="width:14px"><use href="#chev"/></svg></div><div>Category from API <svg class="i" style="width:14px"><use href="#chev"/></svg></div><div>Category from API <svg class="i" style="width:14px"><use href="#chev"/></svg></div><div>Category from API <svg class="i" style="width:14px"><use href="#chev"/></svg></div><div>Jobs &amp; tasks <i class="pin">1</i></div></div>
+        <div class="c-hero"><h1>Sell last semester's books to next semester's students. <i class="pin">2</i></h1><div><a class="btn" style="background:var(--accent);color:var(--accent-ink);margin-top:16px">Sell yours</a></div><div class="dots"><i class="on"></i><i></i><i></i></div></div>
+        <div class="c-side"><div><b class="big">{n}</b>listings live now</div><div><b class="big">{n}</b>universities served</div><div class="d-only"><b class="big">{n}</b>verified members <i class="pin">3</i></div></div>
+      </div>
+      <div class="c-strip">
+        <div class="row-head"><div><h2 class="sec" style="font-size:18px">{Category name} <i class="pin">4</i></h2></div><a class="link">See all</a></div>
+        <div class="grid6">
+          <article class="card-c"><div class="ph">photo 1:1</div><span class="cond">Used</span><div class="body"><div class="title2 slot">Listing title from the API</div><div class="price">৳ price</div><div class="where">University</div></div></article>
+          <article class="card-c"><div class="ph">photo</div><span class="cond">New</span><div class="body"><div class="title2 slot">Listing title</div><div class="price">৳ price</div><div class="where">University</div></div></article>
+          <article class="card-c"><div class="ph">photo</div><div class="body"><div class="title2 slot">Listing title</div><div class="price">৳ price</div><div class="where">University</div></div></article>
+          <article class="card-c"><div class="ph">photo</div><div class="body"><div class="title2 slot">Listing title</div><div class="price">৳ price</div><div class="where">University</div></div></article>
+          <article class="card-c"><div class="ph">photo</div><div class="body"><div class="title2 slot">Listing title</div><div class="price">৳ price</div><div class="where">University</div></div></article>
+          <article class="card-c"><div class="ph">photo</div><div class="body"><div class="title2 slot">Listing title</div><div class="price">৳ price</div><div class="where">University</div></div></article>
+        </div>
+      </div>
+      <div class="c-strip"><div class="row-head"><h2 class="sec" style="font-size:18px">{Category name}</h2><a class="link">See all</a></div><div class="grid6"><div class="ph" style="aspect-ratio:1"></div><div class="ph" style="aspect-ratio:1"></div><div class="ph" style="aspect-ratio:1"></div><div class="ph" style="aspect-ratio:1"></div><div class="ph" style="aspect-ratio:1"></div><div class="ph" style="aspect-ratio:1"></div></div></div>
+      <div style="height:40px"></div>
+    </div>
+    <div data-use="tabbar"></div>
+  </div>
+  <aside class="notes">
+    <h1>C · Dense bazaar</h1>
+    <p class="sub">The big-marketplace layout: a category rail, a hero carousel, and six small cards per row in white strips.</p>
+    <ol>
+      <li><i class="pin">1</i><span>Left category rail opens a mega-menu panel on hover or focus.</span></li>
+      <li><i class="pin">2</i><span>Carousel of 3 true brand messages (Sell / Browse / Jobs). Auto-advance, pauses on hover and focus, static under reduced motion.</span></li>
+      <li><i class="pin">3</i><span>Real counts in side tiles.</span></li>
+      <li><i class="pin">4</i><span>Compact card: 1:1 photo, price in green text (no tag), one line of place. Six per row on desktop, two on a phone.</span></li>
+    </ol>
+    <div class="tradeoff"><b>Trade-off:</b> the most items per screen and feels "big store", but it reads like every other marketplace and loses the stall identity. A carousel adds JS and risks LCP/CLS. With few listings per category it looks empty quickly.</div>
+  </aside>
+</div>
+
+<script>
+  for (const slot of document.querySelectorAll('[data-use]')) slot.replaceWith(document.getElementById(slot.dataset.use).content.cloneNode(true));
+  const p = new URLSearchParams(location.search);
+  document.getElementById('opt-' + (p.get('opt') || 'a')).hidden = false;
+  if (p.get('theme') === 'dark') document.querySelectorAll('.frame').forEach((f) => f.classList.add('dark'));
+</script>
+</body>
+</html>
