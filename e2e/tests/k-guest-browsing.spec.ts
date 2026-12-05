@@ -128,7 +128,7 @@ test('jobs: teasers and a gate; private and university posts never appear', asyn
   await page.getByRole('link', { name: new RegExp(pub.title) }).click();
   const gate = page.getByTestId('gate');
   await expect(gate.getByRole('heading', { name: t('guest.jobTitle') })).toBeVisible();
-  await expect(gate.getByRole('link', { name: t('nav.register'), exact: true })).toHaveAttribute('href', `/register?next=%2Fjobs%2F${pub.id}`);
+  await expect(gate.getByRole('link', { name: t('nav.register'), exact: true })).toHaveAttribute('href', `/join?next=%2Fjobs%2F${pub.id}`);
   expect(await page.content()).not.toContain(`ZZHIDDEN${mark}`); // not blurred: not there
 
   for (const hidden of [uni, prv]) {
@@ -155,7 +155,7 @@ test('jobs: teasers and a gate; private and university posts never appear', asyn
   await expect(button(page, 'jobs.apply')).toBeVisible();
 });
 
-test('signing up from a gate returns there after the NID step, with a limited account', async ({ actors }) => {
+test('signing up from a gate as a student returns there, and the student may buy at once (no NID)', async ({ actors }) => {
   const s = await seller(actors);
   const { page, api } = await actors.guest();
   const institution = (await api.firstInstitution()).name_en;
@@ -163,6 +163,8 @@ test('signing up from a gate returns there after the NID step, with a limited ac
   await page.goto(`/listing/${s.listing.id}`);
   await button(page, 'listing.buyNow').click();
   await page.getByRole('dialog').getByRole('link', { name: t('nav.register'), exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/join\\?next=%2Flisting%2F${s.listing.id}$`));
+  await page.getByRole('link', { name: t('join.user.cta'), exact: true }).click();
   await field(page, 'auth.fullName').fill(`Newcomer${tag()} E2E`);
   await field(page, 'auth.email').fill(newEmail());
   await field(page, 'auth.phone').fill(newPhone());
@@ -176,18 +178,13 @@ test('signing up from a gate returns there after the NID step, with a limited ac
   const secret = (await page.locator('details code').innerText()).trim();
   await fillOtp(page, 'auth.totpEnter', await totp(secret));
   await button(page, 'auth.backupDone').click();
-  await expect(page).toHaveURL(/\/app\/kyc\?next=/);
-  await field(page, 'kyc.nid').fill(newNid());
-  await field(page, 'kyc.nameOnNid').fill('Newcomer');
-  await field(page, 'kyc.dob').fill('2001-05-17');
-  await field(page, 'kyc.front').setInputFiles(pngFile('front.png'));
-  await field(page, 'kyc.back').setInputFiles(pngFile('back.png'));
-  await button(page, 'kyc.send').click();
 
   await expect(page).toHaveURL(new RegExp(`/listing/${s.listing.id}$`));
-  await expect(page.getByText(t('kyc.bannerWaiting'))).toBeVisible();
-  await button(page, 'listing.buyNow').click();
-  await expect(page.getByRole('dialog', { name: t('guest.verifyTitle') })).toBeVisible();
+  await expect(page.getByText(t('kyc.bannerWaiting'))).toHaveCount(0);
+  // the purchase the guest started picks up again (Phase 15 return-to): the checkout, not a gate or an NID step
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: t('guest.otherTypeTitle') })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: t('guest.promptTitle') })).toHaveCount(0);
 });
 
 test('screenshots of the guest screens', async ({ actors }) => {

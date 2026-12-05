@@ -64,7 +64,7 @@ test('what is wrong is marked; an abandoned sign-up starts again and makes the a
   expect(second).not.toBe(first);
   await finish(page, 'en', second);
   await press(page, 'en', 'auth.backupDone');
-  await expect(page).toHaveURL(/\/app\/kyc$/);
+  await expect(page).toHaveURL(/\/app$/); // a student account is active at once: no NID step
 });
 
 test('a server problem shows its reference; a lost connection offers to try again', async ({ actors }) => {

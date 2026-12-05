@@ -103,8 +103,8 @@ test.describe('Gmail codes on', { tag: '@email-otp' }, () => {
     await fillOtp(page, 'verify.codeLabel', first);
     await expect(page.getByRole('alert').getByText(t('errors.invalid_code'))).toBeVisible();
     await fillOtp(page, 'verify.codeLabel', second);
-    // no backup codes without the authenticator: straight to the NID step
-    await expect(page).toHaveURL(/\/app\/kyc$/);
+    // no backup codes without the authenticator; a student account has no NID step
+    await expect(page).toHaveURL(/\/app$/);
 
     // another device: password, then a code to the same Gmail; one method, so no picker
     const other = await actors.guest();

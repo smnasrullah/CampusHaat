@@ -4,7 +4,7 @@
  * the account, and the console opens. A rejected NID closes the account until an admin re-opens it.
  */
 import type { Page } from '@playwright/test';
-import { json, refused } from '../support/api.ts';
+import { json, refused, type AccountType } from '../support/api.ts';
 import { newEmail, newNid, newPhone, PASSWORD, pngFile, tag } from '../support/data.ts';
 import { expect, test } from '../support/fixtures.ts';
 import { t } from '../support/i18n.ts';
@@ -46,7 +46,7 @@ async function signUpThroughUi(page: Page, fullName: string, institution: string
   const backupCodes = await codes.allInnerTexts();
   await button(page, 'auth.backupDone').click();
   await expect(page).toHaveURL(institution ? /\/app$/ : /\/delivery\/onboarding$/);
-  return { email, phone, secret, password: PASSWORD, backupCodes, accountType: institution ? 'user' : 'delivery' };
+  return { email, phone, secret, password: PASSWORD, backupCodes, accountType: (institution ? 'user' : 'delivery') as AccountType };
 }
 
 async function sendNid(page: Page, name: string) {
@@ -74,6 +74,7 @@ test('a student signs up and is active at once; a backup code logs in', async ({
   const account = await signUpThroughUi(page, `Student${tag()} E2E`, institution);
   // no NID step and no banner asking for one
   await expect(page.getByText(t('kyc.banner'))).toHaveCount(0);
+  await api.login(account);
   expect((await json(api.get('/me'))).status).toBe('active');
   await refused(api.get('/kyc/status'), 403, 'kyc_not_required');
 
