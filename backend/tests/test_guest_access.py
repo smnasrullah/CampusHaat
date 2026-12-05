@@ -121,23 +121,27 @@ async def test_contact_details_typed_into_text_are_hidden_from_guests(client, to
 
 
 # ------------------------------------------------------------ signed in
-async def test_members_read_full_posts_and_unverified_members_read_public_ones_only(client, totp_clock):
+async def test_students_read_their_university_and_invited_posts_other_account_types_public_ones_only(client, totp_clock):
     w = await world(client, totp_clock)
     pub = await post(client, w["poster"], visibility="public")
     uni = await post(client, w["poster"], visibility="university", title="Only for my university")
-    fresh = await h.register(client, totp_clock, institution_id=w["inst"])  # same (self-declared) university, no NID yet
+    # a new student account is ACTIVE at once (no NID): the declared university and the invited address open posts
+    fresh = await h.register(client, totp_clock, institution_id=w["inst"])
     prv = await post(client, w["poster"], visibility="private", title="Private request", invites=[{"email": fresh["email"]}])
-
-    listed = (await client.get("/postings", headers=fresh["headers"])).json()["items"]
-    assert [x["id"] for x in listed] == [pub["id"]]
-    assert (await client.get("/postings", headers=fresh["headers"], params={"invited": True})).json()["items"] == []
-    full = await client.get(f"/postings/{pub['id']}", headers=fresh["headers"])
-    assert full.status_code == 200 and full.json()["description"] == LONG and full.json()["poster_name"]
-    for hidden in (uni, prv):  # university and invitation rest on details nobody has checked yet
-        assert (await client.get(f"/postings/{hidden['id']}", headers=fresh["headers"])).status_code == 404
+    listed = {x["id"] for x in (await client.get("/postings", headers=fresh["headers"])).json()["items"]}
+    assert listed == {pub["id"], uni["id"], prv["id"]}
     applied = await client.post(f"/postings/{pub['id']}/proposals", headers=fresh["headers"], json={"cover_letter": "x" * 30, "bid_amount": "5", "eta_days": 1})
-    assert applied.status_code == 403 and applied.json()["detail"]["code"] == "kyc_required"
-    assert (await client.get(f"/postings/{uni['id']}", headers=w["invitee"]["headers"])).status_code == 200
+    assert applied.status_code == 201, applied.text
+    # a delivery account holding the invited address reads public posts only and cannot apply
+    courier = await h.register(client, totp_clock, email=fresh["email"], phone=fresh["phone"], account_type="delivery")
+    assert [x["id"] for x in (await client.get("/postings", headers=courier["headers"])).json()["items"]] == [pub["id"]]
+    assert (await client.get("/postings", headers=courier["headers"], params={"invited": True})).json()["items"] == []
+    full = await client.get(f"/postings/{pub['id']}", headers=courier["headers"])
+    assert full.status_code == 200 and full.json()["description"] == LONG and full.json()["poster_name"]
+    for hidden in (uni, prv):
+        assert (await client.get(f"/postings/{hidden['id']}", headers=courier["headers"])).status_code == 404
+    applied = await client.post(f"/postings/{pub['id']}/proposals", headers=courier["headers"], json={"cover_letter": "x" * 30, "bid_amount": "5", "eta_days": 1})
+    assert applied.status_code == 403 and applied.json()["detail"]["code"] == "account_type_forbidden"
 
 
 async def test_guests_are_refused_everywhere_an_account_is_needed(client, totp_clock):

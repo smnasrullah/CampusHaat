@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.models import Category, Listing, Posting, User
-from app.models.enums import AccountStatus, Condition, ListingKind, ListingStatus, PostStatus, PostType, Visibility
+from app.models.enums import Condition, ListingKind, ListingStatus, PostStatus, PostType, Visibility
 from app.services import postings
 from app.services.geo import area_with_descendants
 from app.services.search_text import normalize, tokens
@@ -184,7 +184,7 @@ async def search_postings(db: AsyncSession, user: User, f: PostingFilters, page:
         stmt = select(Posting).where(Posting.status == PostStatus.OPEN, postings.visible_to(user))
         if f.invited:
             stmt = stmt.where(postings.invited_sql(user))
-            if user.status != AccountStatus.ACTIVE:
+            if not postings.sees_beyond_public(user):
                 stmt = stmt.where(false())
     return await _search_postings(db, stmt, f, page, page_size)
 

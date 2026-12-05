@@ -77,7 +77,8 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
   one account per Gmail / phone per type (canonicalised), reports, user blocking, admin suspend / block, the audit log,
   and money held by the platform only on the escrow path. Side effect: UNIVERSITY posts open to whoever *declares* that
   university, and PRIVATE posts to whoever signs up with an invited (unproven) email address; before Phase 19 both waited
-  for an approved NID. Per-account new-seller limits are not built (only if the owner asks).
+  for an approved NID. Delivery, shop and admin accounts read public posts only (`postings.sees_beyond_public`), so an
+  invited address held by such an account opens nothing. Per-account new-seller limits are not built (only if the owner asks).
 - Migration 0012 logs which accounts held several roles and which applications were left behind (ids only, never PII).
 
 ## Rules added by the security audit (Phase 10, `SECURITY-AUDIT.md`)
