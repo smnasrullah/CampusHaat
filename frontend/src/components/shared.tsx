@@ -15,18 +15,8 @@ import { TiltCard } from './fx/Motion';
 import { Badge, Button, Loading, QueryState, Select } from './ui';
 import { Dropdown } from './ui/Dropdown';
 
-export function Logo({ to = '/' }: { to?: string }) {
-  const { t } = useTranslation();
-  return (
-    <Link to={to} className="flex min-h-11 shrink-0 items-center gap-2 font-bold tracking-tight">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-fg">
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden><path d="M5 20V12l11-6 11 6v8l-11 6z" /><path d="M16 6v20M5 12l11 6 11-6" /></svg>
-      </span>
-      {/* on narrow phones the header needs the room: the mark stays, the name is still read out */}
-      <span className="text-lg max-[419px]:sr-only">{t('app.name')}</span>
-    </Link>
-  );
-}
+/** The brand mark and name (components/brand/Logo.tsx). */
+export { Logo } from '@/components/brand/Logo';
 
 export function LangToggle() {
   const { i18n } = useTranslation();

@@ -90,7 +90,7 @@
   .spotlight:hover::after { opacity: 1; }
 
   .btn {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-[calc(var(--radius)*0.75)] text-center font-medium transition-[filter,background-color,border-color,transform] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-[calc(var(--radius)*0.75)] text-center font-medium transition-[filter,background-color,border-color,transform] duration-instant active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-55 aria-disabled:cursor-not-allowed aria-disabled:opacity-55;
   }
   .btn-primary { @apply bg-primary text-primary-fg hover:brightness-110; }
   .btn-secondary { @apply border border-field-border/50 bg-card hover:border-primary hover:bg-muted; }

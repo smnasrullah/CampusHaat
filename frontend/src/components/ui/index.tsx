@@ -204,3 +204,14 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
     </div>
   );
 }
+
+// ---------------------------------------------------------------- Phase 17 primitives (one file each)
+export { Avatar } from './Avatar';
+export { Breadcrumb } from './Breadcrumb';
+export { Chip } from './Chip';
+export { IconButton } from './IconButton';
+export { Pagination } from './Pagination';
+export { Price } from './Price';
+export { QuantityStepper } from './QuantityStepper';
+export { Rating } from './Rating';
+export { Stepper } from './Stepper';

@@ -1615,5 +1615,21 @@
     "batch_year": "Enter a year from 1990 to 2100.",
     "invalid_choice": "Choose one of the options.",
     "terms": "Tick the box to accept the terms."
+  },
+  "ui": {
+    "ratingAria_one": "{{value}} out of 5 stars, {{n}} review",
+    "ratingAria_other": "{{value}} out of 5 stars, {{n}} reviews",
+    "increase": "Increase",
+    "decrease": "Decrease",
+    "pages": "Pages",
+    "prev": "Previous page",
+    "next": "Next page",
+    "page": "Page {{n}}",
+    "breadcrumb": "Breadcrumb",
+    "stepOf": "Step {{n}} of {{total}}",
+    "done": "done",
+    "current": "current",
+    "remove": "Remove {{name}}",
+    "withCount": "{{label}} ({{n}})"
   }
 }

@@ -16,7 +16,7 @@ export const EASE = {
   exit: [0.3, 0, 0.8, 0.15],
 } as const;
 
-/** The heart burst, the badge bump, the tab indicator. */
+/** Movement between two places: the tab indicator, a dragged sheet settling. */
 export const SPRING = { type: 'spring', stiffness: 420, damping: 32 } as const;
 
 const enter = (duration: number = DUR.quick): Transition => ({ duration, ease: EASE.enter });
@@ -30,7 +30,8 @@ export const sheetBottom: Variants = { hidden: { y: '100%', transition: exit(DUR
 /** A saved heart: a quick overshoot. */
 export const burst: Variants = { idle: { scale: 1 }, active: { scale: [1, 1.35, 1], transition: { duration: DUR.standard, ease: EASE.standard } } };
 /** A count badge whose number changed. */
-export const bump: Variants = { idle: { scale: 1 }, active: { scale: [1, 1.25, 1], transition: SPRING } };
+// (keyframes, so no spring: framer-motion springs move between two values only)
+export const bump: Variants = { idle: { scale: 1 }, active: { scale: [1, 1.25, 1], transition: { duration: DUR.quick, ease: EASE.standard } } };
 
 const MOVEMENT = new Set(['x', 'y', 'scale', 'scaleX', 'scaleY', 'rotate']);
 
