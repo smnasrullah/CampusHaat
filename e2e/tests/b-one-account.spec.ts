@@ -1,5 +1,5 @@
 /**
- * One Gmail + one phone = one account. Sign-up never says whether an address or number is taken before the proof
+ * One Gmail + one phone = one account of each type (here: the student type). Sign-up never says whether an address or number is taken before the proof
  * (docs/06): the details are accepted and the method set up like for anyone, and only the proof refuses to make a
  * second account. With the authenticator app (the shipped default) nothing is mailed at all.
  */

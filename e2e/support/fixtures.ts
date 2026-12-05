@@ -16,7 +16,8 @@ export interface AdminSession {
   /** An API client with a fresh enough access token. */
   api(): Promise<Api>;
   approveKyc(userId: string): Promise<void>;
-  approveRole(userId: string, role: 'delivery' | 'shop'): Promise<void>;
+  /** A delivery / shop account's approval (after its NID). */
+  approveApplication(accountId: string): Promise<void>;
 }
 
 type Options = BrowserContextOptions & { lang?: Lang | null; fullName?: string };
@@ -42,33 +43,38 @@ export class Actors {
     return { context, page, api: new Api(context.request) };
   }
 
-  /** Signed up, NID not yet submitted. */
+  /** A student / teacher account: ACTIVE as soon as it is verified (no NID). May buy, sell and post. */
   async user(name = 'Student', options?: Options): Promise<Actor> {
     const g = await this.guest(options);
     // a unique first word: screens often show only the first name
     return { ...g, ...(await g.api.register(options?.fullName ?? `${name}${tag()} E2E`)) };
   }
 
-  /** Signed up and NID approved: may buy, sell and post. */
+  /** The same as user(): student / teacher accounts need no NID since Phase 19. Kept for the specs' wording. */
   async verified(name = 'Student', options?: Options): Promise<Actor> {
-    const u = await this.user(name, options);
-    await json(u.api.submitKyc(u.fullName));
-    await this.admin.approveKyc(u.id);
-    return u;
+    return this.user(name, options);
   }
 
+  /** A delivery or shop account, signed up only: NID not submitted, not approved. */
+  async applicant(type: 'delivery' | 'shop', name = type === 'delivery' ? 'Courier' : 'Shopkeeper', districts = ['Dhaka'], options?: Options): Promise<Actor> {
+    const g = await this.guest(options);
+    return { ...g, ...(await g.api.register(options?.fullName ?? `${name}${tag()} E2E`, undefined, undefined, type, districts)) };
+  }
+
+  /** A delivery account with its NID and the account approved (rules not acknowledged yet). */
   async courier(name = 'Courier', districts = ['Dhaka'], options?: Options): Promise<Actor> {
-    const u = await this.verified(name, options);
-    const ids = await Promise.all(districts.map((d) => u.api.districtId(d)));
-    await json(u.api.post('/delivery/apply', { vehicle: 'motorbike', base_area_id: ids[0], address: `House ${tag()}, Road 2`, service_area_ids: ids }));
-    await this.admin.approveRole(u.id, 'delivery');
+    const u = await this.applicant('delivery', name, districts, options);
+    await json(u.api.submitKyc(u.fullName));
+    await this.admin.approveKyc(u.id);
+    await this.admin.approveApplication(u.id);
     return u;
   }
 
   async shopkeeper(name = 'Shopkeeper', options?: Options): Promise<Actor> {
-    const u = await this.verified(name, options);
-    await json(u.api.post('/shops/apply', { name: `Campus Books ${tag()}`, address: 'Nilkhet, Dhaka', area_id: await u.api.districtId('Dhaka') }));
-    await this.admin.approveRole(u.id, 'shop');
+    const u = await this.applicant('shop', name, ['Dhaka'], options);
+    await json(u.api.submitKyc(u.fullName));
+    await this.admin.approveKyc(u.id);
+    await this.admin.approveApplication(u.id);
     return u;
   }
 
@@ -106,10 +112,8 @@ export const test = base.extend<{ actors: Actors }, { admin: AdminSession }>({
           const rows = await json<{ id: string; user_id: string }[]>(a.get('/admin/kyc'));
           await json(a.post(`/admin/kyc/${rows.find((r) => r.user_id === userId)!.id}/approve`));
         },
-        async approveRole(userId, role) {
-          const a = await fresh();
-          const rows = await json<{ id: string; user_id: string; role: string }[]>(a.get('/admin/roles/pending'));
-          await json(a.post(`/admin/roles/${rows.find((r) => r.user_id === userId && r.role === role)!.id}/approve`));
+        async approveApplication(accountId) {
+          await json((await fresh()).post(`/admin/applications/${accountId}/approve`));
         },
       });
       await request.dispose();
