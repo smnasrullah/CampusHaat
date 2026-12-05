@@ -17,7 +17,7 @@ import { GUEST_MAX_RESULTS, useAreaChildren, useCategories, useDebounced, useDiv
 import { rememberIntent, takeIntent, type Action } from '@/lib/intent';
 import { usePageMeta } from '@/lib/meta';
 import { useCart, useSetCart, useSetWish, useWishlist } from '@/lib/saved';
-import { useAuth } from '@/store/auth';
+import { isMember, useAuth } from '@/store/auth';
 
 // only a signed-in buyer opens this, and only after a tap
 const CheckoutModal = lazy(() => import('@/components/CheckoutModal'));
@@ -237,7 +237,7 @@ function useResume(listing: Listing | null, run: Record<Action, (l: Listing) => 
   const cart = useCart();
   const wishlist = useWishlist();
   useEffect(() => {
-    if (me?.status !== 'active' || !listing || listing.seller_id === me.id || !cart.data || !wishlist.data) return;
+    if (!isMember(me) || !listing || listing.seller_id === me.id || !cart.data || !wishlist.data) return;
     const action = takeIntent(`/listing/${listing.id}`);
     const onSale = listing.quantity > 0 && listing.status === 'active';
     if (action === 'buy' && onSale) run.buy(listing);
@@ -298,7 +298,7 @@ export function ListingDetailPage() {
               <p className="text-sm text-muted-fg">{l.quantity > 0 ? t('listing.inStock', { n: num(l.quantity) }) : t('listing.soldOut')}</p>
               {!mine && (
                 <div className="flex flex-wrap gap-3">
-                  {own && me?.status === 'active' ? (
+                  {own && isMember(me) ? (
                     <>
                       <Button size="lg" onClick={() => setCheckout(true)} disabled={l.quantity < 1 || l.status !== 'active'}>{t('listing.buyNow')}</Button>
                       <AddToCartButton listing={own} />

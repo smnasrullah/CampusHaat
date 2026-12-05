@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { COUNT, NotificationBell } from '@/components/NotificationBell';
 import { GuestBanner, useHere } from '@/components/guest';
-import { doLogout, WorkspaceSwitcher } from './shell/account';
+import { AccountTypeBadge, doLogout } from './shell/account';
 import { Footer } from './shell/Footer';
 import { DESKTOP, Header } from './shell/Header';
 import { useIsWide } from '@/lib/useIsWide';
@@ -16,12 +16,10 @@ import { TabBar } from './shell/TabBar';
 import { LangToggle, Logo, ThemeToggle } from '@/components/shared';
 import { PageTransition } from '@/components/fx/Motion';
 import { VerifyEmailBanner } from '@/components/VerifyEmailBanner';
-import { Alert, LinkButton, Loading, Modal } from '@/components/ui';
+import { Loading, Modal } from '@/components/ui';
 import { num } from '@/i18n';
-import { api } from '@/lib/api';
 import { useUnreadMessages } from '@/lib/realtime';
-import { withNext } from '@/lib/safeNext';
-import { useAuth, WORKSPACE_HOME, type RoleName } from '@/store/auth';
+import { HOME, useAuth, type RoleName } from '@/store/auth';
 
 const AdminShortcuts = lazy(() => import('@/pages/admin/AdminShortcuts'));
 
@@ -68,23 +66,6 @@ function MessagesLink({ className }: { className?: string }) {
   return <CountLink to="/app/messages" label={t('nav.messages')} icon={MessageSquare} count={useUnreadMessages()} className={className} />;
 }
 
-/** Not verified yet: ask for the NID, or say it is being checked once it has been sent. */
-function KycBanner() {
-  const { t } = useTranslation();
-  const me = useAuth((s) => s.me);
-  const pending = me?.status === 'pending_kyc';
-  const { pathname } = useLocation();
-  const here = useHere();
-  const kyc = useQuery({ queryKey: ['kyc'], enabled: pending, queryFn: async () => (await api.get<{ kyc_status: string | null }>('/kyc/status')).data });
-  if (!pending || !kyc.data || pathname === '/app/kyc') return null;
-  const waiting = kyc.data.kyc_status === 'submitted';
-  return (
-    <div className="mx-auto max-w-7xl px-4 pt-4">
-      <Alert tone={waiting ? 'primary' : 'warn'} action={waiting ? undefined : <LinkButton to={withNext('/app/kyc', here)} size="sm">{t('kyc.bannerCta')}</LinkButton>}>{t(waiting ? 'kyc.bannerWaiting' : 'kyc.banner')}</Alert>
-    </div>
-  );
-}
-
 const PageFallback = () => <div className="py-4"><Loading className="h-24" /></div>;
 
 // =========================================================== public / user
@@ -101,7 +82,6 @@ export function PublicLayout() {
       <SkipLink />
       <Header />
       <GuestBanner />
-      <KycBanner />
       <VerifyEmailBanner />
       {/* at least one screen tall: the footer starts below the fold, so short results never pull it up into view (layout shift) */}
       <main id="main" ref={main} tabIndex={-1} className="mx-auto min-h-[calc(100dvh-var(--header-h))] w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:py-8">
@@ -116,6 +96,8 @@ export function PublicLayout() {
 interface NavItem { to: string; label: string; icon: typeof Home; end?: boolean }
 type T = (key: string) => string;
 
+/** A student / teacher account's pages. The other account types reach only the shared ones (messages, profile,
+ * settings, wallet) from here: their own pages are in their console. */
 const userItems = (t: T): NavItem[] => [
   { to: '/app', label: t('nav.dashboard'), icon: LayoutDashboard, end: true },
   { to: '/app/orders', label: t('nav.orders'), icon: Package },
@@ -126,7 +108,6 @@ const userItems = (t: T): NavItem[] => [
   { to: '/app/wallet', label: t('nav.wallet'), icon: Wallet },
   { to: '/app/posts', label: t('nav.myPosts'), icon: Briefcase },
   { to: '/app/contracts', label: t('nav.contracts'), icon: Handshake },
-  { to: '/app/kyc', label: t('nav.kyc'), icon: BadgeCheck },
   { to: '/app/profile', label: t('nav.profile'), icon: UserCog },
   { to: '/app/settings/notifications', label: t('nav.notificationSettings'), icon: BellRing },
   { to: '/app/settings/sessions', label: t('nav.security'), icon: ShieldCheck },
@@ -136,6 +117,9 @@ const userItems = (t: T): NavItem[] => [
 export function UserArea() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const type = useAuth((s) => s.me?.account_type ?? 'user');
+  const shared = ['/app/messages', '/app/profile', '/app/settings/notifications', '/app/settings/sessions', '/app/wallet'];
+  const items = userItems(t).filter((i) => type === 'user' || shared.includes(i.to));
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = bar.current, on = el?.querySelector<HTMLElement>('[aria-current=page]');
@@ -144,7 +128,12 @@ export function UserArea() {
   return (
     <>
       <nav ref={bar} aria-label={t('nav.account')} className="scroll-fade relative mb-6 flex gap-1 overflow-x-auto border-b border-border pb-2 pr-8">
-        {userItems(t).map((i) => (
+        {type !== 'user' && (
+          <NavLink to={HOME[type]} className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-muted">
+            <LayoutDashboard className="h-4 w-4" aria-hidden />{t(`nav.console_${type}`)}
+          </NavLink>
+        )}
+        {items.map((i) => (
           <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => clsx('flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-medium', isActive ? 'bg-primary text-primary-fg' : 'hover:bg-muted')}>
             <i.icon className="h-4 w-4" aria-hidden />{i.label}
           </NavLink>
@@ -172,7 +161,7 @@ function Sidebar({ role, items, title }: { role: RoleName; items: NavItem[]; tit
     <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       <SkipLink />
       <aside className="sticky top-0 hidden h-screen border-r border-border bg-card lg:flex lg:flex-col">
-        <div className="flex h-16 shrink-0 items-center border-b border-border px-5"><Logo to={WORKSPACE_HOME[role]} /></div>
+        <div className="flex h-16 shrink-0 items-center border-b border-border px-5"><Logo to={HOME[role]} /></div>
         <p className="px-5 pb-2 pt-4 text-sm font-semibold text-muted-fg">{title}</p>
         <nav aria-label={title} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
           {items.map((i) => (
@@ -183,19 +172,19 @@ function Sidebar({ role, items, title }: { role: RoleName; items: NavItem[]; tit
         </nav>
         <div className="border-t border-border p-4 text-sm">
           <p className="truncate font-medium">{me?.full_name}</p>
-          <p className="text-xs text-muted-fg">{t(`role.${role}`)}</p>
+          <AccountTypeBadge className="mt-1" />
           <Link to="/" className="mt-2 flex min-h-9 items-center gap-2 text-xs text-muted-fg hover:text-fg"><Home className="h-3.5 w-3.5" aria-hidden />{t('nav.home')}</Link>
         </div>
       </aside>
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-1 border-b border-border bg-bg px-3 sm:px-4">
-          <div className="lg:hidden"><Logo to={WORKSPACE_HOME[role]} /></div>
+          <div className="lg:hidden"><Logo to={HOME[role]} /></div>
           <div className="ml-auto flex min-w-0 items-center gap-0.5 sm:gap-1.5">
             <LangToggle />
             <ThemeToggle className="max-sm:hidden" />
             <MessagesLink className="max-sm:hidden" />
             <NotificationBell />
-            <WorkspaceSwitcher className="max-lg:hidden" />
+            <AccountTypeBadge className="max-lg:hidden" />
             <button type="button" className="icon-btn max-lg:hidden" onClick={doLogout} aria-label={t('nav.logout')}><LogOut className="h-[18px] w-[18px]" aria-hidden /></button>
             <button type="button" className="icon-btn lg:hidden" onClick={() => setMore(true)} aria-label={t('nav.menu')} aria-haspopup="dialog"><Menu className="h-5 w-5" aria-hidden /></button>
           </div>
@@ -223,7 +212,7 @@ function Sidebar({ role, items, title }: { role: RoleName; items: NavItem[]; tit
           {items.map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={menuLink}><i.icon className="h-5 w-5" aria-hidden />{i.label}</NavLink>)}
           <NavLink to="/app/messages" className={menuLink}><MessageSquare className="h-5 w-5" aria-hidden />{t('nav.messages')}</NavLink>
           <NavLink to="/" end className={menuLink}><Home className="h-5 w-5" aria-hidden />{t('nav.home')}</NavLink>
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3"><WorkspaceSwitcher /><ThemeToggle /></div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3"><AccountTypeBadge /><ThemeToggle /></div>
           <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted" onClick={doLogout}><LogOut className="h-5 w-5" aria-hidden />{t('nav.logout')}</button>
         </nav>
       </Modal>
@@ -277,11 +266,25 @@ export function AdminLayout() {
 }
 
 // ============================================================ auth layout
+/** The account type an auth page is about, from its path (/delivery/login, /shop/register, ?type=shop ...). */
+function authType(pathname: string, search: string): RoleName {
+  const fromPath = (['delivery', 'shop', 'admin'] as const).find((k) => pathname.startsWith(`/${k}/`));
+  const fromQuery = new URLSearchParams(search).get('type');
+  return fromPath ?? (fromQuery === 'delivery' || fromQuery === 'shop' || fromQuery === 'admin' ? fromQuery : 'user');
+}
+const AUTH_POINTS: Record<RoleName, { icon: typeof Home; key: string }[]> = {
+  user: [{ icon: ShieldCheck, key: 'home.how1d' }, { icon: Search, key: 'home.how2d' }, { icon: Wrench, key: 'home.how3d' }],
+  delivery: [{ icon: Truck, key: 'join.delivery.point1' }, { icon: BadgeCheck, key: 'join.delivery.point2' }, { icon: Wallet, key: 'join.delivery.point3' }],
+  shop: [{ icon: Store, key: 'join.shop.point1' }, { icon: BadgeCheck, key: 'join.shop.point2' }, { icon: Package, key: 'join.shop.point3' }],
+  admin: [{ icon: ShieldCheck, key: 'join.admin.point1' }],
+};
+
 export function AuthLayout() {
   const { t } = useTranslation();
   const loc = useLocation();
   const main = useRef<HTMLElement>(null);
-  useRoleSkin('user');
+  const type = authType(loc.pathname, loc.search);
+  useRoleSkin(type);
   useRouteFocus(main);
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
@@ -289,11 +292,9 @@ export function AuthLayout() {
       <aside aria-label={t('app.name')} className="hidden bg-primary p-12 text-primary-fg lg:flex lg:flex-col lg:justify-between">
         <Link to="/" className="flex items-center gap-2 text-xl font-bold"><GraduationCap className="h-7 w-7" aria-hidden />{t('app.name')}</Link>
         <div className="max-w-lg space-y-8">
-          <p className="text-4xl font-bold leading-snug">{t('home.heroTitle')}</p>
+          <p className="text-4xl font-bold leading-snug">{t(type === 'user' ? 'home.heroTitle' : `join.${type}.hero`)}</p>
           <ul className="space-y-4 text-lg">
-            <li className="flex gap-3"><ShieldCheck className="h-6 w-6 shrink-0" aria-hidden />{t('home.how1d')}</li>
-            <li className="flex gap-3"><Search className="h-6 w-6 shrink-0" aria-hidden />{t('home.how2d')}</li>
-            <li className="flex gap-3"><Wrench className="h-6 w-6 shrink-0" aria-hidden />{t('home.how3d')}</li>
+            {AUTH_POINTS[type].map(({ icon: Icon, key }) => <li key={key} className="flex gap-3"><Icon className="h-6 w-6 shrink-0" aria-hidden />{t(key)}</li>)}
           </ul>
         </div>
         <p className="text-sm">{t('app.tagline')}</p>

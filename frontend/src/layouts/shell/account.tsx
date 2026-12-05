@@ -1,12 +1,12 @@
 import { clsx } from 'clsx';
-import { BadgeCheck, Briefcase, ChevronDown, Heart, LogOut, MessageSquare, Package, PlusCircle, ShieldCheck, UserCog } from 'lucide-react';
+import { Briefcase, ChevronDown, GraduationCap, Heart, LayoutDashboard, LogOut, MessageSquare, Package, PlusCircle, ShieldCheck, Store, Truck, UserCog } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useHere } from '@/components/guest';
-import { Avatar, LinkButton, Popover, Select } from '@/components/ui';
+import { Avatar, LinkButton, Popover } from '@/components/ui';
 import { api } from '@/lib/api';
 import { withNext } from '@/lib/safeNext';
-import { useAuth, WORKSPACE_HOME, type RoleName } from '@/store/auth';
+import { HOME, useAuth, type AccountType } from '@/store/auth';
 
 export async function doLogout() {
   try {
@@ -17,20 +17,18 @@ export async function doLogout() {
   }
 }
 
-export function WorkspaceSwitcher({ className }: { className?: string }) {
+const TYPE_ICON: Record<AccountType, typeof Truck> = { user: GraduationCap, delivery: Truck, shop: Store, admin: ShieldCheck };
+
+/** Which of the person's accounts is signed in here (each type is a separate account with its own sign-in). */
+export function AccountTypeBadge({ className }: { className?: string }) {
   const { t } = useTranslation();
-  const { me, workspace, setWorkspace } = useAuth();
-  const nav = useNavigate();
-  if (!me || me.roles.length < 2) return null;
+  const type = useAuth((s) => s.me?.account_type);
+  if (!type) return null;
+  const Icon = TYPE_ICON[type];
   return (
-    <Select
-      aria-label={t('nav.workspace')}
-      value={me.roles.includes(workspace) ? workspace : 'user'}
-      onChange={(e) => { const w = e.target.value as RoleName; setWorkspace(w); nav(WORKSPACE_HOME[w]); }}
-      className={clsx('!w-auto min-w-0', className)}
-    >
-      {me.roles.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-    </Select>
+    <span data-skin={type} className={clsx('inline-flex h-7 w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-soft px-2.5 text-xs font-semibold text-primary', className)}>
+      <Icon className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">{t('nav.accountType')}: </span>{t(`role.${type}`)}
+    </span>
   );
 }
 
@@ -43,19 +41,22 @@ export function AccountMenu() {
     return (
       <div className="flex items-center gap-1.5">
         <LinkButton to={withNext('/login', here)} variant="ghost" size="sm" className="whitespace-nowrap">{t('nav.login')}</LinkButton>
-        <LinkButton to={withNext('/register', here)} size="sm" className="whitespace-nowrap max-sm:hidden">{t('nav.register')}</LinkButton>
+        <LinkButton to={withNext('/join', here)} size="sm" className="whitespace-nowrap max-sm:hidden">{t('nav.register')}</LinkButton>
       </div>
     );
   }
   const first = me.full_name.split(' ')[0];
+  const member = me.account_type === 'user';
   const items = [
-    { to: '/app/orders', label: t('nav.orders'), icon: Package },
+    ...(member ? [] : [{ to: HOME[me.account_type], label: t(`nav.console_${me.account_type}`), icon: LayoutDashboard }]),
+    ...(member ? [{ to: '/app/orders', label: t('nav.orders'), icon: Package }] : []),
     { to: '/app/messages', label: t('nav.messages'), icon: MessageSquare },
-    { to: '/app/sell', label: t('nav.sell'), icon: PlusCircle },
-    { to: '/app/posts', label: t('nav.myPosts'), icon: Briefcase },
-    { to: '/app/wishlist', label: t('nav.wishlist'), icon: Heart },
+    ...(member ? [
+      { to: '/app/sell', label: t('nav.sell'), icon: PlusCircle },
+      { to: '/app/posts', label: t('nav.myPosts'), icon: Briefcase },
+      { to: '/app/wishlist', label: t('nav.wishlist'), icon: Heart },
+    ] : []),
     { to: '/app/profile', label: t('nav.profile'), icon: UserCog },
-    { to: '/app/kyc', label: t('nav.kyc'), icon: BadgeCheck },
     { to: '/app/settings/sessions', label: t('nav.security'), icon: ShieldCheck },
   ];
   const row = 'flex min-h-11 w-full items-center gap-3 rounded-ui-sm px-3 text-sm font-medium hover:bg-muted focus-visible:bg-muted';
@@ -74,7 +75,7 @@ export function AccountMenu() {
       {(close) => (
         <nav aria-label={t('nav.account')}>
           <p className="truncate px-3 pb-2 pt-1 text-xs text-muted-fg">{t('nav.signedInAs', { name: me.full_name })}</p>
-          <WorkspaceSwitcher className="mx-1 mb-1 !w-[calc(100%-0.5rem)]" />
+          <AccountTypeBadge className="mx-3 mb-2" />
           <ul>
             {items.map((i) => (
               <li key={i.to}><Link to={i.to} onClick={close} className={row}><i.icon className="h-4 w-4 text-muted-fg" aria-hidden />{i.label}</Link></li>

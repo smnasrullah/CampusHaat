@@ -11,8 +11,8 @@ import { IconButton, LinkButton } from '@/components/ui';
 import { useCart } from '@/lib/saved';
 import { withNext } from '@/lib/safeNext';
 import { useIsWide } from '@/lib/useIsWide';
-import { useAuth } from '@/store/auth';
-import { AccountMenu } from './account';
+import { isMember, useAuth } from '@/store/auth';
+import { AccountMenu, AccountTypeBadge } from './account';
 import { MegaMenu } from './MegaMenu';
 import { MiniCart } from './MiniCart';
 import { SearchBar } from './SearchBar';
@@ -41,7 +41,7 @@ function CartButton() {
   const [open, setOpen] = useState(false);
   const count = useCart().data?.length ?? 0;
   if (!me) return <IconButton label={t('nav.cart')} icon={ShoppingCart} to={withNext('/login', here)} />;
-  if (me.status !== 'active') return null; // buying opens after the NID check (the banner says so)
+  if (!isMember(me)) return null; // only a student / teacher account buys
   return (
     <>
       <IconButton label={t('nav.cart')} icon={ShoppingCart} badge={count} onClick={() => setOpen(true)} aria-haspopup="dialog" />
@@ -75,10 +75,11 @@ export function Header() {
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
             <LangToggle />
             <ThemeToggle className="max-sm:hidden" />
-            <IconButton label={t('nav.wishlist')} icon={Heart} to={me ? '/app/wishlist' : withNext('/login', here)} className="max-sm:hidden" />
+            {(!me || isMember(me)) && <IconButton label={t('nav.wishlist')} icon={Heart} to={me ? '/app/wishlist' : withNext('/login', here)} className="max-sm:hidden" />}
             <CartButton />
             {me && <NotificationBell />}
             {/* members reach their pages from the tab bar on phones; guests keep Log in at hand */}
+            {me && <AccountTypeBadge className="max-md:hidden" />}
             {(desktop || !me) && <AccountMenu />}
           </div>
         </div>
@@ -91,9 +92,11 @@ export function Header() {
           <NavLink to="/browse" className={link}>{t('nav.browse')}</NavLink>
           <NavLink to="/jobs" className={link}>{t('nav.jobs')}</NavLink>
           <NavLink to="/universities" className={link}>{t('nav.universities')}</NavLink>
-          <LinkButton to={me ? '/app/sell' : withNext('/login', here)} size="sm" variant="secondary" className="ml-auto">
-            <PlusCircle className="h-4 w-4" aria-hidden />{t('nav.sell')}
-          </LinkButton>
+          {(!me || me.account_type === 'user' || me.account_type === 'shop') && (
+            <LinkButton to={!me ? withNext('/login', here) : me.account_type === 'shop' ? '/shop/sell' : '/app/sell'} size="sm" variant="secondary" className="ml-auto">
+              <PlusCircle className="h-4 w-4" aria-hidden />{t('nav.sell')}
+            </LinkButton>
+          )}
         </div>
       </nav>
       )}

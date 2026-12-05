@@ -14,7 +14,7 @@ import { dateFmt, num, rating, taka } from '@/i18n';
 import { GuestBoard, GuestJob } from './GuestJobs';
 import { budget, JobFilterFields, NO_FILTERS, type Filters } from './jobParts';
 import { Pager } from './PublicPages';
-import { useAuth } from '@/store/auth';
+import { isMember, useAuth } from '@/store/auth';
 
 export function JobCard({ p }: { p: Posting }) {
   const { t } = useTranslation();
@@ -69,7 +69,7 @@ export function JobsBoard() {
   const ready = useAuth((s) => s.ready);
   usePageMeta({ title: t('jobs.title'), description: t('home.jobsSub') });
   if (!ready) return <Loading rows={4} grid="grid gap-4 md:grid-cols-2" className="h-36" />;
-  return me ? <MemberBoard viewer={me.id} verified={me.status === 'active'} /> : <GuestBoard />;
+  return me ? <MemberBoard viewer={me.id} verified={isMember(me)} /> : <GuestBoard />;
 }
 
 /** Signed in. Until the NID is verified: public posts to read, nothing to save and no invitations. */
@@ -255,7 +255,7 @@ function MemberJob({ id }: { id: string }) {
         {mine && <div className="pt-4"><OwnerPanel p={p} refresh={refresh} /></div>}
       </div>
       {mine ? <InvitePanel p={p} />
-        : me.status !== 'active' ? <GateCard title={t('guest.applyTitle')} text={t('guest.verifyText')} />
+        : !isMember(me) ? <GateCard title={t('guest.applyTitle')} text={t('guest.otherTypeText')} />
         : <ApplyPanel key={p.my_proposal?.status ?? 'none'} p={p} refresh={refresh} />}
     </div>
   );

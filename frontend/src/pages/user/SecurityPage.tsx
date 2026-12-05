@@ -176,7 +176,7 @@ function AddEmail({ onDone, onClose }: { onDone: (o: VerificationOverview) => vo
 function Methods({ o, initialAdd }: { o: VerificationOverview; initialAdd: string | null }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const isAdmin = useAuth((s) => !!s.me?.roles.includes('admin'));
+  const isAdmin = useAuth((s) => s.me?.account_type === 'admin');
   const usable = usableMethods(o);
   const shown = o.methods.filter((m) => ICON[m.key] && (m.enrolled || m.enabled));
   const canAdd = (key: string) => shown.some((m) => m.key === key && m.enabled && !m.enrolled);

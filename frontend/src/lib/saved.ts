@@ -1,7 +1,7 @@
 /** Wishlist and cart: the screen changes at once, the server confirms, and a refusal puts things back. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useAuth } from '@/store/auth';
+import { isMember, useAuth } from '@/store/auth';
 import { api, errorMessage, type CartLine, type Listing } from './api';
 import { withLine, withWish } from './savedCache';
 import { toast } from './toast';
@@ -11,7 +11,7 @@ export function useWishlist() {
   return useQuery({ queryKey: ['wishlist', userId], enabled: !!userId, queryFn: async () => (await api.get<Listing[]>('/wishlist')).data });
 }
 export function useCart() {
-  const userId = useAuth((s) => (s.me?.status === 'active' ? s.me.id : undefined));
+  const userId = useAuth((s) => (isMember(s.me) ? s.me.id : undefined));
   return useQuery({ queryKey: ['cart', userId], enabled: !!userId, queryFn: async () => (await api.get<CartLine[]>('/cart')).data });
 }
 

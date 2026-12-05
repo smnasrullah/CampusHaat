@@ -9,7 +9,7 @@ import { num, taka } from '@/i18n';
 import type { CartLine } from '@/lib/api';
 import { useCart, useSetCart, useWishlist } from '@/lib/saved';
 import { bySeller, lineTotal } from '@/lib/savedCache';
-import { useAuth } from '@/store/auth';
+import { isMember, useAuth } from '@/store/auth';
 
 export function WishlistPage() {
   const { t } = useTranslation();
@@ -52,10 +52,10 @@ function Line({ line }: { line: CartLine }) {
 
 export function CartPage() {
   const { t } = useTranslation();
-  const active = useAuth((s) => s.me?.status === 'active');
+  const active = useAuth((s) => isMember(s.me));
   const query = useCart();
   const [checkout, setCheckout] = useState<CartLine[] | null>(null);
-  if (!active) return <EmptyState icon={<ShoppingCart className="h-7 w-7" />} title={t('errors.kyc_required')} action={<LinkButton to="/app/kyc">{t('kyc.bannerCta')}</LinkButton>} />;
+  if (!active) return <EmptyState icon={<ShoppingCart className="h-7 w-7" />} title={t('guest.otherTypeText')} action={<LinkButton to="/login">{t('guest.userAccountCta')}</LinkButton>} />;
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={t('nav.cart')} sub={t('cart.sub')} />

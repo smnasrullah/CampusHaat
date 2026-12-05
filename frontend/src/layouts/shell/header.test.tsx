@@ -27,7 +27,7 @@ const server = setupServer(
   http.get('*/api/v1/conversations/unread', () => HttpResponse.json({ messages: 0 })),
   http.get('*/api/v1/notifications', () => HttpResponse.json([])),
 );
-const member = { id: 'u1', full_name: 'Rahim Uddin', status: 'active', roles: ['user'], must_change_password: false, profile: null } as unknown as Me;
+const member = { id: 'u1', full_name: 'Rahim Uddin', status: 'active', account_type: 'user', approval_status: null, must_change_password: false, profile: null } as unknown as Me;
 
 setupDom();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));

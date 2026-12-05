@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { withNext } from '@/lib/safeNext';
-import { useAuth } from '@/store/auth';
+import { LOGIN_PATH, useAuth } from '@/store/auth';
 import { LinkButton, Modal } from './ui';
 import type { Size } from './ui/buttonClass';
 
@@ -19,25 +19,29 @@ export function JoinButtons({ size, className }: { size?: Size; className?: stri
   const here = useHere();
   return (
     <div className={className ?? 'flex flex-wrap gap-3'}>
-      <LinkButton to={withNext('/register', here)} size={size}>{t('nav.register')}</LinkButton>
+      <LinkButton to={withNext('/join', here)} size={size}>{t('nav.register')}</LinkButton>
       <LinkButton to={withNext('/login', here)} size={size} variant="secondary">{t('nav.login')}</LinkButton>
     </div>
   );
 }
 
-function VerifyButton({ size }: { size?: Size }) {
+/**
+ * Signed in, but with a delivery / shop / admin account: buying, the cart and jobs belong to a student / teacher
+ * account, a separate account with its own sign-in.
+ */
+function UserAccountButton({ size }: { size?: Size }) {
   const { t } = useTranslation();
-  return <LinkButton to={withNext('/app/kyc', useHere())} size={size}>{t('kyc.bannerCta')}</LinkButton>;
+  return <LinkButton to={LOGIN_PATH.user} size={size} variant="secondary">{t('guest.userAccountCta')}</LinkButton>;
 }
 
-/** Opened by a button that needs an account (or, signed in, a verified one). */
+/** Opened by a button that needs a student / teacher account. */
 export function AccountPrompt({ open, onClose, text }: { open: boolean; onClose: () => void; text: string }) {
   const { t } = useTranslation();
   const signedIn = useAuth((s) => !!s.me);
   return (
-    <Modal open={open} onClose={onClose} title={t(signedIn ? 'guest.verifyTitle' : 'guest.promptTitle')}>
-      <p className="mb-5 text-sm text-muted-fg">{signedIn ? t('guest.verifyText') : text}</p>
-      {signedIn ? <VerifyButton /> : <JoinButtons />}
+    <Modal open={open} onClose={onClose} title={t(signedIn ? 'guest.otherTypeTitle' : 'guest.promptTitle')}>
+      <p className="mb-5 text-sm text-muted-fg">{signedIn ? t('guest.otherTypeText') : text}</p>
+      {signedIn ? <UserAccountButton /> : <JoinButtons />}
     </Modal>
   );
 }
@@ -49,6 +53,7 @@ const BARS = ['w-11/12', 'w-full', 'w-9/12', 'w-10/12', 'w-6/12'];
  * there is nothing underneath to uncover.
  */
 export function GateCard({ title, text }: { title: string; text: string }) {
+  const { t } = useTranslation();
   const signedIn = useAuth((s) => !!s.me);
   return (
     <section className="card awning overflow-hidden" data-testid="gate">
@@ -57,8 +62,8 @@ export function GateCard({ title, text }: { title: string; text: string }) {
       </div>
       <div className="space-y-3 p-5">
         <h2 className="text-xl font-bold leading-snug">{title}</h2>
-        <p className="text-sm text-muted-fg">{text}</p>
-        {signedIn ? <VerifyButton size="lg" /> : <JoinButtons size="lg" />}
+        <p className="text-sm text-muted-fg">{signedIn ? t('guest.otherTypeText') : text}</p>
+        {signedIn ? <UserAccountButton size="lg" /> : <JoinButtons size="lg" />}
       </div>
     </section>
   );
@@ -91,7 +96,7 @@ export function GuestBanner() {
     <aside aria-label={t('guest.bannerTitle')}
       className="anim-rise fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-ui-lg border border-primary/30 bg-card shadow-e3 lg:inset-x-auto lg:bottom-6 lg:left-6 lg:max-w-sm">
       <div className="flex items-center gap-2 py-2 pl-4 pr-1 text-sm">
-        <p className="min-w-0 flex-1">{t('guest.bannerTitle')} <LinkButton to={withNext('/register', here)} variant="ghost" size="sm" className="!px-2 underline">{t('guest.bannerCta')}</LinkButton></p>
+        <p className="min-w-0 flex-1">{t('guest.bannerTitle')} <LinkButton to={withNext('/join', here)} variant="ghost" size="sm" className="!px-2 underline">{t('guest.bannerCta')}</LinkButton></p>
         <button type="button" className="icon-btn shrink-0" onClick={close} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden /></button>
       </div>
     </aside>

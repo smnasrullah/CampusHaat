@@ -10,7 +10,7 @@ import { useDebounced, useDistricts, useInstitution, useInstitutionSearch, useLo
 import { preconnect } from '@/lib/preconnect';
 import { useCart, useSetCart, useSetWish, useWishlist } from '@/lib/saved';
 import { useTheme } from '@/theme/ThemeProvider';
-import { useAuth } from '@/store/auth';
+import { isMember, useAuth } from '@/store/auth';
 import { TiltCard } from './fx/Motion';
 import { Badge, Button, Loading, QueryState, Select } from './ui';
 import { Dropdown } from './ui/Dropdown';
@@ -200,7 +200,7 @@ export function SaveButton({ listing, withLabel, className }: { listing: Listing
 
 export function AddToCartButton({ listing }: { listing: Listing }) {
   const { t } = useTranslation();
-  const active = useAuth((s) => s.me?.status === 'active' && s.me.id !== listing.seller_id);
+  const active = useAuth((s) => isMember(s.me) && s.me.id !== listing.seller_id);
   const cart = useCart();
   const set = useSetCart();
   if (!active) return null;
