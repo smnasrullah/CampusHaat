@@ -8,8 +8,8 @@ from sqlalchemy import select, text
 from app.core import messaging, security
 from app.core.db import SessionLocal, engine
 from app.core.security import blind_index, encrypt_str, hash_password, new_totp_secret, normalize_bd_phone, normalize_email
-from app.models import Institution, User, UserRole
-from app.models.enums import AccountStatus, Role, RoleStatus
+from app.models import Institution, User
+from app.models.enums import AccountStatus, AccountType
 
 _counter = itertools.count(1)
 PASSWORD = "Str0ngPassw0rd!"
@@ -73,8 +73,23 @@ def reg_body(email: str, phone: str, institution_id: str, **kw) -> dict:
     return {"email": email, "phone": phone, "password": PASSWORD, "full_name": "Test User", "profession": "student", "institution_id": institution_id, "department": "CSE", "accept_terms": True} | kw
 
 
-async def start_registration(client, email: str, phone: str, institution_id: str | None = None, **kw) -> str:
-    r = await client.post("/auth/register", json=reg_body(email, phone, institution_id or await first_institution_id(), **kw))
+async def type_body(client, email: str, phone: str, account_type: str, districts: tuple[str, ...] = ("Dhaka",), **kw) -> dict:
+    """A valid /auth/register body for a delivery or shop account (no student fields)."""
+    ids = [await district_id(client, d) for d in districts]
+    base = {"account_type": account_type, "email": email, "phone": phone, "password": PASSWORD, "full_name": "Test Person", "accept_terms": True}
+    if account_type == "delivery":
+        base["delivery"] = {"vehicle": "motorbike", "base_area_id": ids[0], "service_area_ids": ids, "address": "House 1, Road 2, Dhaka"}
+    else:
+        base["shop"] = {"name": "Nilkhet Book Corner", "address": "Shop 12, Nilkhet Market, Dhaka", "area_id": ids[0]}
+    return base | kw
+
+
+async def start_registration(client, email: str, phone: str, institution_id: str | None = None, *, account_type: str = "user", districts: tuple[str, ...] = ("Dhaka",), **kw) -> str:
+    if account_type == "user":
+        body = reg_body(email, phone, institution_id or await first_institution_id(), **kw)
+    else:
+        body = await type_body(client, email, phone, account_type, districts, **kw)
+    r = await client.post("/auth/register", json=body)
     assert r.status_code == 202, r.text
     return r.json()["registration_token"]
 
@@ -87,18 +102,25 @@ async def choose_totp(client, reg_token: str) -> dict:
 
 
 async def register(
-    client, clock, n: int | None = None, institution_id: str | None = None, *, email: str | None = None, phone: str | None = None, full_name: str | None = None
+    client, clock, n: int | None = None, institution_id: str | None = None, *, email: str | None = None, phone: str | None = None,
+    full_name: str | None = None, account_type: str = "user", districts: tuple[str, ...] = ("Dhaka",),
 ) -> dict:
-    """Full sign-up through the real API with the authenticator app. Returns dict(email, phone, secret, token, headers, id, backup_codes)."""
+    """Full sign-up through the real API with the authenticator app.
+    Returns dict(email, phone, secret, token, headers, id, backup_codes, account_type)."""
     n = n or next(_counter)
     email, phone = email or f"user{n}@example.com", phone or f"0171{n:07d}"
-    reg_token = await start_registration(client, email, phone, institution_id, full_name=full_name or f"Test User {n}")
+    reg_token = await start_registration(
+        client, email, phone, institution_id, account_type=account_type, districts=districts, full_name=full_name or f"Test User {n}"
+    )
     setup = await choose_totp(client, reg_token)
     r = await client.post("/auth/register/totp/confirm", json={"registration_token": reg_token, "code": next_code(clock, setup["totp_secret"])})
     assert r.status_code == 200, r.text
     token = r.json()["access_token"]
     me = (await client.get("/me", headers={"Authorization": f"Bearer {token}"})).json()
-    return {"email": email, "phone": phone, "secret": setup["totp_secret"], "token": token, "headers": {"Authorization": f"Bearer {token}"}, "id": me["id"], "backup_codes": r.json()["backup_codes"]}
+    return {
+        "email": email, "phone": phone, "secret": setup["totp_secret"], "token": token, "headers": {"Authorization": f"Bearer {token}"},
+        "id": me["id"], "backup_codes": r.json()["backup_codes"], "account_type": account_type,
+    }
 
 
 async def register_email(client, n: int | None = None) -> dict:
@@ -116,7 +138,7 @@ async def register_email(client, n: int | None = None) -> dict:
 
 
 async def login(client, clock, u: dict, password: str = PASSWORD) -> dict:
-    r = await client.post("/auth/login", json={"identifier": u["email"], "password": password})
+    r = await client.post("/auth/login", json={"identifier": u["email"], "password": password, "account_type": u.get("account_type", "user")})
     assert r.status_code == 200, r.text
     r = await client.post("/auth/login/totp", json={"mfa_token": r.json()["mfa_token"], "code": next_code(clock, u["secret"])})
     assert r.status_code == 200, r.text
@@ -132,15 +154,14 @@ async def make_admin(client, clock, n: int = 9000) -> dict:
         u = User(
             email_enc=encrypt_str(email), email_idx=blind_index(normalize_email(email)),
             phone_enc=encrypt_str(normalize_bd_phone(phone)), phone_idx=blind_index(normalize_bd_phone(phone)),
-            password_hash=hash_password(PASSWORD), full_name="Admin", status=AccountStatus.ACTIVE,
+            password_hash=hash_password(PASSWORD), full_name="Admin", status=AccountStatus.ACTIVE, account_type=AccountType.ADMIN,
             totp_secret_enc=encrypt_str(secret), totp_confirmed_at=security._now(),
             email_verified_at=security._now(), phone_verified_at=security._now(),
         )
-        u.roles.append(UserRole(role=Role.ADMIN, status=RoleStatus.APPROVED))
         db.add(u)
         await db.commit()
         uid = str(u.id)
-    admin = {"email": email, "phone": phone, "secret": secret, "id": uid}
+    admin = {"email": email, "phone": phone, "secret": secret, "id": uid, "account_type": "admin"}
     return await login(client, clock, admin)
 
 
@@ -180,7 +201,7 @@ async def submit_kyc(client, u: dict, nid: str) -> dict:
 
 
 async def verify_user(client, clock, admin: dict, u: dict, nid: str | None = None) -> None:
-    """submit NID as the user, approve as admin -> account ACTIVE."""
+    """submit NID as a delivery or shop account, approve as admin -> account ACTIVE."""
     nid = nid or f"19{abs(hash(u['email'])) % 10**11:011d}"
     r = await submit_kyc(client, u, nid)
     assert r.status_code == 201, r.text
@@ -188,10 +209,12 @@ async def verify_user(client, clock, admin: dict, u: dict, nid: str | None = Non
     assert r.status_code == 200, r.text
 
 
-async def approve_role(client, admin: dict, user_id: str, role: str) -> None:
-    pend = (await client.get("/admin/roles/pending", headers=admin["headers"])).json()
-    rid = next(p["id"] for p in pend if p["user_id"] == user_id and p["role"] == role)
-    assert (await client.post(f"/admin/roles/{rid}/approve", headers=admin["headers"])).status_code == 200
+async def approve_application(client, admin: dict, account_id: str) -> None:
+    """Admin approves a delivery or shop account's application (after its NID was approved)."""
+    pend = (await client.get("/admin/applications", headers=admin["headers"])).json()
+    assert any(p["account_id"] == account_id for p in pend), pend
+    r = await client.post(f"/admin/applications/{account_id}/approve", headers=admin["headers"])
+    assert r.status_code == 200, r.text
 
 
 async def district_id(client, name: str) -> str:
@@ -199,13 +222,19 @@ async def district_id(client, name: str) -> str:
     return next(r["id"] for r in rows if r["name_en"] == name)
 
 
-async def make_courier(client, clock, admin, name_idx: int, districts: list[str]) -> dict:
-    u = await register(client, clock)
+async def make_courier(client, clock, admin, name_idx: int, districts: list[str], **kw) -> dict:
+    """A delivery account: sign-up, NID approved, application approved (rules not yet acknowledged)."""
+    u = await register(client, clock, account_type="delivery", districts=tuple(districts), **kw)
     await verify_user(client, clock, admin, u)
-    ids = [await district_id(client, d) for d in districts]
-    r = await client.post("/delivery/apply", headers=u["headers"], json={"vehicle": "motorbike", "base_area_id": ids[0], "address": "House 1, Road 2, Dhaka", "service_area_ids": ids})
-    assert r.status_code == 201, r.text
-    await approve_role(client, admin, u["id"], "delivery")
+    await approve_application(client, admin, u["id"])
+    return u
+
+
+async def make_shop(client, clock, admin, districts: tuple[str, ...] = ("Dhaka",), **kw) -> dict:
+    """A shop account: sign-up, NID approved, application approved."""
+    u = await register(client, clock, account_type="shop", districts=districts, **kw)
+    await verify_user(client, clock, admin, u)
+    await approve_application(client, admin, u["id"])
     return u
 
 
