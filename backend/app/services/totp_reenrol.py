@@ -32,32 +32,36 @@ from app.models import BackupCode, RecoveryRequest, User
 from app.models.base import utcnow
 from app.models.enums import RecoveryStatus
 from app.schemas.api import TokenOut, TotpSetupInfo
-from app.services.accounts import check_account_open, is_locked, issue_session, lock_user, mail_user, register_failure, revoke_all, totp_setup_payload, when
+from app.services.accounts import (
+    check_account_open,
+    is_locked,
+    issue_session,
+    lock_user,
+    mail_user,
+    register_failure,
+    revoke_all,
+    status_after_verify,
+    totp_setup_payload,
+    when,
+)
+from app.services.verification import registry
+from app.services.verification.base import Purpose, Subject
+from app.services.verification.totp import is_totp_shaped
 
 
-async def check_second_factor(db: AsyncSession, user: User, code: str) -> bool:
-    """A current TOTP code (replay-protected) or an unused backup code (consumed)."""
+async def _current_factor(db: AsyncSession, user: User, code: str) -> bool:
+    """A current authenticator code (replay-protected) or an unused backup code (consumed)."""
     code = (code or "").strip()
-    if len(code.replace(" ", "")) == 6 and code.replace(" ", "").isascii() and code.replace(" ", "").isdigit():
-        step = verify_totp(decrypt_str(user.totp_secret_enc), code, user.totp_last_step)  # type: ignore[arg-type]
-        if step is None:
-            return False
-        user.totp_last_step = step
-        return True
-    bc = (
-        await db.execute(select(BackupCode).where(BackupCode.user_id == user.id, BackupCode.code_hash == hash_token(code.lower()), BackupCode.used_at.is_(None)))
-    ).scalar_one_or_none()
-    if bc is None:
-        return False
-    bc.used_at = utcnow()
-    return True
+    if is_totp_shaped(code):
+        return await registry.get("totp").verify(db, Subject(user=user), Purpose.SENSITIVE_ACTION, code)
+    return await registry.verify_backup_code(db, user, code)
 
 
 async def start_signed_in(db: AsyncSession, user: User, password: str, code: str, request: Request) -> TotpSetupInfo:
     user = await lock_user(db, user.id)
     if is_locked(user):
         raise bad_request("invalid_code")
-    if not verify_password(password, user.password_hash) or not await check_second_factor(db, user, code):
+    if not verify_password(password, user.password_hash) or not await _current_factor(db, user, code):
         await register_failure(db, user)
         raise bad_request("invalid_code")
     user.totp_pending_secret_enc = encrypt_str(new_totp_secret())
@@ -88,11 +92,15 @@ async def confirm(db: AsyncSession, setup_token: str, code: str, request: Reques
         rr = (await db.execute(select(RecoveryRequest).where(RecoveryRequest.id == uuid.UUID(rid), RecoveryRequest.user_id == user.id))).scalar_one_or_none()
         if rr is None or rr.status != RecoveryStatus.APPROVED:
             raise unauthorized("invalid_setup_token")  # cancelled in the meantime
-        rr.status, rr.complete_token_hash, rr.cancel_token_hash = RecoveryStatus.COMPLETED, None, None
+        rr.status, rr.complete_token_hash, rr.cancel_token_hash, rr.requester_token_hash = RecoveryStatus.COMPLETED, None, None, None
         await audit(db, "recovery.completed", user, "recovery", rr.id, request)
     user.totp_secret_enc, user.totp_pending_secret_enc = user.totp_pending_secret_enc, None
     user.totp_last_step, user.totp_confirmed_at = step, utcnow()
     user.failed_logins, user.locked_until = 0, None
+    # the new app IS the authenticator method again (a reset or removal left its row disabled), and proving it counts
+    # like a first method: PENDING_VERIFY after an admin reset becomes ACTIVE / PENDING_KYC
+    await registry.enrol(db, user, "totp")
+    await status_after_verify(db, user)
     await db.execute(delete(BackupCode).where(BackupCode.user_id == user.id))
     codes = new_backup_codes()
     for c in codes:

@@ -46,6 +46,16 @@ class RegisterIn(BaseModel):
     accept_terms: bool
     language: str = Field(default="bn", pattern="^(bn|en)$")  # language of the verification email
 
+    @field_validator("department", "batch_year", "area_id", mode="before")
+    @classmethod
+    def _blank_is_not_given(cls, v: object) -> object:
+        return (v.strip() or None) if isinstance(v, str) else v
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def _trimmed(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
     @field_validator("accept_terms")
     @classmethod
     def _terms(cls, v: bool) -> bool:
@@ -66,9 +76,26 @@ class TotpSetupInfo(BaseModel):
     totp_secret: str  # manual-entry fallback
 
 
+class MethodUse(BaseModel):
+    key: str
+    last_used_at: datetime | None = None
+
+
 class MfaRequired(BaseModel):
-    next: str = "totp"
+    """Password accepted: prove it with ONE of these enrolled + enabled methods (or a backup code if you have TOTP)."""
+
+    next: str = "verify"
     mfa_token: str
+    methods: list[MethodUse] = []  # last used first
+    default_method: str | None = None  # the most recently used one
+
+
+class MethodSetupRequired(BaseModel):
+    """Password accepted, but the account has no method yet and the authenticator app is switched off."""
+
+    next: str = "method_setup"
+    setup_token: str
+    methods: list[str]
 
 
 class TotpConfirmIn(BaseModel):
@@ -81,6 +108,12 @@ class TotpLoginIn(BaseModel):
     code: str = Field(min_length=6, max_length=20)  # 6-digit TOTP or backup code
 
 
+class LoginVerifyIn(BaseModel):
+    mfa_token: str = Field(max_length=2048)
+    method: Literal["totp", "email_otp", "backup_code"]
+    code: str = Field(min_length=6, max_length=20)
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -89,8 +122,9 @@ class TokenOut(BaseModel):
 
 
 class PasswordResetIn(BaseModel):
-    identifier: str
-    code: str = Field(min_length=6, max_length=20)  # authenticator code or backup code
+    identifier: str = Field(max_length=254)
+    method: Literal["totp", "email_otp", "backup_code"] = "totp"
+    code: str = Field(min_length=6, max_length=20)  # authenticator code, email code or backup code
     new_password: str = Field(min_length=10, max_length=128)
 
 
@@ -99,34 +133,127 @@ class PasswordChangeIn(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
 
-# ------------------------------------------------- registration (Phase 3)
+# --------------------------------------- registration (one verification method)
 class RegistrationStarted(BaseModel):
     """Identical for every valid input: says nothing about whether the email/phone already has an account."""
 
     registration_token: str
-    resend_after: int
     expires_at: datetime
+    methods: list[str]  # the enabled verification methods, in VERIFICATION_METHODS order
 
 
 class RegistrationTokenIn(BaseModel):
     registration_token: str = Field(min_length=10, max_length=2048)
 
 
-class PhoneVerifyIn(RegistrationTokenIn):
+class RegistrationMethodIn(RegistrationTokenIn):
+    method: str = Field(min_length=1, max_length=20)
+
+
+class RegistrationCodeIn(RegistrationTokenIn):
+    code: str = Field(min_length=6, max_length=8)
+
+
+class TotpEnrolInfo(BaseModel):
+    totp_uri: str  # render as QR code
+    totp_secret: str  # manual-entry fallback
+
+
+class EmailOtpSent(BaseModel):
+    resend_after: int
+
+
+class MethodInfo(BaseModel):
+    key: str
+    enabled: bool
+
+
+class MethodsOut(BaseModel):
+    methods: list[MethodInfo]
+
+
+class EmailClaimStartIn(BaseModel):
+    email: EmailStr
+
+
+class EmailClaimVerifyIn(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=8)
+
+
+class EmailOtpSendIn(BaseModel):
+    """signup: registration_token. login: mfa_token. password_reset: identifier (always the same answer)."""
+
+    purpose: Literal["signup", "login", "password_reset"]
+    registration_token: str | None = Field(default=None, min_length=10, max_length=2048)
+    mfa_token: str | None = Field(default=None, max_length=2048)
+    identifier: str | None = Field(default=None, min_length=3, max_length=254)
+
+    @model_validator(mode="after")
+    def _reset_needs_identifier(self) -> "EmailOtpSendIn":
+        if self.purpose == "password_reset" and not (self.identifier or "").strip():
+            raise ValueError("identifier is required for password_reset")
+        return self
+
+
+# ------------------------------------------- security settings (/me/verification)
+class MethodStatus(BaseModel):
+    key: str
+    enabled: bool  # switched on in VERIFICATION_METHODS
+    enrolled: bool  # this user set it up (and did not remove it)
+    enrolled_at: datetime | None = None
+    last_used_at: datetime | None = None
+
+
+class VerificationOverview(BaseModel):
+    """The caller's own methods. Never a secret, a code or a hash."""
+
+    methods: list[MethodStatus]  # every known method, KNOWN_METHODS order
+    email_verified: bool
+    verified_via: str | None
+    backup_codes_left: int
+
+
+class MeEmailOtpSendIn(BaseModel):
+    purpose: Literal["enrol", "sensitive_action"]
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=8)
+
+
+class StepUpIn(BaseModel):
+    """Proof with a method the caller enrolled (a fresh code of it). Backup codes are not step-up proof."""
+
+    proof_method: Literal["totp", "email_otp"]
+    code: str = Field(min_length=6, max_length=8)
+
+
+class RemoveMethodIn(BaseModel):
+    # backup_code is accepted by the schema only so the service can refuse it with a clear code
+    proof_method: Literal["totp", "email_otp", "backup_code"]
+    code: str = Field(min_length=6, max_length=20)
+
+
+class MeTotpConfirmIn(BaseModel):
+    setup_token: str = Field(min_length=10, max_length=2048)
+    code: str = Field(min_length=6, max_length=8)
+
+
+class BackupCodesOut(BaseModel):
+    backup_codes: list[str] | None = None  # shown once; None = the user still had unused codes
+
+
+class MethodSetupSendIn(BaseModel):
+    setup_token: str = Field(min_length=10, max_length=2048)
+
+
+class MethodSetupConfirmIn(MethodSetupSendIn):
     code: str = Field(min_length=6, max_length=8)
 
 
 class LinkTokenIn(BaseModel):
     token: str = Field(min_length=20, max_length=128)
-
-
-class RegistrationStatus(BaseModel):
-    email_verified: bool
-    phone_verified: bool
-    sms_failed: bool
-    resend_after: int
-    completed: bool
-    setup: TotpSetupInfo | None = None
 
 
 # ----------------------------------------------------- recovery / 2FA reset
@@ -135,8 +262,7 @@ class RecoveryStartIn(BaseModel):
 
 
 class RecoveryVerifyIn(BaseModel):
-    token: str = Field(min_length=20, max_length=128)  # from the email link
-    sms_code: str = Field(min_length=6, max_length=8)
+    token: str = Field(min_length=20, max_length=128)  # the recovery token from /recovery/start, or from the email link
     nid_number: str = Field(min_length=10, max_length=30)
     password: str = Field(min_length=1, max_length=128)
 
@@ -202,6 +328,7 @@ class MeOut(BaseModel):
     roles: list[str]
     must_change_password: bool
     kyc_deadline: datetime | None
+    email_verified: bool = False
     profile: ProfileOut | None
     rating_as_seller: float
     rating_as_buyer: float
@@ -549,7 +676,8 @@ class PayoutDueOut(BaseModel):
 class PayoutAccountIn(BaseModel):
     method: PaymentMethod
     number: str = Field(min_length=10, max_length=20)
-    totp_code: str = Field(min_length=6, max_length=8)
+    verify_method: Literal["totp", "email_otp"] = "totp"
+    totp_code: str = Field(min_length=6, max_length=8)  # the code of verify_method (rename: docs/09 follow-up)
 
 
 class PayoutAccountOut(BaseModel):
@@ -640,6 +768,47 @@ class CreateAdminIn(BaseModel):
 class BlockIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
     status: str = Field(default="blocked", pattern="^(blocked|suspended)$")
+
+
+class VerificationResetIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+    totp_code: str = Field(min_length=6, max_length=8)  # the admin's own authenticator code (step-up)
+
+
+class EmailClaimApproveIn(BaseModel):
+    totp_code: str = Field(min_length=6, max_length=8)  # the admin's own authenticator code (step-up)
+
+
+class AdminMethodOut(BaseModel):
+    key: str
+    enrolled_at: datetime | None
+    last_used_at: datetime | None
+    disabled_at: datetime | None
+
+
+class AdminVerificationOut(BaseModel):
+    """A user's verification methods as an admin sees them: no secret, hash, code or address."""
+
+    verified_via: str | None
+    email_verified_at: datetime | None
+    methods: list[AdminMethodOut]
+
+
+class EmailClaimAdminOut(BaseModel):
+    id: uuid.UUID
+    email: str  # masked (mask_email), never the full address
+    status: str
+    ip: str | None
+    created_at: datetime
+    reviewed_at: datetime | None
+    reject_reason: str | None
+    target_user_id: uuid.UUID
+    target_full_name: str
+    target_status: str
+    target_created_at: datetime
+    target_last_login_at: datetime | None
+    target_verified_via: str | None
+    has_open_business: bool  # open orders / contracts / postings or money held: approval is refused until settled
 
 
 # -------------------------------------------------------------- jobs

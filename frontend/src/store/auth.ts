@@ -8,9 +8,11 @@ export interface Me {
   phone: string;
   full_name: string;
   username: string | null;
-  status: 'pending_2fa' | 'pending_kyc' | 'active' | 'suspended' | 'blocked' | 'closed';
+  status: 'pending_verify' | 'pending_kyc' | 'active' | 'suspended' | 'blocked' | 'closed';
   roles: RoleName[];
   must_change_password: boolean;
+  /** The Gmail address was proven with a code (sign-up, adding Gmail codes, or a claim). */
+  email_verified?: boolean;
   kyc_deadline: string | null;
   profile: { profession: string; institution_id: string | null; department: string | null; bio: string | null; skills: string[]; language: string; theme: string } | null;
   rating_as_seller: number;

@@ -33,10 +33,13 @@ class User(Base, IdMixin, TimestampMixin):
     full_name: Mapped[str] = mapped_column(String(120))
     # optional public handle, chosen by the user: how others invite them without knowing any contact detail
     username: Mapped[str | None] = mapped_column(String(30), nullable=True, unique=True, index=True)
-    status: Mapped[AccountStatus] = mapped_column(enum_type(AccountStatus), default=AccountStatus.PENDING_2FA, index=True)
+    status: Mapped[AccountStatus] = mapped_column(enum_type(AccountStatus), default=AccountStatus.PENDING_VERIFY, index=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     kyc_deadline: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # which verification method proved this account (NULL = not proven yet, or created before methods existed)
+    verified_via: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     # --- 2FA (Google Authenticator / TOTP) ---
     totp_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)

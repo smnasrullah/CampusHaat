@@ -19,7 +19,7 @@ from app.models import LedgerAccount, LedgerEntry, Payout, PayoutAccount, User
 from app.models.base import utcnow
 from app.models.enums import LedgerAccountKind as K, LedgerTxnKind, PayeeKind, PaymentMethod
 from app.services import ledger, money_rules as mr
-from app.services.accounts import require_totp
+from app.services.accounts import require_step_up
 from app.services.common import notify
 from app.services.idempotency import claim_trx
 
@@ -30,15 +30,17 @@ def mask(number: str) -> str:
     return number[:-8] + "*****" + number[-3:] if len(number) > 8 else "***"
 
 
-async def set_payout_account(db: AsyncSession, user: User, method: PaymentMethod, number: str, totp_code: str, request: Request) -> PayoutAccount:
-    """Save or change the payout wallet. Re-confirmed with the authenticator every time (a stolen session alone
-    must not be able to redirect someone's earnings)."""
+async def set_payout_account(
+    db: AsyncSession, user: User, method: PaymentMethod, number: str, code: str, request: Request, verify_method: str = "totp"
+) -> PayoutAccount:
+    """Save or change the payout wallet. Re-confirmed every time with a fresh code of an enrolled method (authenticator
+    or Gmail OTP; a stolen session alone must not be able to redirect someone's earnings)."""
     if method not in (PaymentMethod.BKASH, PaymentMethod.NAGAD):
         raise bad_request("invalid_payment_method")
     phone = normalize_bd_phone(number)
     if phone is None:
         raise bad_request("invalid_phone")
-    user = await require_totp(db, user, totp_code, request, "wallet.step_up_failed")
+    user = await require_step_up(db, user, verify_method, code, request, "wallet.step_up_failed")
     acc = (await db.execute(select(PayoutAccount).where(PayoutAccount.user_id == user.id))).scalar_one_or_none()
     if acc is None:
         acc = PayoutAccount(user_id=user.id, method=method, number_enc=encrypt_str(phone), confirmed_at=utcnow())

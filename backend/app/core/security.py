@@ -12,6 +12,7 @@ import hashlib
 import hmac
 import re
 import secrets
+import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -209,16 +210,21 @@ def normalize_email(email: str) -> str:
     return f"{local}@{domain}"
 
 
+def _ascii_digits(value: str) -> str:
+    """A Bangla keyboard writes Bangla digits: the same number must give the same canonical form (and blind index)."""
+    return "".join(str(unicodedata.decimal(c)) if c.isdecimal() else c for c in value)
+
+
 _BD_MOBILE = re.compile(r"^(?:\+?880|0)?(1[3-9]\d{8})$")
 
 
 def normalize_bd_phone(phone: str) -> str | None:
     """Return +8801XXXXXXXXX or None if it is not a valid Bangladeshi mobile number."""
-    cleaned = re.sub(r"[\s\-()]", "", phone or "")
+    cleaned = _ascii_digits(re.sub(r"[\s\-()]", "", phone or ""))
     m = _BD_MOBILE.match(cleaned)
     return f"+880{m.group(1)}" if m else None
 
 
 def normalize_nid(nid: str) -> str | None:
-    digits = re.sub(r"\D", "", nid or "")
+    digits = _ascii_digits(re.sub(r"\D", "", nid or ""))
     return digits if len(digits) in (10, 13, 17) else None  # smart NID 10, old 13/17

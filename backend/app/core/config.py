@@ -2,11 +2,21 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
+from cryptography.fernet import Fernet
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 MIN_SECRET = 32  # production: SECRET_KEY signs sessions, HMAC_KEY keys every blind index and token hash
+KNOWN_METHODS = ("totp", "email_otp")  # account verification methods VERIFICATION_METHODS may name
+
+
+def _is_fernet_key(key: str) -> bool:
+    try:
+        Fernet(key.encode())
+    except ValueError:  # wrong length, or not base64
+        return False
+    return True
 
 
 class Settings(BaseSettings):
@@ -33,32 +43,29 @@ class Settings(BaseSettings):
     frontend_base_url: str = "http://localhost:5173"  # links in emails point here
     registration_hours: int = 48  # unverified registrations disappear after this
     email_token_hours: int = 24
-    otp_minutes: int = 5
-    otp_max_attempts: int = 5
-    otp_resend_seconds: int = 60
-    otp_max_sends: int = 3  # SMS per challenge (registration / recovery)
-    sms_per_phone_per_day: int = 5
-    sms_per_ip_per_hour: int = 10
-    sms_daily_cap: int = 2000  # global circuit breaker against SMS-pumping cost attacks
+    otp_max_attempts: int = 5  # wrong codes per setup token (authenticator set-up / re-enrolment)
     email_per_address_per_day: int = 3
     recovery_cooloff_hours: int = 24
     recovery_window_hours: int = 72  # after the cool-off, how long the approved recovery stays usable
     recovery_max_failures: int = 3  # failed recovery requests per account per 7 days
     captcha_after_failures: int = 3  # login / password reset ask for a CAPTCHA after this many failures
 
-    # --- email: console (dev) | memory (tests) | smtp (Brevo: smtp-relay.brevo.com:587) ---
-    email_backend: Literal["console", "memory", "smtp"] = "console"
-    smtp_host: str = "smtp-relay.brevo.com"
+    # --- account verification methods, comma-separated: totp (default) and/or email_otp (built, OFF until listed here) ---
+    verification_methods: str = "totp"
+    email_otp_ttl_seconds: int = 600
+    email_otp_max_attempts: int = 5
+    email_otp_resend_cooldown: int = 60
+    email_otp_sends_per_hour: int = 5
+    email_otp_per_address_per_day: int = 20  # silent, sign-up / password reset / email claim only: over it nothing changes and no mail goes out (protects the sender's reputation)
+
+    # --- email: auto (smtp when SMTP_HOST is set, else console, or disabled in production) | console (dev) | memory (tests)
+    #     | smtp | disabled (nothing is emailed) ---
+    email_backend: Literal["auto", "console", "memory", "smtp", "disabled"] = "auto"
+    smtp_host: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
     mail_from: str = "CampusHaat <no-reply@example.invalid>"
-
-    # --- SMS: console (dev) | memory (tests) | bulksmsbd ---
-    sms_backend: Literal["console", "memory", "bulksmsbd"] = "console"
-    bulksmsbd_url: str = "https://bulksmsbd.net/api/smsapi"
-    bulksmsbd_api_key: str = ""
-    bulksmsbd_sender_id: str = ""
 
     # --- CAPTCHA: disabled (dev/tests) | turnstile (Cloudflare) ---
     captcha_backend: Literal["disabled", "turnstile"] = "disabled"
@@ -173,6 +180,19 @@ class Settings(BaseSettings):
     admin_name: str = "Platform Admin"
 
 
+    def secret_problems(self) -> list[str]:
+        """Secrets that are set but unusable (checked at startup in every environment). A secret that is not set at all
+        keeps its development default, which production_problems refuses. Values are never part of the message."""
+        p = []
+        for name in ("secret_key", "hmac_key"):
+            value = getattr(self, name)
+            if value != type(self).model_fields[name].default and len(value) < MIN_SECRET:
+                p.append(f"{name.upper()} is " + ("empty" if not value else f"shorter than {MIN_SECRET} characters"))
+        name = "encryption_keys" if self.encryption_keys.strip() else "encryption_key"
+        if not all(_is_fernet_key(k.strip()) for k in getattr(self, name).split(",") if k.strip()):
+            p.append(f"{name.upper()} is not a Fernet key (url-safe base64 of 32 bytes)")
+        return p
+
     def production_problems(self) -> list[str]:
         """Settings that must be fixed before the API may start with ENV=production."""
         p = []
@@ -192,18 +212,61 @@ class Settings(BaseSettings):
             p.append("ENCRYPTION_KEY")
         if not self.redis_url:
             p.append("REDIS_URL (rate limits and OTPs must be shared by all workers)")
-        if self.email_backend != "smtp":
-            p.append("EMAIL_BACKEND=smtp")
-        if self.sms_backend != "bulksmsbd":
-            p.append("SMS_BACKEND=bulksmsbd")
         if self.captcha_backend != "turnstile":
             p.append("CAPTCHA_BACKEND=turnstile")
         if self.push_backend == "memory":
             p.append("PUSH_BACKEND=webpush or disabled")
+        if self.email_backend in ("console", "memory"):  # full mails (addresses, links) on disk / unbounded in memory
+            p.append("EMAIL_BACKEND (smtp, auto or disabled in production)")
         p.extend(self.push_problems())
         p.extend(self.payment_problems())
         if self.payment_mode_bkash == "api" and "sandbox" in self.bkash_base_url:
             p.append("BKASH_BASE_URL (still the sandbox)")
+        return p
+
+    @property
+    def enabled_methods(self) -> tuple[str, ...]:
+        """VERIFICATION_METHODS as a lower-cased, de-duplicated tuple in the order written (blank entries dropped)."""
+        names = (n.strip().lower() for n in self.verification_methods.split(","))
+        return tuple(dict.fromkeys(n for n in names if n))
+
+    @property
+    def email_otp_enabled(self) -> bool:
+        return "email_otp" in self.enabled_methods
+
+    @property
+    def resolved_email_backend(self) -> str:
+        if self.email_backend != "auto":
+            return self.email_backend
+        if self.smtp_host:
+            return "smtp"
+        return "disabled" if self.env == "production" else "console"
+
+    def verification_problems(self) -> list[str]:
+        """VERIFICATION_METHODS errors (checked at startup in every environment)."""
+        methods = self.enabled_methods
+        if not methods:
+            return [f"VERIFICATION_METHODS must name at least one of: {', '.join(KNOWN_METHODS)}"]
+        p = []
+        unknown = [m for m in methods if m not in KNOWN_METHODS]
+        if unknown:
+            p.append(f"VERIFICATION_METHODS has unknown {', '.join(unknown)} (known: {', '.join(KNOWN_METHODS)})")
+        backend = self.resolved_email_backend
+        if self.email_otp_enabled and backend == "disabled":
+            p.append("email_otp needs email to be sent, but EMAIL_BACKEND resolves to disabled (set EMAIL_BACKEND=smtp or auto with SMTP_HOST, or remove email_otp from VERIFICATION_METHODS)")
+        elif self.email_otp_enabled and self.env == "production" and backend != "smtp":
+            p.append(f"email_otp in production needs EMAIL_BACKEND=smtp (or auto with SMTP_HOST), not {backend}: codes would not reach users")
+        if self.email_otp_enabled and (backend == "smtp" or self.env == "production"):
+            # with the console/memory backend (development, e2e) nothing real is sent, so SMTP is not required
+            real_sender = "example.invalid" not in self.mail_from
+            # a local Mailpit trial (loopback / compose name, port 1025, not production) needs no SMTP login
+            mailpit = self.env != "production" and self.smtp_port == 1025 and self.smtp_host in ("localhost", "127.0.0.1", "mailpit")
+            needed = ("smtp_host",) if mailpit else ("smtp_host", "smtp_user", "smtp_password")
+            missing = [n.upper() for n in needed if not getattr(self, n)]
+            if not real_sender or not self.mail_from:
+                missing.append("MAIL_FROM")
+            if missing:
+                p.append("email_otp needs " + ", ".join(missing) + " (or remove email_otp from VERIFICATION_METHODS)")
         return p
 
     def push_problems(self) -> list[str]:

@@ -1,0 +1,96 @@
+/** What people without a full account see where an account is needed: the prompt, the gate card and the banner. */
+import { X } from 'lucide-react';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
+import { withNext } from '@/lib/safeNext';
+import { useAuth } from '@/store/auth';
+import { LinkButton, Modal } from './ui';
+import type { Size } from './ui/buttonClass';
+
+/** The page the visitor is on, to come back to. */
+export function useHere(): string {
+  const { pathname, search } = useLocation();
+  return pathname + search;
+}
+
+export function JoinButtons({ size, className }: { size?: Size; className?: string }) {
+  const { t } = useTranslation();
+  const here = useHere();
+  return (
+    <div className={className ?? 'flex flex-wrap gap-3'}>
+      <LinkButton to={withNext('/register', here)} size={size}>{t('nav.register')}</LinkButton>
+      <LinkButton to={withNext('/login', here)} size={size} variant="secondary">{t('nav.login')}</LinkButton>
+    </div>
+  );
+}
+
+function VerifyButton({ size }: { size?: Size }) {
+  const { t } = useTranslation();
+  return <LinkButton to={withNext('/app/kyc', useHere())} size={size}>{t('kyc.bannerCta')}</LinkButton>;
+}
+
+/** Opened by a button that needs an account (or, signed in, a verified one). */
+export function AccountPrompt({ open, onClose, text }: { open: boolean; onClose: () => void; text: string }) {
+  const { t } = useTranslation();
+  const signedIn = useAuth((s) => !!s.me);
+  return (
+    <Modal open={open} onClose={onClose} title={t(signedIn ? 'guest.verifyTitle' : 'guest.promptTitle')}>
+      <p className="mb-5 text-sm text-muted-fg">{signedIn ? t('guest.verifyText') : text}</p>
+      {signedIn ? <VerifyButton /> : <JoinButtons />}
+    </Modal>
+  );
+}
+
+const BARS = ['w-11/12', 'w-full', 'w-9/12', 'w-10/12', 'w-6/12'];
+
+/**
+ * Where the rest of something would be. The faded lines are only shapes: the server never sent the hidden text, and
+ * there is nothing underneath to uncover.
+ */
+export function GateCard({ title, text }: { title: string; text: string }) {
+  const signedIn = useAuth((s) => !!s.me);
+  return (
+    <section className="card awning overflow-hidden" data-testid="gate">
+      <div aria-hidden className="space-y-2.5 px-5 pt-4 [mask-image:linear-gradient(black,transparent)]">
+        {BARS.map((w) => <div key={w} className={`h-3 rounded-full bg-muted-fg/25 blur-[2px] ${w}`} />)}
+      </div>
+      <div className="space-y-3 p-5">
+        <h2 className="text-xl font-bold leading-snug">{title}</h2>
+        <p className="text-sm text-muted-fg">{text}</p>
+        {signedIn ? <VerifyButton size="lg" /> : <JoinButtons size="lg" />}
+      </div>
+    </section>
+  );
+}
+
+const DISMISSED = 'ch-guest-banner';
+
+const wasDismissed = () => {
+  try {
+    return localStorage.getItem(DISMISSED) === '1';
+  } catch {
+    return false;
+  }
+};
+
+/** One line of invitation for visitors; closing it is remembered. */
+export function GuestBanner() {
+  const { t } = useTranslation();
+  const show = useAuth((s) => s.ready && !s.me);
+  const here = useHere();
+  const [closed, setClosed] = useState(wasDismissed);
+  if (!show || closed) return null;
+  const close = () => {
+    try { localStorage.setItem(DISMISSED, '1'); } catch { /* closed for this visit only */ }
+    setClosed(true);
+  };
+  return (
+    <aside aria-label={t('guest.bannerTitle')} className="border-b border-primary/30 bg-primary/10">
+      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-1.5 text-sm">
+        <p className="min-w-0 flex-1">{t('guest.bannerTitle')} <LinkButton to={withNext('/register', here)} variant="ghost" size="sm" className="!px-2 underline">{t('guest.bannerCta')}</LinkButton></p>
+        <button type="button" className="icon-btn shrink-0" onClick={close} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden /></button>
+      </div>
+    </aside>
+  );
+}

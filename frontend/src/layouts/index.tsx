@@ -1,18 +1,21 @@
 import { clsx } from 'clsx';
 import {
-  BadgeCheck, BellRing, Briefcase, ClipboardList, CreditCard, FileClock, Flag, Heart, Home, KeyRound, LayoutDashboard, LogOut, MessageSquare, MoreHorizontal, Package, PlusCircle, ScrollText, Search, ShieldCheck, ShoppingCart, Store, Truck, UserCog, Users, Wallet, Wrench, Gavel, GraduationCap, Handshake, Menu, Scale, Undo2,
+  BadgeCheck, BellRing, Briefcase, Mail, ClipboardList, CreditCard, FileClock, Flag, Heart, Home, KeyRound, LayoutDashboard, LogOut, MessageSquare, MoreHorizontal, Package, PlusCircle, ScrollText, Search, ShieldCheck, ShoppingCart, Store, Truck, UserCog, Users, Wallet, Wrench, Gavel, GraduationCap, Handshake, Menu, Scale, Undo2,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { COUNT, NotificationBell } from '@/components/NotificationBell';
+import { GuestBanner, useHere } from '@/components/guest';
 import { LangToggle, Logo, ThemeToggle } from '@/components/shared';
 import { PageTransition } from '@/components/fx/Motion';
+import { VerifyEmailBanner } from '@/components/VerifyEmailBanner';
 import { Alert, LinkButton, Loading, Modal, Select } from '@/components/ui';
 import { num } from '@/i18n';
 import { api } from '@/lib/api';
 import { useUnreadMessages } from '@/lib/realtime';
+import { withNext } from '@/lib/safeNext';
 import { useCart } from '@/lib/saved';
 import { useAuth, WORKSPACE_HOME, type RoleName } from '@/store/auth';
 
@@ -100,12 +103,13 @@ function KycBanner() {
   const me = useAuth((s) => s.me);
   const pending = me?.status === 'pending_kyc';
   const { pathname } = useLocation();
+  const here = useHere();
   const kyc = useQuery({ queryKey: ['kyc'], enabled: pending, queryFn: async () => (await api.get<{ kyc_status: string | null }>('/kyc/status')).data });
   if (!pending || !kyc.data || pathname === '/app/kyc') return null;
   const waiting = kyc.data.kyc_status === 'submitted';
   return (
     <div className="mx-auto max-w-7xl px-4 pt-4">
-      <Alert tone={waiting ? 'primary' : 'warn'} action={waiting ? undefined : <LinkButton to="/app/kyc" size="sm">{t('kyc.bannerCta')}</LinkButton>}>{t(waiting ? 'kyc.bannerWaiting' : 'kyc.banner')}</Alert>
+      <Alert tone={waiting ? 'primary' : 'warn'} action={waiting ? undefined : <LinkButton to={withNext('/app/kyc', here)} size="sm">{t('kyc.bannerCta')}</LinkButton>}>{t(waiting ? 'kyc.bannerWaiting' : 'kyc.banner')}</Alert>
     </div>
   );
 }
@@ -120,6 +124,7 @@ export function PublicLayout() {
   const { me } = useAuth();
   const [open, setOpen] = useState(false);
   const loc = useLocation();
+  const here = useHere();
   const main = useRef<HTMLElement>(null);
   const unread = useUnreadMessages();
   useEffect(() => setOpen(false), [loc.pathname]);
@@ -128,8 +133,8 @@ export function PublicLayout() {
   const link = ({ isActive }: { isActive: boolean }) => clsx('flex min-h-11 items-center rounded-lg px-3 text-sm font-medium hover:bg-muted', isActive && 'text-primary underline decoration-2 underline-offset-8');
   const browse = [
     { to: '/browse', label: t('nav.browse'), icon: Search },
-    { to: '/universities', label: t('nav.universities'), icon: GraduationCap },
     { to: '/jobs', label: t('nav.jobs'), icon: Briefcase },
+    { to: '/universities', label: t('nav.universities'), icon: GraduationCap },
   ];
   return (
     <div className="flex min-h-screen flex-col">
@@ -155,8 +160,8 @@ export function PublicLayout() {
               </>
             ) : (
               <>
-                <LinkButton to="/login" variant="ghost" size="sm" className="whitespace-nowrap">{t('nav.login')}</LinkButton>
-                <LinkButton to="/register" size="sm" className="whitespace-nowrap max-sm:hidden">{t('nav.register')}</LinkButton>
+                <LinkButton to={withNext('/login', here)} variant="ghost" size="sm" className="whitespace-nowrap">{t('nav.login')}</LinkButton>
+                <LinkButton to={withNext('/register', here)} size="sm" className="whitespace-nowrap max-sm:hidden">{t('nav.register')}</LinkButton>
               </>
             )}
             <button type="button" className="icon-btn lg:hidden" onClick={() => setOpen(true)} aria-label={t('nav.menu')} aria-haspopup="dialog">
@@ -177,14 +182,16 @@ export function PublicLayout() {
             </>
           ) : (
             <div className="space-y-2 border-t border-border pt-3">
-              <LinkButton to="/register" className="w-full">{t('nav.register')}</LinkButton>
-              <LinkButton to="/login" variant="secondary" className="w-full">{t('nav.login')}</LinkButton>
+              <LinkButton to={withNext('/register', here)} className="w-full">{t('nav.register')}</LinkButton>
+              <LinkButton to={withNext('/login', here)} variant="secondary" className="w-full">{t('nav.login')}</LinkButton>
               <ThemeToggle />
             </div>
           )}
         </nav>
       </Modal>
+      <GuestBanner />
       <KycBanner />
+      <VerifyEmailBanner />
       <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:py-8">
         <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
       </main>
@@ -284,6 +291,7 @@ function Sidebar({ role, items, title }: { role: RoleName; items: NavItem[]; tit
             <button type="button" className="icon-btn lg:hidden" onClick={() => setMore(true)} aria-label={t('nav.menu')} aria-haspopup="dialog"><Menu className="h-5 w-5" aria-hidden /></button>
           </div>
         </header>
+        <VerifyEmailBanner />
         <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-28 outline-none lg:px-6 lg:pb-10">
           <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
         </main>
@@ -346,6 +354,7 @@ export function AdminLayout() {
     { to: '/admin/orders', label: t('admin.orders'), icon: Package },
     { to: '/admin/applications', label: t('nav.applications'), icon: Handshake },
     { to: '/admin/recovery', label: t('nav.recovery'), icon: KeyRound },
+    { to: '/admin/email-claims', label: t('nav.emailClaims'), icon: Mail },
     { to: '/admin/payouts', label: t('nav.payouts'), icon: Wallet },
     { to: '/admin/refunds', label: t('nav.refunds'), icon: Undo2 },
     { to: '/admin/reconciliation', label: t('nav.reconciliation'), icon: Scale },

@@ -1,12 +1,11 @@
-/** register + authenticator + backup codes + NID -> approved -> active; rejected -> closed -> admin reopens. */
+/** register (details -> method -> authenticator) + backup codes + NID -> approved -> active; rejected -> closed -> admin reopens. */
 import type { Page } from '@playwright/test';
 import { json, refused } from '../support/api.ts';
 import { newEmail, newNid, newPhone, PASSWORD, pngFile, tag } from '../support/data.ts';
 import { expect, test } from '../support/fixtures.ts';
 import { t } from '../support/i18n.ts';
-import { emailLinkToken, smsCode } from '../support/outbox.ts';
 import { totp } from '../support/totp.ts';
-import { button, field, heading, loginThroughUi, row } from '../support/ui.ts';
+import { button, field, fillOtp, heading, loginThroughUi, row } from '../support/ui.ts';
 
 async function signUpThroughUi(page: Page, fullName: string, institution: string) {
   const email = newEmail();
@@ -20,23 +19,17 @@ async function signUpThroughUi(page: Page, fullName: string, institution: string
   await page.getByRole('option', { name: institution }).first().click();
   await page.getByRole('checkbox', { name: t('auth.terms') }).check();
   await button(page, 'auth.createAccount').click();
-  await expect(heading(page, t('auth.verifyTitle'))).toBeVisible();
 
-  // the email link, opened in another tab; nothing is confirmed until the button is pressed
-  const mail = await page.context().newPage();
-  await mail.goto(`/verify-email?t=${await emailLinkToken(email)}`);
-  await button(mail, 'auth.verifyEmailButton').click();
-  await expect(mail.getByText(t('auth.verifyEmailOk'))).toBeVisible();
-  await mail.close();
+  // step 2: with only the authenticator switched on it is already chosen, but the step is still shown
+  await expect(heading(page, t('verify.chooseMethod'))).toBeVisible();
+  await expect(page.getByRole('radio', { name: t('verify.methods.totp.title') })).toBeChecked();
+  await button(page, 'auth.continue').click();
 
-  await field(page, 'auth.smsCode').fill(await smsCode(phone));
-  await button(page, 'auth.verify').click();
-
+  // step 3: scan (here: read the key), type the code; it verifies itself at six digits
   await expect(heading(page, t('auth.totpTitle'))).toBeVisible();
   await page.getByText(t('auth.totpManual')).click();
   const secret = (await page.locator('details code').innerText()).trim();
-  await field(page, 'auth.totpEnter').fill(await totp(secret));
-  await button(page, 'auth.verify').click();
+  await fillOtp(page, 'auth.totpEnter', await totp(secret));
 
   await expect(heading(page, t('auth.backupTitle'))).toBeVisible();
   const codes = page.locator('ul.font-mono > li');
@@ -86,7 +79,7 @@ test('sign up, approved: the account becomes active and a backup code logs in', 
   await loginThroughUi(other.page, account, account.backupCodes[0]);
   await expect(other.page).toHaveURL(/\/app$/);
   const again = await json(other.api.post('/auth/login', { identifier: account.email, password: PASSWORD }));
-  await refused(other.api.post('/auth/login/totp', { mfa_token: again.mfa_token, code: account.backupCodes[0] }), 401, 'invalid_code');
+  await refused(other.api.post('/auth/login/verify', { mfa_token: again.mfa_token, method: 'backup_code', code: account.backupCodes[0] }), 401, 'invalid_code');
 });
 
 test('sign up, rejected: the account closes until an admin re-opens it', async ({ actors }) => {

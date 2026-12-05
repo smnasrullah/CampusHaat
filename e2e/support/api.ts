@@ -4,7 +4,6 @@
  */
 import { expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { newEmail, newNid, newPhone, newTrxId, PASSWORD, pngFile, tag } from './data.ts';
-import { emailLinkToken, smsCode } from './outbox.ts';
 import { totp } from './totp.ts';
 
 export const API = '/api/v1';
@@ -58,16 +57,19 @@ export class Api {
     return rows.find((a) => a.name_en === name)!.id;
   }
 
-  /** Sign-up with every proof a person gives: email link, SMS code, authenticator. */
-  async register(fullName: string): Promise<Account> {
-    const email = newEmail();
-    const phone = newPhone();
+  /** The sign-up details: nothing is sent and no account exists yet. Returns the registration token. */
+  async startRegistration(fullName: string, email = newEmail(), phone = newPhone()): Promise<string> {
     const institution = await this.firstInstitution();
     const started = await json(this.post('/auth/register', { email, phone, password: PASSWORD, full_name: fullName, profession: 'student', institution_id: institution.id, accept_terms: true, language: 'en' }));
-    await json(this.post('/auth/register/email/verify', { token: await emailLinkToken(email) }));
-    const status = await json(this.post('/auth/register/phone/verify', { registration_token: started.registration_token, code: await smsCode(phone) }));
-    const secret: string = status.setup.totp_secret;
-    const done = await json(this.post('/auth/totp/confirm', { setup_token: status.setup.setup_token, code: await totp(secret) }));
+    return started.registration_token;
+  }
+
+  /** Sign-up proven with the authenticator app (the shipped default method), as the app does it. */
+  async register(fullName: string, email = newEmail(), phone = newPhone()): Promise<Account> {
+    const registration_token = await this.startRegistration(fullName, email, phone);
+    const setup = await json(this.post('/auth/register/method', { registration_token, method: 'totp' }));
+    const secret: string = setup.totp_secret;
+    const done = await json(this.post('/auth/register/totp/confirm', { registration_token, code: await totp(secret) }));
     this.token = done.access_token;
     const me = await json(this.get('/me'));
     return { email, phone, password: PASSWORD, secret, fullName, id: me.id, backupCodes: done.backup_codes };
@@ -76,7 +78,7 @@ export class Api {
   async login(who: { email: string; password: string; secret: string }): Promise<void> {
     this.token = '';
     const first = await json(this.post('/auth/login', { identifier: who.email, password: who.password }));
-    const done = await json(this.post('/auth/login/totp', { mfa_token: first.mfa_token, code: await totp(who.secret) }));
+    const done = await json(this.post('/auth/login/verify', { mfa_token: first.mfa_token, method: 'totp', code: await totp(who.secret) }));
     this.token = done.access_token;
   }
 

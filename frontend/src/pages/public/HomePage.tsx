@@ -7,9 +7,10 @@ import { CategoryChips } from '@/components/CategoryChips';
 import { DistrictSelect, InstitutionPicker, ListingCard } from '@/components/shared';
 import { Button, EmptyState, Input, LinkButton, QueryState, Skeleton } from '@/components/ui';
 import { num } from '@/i18n';
-import { api, type Category, type CategorySection, type Listing, type Page } from '@/lib/api';
+import { api, type Category, type CategorySection, type ListingBase, type Page } from '@/lib/api';
 import { chipCategories, visibleSections } from '@/lib/homeSections';
-import { useCategories, useLocalName } from '@/lib/hooks';
+import { useCategories, useLocalName, useViewer } from '@/lib/hooks';
+import { usePageMeta } from '@/lib/meta';
 
 /** The URL parameters the quick filters share with /browse. */
 const FILTERS = ['new_or_used', 'institution_id', 'area_id'] as const;
@@ -19,7 +20,7 @@ const PER_SECTION = 8;
 const ROW = '-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-1 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0';
 const CELL = 'w-[68%] max-w-64 shrink-0 snap-start sm:w-56 md:w-auto md:max-w-none [&>*]:h-full';
 
-function Section({ title, count, to, items, eager }: { title: string; count?: number; to: string; items: Listing[]; eager?: boolean }) {
+function Section({ title, count, to, items, eager }: { title: string; count?: number; to: string; items: ListingBase[]; eager?: boolean }) {
   const { t } = useTranslation();
   const heading = useId();
   return (
@@ -53,12 +54,14 @@ function SectionSkeletons() {
   );
 }
 
-const useSections = (params: Record<string, string>) =>
-  useQuery({
-    queryKey: ['by-category', params],
+function useSections(params: Record<string, string>) {
+  const { viewer } = useViewer();
+  return useQuery({
+    queryKey: ['by-category', params, viewer],
     queryFn: async () => (await api.get<CategorySection[]>('/listings/by-category', { params: { ...params, per_category: PER_SECTION } })).data,
     placeholderData: (prev) => prev,
   });
+}
 
 /** Listings grouped by category, narrowed by the chip and the quick filters. */
 function Sections({ query, params, active, onClear }: { query: ReturnType<typeof useSections>; params: Record<string, string>; active: Category | null; onClear: () => void }) {
@@ -66,10 +69,11 @@ function Sections({ query, params, active, onClear }: { query: ReturnType<typeof
   const local = useLocalName();
   // listings without a category belong to no section: only then is the plain "latest" row shown
   const uncategorised = !active && query.data?.length === 0 && !query.isPlaceholderData;
+  const { viewer } = useViewer();
   const latest = useQuery({
-    queryKey: ['latest', params],
+    queryKey: ['latest', params, viewer],
     enabled: uncategorised,
-    queryFn: async () => (await api.get<Page<Listing>>('/listings', { params: { ...params, page_size: PER_SECTION } })).data,
+    queryFn: async () => (await api.get<Page<ListingBase>>('/listings', { params: { ...params, page_size: PER_SECTION } })).data,
   });
   const browse = (category?: Category) => `/browse?${new URLSearchParams({ ...(category && { category_id: category.id }), ...params })}`;
   const icon = <PackageSearch className="h-7 w-7" />;
@@ -106,6 +110,7 @@ function Sections({ query, params, active, onClear }: { query: ReturnType<typeof
 
 export function HomePage() {
   const { t } = useTranslation();
+  usePageMeta({ title: t('home.heroTitle'), description: t('home.heroSub') });
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const [q, setQ] = useState('');

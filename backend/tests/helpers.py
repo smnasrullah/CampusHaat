@@ -3,10 +3,10 @@ import base64
 import itertools
 
 import pyotp
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.core import messaging, security
-from app.core.db import SessionLocal
+from app.core.db import SessionLocal, engine
 from app.core.security import blind_index, encrypt_str, hash_password, new_totp_secret, normalize_bd_phone, normalize_email
 from app.models import Institution, User, UserRole
 from app.models.enums import AccountStatus, Role, RoleStatus
@@ -43,16 +43,30 @@ def sent(kind: str, template: str, to: str | None = None):
     return None
 
 
-def sms_code(phone: str, template: str = "reg_otp") -> str:
-    m = sent("sms", template, normalize_bd_phone(phone))
-    assert m is not None, f"no {template} SMS to {phone}"
-    return m.meta["code"]
-
-
-def email_token(email: str, template: str = "reg_verify", key: str = "token") -> str:
+def email_token(email: str, template: str, key: str = "token") -> str:
     m = sent("email", template, email.strip().lower())
     assert m is not None, f"no {template} email to {email}"
     return m.meta[key]
+
+
+def email_code(to: str) -> str:
+    """The code in the last `email_otp` mail to that address (memory outbox)."""
+    m = sent("email", "email_otp", to.strip().lower())
+    assert m is not None, f"no email_otp mail to {to}"
+    return m.meta["code"]
+
+
+def no_email_code(to: str) -> bool:
+    """True when no `email_otp` mail went to that address."""
+    return sent("email", "email_otp", to.strip().lower()) is None
+
+
+async def stamp(revision: str) -> None:
+    """The tests build tables without Alembic; this records the revision a migrated database would."""
+    async with engine.begin() as conn:
+        await conn.execute(text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL)"))
+        await conn.execute(text("DELETE FROM alembic_version"))
+        await conn.execute(text("INSERT INTO alembic_version (version_num) VALUES (:r)"), {"r": revision})
 
 
 def reg_body(email: str, phone: str, institution_id: str, **kw) -> dict:
@@ -65,27 +79,40 @@ async def start_registration(client, email: str, phone: str, institution_id: str
     return r.json()["registration_token"]
 
 
-async def verify_registration(client, reg_token: str, email: str, phone: str) -> dict:
-    """Click the email link and type the SMS code. Returns the TOTP setup info."""
-    r = await client.post("/auth/register/email/verify", json={"token": email_token(email)})
+async def choose_totp(client, reg_token: str) -> dict:
+    """Pick the authenticator app for a pending sign-up. Returns {totp_uri, totp_secret}."""
+    r = await client.post("/auth/register/method", json={"registration_token": reg_token, "method": "totp"})
     assert r.status_code == 200, r.text
-    r = await client.post("/auth/register/phone/verify", json={"registration_token": reg_token, "code": sms_code(phone)})
-    assert r.status_code == 200, r.text
-    assert r.json()["completed"] and r.json()["setup"], r.text
-    return r.json()["setup"]
+    return r.json()
 
 
-async def register(client, clock, n: int | None = None, institution_id: str | None = None) -> dict:
-    """Full sign-up through the real API: email link + SMS code + authenticator. Returns dict(email, phone, secret, token, headers, id)."""
+async def register(
+    client, clock, n: int | None = None, institution_id: str | None = None, *, email: str | None = None, phone: str | None = None, full_name: str | None = None
+) -> dict:
+    """Full sign-up through the real API with the authenticator app. Returns dict(email, phone, secret, token, headers, id, backup_codes)."""
     n = n or next(_counter)
-    email, phone = f"user{n}@example.com", f"0171{n:07d}"
-    reg_token = await start_registration(client, email, phone, institution_id, full_name=f"Test User {n}")
-    info = await verify_registration(client, reg_token, email, phone)
-    r = await client.post("/auth/totp/confirm", json={"setup_token": info["setup_token"], "code": next_code(clock, info["totp_secret"])})
+    email, phone = email or f"user{n}@example.com", phone or f"0171{n:07d}"
+    reg_token = await start_registration(client, email, phone, institution_id, full_name=full_name or f"Test User {n}")
+    setup = await choose_totp(client, reg_token)
+    r = await client.post("/auth/register/totp/confirm", json={"registration_token": reg_token, "code": next_code(clock, setup["totp_secret"])})
     assert r.status_code == 200, r.text
     token = r.json()["access_token"]
     me = (await client.get("/me", headers={"Authorization": f"Bearer {token}"})).json()
-    return {"email": email, "phone": phone, "secret": info["totp_secret"], "token": token, "headers": {"Authorization": f"Bearer {token}"}, "id": me["id"], "backup_codes": r.json()["backup_codes"]}
+    return {"email": email, "phone": phone, "secret": setup["totp_secret"], "token": token, "headers": {"Authorization": f"Bearer {token}"}, "id": me["id"], "backup_codes": r.json()["backup_codes"]}
+
+
+async def register_email(client, n: int | None = None) -> dict:
+    """Full sign-up proven by a Gmail OTP (needs the `email_otp_on` fixture). Returns dict(email, phone, token, headers, id)."""
+    n = n or next(_counter)
+    email, phone = f"user{n}@example.com", f"0171{n:07d}"
+    reg_token = await start_registration(client, email, phone, full_name=f"Test User {n}")
+    r = await client.post("/auth/register/method", json={"registration_token": reg_token, "method": "email_otp"})
+    assert r.status_code == 200, r.text
+    r = await client.post("/auth/register/email-otp/verify", json={"registration_token": reg_token, "code": email_code(email)})
+    assert r.status_code == 200, r.text
+    token = r.json()["access_token"]
+    me = (await client.get("/me", headers={"Authorization": f"Bearer {token}"})).json()
+    return {"email": email, "phone": phone, "token": token, "headers": {"Authorization": f"Bearer {token}"}, "id": me["id"]}
 
 
 async def login(client, clock, u: dict, password: str = PASSWORD) -> dict:

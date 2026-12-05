@@ -9,6 +9,7 @@ from app.core.db import SessionLocal
 from app.models import Area, Category, Institution, Listing
 from app.models.base import utcnow
 from app.models.enums import Condition, ListingStatus
+from app.services import readiness
 from tests import helpers as h
 
 
@@ -170,6 +171,7 @@ async def test_by_category_query_count_does_not_grow(client, totp_clock, count_q
 
 # ------------------------------------------------------------ readiness
 async def test_ready_only_with_a_database_and_reference_data(client):
+    await h.stamp(readiness.head_revision())  # ready also means migrated
     r = await client.get("http://test/health/ready")
     assert r.status_code == 200, r.text
     body = r.json()

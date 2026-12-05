@@ -84,8 +84,9 @@ async def test_sa09_a_recovery_link_gets_one_try_even_in_parallel(client, totp_c
     admin = await h.make_admin(client, totp_clock)
     u = await h.register(client, totp_clock)
     await h.verify_user(client, totp_clock, admin, u, nid="1990123456789")
-    assert (await client.post("/auth/recovery/start", json={"identifier": u["email"]})).status_code == 202
-    body = {"token": h.email_token(u["email"], "recovery_verify"), "sms_code": h.sms_code(u["phone"], "recovery_otp"), "nid_number": "1990123456789"}
+    r = await client.post("/auth/recovery/start", json={"identifier": u["email"]})
+    assert r.status_code == 202
+    body = {"token": r.json()["recovery_token"], "nid_number": "1990123456789"}
     await asyncio.gather(*(client.post("/auth/recovery/verify", json=body | {"password": f"Wrong-Guess-{i}"}) for i in range(N)))
     async with SessionLocal() as db:
         tried = (await db.execute(select(func.count()).select_from(AuditLog).where(AuditLog.action == "recovery.factor_failed"))).scalar_one()

@@ -1,7 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/store/auth';
 import { api, type Area, type Category, type Institution } from './api';
+
+/** Guests and members get different answers from the same address: `viewer` is part of every such query key.
+ *  `ready` waits for the saved session, so a returning member is not first shown the guest page. */
+export function useViewer(): { viewer: string; ready: boolean } {
+  const viewer = useAuth((s) => s.me?.id ?? 'guest');
+  const ready = useAuth((s) => s.ready);
+  return { viewer, ready };
+}
+
+/** How far a guest may page (backend services/public_view.MAX_RESULTS). */
+export const GUEST_MAX_RESULTS = 480;
 
 export const useDistricts = () =>
   useQuery({ queryKey: ['areas', 'districts'], staleTime: Infinity, queryFn: async () => (await api.get<Area[]>('/areas', { params: { level: 2 } })).data });

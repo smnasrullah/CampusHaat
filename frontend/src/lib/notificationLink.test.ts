@@ -10,6 +10,8 @@ describe('notificationLink', () => {
     expect(notificationLink({ type: 'job_invite', payload: { posting_id: id } })).toBe(`/jobs/${id}`);
     expect(notificationLink({ type: 'earning_released', payload: { order_id: id } })).toBe('/app/wallet');
     expect(notificationLink({ type: 'kyc_rejected', payload: {} })).toBe('/app/kyc');
+    // someone claims the address: prove it in Security settings to keep it
+    expect(notificationLink({ type: 'email_claim_filed', payload: {} })).toBe('/app/settings/sessions?add=email_otp');
   });
   it('never builds a link from something that is not an id', () => {
     expect(notificationLink({ type: 'order_status', payload: { order_id: '//evil.example' } })).toBe('/app');

@@ -9,6 +9,8 @@ test('pickup order at a shop', async ({ actors }) => {
   const listing = await shop.api.createListing({ quantity: 5 });
 
   await buyer.page.goto(`/listing/${listing.id}`);
+  // the listing is public and shows before the session is restored: a click before that is a signed-out "buy"
+  await expect(buyer.page.getByRole('banner').getByText(buyer.fullName.split(' ')[0], { exact: true })).toBeVisible();
   await button(buyer.page, 'listing.buyNow').click();
   const checkout = buyer.page.getByRole('dialog');
   await checkout.getByRole('radio', { name: new RegExp(t('checkout.pickup')) }).check();

@@ -16,11 +16,35 @@ export async function expectTimeline(page: Page, statuses: string[]): Promise<vo
   await expect(card.locator('ol > li > p:first-of-type')).toHaveText(statuses.map((s) => t(`order.status.${s}`)));
 }
 
-export async function loginThroughUi(page: Page, who: { email: string; password: string; secret: string }, code?: string): Promise<void> {
+/**
+ * The six-box code input (components/OtpInput) named by `key`. Its first box is the one-time-code field: typing or
+ * pasting all six digits there fills every box, as a phone's autofill does.
+ */
+export const otpBoxes = (scope: Page | Locator, key: string) => scope.getByRole('group', { name: t(key), exact: true }).getByRole('textbox');
+export async function fillOtp(scope: Page | Locator, key: string, code: string): Promise<void> {
+  const boxes = otpBoxes(scope, key);
+  await expect(boxes).toHaveCount(6);
+  await expect(boxes.first()).toHaveAttribute('autocomplete', 'one-time-code');
+  await boxes.first().fill(code);
+}
+
+/** Identifier and password, up to the "Confirm it's you" step. */
+export async function passwordStep(page: Page, who: { email: string; password: string }): Promise<void> {
   await page.goto('/login');
   await field(page, 'auth.identifier').fill(who.email);
   await field(page, 'auth.password').fill(who.password);
   await page.locator('form').getByRole('button', { name: t('nav.login'), exact: true }).click();
-  await field(page, 'auth.totpEnter').fill(code ?? (await totp(who.secret)));
-  await button(page, 'auth.verify').click();
+  await expect(heading(page, t('auth.verifyLoginTitle'))).toBeVisible();
+}
+
+/** Password, then the authenticator code (it verifies itself at six digits), or a backup code when one is given. */
+export async function loginThroughUi(page: Page, who: { email: string; password: string; secret: string }, backupCode?: string): Promise<void> {
+  await passwordStep(page, who);
+  if (backupCode) {
+    await button(page, 'auth.useBackupCode').click();
+    await field(page, 'auth.backupCodeLabel').fill(backupCode);
+    await button(page, 'auth.verify').click();
+  } else {
+    await fillOtp(page, 'auth.totpEnter', await totp(who.secret));
+  }
 }

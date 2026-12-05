@@ -77,7 +77,7 @@ async def test_sa01_create_admin_code_guessing_locks_and_is_audited(client, totp
 def _production(**kw) -> list[str]:
     good = dict(
         env="production", secret_key="s" * 48, hmac_key="h" * 48, encryption_key="k", redis_url="redis://r", email_backend="smtp",
-        sms_backend="bulksmsbd", captcha_backend="turnstile", turnstile_secret="t", cookie_secure=True, cors_origins=["https://campushaat.example"],
+        captcha_backend="turnstile", turnstile_secret="t", cookie_secure=True, cors_origins=["https://campushaat.example"],
         push_backend="disabled", payment_mode_bkash="manual", payment_mode_nagad="manual",
     )
     return Settings(_env_file=None, **(good | kw)).production_problems()
@@ -355,7 +355,7 @@ def test_sa18_access_logs_leave_out_query_strings():
 # ------------------------------------------------------------ SA-19 / SA-20 nothing personal in errors and logs
 async def test_sa19_validation_errors_do_not_echo_the_input(client):
     r = await client.post("/auth/login", json={"identifier": "someone@example.com", "password": "S3cret-Password" * 20})
-    assert r.status_code == 422 and "S3cret-Password" not in r.text and r.json()["detail"][0]["msg"]
+    assert r.status_code == 422 and "S3cret-Password" not in r.text and r.json()["detail"]["fields"][0]["message"]
 
 
 def test_sa20_database_errors_do_not_carry_parameters():

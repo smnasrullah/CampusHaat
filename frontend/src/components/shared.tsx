@@ -5,7 +5,7 @@ import { useId, useState, type InputHTMLAttributes, type KeyboardEvent, type Rea
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { setLanguage, taka } from '@/i18n';
-import type { Listing } from '@/lib/api';
+import { isMemberListing, type Listing, type ListingBase } from '@/lib/api';
 import { useDebounced, useDistricts, useInstitution, useInstitutionSearch, useLocalName } from '@/lib/hooks';
 import { preconnect } from '@/lib/preconnect';
 import { useCart, useSetCart, useSetWish, useWishlist } from '@/lib/saved';
@@ -192,12 +192,12 @@ export function DistrictSelect({ value, onChange, allLabel, ...rest }: { value?:
 }
 
 /** Heart: save for later. Filled at once; the server confirms afterwards. */
-export function SaveButton({ listing, withLabel, className }: { listing: Listing; withLabel?: boolean; className?: string }) {
+export function SaveButton({ listing, withLabel, className }: { listing: ListingBase; withLabel?: boolean; className?: string }) {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me);
   const wishlist = useWishlist();
   const set = useSetWish();
-  if (!me || me.id === listing.seller_id) return null;
+  if (!me || !isMemberListing(listing) || me.id === listing.seller_id) return null;
   const saved = !!wishlist.data?.some((x) => x.id === listing.id);
   const label = t(saved ? 'wishlist.remove' : 'wishlist.add');
   const heart = <Heart className={clsx('h-5 w-5', saved && 'fill-danger text-danger')} aria-hidden />;
@@ -223,7 +223,7 @@ export function AddToCartButton({ listing }: { listing: Listing }) {
 }
 
 /** `eager` for the cards visible without scrolling: their photo is the largest thing on screen. */
-export function ListingCard({ l, eager, heading: Heading = 'h3' }: { l: Listing; eager?: boolean; heading?: 'h2' | 'h3' }) {
+export function ListingCard({ l, eager, heading: Heading = 'h3' }: { l: ListingBase; eager?: boolean; heading?: 'h2' | 'h3' }) {
   const { t } = useTranslation();
   const isNew = l.condition === 'new';
   const Icon = l.kind === 'book' ? BookOpen : Wrench;

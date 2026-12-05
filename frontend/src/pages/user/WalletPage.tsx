@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Wallet as WalletIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Badge, Button, EmptyState, Field, Input, LinkButton, Loading, PageHeader, QueryState, Select } from '@/components/ui';
+import { StepUpProof, useMyVerification, usableMethods } from '@/components/verification';
 import { api, errorMessage, type Wallet } from '@/lib/api';
 import { dateFmt, taka } from '@/i18n';
 
-/** Earnings waiting for the weekly payout, the payout wallet (changed only with the authenticator), and history.
+/** Earnings waiting for the weekly payout, the payout wallet (changed only with a code from one of the person's own
+ *  ways of verifying), and history.
  *  Shared by the user console (/app/wallet, sellers) and the delivery console (/delivery/earnings). */
 export function WalletPage() {
   const { t } = useTranslation();
@@ -16,8 +18,14 @@ export function WalletPage() {
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState({ method: 'bkash', number: '', totp_code: '' });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // the step-up: only methods this person has set up and that are switched on (totp first)
+  const mine = useMyVerification();
+  const choices = usableMethods(mine.data);
+  const [verifyMethod, setVerifyMethod] = useState('');
+  useEffect(() => { if (!choices.includes(verifyMethod) && choices.length) setVerifyMethod(choices[0]); }, [choices, verifyMethod]);
   const save = useMutation({
-    mutationFn: async () => (await api.post('/wallet/payout-account', f)).data,
+    // `totp_code` keeps its old name for whichever method is used (docs/09 follow-up)
+    mutationFn: async () => (await api.post('/wallet/payout-account', { ...f, verify_method: verifyMethod })).data,
     onSuccess: () => { setMsg({ ok: true, text: t('wallet.saved') }); setEdit(false); setF({ method: 'bkash', number: '', totp_code: '' }); qc.invalidateQueries({ queryKey: ['wallet'] }); },
     onError: (e) => setMsg({ ok: false, text: errorMessage(e, t) }),
   });
@@ -52,7 +60,12 @@ export function WalletPage() {
               <Field label={t('order.method')}><Select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}><option value="bkash">bKash</option><option value="nagad">Nagad</option></Select></Field>
               <Field label={t('wallet.number')}><Input inputMode="tel" value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} placeholder="01XXXXXXXXX" /></Field>
             </div>
-            <Field label={t('admin.yourCode')} hint={t('wallet.totpHint')}><Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={f.totp_code} onChange={(e) => setF({ ...f, totp_code: e.target.value.replace(/\D/g, '') })} /></Field>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-fg">{t('wallet.stepUpHint')}</p>
+              {mine.data && verifyMethod && <StepUpProof choices={choices} method={verifyMethod} onMethod={(k) => { setVerifyMethod(k); setF({ ...f, totp_code: '' }); }} code={f.totp_code} onCode={(c) => setF((p) => ({ ...p, totp_code: c }))} disabled={save.isPending} />}
+              {mine.data && !choices.length && <p className="text-sm text-danger" role="alert">{t('security.noProof')}</p>}
+              {mine.isError && <Alert tone="danger">{errorMessage(mine.error, t)}</Alert>}
+            </div>
             <div className="flex gap-2">
               <Button loading={save.isPending} disabled={f.number.length < 11 || f.totp_code.length !== 6} onClick={() => { setMsg(null); save.mutate(); }}>{t('common.save')}</Button>
               {edit && <Button variant="ghost" onClick={() => setEdit(false)}>{t('common.cancel')}</Button>}

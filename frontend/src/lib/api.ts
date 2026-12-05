@@ -61,9 +61,34 @@ export function errorCode(err: unknown): string {
   if (!e.response) return 'network';
   const d = e.response.data?.detail;
   if (d && typeof d === 'object' && !Array.isArray(d) && 'code' in d && d.code) return d.code;
-  if (e.response.status === 422) return 'validation';
+  if (e.response.status === 422) return 'validation_error';
   if ([502, 503, 504].includes(e.response.status)) return 'network'; // a proxy answered for a server that is not there
+  if (e.response.status >= 500) return 'server_error';
   return 'generic';
+}
+
+type ErrorDetail = { detail?: { request_id?: unknown; fields?: unknown } };
+const responseOf = (err: unknown) => (err as AxiosError<ErrorDetail> | undefined)?.response;
+
+/** The id the server gave this request (X-Request-ID): what to quote so the failure can be found in its log. */
+export function requestId(err: unknown): string | null {
+  const r = responseOf(err);
+  const id = r?.data?.detail?.request_id ?? r?.headers?.['x-request-id'];
+  return typeof id === 'string' && id ? id : null;
+}
+
+export interface FieldError { field: string; code: string }
+/** What a validation_error answer says about each field (backend core/diagnostics.py). */
+export function fieldErrors(err: unknown): FieldError[] {
+  const fields = responseOf(err)?.data?.detail?.fields;
+  return Array.isArray(fields) ? (fields as FieldError[]) : [];
+}
+
+/** Seconds to wait before trying again, from a 429's Retry-After header (null when there is none). */
+export function retryAfter(err: unknown): number | null {
+  const raw = (err as AxiosError).response?.headers?.['retry-after'];
+  const s = Number.parseInt(String(raw ?? ''), 10);
+  return Number.isFinite(s) && s > 0 ? s : null;
 }
 
 /** For the browser console: enough to debug with, and never the token, the query string or the bodies. */
@@ -74,27 +99,42 @@ export function technicalDetail(err: unknown): string {
   return `${e.config?.method?.toUpperCase() ?? ''} ${path} -> ${e.response?.status ?? 'no answer'} (${e.code}: ${e.message})`;
 }
 
-/** Human message in the current language; falls back to generic. */
+/** Human message in the current language; falls back to generic. A server problem quotes its reference id. */
 export function errorMessage(err: unknown, t: TFunction): string {
   const code = errorCode(err);
-  const key = `errors.${code}`;
-  const msg = t(key, { defaultValue: '' });
+  if (code === 'server_error' || code === 'internal_error') { // internal_error: an API older than request ids
+    const id = requestId(err);
+    return id ? t('errors.server_error_ref', { id }) : t('errors.server_error');
+  }
+  const msg = t(`errors.${code}`, { defaultValue: '' });
   return msg || t('errors.generic');
 }
 
 // ---- shared API types (keep in sync with backend/app/schemas/api.py) ----
+/** GET /auth/methods: every way of verifying the server knows, in config order; `enabled` is the admin's switch. */
+export interface VerificationMethodInfo { key: string; enabled: boolean }
 export interface Area { id: string; parent_id: string | null; level: number; name_en: string; name_bn: string | null; slug: string }
 export interface LocalName { name_en: string; name_bn: string | null }
 export interface Institution { id: string; name_en: string; name_bn: string | null; short_name: string | null; kind: string; city: string | null; area_id: string | null; slug: string; district?: LocalName | null }
 export interface Category { id: string; parent_id: string | null; kind: 'book' | 'instrument'; name_en: string; name_bn: string; slug: string }
 export interface ListingImage { id: string; position: number; url: string; thumb_url: string }
-export interface Listing {
-  id: string; seller_id: string; shop_id: string | null; kind: 'book' | 'instrument'; category_id: string | null; title: string; description: string;
+/** What every listing answer holds, for members and for guests (backend schemas/public.py). */
+export interface ListingBase {
+  id: string; kind: 'book' | 'instrument'; category_id: string | null; title: string; description: string;
   condition: 'new' | 'like_new' | 'good' | 'fair'; price: string; quantity: number; status: string; institution_id: string | null; department: string | null;
-  course_code: string | null; area_id: string | null; author: string | null; isbn: string | null; edition: string | null; publisher: string | null; brand: string | null;
-  attributes: Record<string, unknown>; images: ListingImage[]; rating: number; rating_count: number; created_at: string;
-  /** Named by the list endpoints (/listings, /listings/by-category). */
+  course_code: string | null; author: string | null; isbn: string | null; edition: string | null; publisher: string | null; brand: string | null;
+  images: ListingImage[]; rating: number; rating_count: number; created_at: string;
+  /** Named by the list endpoints (/listings, /listings/by-category) and by every guest answer. */
   institution?: LocalName | null; district?: LocalName | null;
+}
+export interface Listing extends ListingBase { seller_id: string; shop_id: string | null; area_id: string | null; attributes: Record<string, unknown> }
+/** GET /listings/{id} without an account: the seller is a first name and a rating, never an id. */
+export interface PublicListing extends ListingBase { seller: { first_name: string; rating: number; rating_count: number } }
+export const isMemberListing = (l: ListingBase): l is Listing => 'seller_id' in l;
+/** GET /public/postings: the teaser of a public job post. */
+export interface PublicPosting {
+  id: string; post_type: 'job' | 'task' | 'project'; title: string; description_excerpt: string; skills: string[]; budget_min: string | null;
+  budget_max: string | null; institution_name: LocalName | null; created_at: string; proposal_count: '0' | '1–5' | '5+';
 }
 export interface CategorySection { category: Category; total: number; items: Listing[] }
 export interface CartLine { quantity: number; listing: Listing }

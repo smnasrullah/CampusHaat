@@ -1,40 +1,47 @@
 import uuid
-from datetime import timedelta
 
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy import select
 
 from app.core import kv
-from app.core.captcha import CaptchaRequired, captcha_after_failures, clear_failures, record_failure
+from app.core.captcha import CaptchaRequired
 from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser, audit, current_user_any
 from app.core.errors import bad_request, not_found, unauthorized
 from app.core.ratelimit import RateLimit
 from app.core.security import (
-    create_jwt,
     decode_jwt,
     decrypt_str,
-    encrypt_str,
     hash_password,
     hash_token,
     new_backup_codes,
-    new_totp_secret,
     validate_password_strength,
     verify_password,
     verify_totp,
 )
 from app.models import BackupCode, RefreshToken, User, UserSession
 from app.models.base import utcnow
-from app.models.enums import AccountStatus
 from app.schemas.api import (
+    BackupCodesOut,
+    CodeIn,
+    EmailClaimStartIn,
+    EmailClaimVerifyIn,
+    EmailOtpSendIn,
+    EmailOtpSent,
     LinkTokenIn,
     LoginIn,
+    LoginVerifyIn,
+    MeEmailOtpSendIn,
     MeOut,
+    MeTotpConfirmIn,
+    MethodSetupConfirmIn,
+    MethodSetupRequired,
+    MethodSetupSendIn,
+    MethodsOut,
     MfaRequired,
     PasswordChangeIn,
     PasswordResetIn,
-    PhoneVerifyIn,
     ProfileUpdate,
     RecoveryCompleteIn,
     RecoveryStartIn,
@@ -42,25 +49,29 @@ from app.schemas.api import (
     ReenrolStartIn,
     RegisterIn,
     RegistrationStarted,
-    RegistrationStatus,
-    RegistrationTokenIn,
+    RegistrationCodeIn,
+    RegistrationMethodIn,
+    RemoveMethodIn,
     RevokeAllIn,
     SessionOut,
+    StepUpIn,
     TokenOut,
     TotpConfirmIn,
+    TotpEnrolInfo,
     TotpLoginIn,
     TotpSetupInfo,
+    VerificationOverview,
 )
 from app.services import accounts
 from app.services import recovery as recovery_svc
 from app.services import registration as reg
+from app.services import signin
 from app.services import totp_reenrol
 from app.services.accounts import (
     DEVICE_COOKIE,
     REFRESH_COOKIE,
     short_device,
     check_account_open,
-    find_user,
     is_locked,
     issue_session,
     lock_user,
@@ -68,17 +79,15 @@ from app.services.accounts import (
     register_failure,
     revoke_all,
     revoke_session,
-    totp_setup_payload,
+    status_after_verify,
     when,
 )
 from app.services.common import user_email, user_phone
+from app.services.verification import claims, enrolment, registry
+from app.services.verification.registry import require_method
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 me_router = APIRouter(prefix="/me", tags=["me"])
-
-# constant-time decoy so unknown accounts cost the same as known ones
-_DECOY_HASH = hash_password("decoy-password-for-timing-1A")
-
 
 @router.get("/config")
 async def auth_config():
@@ -87,41 +96,48 @@ async def auth_config():
     return {
         "captcha": s.captcha_backend,
         "turnstile_site_key": s.turnstile_site_key if s.captcha_backend == "turnstile" else None,
-        "otp_minutes": s.otp_minutes,
+        "email_otp_minutes": s.email_otp_ttl_seconds // 60,
         "registration_hours": s.registration_hours,
     }
 
 
+@router.get("/methods", response_model=MethodsOut, dependencies=[Depends(RateLimit(120, 600, "auth-methods"))])
+async def auth_methods():
+    """Public: every verification method and whether it is switched on (config order)."""
+    return {"methods": reg.methods_status()}
+
+
 # ----------------------------------------------------------------- register
 @router.post("/register", response_model=RegistrationStarted, status_code=202, dependencies=[Depends(RateLimit(10, 3600, "register")), Depends(CaptchaRequired())])
-async def register(body: RegisterIn, db: DB, request: Request, bg: BackgroundTasks):
-    """Starts a sign-up. Sends an email link and an SMS code; the account exists only when both are proven."""
-    return await reg.start(db, body, request, bg)
+async def register(body: RegisterIn, db: DB, request: Request):
+    """Starts a sign-up and sends nothing. The account exists only once one enabled method proves it."""
+    return await reg.start(db, body, request)
 
 
-@router.post("/register/email/verify", dependencies=[Depends(RateLimit(20, 600, "reg-email"))])
-async def register_verify_email(body: LinkTokenIn, db: DB, request: Request):
-    return await reg.verify_email(db, body.token, request)
+@router.post("/register/method", response_model=TotpEnrolInfo | EmailOtpSent, dependencies=[Depends(RateLimit(20, 600, "reg-method"))])
+async def register_method(body: RegistrationMethodIn, db: DB, request: Request, bg: BackgroundTasks):
+    """Public, needs the registration token. totp -> the secret to scan; email_otp -> a code is mailed."""
+    return await reg.choose_method(db, await reg.load(db, body.registration_token), body.method, request, bg)
 
 
-@router.post("/register/email/resend", dependencies=[Depends(RateLimit(10, 3600, "reg-email-resend")), Depends(CaptchaRequired())])
-async def register_resend_email(body: RegistrationTokenIn, db: DB, bg: BackgroundTasks):
-    return await reg.resend_email(db, await reg.load(db, body.registration_token), bg)
+@router.post("/register/totp/confirm", response_model=TokenOut, dependencies=[Depends(RateLimit(10, 600, "reg-totp-confirm"))])
+async def register_totp_confirm(body: RegistrationCodeIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
+    return await reg.confirm_totp(db, await reg.load(db, body.registration_token, lock=True), body.code, request, response, bg)
 
 
-@router.post("/register/phone/verify", response_model=RegistrationStatus, dependencies=[Depends(RateLimit(20, 600, "reg-phone"))])
-async def register_verify_phone(body: PhoneVerifyIn, db: DB, request: Request):
-    return await reg.verify_phone(db, await reg.load(db, body.registration_token), body.code, request)
+@router.post(
+    "/register/email-otp/verify", response_model=TokenOut,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "reg-email-otp-verify"))],
+)
+async def register_email_otp_verify(body: RegistrationCodeIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
+    return await reg.verify_email_code(db, await reg.load(db, body.registration_token), body.code, request, response, bg)
 
 
-@router.post("/register/phone/resend", dependencies=[Depends(RateLimit(10, 3600, "reg-sms-resend")), Depends(CaptchaRequired())])
-async def register_resend_sms(body: RegistrationTokenIn, db: DB, request: Request, bg: BackgroundTasks):
-    return await reg.resend_sms(db, await reg.load(db, body.registration_token), request, bg)
-
-
-@router.post("/register/status", response_model=RegistrationStatus, dependencies=[Depends(RateLimit(120, 600, "reg-status"))])
-async def register_status(body: RegistrationTokenIn, db: DB):
-    return await reg.status(db, await reg.load(db, body.registration_token))
+@router.post("/email-otp/send", response_model=EmailOtpSent, dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(20, 600, "email-otp-send"))])
+async def email_otp_send(body: EmailOtpSendIn, db: DB, request: Request, bg: BackgroundTasks):
+    """Public. signup: registration token; login: mfa token (email_otp must be enrolled); password_reset: identifier,
+    always the same answer. The code only ever goes to the address stored on the sign-up / account."""
+    return await signin.send_email_code(db, body, request, bg)
 
 
 @router.post("/totp/confirm", response_model=TokenOut, dependencies=[Depends(RateLimit(10, 600, "totp-confirm"))])
@@ -137,15 +153,15 @@ async def confirm_totp(body: TotpConfirmIn, db: DB, request: Request, response: 
     check_account_open(user)
     if user.totp_confirmed_at is not None:
         raise bad_request("totp_already_confirmed")
+    if user.totp_secret_enc is None:  # the setup it was issued for is gone (the account was finished another way)
+        raise unauthorized("invalid_setup_token")
     step = verify_totp(decrypt_str(user.totp_secret_enc), body.code)  # type: ignore[arg-type]
     if step is None:
         raise bad_request("invalid_code")
     user.totp_confirmed_at = utcnow()
     user.totp_last_step = step
-    if user.status == AccountStatus.PENDING_2FA:
-        # only reachable for rows created after email + phone were proven (registration service / audited admin path)
-        user.status = AccountStatus.PENDING_KYC
-        user.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)
+    await registry.enrol(db, user, "totp")
+    await status_after_verify(db, user)
     codes = new_backup_codes()
     for c in codes:
         db.add(BackupCode(user_id=user.id, code_hash=hash_token(c)))
@@ -154,50 +170,43 @@ async def confirm_totp(body: TotpConfirmIn, db: DB, request: Request, response: 
     return TokenOut(access_token=access, must_change_password=user.must_change_password, backup_codes=codes)
 
 
-# -------------------------------------------------------------------- login
-@router.post("/login", response_model=MfaRequired | TotpSetupInfo, dependencies=[Depends(RateLimit(15, 300, "login"))])
-async def login(body: LoginIn, db: DB, request: Request):
-    await captcha_after_failures("login", request, body.identifier)
-    user = await find_user(db, body.identifier)
-    if user is not None:
-        user = await lock_user(db, user.id)  # one attempt at a time per account
-    # unknown account, locked account and wrong password all look the same (status, body and argon2 work)
-    if user is None or is_locked(user):
-        verify_password(body.password, _DECOY_HASH)
-        await record_failure("login", request, body.identifier)
-        raise unauthorized("invalid_credentials")
-    if not verify_password(body.password, user.password_hash):
-        await record_failure("login", request, body.identifier)
-        await register_failure(db, user)
-        raise unauthorized("invalid_credentials")
-    await clear_failures("login", request, body.identifier)
-    check_account_open(user)
+@router.post(
+    "/method-setup/email-otp/send", response_model=EmailOtpSent,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "method-setup-send"))],
+)
+async def method_setup_send(body: MethodSetupSendIn, db: DB, request: Request, bg: BackgroundTasks):
+    """Public, needs the setup token /login returns (next "method_setup") to an account without any method while the
+    authenticator app is switched off. Mails a code to the stored address."""
+    return await enrolment.setup_send(db, body.setup_token, request, bg)
 
-    if user.totp_confirmed_at is None:
-        if not user.totp_secret_enc:
-            user.totp_secret_enc = encrypt_str(new_totp_secret())
-        return totp_setup_payload(user)
-    return MfaRequired(mfa_token=create_jwt(str(user.id), "mfa", get_settings().mfa_token_minutes))
+
+@router.post(
+    "/method-setup/email-otp/confirm", response_model=TokenOut,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "method-setup-confirm"))],
+)
+async def method_setup_confirm(body: MethodSetupConfirmIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
+    """Public, setup token + the mailed code: enrols Gmail OTP as the first method and signs in (like /totp/confirm)."""
+    return await enrolment.setup_confirm(db, body.setup_token, body.code, request, response, bg)
+
+
+# -------------------------------------------------------------------- login
+@router.post("/login", response_model=MfaRequired | TotpSetupInfo | MethodSetupRequired, dependencies=[Depends(RateLimit(15, 300, "login"))])
+async def login(body: LoginIn, db: DB, request: Request):
+    """Public. Password, then one of the account's enrolled + enabled methods (see services/signin.py)."""
+    return await signin.login(db, body, request)
+
+
+@router.post("/login/verify", response_model=TokenOut, dependencies=[Depends(RateLimit(15, 300, "login-verify"))])
+async def login_verify(body: LoginVerifyIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
+    """Public, needs the mfa token from /login. method = totp | email_otp | backup_code."""
+    return await signin.login_verify(db, body, request, response, bg)
 
 
 @router.post("/login/totp", response_model=TokenOut, dependencies=[Depends(RateLimit(15, 300, "login-totp"))])
 async def login_totp(body: TotpLoginIn, db: DB, request: Request, response: Response, bg: BackgroundTasks):
-    try:
-        data = decode_jwt(body.mfa_token, "mfa")
-    except jwt.PyJWTError as e:
-        raise unauthorized("invalid_mfa_token") from e
-    user = await lock_user(db, uuid.UUID(data["sub"]))
-    if is_locked(user):
-        raise unauthorized("invalid_code")
-    check_account_open(user)
-    if not await totp_reenrol.check_second_factor(db, user, body.code):
-        await register_failure(db, user)
-        raise unauthorized("invalid_code")
-
-    user.failed_logins, user.locked_until = 0, None
-    access = await issue_session(db, user, request, response, bg)
-    await audit(db, "auth.login", user, "user", user.id, request)
-    return TokenOut(access_token=access, must_change_password=user.must_change_password)
+    """Kept for old clients: /login/verify with totp (6 digits) or backup_code (anything else)."""
+    verify = LoginVerifyIn(mfa_token=body.mfa_token, method=signin.legacy_totp_method(body.code), code=body.code)  # type: ignore[arg-type]
+    return await signin.login_verify(db, verify, request, response, bg)
 
 
 @router.post("/refresh", response_model=TokenOut, dependencies=[Depends(RateLimit(60, 300, "refresh"))])
@@ -249,30 +258,8 @@ async def logout_all(db: DB, user: CurrentUser, request: Request, response: Resp
 # ----------------------------------------------------------- password flows
 @router.post("/password/reset", status_code=204, dependencies=[Depends(RateLimit(5, 600, "pw-reset"))])
 async def password_reset(body: PasswordResetIn, db: DB, request: Request, bg: BackgroundTasks):
-    """Forgot password: proven with the authenticator app (or a backup code). Same answer for unknown accounts."""
-    await captcha_after_failures("reset", request, body.identifier)
-    problems = validate_password_strength(body.new_password)
-    if problems:
-        raise bad_request("weak_password", "Password needs: " + ", ".join(problems))
-    user = await find_user(db, body.identifier)
-    if user is not None:
-        user = await lock_user(db, user.id)
-    generic = bad_request("invalid_code")
-    if user is None or user.totp_confirmed_at is None or is_locked(user):
-        await record_failure("reset", request, body.identifier)
-        raise generic
-    if not await totp_reenrol.check_second_factor(db, user, body.code):
-        await record_failure("reset", request, body.identifier)
-        await register_failure(db, user)
-        raise generic
-    await clear_failures("reset", request, body.identifier)
-    user.password_hash = hash_password(body.new_password)
-    user.must_change_password = False
-    user.failed_logins, user.locked_until = 0, None
-    user.totp_pending_secret_enc = None  # a re-enrolment started with the old password does not survive it
-    await revoke_all(db, user.id, "password_reset")  # every device is logged out
-    mail_user(bg, user, "password_changed", when=when())
-    await audit(db, "auth.password_reset", user, "user", user.id, request)
+    """Forgot password: proven with any enrolled method or a backup code. Same answer for unknown accounts."""
+    await signin.password_reset(db, body, request, bg)
 
 
 @router.post("/password/change", status_code=204, dependencies=[Depends(RateLimit(10, 600, "pw-change"))])
@@ -300,14 +287,14 @@ async def password_change(body: PasswordChangeIn, db: DB, request: Request, bg: 
 # --------------------------------------------------- lost authenticator
 @router.post("/recovery/start", status_code=202, dependencies=[Depends(RateLimit(5, 3600, "recovery-start")), Depends(CaptchaRequired())])
 async def recovery_start(body: RecoveryStartIn, db: DB, request: Request, bg: BackgroundTasks):
-    """Always 202 with the same body, whether or not the account exists or can be recovered."""
-    await recovery_svc.start(db, body.identifier, request, bg)
-    return {"status": "sent"}
+    """Always 202 with the same body shape, whether or not the account exists or can be recovered. With Gmail OTP off the
+    body carries a `recovery_token` (a never-stored decoy when nothing was started); with it on, the link is emailed."""
+    return await recovery_svc.start(db, body.identifier, request, bg)
 
 
 @router.post("/recovery/verify", status_code=202, dependencies=[Depends(RateLimit(10, 3600, "recovery-verify"))])
-async def recovery_verify(body: RecoveryVerifyIn, db: DB, request: Request):
-    await recovery_svc.verify(db, body.token, body.sms_code, body.nid_number, body.password, request)
+async def recovery_verify(body: RecoveryVerifyIn, db: DB, request: Request, bg: BackgroundTasks):
+    await recovery_svc.verify(db, body.token, body.nid_number, body.password, request, bg)
     return {"status": "pending_admin"}
 
 
@@ -327,6 +314,26 @@ async def reenrol_confirm(body: TotpConfirmIn, db: DB, request: Request, respons
     return await totp_reenrol.confirm(db, body.setup_token, body.code, request, response, bg)
 
 
+# ------------------------------------------------------------ email reclaim
+@router.post(
+    "/email-claim/start", response_model=EmailOtpSent, status_code=202,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(5, 3600, "email-claim-start")), Depends(CaptchaRequired())],
+)
+async def email_claim_start(body: EmailClaimStartIn, db: DB, request: Request, bg: BackgroundTasks):
+    """Public. "This address is mine": always the same 202. A code goes out only when an account holds the address and
+    has not verified it (see services/verification/claims.py)."""
+    return await claims.start(db, str(body.email), request, bg)
+
+
+@router.post(
+    "/email-claim/verify",
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "email-claim-verify"))],
+)
+async def email_claim_verify(body: EmailClaimVerifyIn, db: DB, request: Request):
+    """Public. The mailed code files a claim for an admin to decide; every failure is the same invalid_code."""
+    return await claims.verify(db, str(body.email), body.code, request)
+
+
 # --------------------------------------------------------------------- /me
 def _me(user: User) -> MeOut:
     return MeOut(
@@ -339,6 +346,7 @@ def _me(user: User) -> MeOut:
         roles=user.role_names,
         must_change_password=user.must_change_password,
         kyc_deadline=user.kyc_deadline,
+        email_verified=user.email_verified_at is not None,
         profile=user.profile,  # type: ignore[arg-type]
         rating_as_seller=user.rating_as_seller,
         rating_as_buyer=user.rating_as_buyer,
@@ -370,6 +378,60 @@ async def update_me(body: ProfileUpdate, db: DB, user: CurrentUser):
 async def reenrol_start(body: ReenrolStartIn, db: DB, request: Request, user: CurrentUser):
     """New authenticator while signed in: password + a current code or a backup code. Confirm with /auth/totp/reenrol/confirm."""
     return await totp_reenrol.start_signed_in(db, user, body.password, body.code, request)
+
+
+# ------------------------------------------------- verification methods (security settings)
+@me_router.get("/verification", response_model=VerificationOverview)
+async def my_verification(db: DB, user: User = Depends(current_user_any)):
+    """The caller's own methods, whether each is switched on, and how many backup codes are left. No secrets."""
+    return await enrolment.overview(db, user)
+
+
+@me_router.post(
+    "/verification/email-otp/send", response_model=EmailOtpSent,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "me-email-otp-send"))],
+)
+async def my_email_otp_send(body: MeEmailOtpSendIn, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    """enrol: to add Gmail OTP ("Verify your email"). sensitive_action: a step-up code (Gmail OTP must be enrolled)."""
+    return await enrolment.send_email_code(db, user, body.purpose, request, bg)
+
+
+@me_router.post(
+    "/verification/email-otp/enrol", response_model=VerificationOverview,
+    dependencies=[Depends(require_method("email_otp")), Depends(RateLimit(10, 600, "me-email-otp-enrol"))],
+)
+async def my_email_otp_enrol(body: CodeIn, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    return await enrolment.enrol_email(db, user, body.code, request, bg)
+
+
+@me_router.post("/verification/totp/start", response_model=TotpSetupInfo, dependencies=[Depends(RateLimit(10, 600, "me-totp-start"))])
+async def my_totp_start(body: StepUpIn, db: DB, request: Request, user: CurrentUser):
+    """Add an authenticator (users without one), proven with a method they have. Confirm with /me/verification/totp/confirm."""
+    return await enrolment.start_totp(db, user, body.proof_method, body.code, request)
+
+
+@me_router.post("/verification/totp/confirm", response_model=BackupCodesOut, dependencies=[Depends(RateLimit(10, 600, "me-totp-confirm"))])
+async def my_totp_confirm(body: MeTotpConfirmIn, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    return await enrolment.confirm_totp(db, user, body.setup_token, body.code, request, bg)
+
+
+@me_router.post("/verification/{method}/remove", response_model=VerificationOverview, dependencies=[Depends(RateLimit(10, 600, "me-method-remove"))])
+async def my_method_remove(method: str, body: RemoveMethodIn, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    """Proven with a DIFFERENT enrolled method; never the last one. No {id}: it only ever touches the caller's rows."""
+    return await enrolment.remove(db, user, method, body.proof_method, body.code, request, bg)
+
+
+@me_router.post("/backup-codes/regenerate", response_model=BackupCodesOut, dependencies=[Depends(RateLimit(10, 600, "me-backup-codes"))])
+async def my_backup_codes_regenerate(body: StepUpIn, db: DB, request: Request, user: CurrentUser):
+    """A fresh set of backup codes (authenticator users), proven with an enrolled method. The old set stops working."""
+    return await enrolment.regenerate_backup_codes(db, user, body.proof_method, body.code, request)
+
+
+@me_router.post("/recovery/{recovery_id}/cancel", dependencies=[Depends(RateLimit(10, 3600, "me-recovery-cancel"))])
+async def my_recovery_cancel(recovery_id: uuid.UUID, db: DB, request: Request, bg: BackgroundTasks, user: CurrentUser):
+    """Cancel an approved recovery of MY account (the in-app notice's button). Someone else's id looks like a missing one."""
+    await recovery_svc.cancel_signed_in(db, user, recovery_id, request, bg)
+    return {"status": "cancelled"}
 
 
 @me_router.get("/sessions", response_model=list[SessionOut])

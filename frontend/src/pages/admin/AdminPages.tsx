@@ -3,18 +3,20 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ContractStatusBadge, MilestoneBody, MilestoneCounts, Timeline, Totals } from '@/components/contracts';
+import { OtpInput } from '@/components/OtpInput';
 import { PrivateImage } from '@/components/PrivateImage';
 import { Alert, Badge, Button, ErrorState, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Select, Skeleton, Textarea } from '@/components/ui';
 import { DataTable } from '@/components/ui/DataTable';
 import { dateFmt, num, taka } from '@/i18n';
 import { api, errorMessage, type ContractSummary, type ContractWorkspace, type Order, type Payment, type Payout, type Refund } from '@/lib/api';
 import { useDebounced } from '@/lib/hooks';
+import { useAuth } from '@/store/auth';
 import { AdminTable, ReasonModal, useAct, useAdminList } from './shared';
 
 // -------------------------------------------------------------- Dashboard
 const STAT_PAGE: Record<string, string> = {
   users: '/admin/users', kyc_pending: '/admin/kyc', role_applications_pending: '/admin/applications', orders_total: '/admin/orders', orders_active: '/admin/orders', payments_to_verify: '/admin/payments',
-  payouts_pending: '/admin/payouts', reports_open: '/admin/reports', recovery_pending: '/admin/recovery', refunds_pending: '/admin/refunds', contract_disputes: '/admin/contracts',
+  payouts_pending: '/admin/payouts', reports_open: '/admin/reports', recovery_pending: '/admin/recovery', refunds_pending: '/admin/refunds', contract_disputes: '/admin/contracts', email_claims_pending: '/admin/email-claims',
 };
 export function AdminHome() {
   const { t } = useTranslation();
@@ -99,7 +101,11 @@ export function AdminKyc() {
 
 // --------------------------------------------------------- Account recovery
 interface RecoveryRow { id: string; user_id: string; full_name: string; status: string; factors: Record<string, boolean>; account_status: string; account_created_at: string; last_login_at: string | null; ip: string | null; user_agent: string | null; created_at: string; usable_after: string | null }
-const FACTORS = ['email', 'sms', 'nid', 'password', 'account_open'] as const;
+// every request is checked for nid, password and account_open; `email` only exists when the start came by mail link
+const FACTORS = ['email', 'nid', 'password', 'account_open'] as const;
+const CORE_FACTORS = ['nid', 'password', 'account_open'] as const;
+const checked = (factors: Record<string, boolean>) => FACTORS.filter((f) => f in factors);
+const allPassed = (factors: Record<string, boolean>) => CORE_FACTORS.every((f) => factors[f]) && checked(factors).every((f) => factors[f]);
 
 function RecoveryDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { t } = useTranslation();
@@ -118,10 +124,10 @@ function RecoveryDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <div><dt className="text-muted-fg">{t('admin.accountAge')}</dt><dd>{dateFmt(r.account_created_at)}</dd></div>
             <div><dt className="text-muted-fg">{t('admin.requestedFrom')}</dt><dd className="break-all">{r.user_agent} · {r.ip}</dd></div>
           </dl>
-          <div><h3 className="mb-2 text-sm font-semibold">{t('admin.factors')}</h3><ul className="flex flex-wrap gap-2">{FACTORS.map((f) => <li key={f}><Badge tone={r.factors[f] ? 'success' : 'danger'}>{r.factors[f] ? '✓' : '✗'} {t(`admin.factor.${f}`)}<span className="sr-only">: {t(r.factors[f] ? 'common.yes' : 'common.no')}</span></Badge></li>)}</ul></div>
+          <div><h3 className="mb-2 text-sm font-semibold">{t('admin.factors')}</h3><ul className="flex flex-wrap gap-2">{checked(r.factors).map((f) => <li key={f}><Badge tone={r.factors[f] ? 'success' : 'danger'}>{r.factors[f] ? '✓' : '✗'} {t(`admin.factor.${f}`)}<span className="sr-only">: {t(r.factors[f] ? 'common.yes' : 'common.no')}</span></Badge></li>)}</ul></div>
           <div><h3 className="mb-2 text-sm font-semibold">{t('admin.recentEvents')}</h3><ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-muted-fg" tabIndex={0}>{d.data?.recent_events.map((e, i) => <li key={i}>{t(`auditAction.${e.action}`, { defaultValue: e.action })} · {dateFmt(e.at)}</li>)}</ul></div>
           {act.err && <Alert tone="danger">{act.err}</Alert>}
-          <Button loading={act.isPending} disabled={!FACTORS.every((f) => r.factors[f])} onClick={() => act.mutate({ path: `/admin/recovery/${id}/approve` }, { onSuccess: onClose })}>{t('common.approve')}</Button>
+          <Button loading={act.isPending} disabled={!allPassed(r.factors)} onClick={() => act.mutate({ path: `/admin/recovery/${id}/approve` }, { onSuccess: onClose })}>{t('common.approve')}</Button>
           <div className="space-y-2 border-t border-border pt-4"><Field label={t('common.reason')}><Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field><Button variant="danger" disabled={reason.trim().length < 3} onClick={() => act.mutate({ path: `/admin/recovery/${id}/reject`, body: { reason } }, { onSuccess: onClose })}>{t('common.reject')}</Button></div>
         </div>
       )}
@@ -419,6 +425,7 @@ export function AdminUsers() {
   const query = useAdminList<UserRow>('users', '/admin/users', { q: search || undefined });
   const act = useAct();
   const [blocking, setBlocking] = useState<UserRow | null>(null);
+  const [verifying, setVerifying] = useState<UserRow | null>(null);
   return (
     <div>
       <PageHeader title={t('admin.usersTitle')} actions={<Input type="search" data-shortcut="search" className="!w-72 max-w-full" aria-label={t('admin.searchUsers')} placeholder={t('admin.searchUsers')} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur(); }} />} />
@@ -431,11 +438,138 @@ export function AdminUsers() {
           { header: t('auth.phone'), nowrap: true, cell: (u) => u.phone },
           { header: t('common.status'), cell: (u) => <Badge tone={u.status === 'active' ? 'success' : u.status === 'blocked' || u.status === 'closed' ? 'danger' : 'warn'}>{t(`account.${u.status}`)}</Badge> },
         ]}
-        actions={(u) => (u.status === 'blocked' || u.status === 'suspended' ? <Button size="sm" variant="secondary" onClick={() => act.mutate({ path: `/admin/users/${u.id}/unblock` })}>{t('admin.unblock')}</Button>
+        actions={(u) => <>
+          <Button size="sm" variant="secondary" onClick={() => setVerifying(u)}>{t('admin.verification.open')}</Button>
+          {u.status === 'blocked' || u.status === 'suspended' ? <Button size="sm" variant="secondary" onClick={() => act.mutate({ path: `/admin/users/${u.id}/unblock` })}>{t('admin.unblock')}</Button>
           : u.status === 'closed' ? <Button size="sm" variant="secondary" onClick={() => act.mutate({ path: `/admin/users/${u.id}/reopen` })}>{t('admin.reopen')}</Button>
-          : <Button size="sm" variant="danger" onClick={() => { act.reset(); setBlocking(u); }}>{t('admin.block')}</Button>)} />
+          : <Button size="sm" variant="danger" onClick={() => { act.reset(); setBlocking(u); }}>{t('admin.block')}</Button>}
+        </>} />
+      {verifying && <UserVerification u={verifying} onClose={() => setVerifying(null)} />}
       {blocking && <ReasonModal title={t('admin.blockUser')} busy={act.isPending} error={act.err} onClose={() => setBlocking(null)}
         onSubmit={(reason) => act.mutate({ path: `/admin/users/${blocking.id}/block`, body: { reason, status: 'blocked' } }, { onSuccess: () => setBlocking(null) })}><p className="font-medium">{blocking.full_name}</p></ReasonModal>}
+    </div>
+  );
+}
+
+// --------------------------------------------- A user's ways of verifying
+interface AdminMethod { key: string; enrolled_at: string | null; last_used_at: string | null; disabled_at: string | null }
+interface AdminVerification { verified_via: string | null; email_verified_at: string | null; methods: AdminMethod[] }
+
+/** What the user has set up (dates only, never a secret) and the reset: a reason plus the admin's own code. */
+function UserVerification({ u, onClose }: { u: UserRow; onClose: () => void }) {
+  const { t } = useTranslation();
+  const myId = useAuth((s) => s.me?.id);
+  const d = useQuery({ queryKey: ['admin', 'verification', u.id], queryFn: async () => (await api.get<AdminVerification>(`/admin/users/${u.id}/verification`)).data });
+  const act = useAct();
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const [code, setCode] = useState('');
+  const [doneStatus, setDoneStatus] = useState('');
+  const method = (key: string) => t(`verify.methods.${key}.title`, { defaultValue: key });
+  // the server refuses both too (cannot_reset_self / cannot_reset_admin): say so before anyone types a code
+  const refusal = u.id === myId ? t('errors.cannot_reset_self') : u.roles.some((r) => r.role === 'admin' && r.status === 'approved') ? t('errors.cannot_reset_admin') : '';
+  const ready = reason.trim().length >= 3 && code.length === 6;
+  const reset = () => act.mutate({ path: `/admin/users/${u.id}/verification/reset`, body: { reason: reason.trim(), totp_code: code } }, {
+    onSuccess: (r: { status: string }) => { setDoneStatus(r.status); setAsking(false); setReason(''); setCode(''); },
+    onError: () => setCode(''),
+  });
+  return (
+    <Modal open wide onClose={onClose} title={t('admin.verification.title', { name: u.full_name })}>
+      {!d.data ? (d.isError ? <ErrorState error={d.error} onRetry={() => void d.refetch()} /> : <Skeleton className="h-32" />) : (
+        <div className="space-y-4">
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div><dt className="text-muted-fg">{t('admin.verification.via')}</dt><dd className="font-medium">{d.data.verified_via ? method(d.data.verified_via) : '—'}</dd></div>
+            <div><dt className="text-muted-fg">{t('admin.verification.email')}</dt><dd className="font-medium">{d.data.email_verified_at ? dateFmt(d.data.email_verified_at) : t('admin.verification.emailNo')}</dd></div>
+          </dl>
+          {d.data.methods.length ? (
+            <ul className="divide-y divide-border rounded-xl border border-border">
+              {d.data.methods.map((m) => (
+                <li key={m.key} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                  <span className="font-medium">{method(m.key)}</span>
+                  <span className="text-xs text-muted-fg">
+                    {m.disabled_at ? <Badge tone="danger">{t('admin.verification.removedOn', { date: dateFmt(m.disabled_at) })}</Badge>
+                      : <>{m.enrolled_at && t('security.addedOn', { date: dateFmt(m.enrolled_at) })} · {m.last_used_at ? t('security.lastUsed', { date: dateFmt(m.last_used_at) }) : t('security.neverUsed')}</>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-sm text-muted-fg">{t('admin.verification.none')}</p>}
+          {doneStatus && <Alert tone="success">{t('admin.verification.resetDone', { status: t(`account.${doneStatus}`, { defaultValue: doneStatus }) })}</Alert>}
+          <div className="space-y-3 border-t border-border pt-4">
+            <p className="text-sm text-muted-fg">{t('admin.verification.resetHelp')}</p>
+            {refusal ? <p className="text-sm text-muted-fg">{refusal}</p>
+              : !asking ? <Button variant="danger" onClick={() => { act.reset(); setAsking(true); }}>{t('admin.verification.reset')}</Button>
+              : (
+                <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (ready) reset(); }}>
+                  <Alert tone="warn">{t('admin.verification.resetWarn')}</Alert>
+                  <Field label={t('common.reason')} hint={t('admin.reasonHint')}><Textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+                  <OtpInput value={code} onChange={setCode} label={t('admin.yourCode')} disabled={act.isPending} />
+                  {act.err && <Alert tone="danger">{act.err}</Alert>}
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" variant="danger" loading={act.isPending} disabled={!ready}>{t('admin.verification.resetConfirm')}</Button>
+                    <Button type="button" variant="ghost" onClick={() => setAsking(false)}>{t('common.cancel')}</Button>
+                  </div>
+                </form>
+              )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// -------------------------------------------------------------- Gmail claims
+interface ClaimRow {
+  id: string; email: string; status: string; ip: string | null; created_at: string; reviewed_at: string | null; reject_reason: string | null;
+  target_user_id: string; target_full_name: string; target_status: string; target_created_at: string; target_last_login_at: string | null;
+  target_verified_via: string | null; has_open_business: boolean;
+}
+const CLAIM_STATUSES = ['pending_admin', 'approved', 'rejected'] as const;
+
+/** Someone proved a Gmail address that an unverified account holds. Approving releases it and closes that account. */
+export function AdminEmailClaims() {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<string>('pending_admin');
+  const query = useAdminList<ClaimRow>('email-claims', '/admin/email-claims', { status });
+  const act = useAct();
+  const [approving, setApproving] = useState<ClaimRow | null>(null);
+  const [rejecting, setRejecting] = useState<ClaimRow | null>(null);
+  const [code, setCode] = useState('');  // the admin's authenticator code: approving closes an account (step-up)
+  const pending = status === 'pending_admin';
+  return (
+    <div>
+      <PageHeader title={t('admin.claims.title')} sub={t('admin.claims.sub')} actions={
+        <Field label={t('common.status')}><Select value={status} onChange={(e) => setStatus(e.target.value)}>{CLAIM_STATUSES.map((s) => <option key={s} value={s}>{t(`admin.claims.status.${s}`)}</option>)}</Select></Field>
+      } />
+      {act.err && !approving && !rejecting && <Alert tone="danger">{act.err}</Alert>}
+      <AdminTable query={query} empty={t('admin.claims.empty')} label={t('admin.claims.title')} rowKey={(c) => c.id} find={(c) => `${c.email} ${c.target_full_name}`}
+        columns={[
+          { header: t('admin.claims.holder'), cell: (c) => <><span className="font-medium">{c.target_full_name}</span>{c.has_open_business && <span className="block pt-1"><Badge tone="warn">{t('admin.claims.openBusiness')}</Badge></span>}</> },
+          { header: t('auth.email'), cell: (c) => <span className="break-all font-mono text-xs">{c.email}</span> },
+          { header: t('common.status'), cell: (c) => <Badge tone={c.target_status === 'active' ? 'success' : 'warn'}>{t(`account.${c.target_status}`, { defaultValue: c.target_status })}</Badge> },
+          { header: t('admin.accountAge'), nowrap: true, cell: (c) => dateFmt(c.target_created_at) },
+          { header: t('common.date'), nowrap: true, cell: (c) => <>{dateFmt(c.created_at)}{c.reject_reason && <span className="block text-xs text-muted-fg">{c.reject_reason}</span>}</> },
+        ]}
+        actions={(c) => (pending ? <>
+          <Button size="sm" disabled={c.has_open_business} title={c.has_open_business ? t('errors.claim_target_has_open_business') : undefined} onClick={() => { act.reset(); setCode(''); setApproving(c); }}>{t('common.approve')}</Button>
+          <Button size="sm" variant="danger" onClick={() => { act.reset(); setRejecting(c); }}>{t('common.reject')}</Button>
+        </> : null)} />
+      {approving && (
+        <Modal open onClose={() => setApproving(null)} title={t('admin.claims.approveTitle')}>
+          <div className="space-y-3">
+            <p className="font-medium">{approving.target_full_name} · <span className="font-mono text-sm">{approving.email}</span></p>
+            <Alert tone="warn">{t('admin.claims.approveWarn')}</Alert>
+            <OtpInput value={code} onChange={setCode} label={t('admin.yourCode')} disabled={act.isPending} />
+            {act.err && <Alert tone="danger">{act.err}</Alert>}
+            <Button variant="danger" className="w-full" loading={act.isPending} disabled={code.length !== 6}
+              onClick={() => act.mutate({ path: `/admin/email-claims/${approving.id}/approve`, body: { totp_code: code } }, { onSuccess: () => { setApproving(null); setCode(''); }, onError: () => setCode('') })}>{t('admin.claims.approveConfirm')}</Button>
+          </div>
+        </Modal>
+      )}
+      {rejecting && <ReasonModal title={t('admin.claims.reject')} busy={act.isPending} error={act.err} onClose={() => setRejecting(null)}
+        onSubmit={(reason) => act.mutate({ path: `/admin/email-claims/${rejecting.id}/reject`, body: { reason } }, { onSuccess: () => setRejecting(null) })}>
+        <p className="font-medium">{rejecting.target_full_name} · <span className="font-mono text-sm">{rejecting.email}</span></p>
+      </ReasonModal>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # Workflows (mermaid — renders on GitHub / VS Code / mermaid.live)
 
-## 1. Sign-up: email + phone proof, Google Authenticator, NID
+## 1. Sign-up: details, then ONE verification method, then NID
 Details and threat model: `10-IDENTITY-THREAT-MODEL.md`.
 ```mermaid
 sequenceDiagram
@@ -8,20 +8,24 @@ sequenceDiagram
   participant W as Web
   participant A as API
   actor Ad as Admin
+  W->>A: GET /auth/methods  -> every method + enabled (VERIFICATION_METHODS, default totp)
   U->>W: email, phone, password, profession, university (+ CAPTCHA)
   W->>A: POST /auth/register
-  A->>A: canonicalise gmail + BD phone; pending_registrations row (reserves nothing)
-  A-->>W: 202 registration_token (same answer for every valid input)
-  A--)U: email link (or "you already have an account") + SMS 6-digit code
-  U->>W: SMS code
-  W->>A: POST /auth/register/phone/verify
-  U->>W: opens email link (any device), presses "Confirm"
-  W->>A: POST /auth/register/email/verify
-  Note over A: both proven: re-check uniqueness, INSERT users (UNIQUE), status PENDING_2FA
-  W->>A: POST /auth/register/status (polls) -> TOTP secret (QR) + setup_token
-  U->>W: scan QR, enter 6-digit code
-  W->>A: POST /auth/totp/confirm
-  A-->>W: access token + 8 backup codes (shown once)   (PENDING_KYC, deadline = now+7d)
+  A->>A: canonicalise gmail + BD phone, pending_registrations row (reserves nothing, sends nothing)
+  A-->>W: 202 {registration_token, expires_at, methods}  (same answer for every valid input)
+  U->>W: picks one enabled method
+  W->>A: POST /auth/register/method {registration_token, method}
+  alt totp
+    A-->>W: {totp_uri, totp_secret}  (secret kept encrypted on the pending row, same secret on repeat)
+    U->>W: scan QR, enter 6-digit code
+    W->>A: POST /auth/register/totp/confirm  (5 tries per sign-up)
+    A-->>W: access token + 8 backup codes (shown once)
+  else email_otp (only when switched on)
+    A--)U: 6-digit code by email (or "you already have an account", same response)
+    W->>A: POST /auth/register/email-otp/verify   (resend: POST /auth/email-otp/send purpose=signup)
+    A-->>W: access token (email_verified_at set, no backup codes)
+  end
+  Note over A: proven: re-check uniqueness, INSERT users (UNIQUE) as PENDING_KYC, deadline = now+7d, verified_via
   U->>W: NID number, name, DOB, front/back (+selfie)
   W->>A: POST /kyc  (magic-byte image check, private storage)
   Ad->>A: GET /admin/kyc/{id}  (decrypt NID, audited)
@@ -36,9 +40,8 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
   [*] --> pending_registration: register (not a users row)
-  pending_registration --> [*]: 48 h without both proofs (deleted)
-  pending_registration --> PENDING_2FA: email AND phone proven
-  PENDING_2FA --> PENDING_KYC: TOTP confirmed
+  pending_registration --> [*]: 48 h without a proof (deleted)
+  pending_registration --> PENDING_KYC: one enabled method proven (TOTP or Gmail OTP)
   PENDING_KYC --> ACTIVE: admin approves NID
   PENDING_KYC --> CLOSED: rejected, or deadline passed with no NID submitted
   CLOSED --> PENDING_KYC: admin reopen (new deadline)
@@ -46,35 +49,148 @@ stateDiagram-v2
   ACTIVE --> BLOCKED: admin
   SUSPENDED --> ACTIVE: admin unblock
   BLOCKED --> ACTIVE: admin unblock
+  ACTIVE --> PENDING_VERIFY: admin resets the user's methods (NID approved)
+  PENDING_KYC --> PENDING_VERIFY: admin resets the user's methods (NID approved)
+  PENDING_VERIFY --> ACTIVE: user sets up a method at next login (status_after_verify, NID already approved)
+  PENDING_VERIFY --> PENDING_KYC: same, NID not approved yet (new deadline)
+  PENDING_KYC --> CLOSED: email claim approved (email_claimed)
+  ACTIVE --> CLOSED: email claim approved (email_claimed)
 ```
+`PENDING_VERIFY` (formerly `PENDING_2FA`, renamed by migration 0011) means "no verification method yet": every signed-in route answers `403 verification_required`,
+and the password at login only leads to setting a method up. It is entered only by an admin method reset; a blocked, suspended or closed
+account keeps its status through a reset. An email claim closes the squatting account with `blocked_reason = email_claimed`;
+a later NID approval does not reopen it, and an admin "reopen" leaves it on a placeholder email (phone login only).
+
+### Unfinished accounts (resume instead of refuse)
+Leaving a sign-up half-way blocks nothing: a pending registration reserves nothing, so the same details simply start a new
+one (new registration token, new authenticator key). The first one proven makes the account; the older token can then
+create or change nothing (`identifier_in_use`).
+
+A `users` row that nobody ever verified can still exist (the sign-up before migration 0011 created the row first, status
+`pending_2fa`, now `pending_verify`). When a new sign-up is proven and its email or phone is on such a row, the row is
+**finished with the new details** (`services/registration.py::_unfinished_account`, audited `auth.register_resumed`)
+instead of answering `identifier_in_use`:
+
+| Condition | Rule |
+|---|---|
+| exactly one account holds the email or the phone | required; two different accounts are never merged |
+| it never got anywhere | `pending_verify`; no `verified_via`, confirmed authenticator, method row, NID submission, session, sign-in, username, blocked reason or temporary password; no role but `user` |
+| same email **and** phone | resumed at once |
+| only one of the two | only when the account is older than 1 hour |
+| its mailbox or phone was proven before (pre-0011) | only a Gmail-code sign-up proving that same address; an authenticator proves neither identifier |
+
+The password, profile and verification method are replaced; old authenticator setup tokens stop working. `/auth/register`
+answers the same either way. Active, NID-stage, reset, closed, blocked and admin accounts are never touched.
 
 ## 3. Login, sessions, forgot password
 ```mermaid
 flowchart TD
-  L[POST /auth/login password] -->|ok| M[mfa_token 5 min]
-  M --> T[POST /auth/login/totp code or backup code] --> S[user_session + access JWT 15 min with sid + httpOnly refresh cookie]
+  L[POST /auth/login password] -->|ok| M[mfa_token 5 min + enrolled AND enabled methods, last used first]
+  L -->|methods enrolled, none enabled| NM[403 no_method_available: contact support, never a new TOTP setup]
+  L -->|no method enrolled yet| SU[setup payload: TOTP setup, or method_setup when TOTP is off]
+  M -->|email_otp| EO[POST /auth/email-otp/send purpose=login + mfa_token: code to the STORED address]
+  M --> T[POST /auth/login/verify method totp / email_otp / backup_code + code] --> S[user_session + access JWT 15 min with sid + httpOnly refresh cookie]
+  EO --> T
+  T -->|locked| TL[invalid_code before any check: the code is not consumed]
+  T -->|wrong code of ANY method| X
   S -->|unknown ch_device cookie| N[email: new sign-in]
-  L -->|5 wrong| X[locked 15 min, answers like a wrong password]
+  L -->|5 wrong| X[one shared counter: locked 15 min, answers like a wrong password]
   L -->|3 failures per IP or identifier| C[CAPTCHA required]
-  F[POST /auth/password/reset identifier + TOTP/backup code + new password] --> R[all sessions revoked + email]
+  FS[POST /auth/email-otp/send purpose=password_reset + identifier: same answer for every identifier] -.->|only an account with email_otp enrolled gets mail| F
+  F[POST /auth/password/reset identifier + method + code + new password] --> R[all sessions revoked + email]
+  F -->|unknown / not enrolled / locked / wrong / expired / used up| G[one generic invalid_code]
   D[DELETE /me/sessions/id or revoke-all] --> K[session revoked: its access JWT fails on the next request]
 ```
 
-## 3a. Lost authenticator
+`/auth/login/totp` is kept as an alias of `/auth/login/verify` (6 digits = totp, anything else = backup_code).
+Reset email codes are keyed on the blind index of the identifier as typed (canonicalised), so cooldowns and limits never
+link a phone number to an email address; send and verify must use the same identifier. Sign-up, reset and email-claim
+codes (anyone can ask for them without signing in) are capped at `EMAIL_OTP_PER_ADDRESS_PER_DAY` (20) mails per
+address a day; over it the answer is unchanged and nothing happens (no mail, no new code, the last code stays valid).
+Login codes are exempt, so strangers cannot use up the owner's budget.
+
+## 3b. Security settings (signed in)
 ```mermaid
 flowchart TD
-  B{backup code left?} -->|yes| BC[log in with it -> /me/totp/reenrol password + code -> confirm new app]
-  B -->|no| RS[POST /auth/recovery/start + CAPTCHA: always 202]
-  RS -->|account exists, approved NID, < 3 failures in 7 days| E[email link + SMS code to STORED email/phone]
-  E --> V[POST /auth/recovery/verify: link + SMS + NID + password, one try]
-  V -->|any factor wrong| FL[failed, generic answer]
-  V -->|all pass| PA[pending_admin]
-  PA -->|admin reject| RJ[rejected + email]
-  PA -->|admin approve, not own| AP[approved: usable after 24 h; email + SMS with cancel link]
-  AP -->|owner cancels| CX[cancelled, all sessions revoked]
-  AP -->|after 24 h: link + password| RE[new secret pending -> code from new app]
-  RE --> DONE[completed: new backup codes, all old sessions revoked, email]
+  O[GET /me/verification: methods on / enrolled, email_verified, backup codes left] --> A{add}
+  A -->|Gmail OTP| AS[POST /me/verification/email-otp/send purpose=enrol] --> AE[POST .../email-otp/enrol code: enrolled + email_verified_at + mail]
+  A -->|authenticator, none yet| TS[POST /me/verification/totp/start proof_method + code: step-up] --> TC[POST .../totp/confirm setup_token + code from new app: enrolled, backup codes if none left]
+  O --> R["POST /me/verification/{method}/remove proof_method + code"]
+  R -->|proof = same method or backup code| RX[proof_must_be_other_method, nothing checked]
+  R -->|no other usable method| RL[last_method]
+  R -->|other method proves it| RD[disabled_at set, TOTP secret + backup codes wiped, other sessions revoked, mail]
+  O --> BR[POST /me/backup-codes/regenerate proof_method + code: authenticator users only]
+  SU[step-up: wallet payout account verify_method totp or email_otp, email code via send purpose=sensitive_action] -->|wrong| SX[audited, one strike on the shared lockout]
+  MS[login of an account with no method while TOTP is off: next=method_setup] --> MSS[POST /auth/method-setup/email-otp/send setup_token] --> MSC[POST /auth/method-setup/email-otp/confirm: first method, email verified, session]
 ```
+Every code check here runs `lock_user -> is_locked (refuse without checking) -> verify -> register_failure`. Codes are
+bound to their purpose: an `enrol` code is not a step-up code and the other way round. Admin step-up stays
+authenticator-only.
+
+## 3a. Lost authenticator (no SMS)
+A user who still has a backup code or another enrolled method does not need this: log in and use `/me/totp/reenrol`, or
+add / remove methods in the security settings. Recovery is for someone with **no usable proof left**.
+```mermaid
+flowchart TD
+  B{backup code or other method left?} -->|yes| BC[log in with it -> /me/totp/reenrol password + code -> confirm new app]
+  B -->|no| RS[POST /auth/recovery/start identifier + CAPTCHA: always 202, same shape]
+  RS -->|account exists, not blocked, approved NID, under 3 failures in 7 days, none open| MODE{Gmail OTP enabled?}
+  RS -->|anything else| DEC[same 202, with email off a decoy token that is never stored]
+  MODE -->|yes: email mode| EM[link mailed to the STORED address]
+  MODE -->|no: key mode| KEY[recovery_token in the response, shown once]
+  EM --> V
+  KEY --> V
+  V[POST /auth/recovery/verify token + NID + password, ONE try]
+  V -->|any factor wrong| FL[failed, one generic recovery_failed]
+  V -->|all pass| PA[pending_admin: owner mailed a token-free warning in key mode]
+  PA -->|admin reject| RJ[rejected + mail]
+  PA -->|admin approve, not own| AP[approved: usable after 24 h, in-app notice, email mode mails complete + cancel links, key mode mails a warning with no token]
+  AP -->|owner cancels: mail link, or in-app button| CX[cancelled, sessions revoked]
+  AP -->|after 24 h: token + password| RE[new secret pending -> code from new app: POST /auth/totp/reenrol/confirm]
+  RE --> DONE[completed: new app registered as the totp method, account active again, new backup codes, all old sessions revoked, mail]
+```
+Factors: NID matches the account's approved NID, password, account open, plus the mailed link only in email mode. There is
+no SMS factor. In key mode the response token proves no inbox, which is why the owner's inbox gets the warning mails at
+submit and at approval, and why the cool-off and the cancel button matter. A request started in one mode completes in that
+mode (flipping `VERIFICATION_METHODS` mid-request does not add the email factor). The in-app cancel keeps the session
+that cancelled and revokes the others; the mailed cancel link revokes every device.
+
+## 3c. Email claim (only while Gmail OTP is on)
+A TOTP sign-up proves neither the Gmail address nor the phone. The real owner of an address can reclaim it.
+```mermaid
+sequenceDiagram
+  actor O as Real owner
+  participant A as API
+  actor Ad as Admin
+  actor Q as Squatter account
+  O->>A: POST /auth/email-claim/start {email} + CAPTCHA
+  A-->>O: 202 (same body for every address)
+  A--)O: 6-digit code, only if an account holds the address and has NOT verified it
+  O->>A: POST /auth/email-claim/verify {email, code}
+  A-->>O: {status: pending_admin}  (every failure is invalid_code, one open claim per address)
+  A->>Ad: notification email_claim_pending
+  A->>Q: in-app notification email_claim_filed (never mailed): verify the address in Security settings to keep it
+  Ad->>A: GET /admin/email-claims
+  alt approve
+    Ad->>A: POST /admin/email-claims/{id}/approve {totp_code}
+    Note over A,Q: needs the admin's fresh authenticator code, and refused once the holder verified the address
+    Note over A,Q: refused while the account has open orders, contracts, postings or ledger balances<br/>otherwise: email released (placeholder left), account CLOSED (email_claimed) unless BLOCKED or SUSPENDED (those keep their status), sessions revoked, phone NOT released
+    A--)O: mail: you can now sign up with this address
+    O->>A: sign-up with that address: must prove it by Gmail code (the authenticator path answers email_verification_required)
+  else reject
+    Ad->>A: POST /admin/email-claims/{id}/reject {reason}
+    A--)O: mail without the reason
+  end
+```
+Claimant mails are in Bangla (no stored language). Nothing exists for phones: a number registered by someone else stays
+with that account until an admin acts (`09-ROADMAP-AND-OPEN-DECISIONS.md`, open decisions).
+
+## 3d. Admin resets a user's methods
+`POST /admin/users/{id}/verification/reset {reason, totp_code}`: needs the admin's own fresh authenticator code, an
+approved NID on the target, and never targets oneself or another admin. All methods and backup codes are cleared, sessions
+are revoked, open recovery requests are cancelled, the account becomes `PENDING_VERIFY` (unless blocked, suspended or
+closed) and the user sets a method up at the next login (always a NEW authenticator secret: a confirmed one is never shown
+on the password alone). `GET /admin/users/{id}/verification` shows `verified_via`, the methods and their dates, never a secret.
 
 ## 4. Order lifecycle — delivery path
 ```mermaid
@@ -148,7 +264,7 @@ sequenceDiagram
   A->>K: Execute (status=success) or Query (failure/cancel)
   A->>A: _confirm: ref + invoice + BDT + amount + fresh TrxID + amount due all match --> VERIFIED, COURIER_ASSIGNED (SYSTEM), ledger PAYMENT
   K-)A: IPN via AWS SNS (signed) --> verify signature/topic/age, dedupe MessageId --> Query --> _confirm
-  Note over A,K: safety net: poll (cron / admin button) - Query every open checkout older than 60 s;<br/>authorized but not executed --> Execute; past GATEWAY_PAYMENT_MINUTES --> FAILED (Query first)
+  Note over A,K: safety net: poll (cron / admin button) - Query every open checkout older than 60 s<br/>authorized but not executed --> Execute; past GATEWAY_PAYMENT_MINUTES --> FAILED (Query first)
 ```
 - A payment becomes FAILED only after a **successful Query** says it is not Completed, and a FAILED payment is never executed: a buyer is never charged for a checkout we gave up.
 - Any disagreement between bKash's answer and our record leaves the payment INITIATED with `gateway_status = "mismatch"`, audited, for an admin; the poll skips it.
@@ -176,7 +292,7 @@ Escrow is offered for delivery orders only; pickup orders are cash (COD / cash a
 ```mermaid
 flowchart LR
   P[Poster: job / task / private / project] --> V{visibility}
-  V -->|PUBLIC| all[everyone verified]
+  V -->|PUBLIC| all[any member; guests see a teaser]
   V -->|UNIVERSITY| uni[same university]
   V -->|PRIVATE| inv[invited by username or email]
   all & uni & inv --> Q[Taker sends proposal: cover letter, bid, days - may edit, withdraw, send again]
@@ -333,3 +449,26 @@ sequenceDiagram
   S->>A: DELETE /listings/{id}  (archive)
   A->>St: delete the listing's files after the commit
 ```
+
+## 13. Guests: browse, gate, sign in, return
+```mermaid
+flowchart TD
+  G[Guest: no account] --> B[Browse and filter products, open one]
+  G --> J[Job board: PUBLIC open posts as teasers]
+  B -->|Buy / cart / save / message| M[Prompt: Sign up or Log in. The action is noted in this tab]
+  J -->|open a teaser| T[Teaser + gate card]
+  M --> A["/login?next=… or /register?next=…"]
+  T --> A
+  A -->|log in| R[Back on the same page]
+  A -->|sign up| V[Verification method] --> N["/app/kyc?next=…: send NID"] --> R
+  R --> S{account active?}
+  S -->|yes| D[Noted action done: checkout opens, item added or saved, chat opens]
+  S -->|"no (NID not approved)"| L[Limited: browse, chat, read PUBLIC posts; banner links to verification; the action stays noted]
+```
+| Who | Products | Job board | Full job | Buy, apply, post, sell, review |
+|---|---|---|---|---|
+| Guest | public fields only | PUBLIC + open, teaser | no | no |
+| Signed in, NID not approved | full | PUBLIC (+ own) | PUBLIC (+ own) | no |
+| Active | full | PUBLIC, own university, invitations | yes, by visibility | yes |
+
+`next` is accepted only as a path of this site (`lib/safeNext.ts`). The noted action lives in `sessionStorage` for at most an hour and is written only by a click on our own button, so a link cannot make someone add, save or message anything (`lib/intent.ts`).

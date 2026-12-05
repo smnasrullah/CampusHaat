@@ -24,7 +24,7 @@ const delivM = () => import('@/pages/delivery/DeliveryPages');
 const shopM = () => import('@/pages/shop/ShopPages');
 
 const Auth = { Login: pick(authM, 'LoginPage'), Register: pick(authM, 'RegisterPage'), Forgot: pick(authM, 'ForgotPasswordPage'), Change: pick(authM, 'ChangePasswordPage') };
-const Recover = { Email: pick(recoverM, 'VerifyEmailPage'), Start: pick(recoverM, 'RecoverStartPage'), Verify: pick(recoverM, 'RecoverVerifyPage'), Complete: pick(recoverM, 'RecoverCompletePage'), Cancel: pick(recoverM, 'RecoverCancelPage') };
+const Recover = { Claim: pick(recoverM, 'ClaimEmailPage'), Start: pick(recoverM, 'RecoverStartPage'), Verify: pick(recoverM, 'RecoverVerifyPage'), Complete: pick(recoverM, 'RecoverCompletePage'), Cancel: pick(recoverM, 'RecoverCancelPage') };
 const Jobs = { Board: pick(jobsM, 'JobsBoard'), Detail: pick(jobsM, 'JobDetail'), Mine: pick(jobsM, 'MyPosts'), New: pick(jobsM, 'NewPost') };
 const Legal = { Terms: pick(legalM, 'TermsPage'), Privacy: pick(legalM, 'PrivacyPage') };
 const User = { Home: pick(userM, 'UserDashboard'), Orders: pick(userM, 'UserOrders'), Kyc: pick(userM, 'KycPage'), Profile: pick(userM, 'ProfilePage'), Delivery: pick(userM, 'ApplyDeliveryPage'), Shop: pick(userM, 'ApplyShopPage') };
@@ -39,7 +39,7 @@ const Wallet = pick(() => import('@/pages/user/WalletPage'), 'WalletPage');
 const Admin = {
   Home: pick(adminM, 'AdminHome'), Kyc: pick(adminM, 'AdminKyc'), Applications: pick(adminM, 'AdminApplications'), Payments: pick(adminM, 'AdminPayments'),
   Payouts: pick(adminM, 'AdminPayouts'), Orders: pick(adminM, 'AdminOrders'), Users: pick(adminM, 'AdminUsers'), Reports: pick(adminM, 'AdminReports'),
-  Rules: pick(adminM, 'AdminRules'), Audit: pick(adminM, 'AdminAudit'), CreateAdmin: pick(adminM, 'AdminCreateAdmin'), Recovery: pick(adminM, 'AdminRecovery'),
+  Rules: pick(adminM, 'AdminRules'), Audit: pick(adminM, 'AdminAudit'), CreateAdmin: pick(adminM, 'AdminCreateAdmin'), Recovery: pick(adminM, 'AdminRecovery'), EmailClaims: pick(adminM, 'AdminEmailClaims'),
   Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
 };
 const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules') };
@@ -104,7 +104,7 @@ export default function App() {
         <Route path="login" element={<Auth.Login />} />
         <Route path="register" element={<Auth.Register />} />
         <Route path="forgot" element={<Auth.Forgot />} />
-        <Route path="verify-email" element={<Recover.Email />} />
+        <Route path="claim-email" element={<Recover.Claim />} />
         <Route path="recover" element={<Recover.Start />} />
         <Route path="recover/verify" element={<Recover.Verify />} />
         <Route path="recover/complete" element={<Recover.Complete />} />
@@ -137,6 +137,7 @@ export default function App() {
             <Route index element={<Admin.Home />} />
             <Route path="kyc" element={<Admin.Kyc />} />
             <Route path="recovery" element={<Admin.Recovery />} />
+            <Route path="email-claims" element={<Admin.EmailClaims />} />
             <Route path="applications" element={<Admin.Applications />} />
             <Route path="payments" element={<Admin.Payments />} />
             <Route path="payouts" element={<Admin.Payouts />} />

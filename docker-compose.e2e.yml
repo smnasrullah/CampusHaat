@@ -1,14 +1,13 @@
 # The full stack for the end-to-end run (nightly CI, or `make e2e-stack`), on its own project name and volumes:
 #   node e2e/scripts/stack.mjs
-# Never reads .env: every value is here, throwaway, and nothing can reach a real mail, SMS or payment service.
+# Never reads .env: every value is here, throwaway, and nothing can reach a real mail or payment service.
 x-e2e-env: &e2e-env
   ENV: development
   DATABASE_URL: postgresql+asyncpg://campushaat:${POSTGRES_PASSWORD}@db:5432/campushaat
   REDIS_URL: redis://redis:6379/0
   SECRET_KEY: e2e-secret-key-e2e-secret-key-e2e-secret
-  HMAC_KEY: e2e-hmac-key
+  HMAC_KEY: e2e-hmac-key-e2e-hmac-key-e2e-hmac
   EMAIL_BACKEND: console
-  SMS_BACKEND: console
   CAPTCHA_BACKEND: disabled
   PUSH_BACKEND: disabled
   STORAGE_BACKEND: local
@@ -16,8 +15,6 @@ x-e2e-env: &e2e-env
   PAYMENT_MODE_NAGAD: manual
   ADMIN_PAYMENT_NUMBERS: '{"bkash":"01700000000","nagad":"01800000000"}'
   RATE_LIMIT_ENABLED: "false" # one test machine signs up many people
-  SMS_PER_IP_PER_HOUR: "100000"
-  SMS_DAILY_CAP: "100000"
   COOKIE_SECURE: "false"
   FRONTEND_BASE_URL: http://localhost:8088
   ESCROW_ENABLED: "true"
@@ -29,7 +26,7 @@ services:
     env_file: !reset []
     environment: *e2e-env
     volumes:
-      - ./e2e/.state/compose-outbox:/app/storage/dev-outbox # the specs read the "sent" mail and SMS here
+      - ./e2e/.state/compose-outbox:/app/storage/dev-outbox # the specs read the "sent" mail here
   notifier:
     env_file: !reset []
     environment: *e2e-env

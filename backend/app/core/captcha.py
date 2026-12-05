@@ -1,6 +1,6 @@
 """CAPTCHA hook (Cloudflare Turnstile). The browser sends the widget token in the `X-Captcha-Token` header.
 
-- `CaptchaRequired()` dependency: always on (register, recovery start, SMS resend: each can cost an SMS).
+- `CaptchaRequired()` dependency: always on (register, recovery start: each one starts work for an unknown visitor).
 - `captcha_after_failures(...)`: login / password reset ask for it only after N failures from that IP **or** for that
   identifier. The identifier counter is keyed on its blind index and counts unknown identifiers too, so whether a
   CAPTCHA is demanded says nothing about whether the account exists.

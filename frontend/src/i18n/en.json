@@ -52,7 +52,8 @@
     "pagination": "Pages",
     "refresh": "Check again",
     "sendApplication": "Send application",
-    "showingFirst": "Showing {{n}} of {{total}}"
+    "showingFirst": "Showing {{n}} of {{total}}",
+    "reference": "Reference"
   },
   "nav": {
     "home": "Home",
@@ -99,7 +100,8 @@
     "more": "More",
     "quick": "Quick links",
     "queue": "Order queue",
-    "shopOrders": "All orders"
+    "shopOrders": "All orders",
+    "emailClaims": "Gmail claims"
   },
   "role": {
     "user": "Student / Teacher",
@@ -158,46 +160,28 @@
     "totpScan": "Scan this QR code with the Google Authenticator app, then enter the 6-digit code.",
     "totpManual": "Can't scan? Enter this key manually",
     "totpEnter": "6-digit code",
-    "totpLogin": "Enter the code from your authenticator app",
     "totpLoginHint": "You can also use one of your backup codes.",
     "verify": "Verify",
     "backupTitle": "Save your backup codes",
     "backupWarn": "Each code works once if you lose your phone. They are shown only now — store them safely.",
     "backupDone": "I saved them",
     "resetTitle": "Reset password",
-    "resetSub": "We verify you with your authenticator app — no email needed.",
+    "resetSub": "Prove it is you with one of the ways you set up, then choose a new password.",
     "newPassword": "New password",
     "resetOk": "Password changed. Please log in.",
     "mustChange": "Please set a new password to continue",
     "currentPassword": "Current password",
     "step": "Step {{n}} of {{total}}",
-    "verifyTitle": "Confirm your email and phone",
-    "verifySub": "We sent a link to {{email}} and a 6-digit code to {{phone}}. Your account is created only after both are confirmed.",
-    "emailStep": "Email",
-    "emailWaiting": "Open the link in the email we sent (check spam too). This page updates by itself.",
-    "emailDone": "Email confirmed",
-    "resendEmail": "Send the email again",
-    "emailResent": "Email sent again.",
-    "phoneStep": "Mobile number",
-    "smsCode": "Code from SMS",
-    "phoneDone": "Mobile number confirmed",
-    "resendSms": "Send a new code",
     "resendIn": "New code in {{n}} s",
-    "smsFailed": "The SMS could not be sent. Try sending a new code.",
     "regExpires": "An unfinished sign-up is deleted after {{hours}} hours.",
-    "verifyEmailTitle": "Confirm your email",
-    "verifyEmailSub": "Press the button to confirm this email address for CampusHaat.",
-    "verifyEmailButton": "Confirm my email",
-    "verifyEmailOk": "Your email is confirmed. Go back to the sign-up page and enter the SMS code — it updates by itself.",
-    "verifyEmailPhoneToo": "Email and phone are both confirmed. Go back to the sign-up page to set up your authenticator.",
     "captchaHint": "Please complete the security check.",
     "lostAuthenticator": "Lost your authenticator app?",
     "recoverTitle": "Recover your account",
-    "recoverSub": "Lost your authenticator and every backup code? We send a link to your email and a code to your phone. You also need your NID number and password, and an admin must approve.",
+    "recoverSub": "Lost every way of verifying and every backup code? You need your NID number and your password, and an admin must approve the request.",
     "recoverBackupFirst": "Still have a backup code? Log in with it instead — it is much faster.",
-    "recoverSent": "If this account can be recovered, we sent an email and an SMS. Open the link in the email.",
+    "recoverSent": "If this account can be recovered, we sent an email. Open the link in it.",
     "recoverVerifyTitle": "Confirm it's you",
-    "recoverVerifySub": "Enter the code we sent by SMS, your NID number and your password. This link allows one try only.",
+    "recoverVerifySub": "Enter your NID number and your password. Each recovery key or link allows one try only.",
     "nidNumber": "NID number",
     "recoverSubmitted": "Request submitted. An admin will review it and we will email you the result.",
     "recoverCompleteTitle": "Set up a new authenticator",
@@ -208,7 +192,41 @@
     "recoverCancelled": "Recovery cancelled and every device logged out. Change your password if someone may know it.",
     "continue": "Continue",
     "qrAlt": "QR code for the authenticator app",
-    "chooseUniversity": "Choose your university or medical college from the list."
+    "chooseUniversity": "Choose your university or medical college from the list.",
+    "emailCodeTitle": "Check your Gmail",
+    "verifyLoginTitle": "Confirm it's you",
+    "verifyLoginSub": "Enter a code from one of the ways you set up to verify your account.",
+    "useBackupCode": "Use a backup code instead",
+    "useCodeInstead": "Use a verification code instead",
+    "backupCodeLabel": "Backup code",
+    "methodSetupSub": "Your account has no way of verifying yet. Confirm your Gmail address with a code to finish logging in.",
+    "resetMethod": "How will you prove it is you?",
+    "recoverTokenTitle": "Your recovery key",
+    "recoverTokenKeep": "Copy this key and keep it somewhere safe, like a password. You need it now, and again after an admin approves your request. It is shown only this once. Never share it with anyone.",
+    "recoverTokenLabel": "Recovery key",
+    "recoverTokenHint": "The key you were shown when you started the recovery.",
+    "recoverKeepKey": "Keep your recovery key. Once an admin approves, open “Finish an approved recovery” and enter it with your password.",
+    "recoverFinishLink": "Finish an approved recovery",
+    "claimTitle": "Is this Gmail address yours?",
+    "claimSub": "If someone signed up with your Gmail address and never confirmed it, prove the mailbox is yours with a code. An admin then frees the address so you can sign up.",
+    "claimPending": "Thank you. An admin will review your request and email you the result.",
+    "claimUnavailable": "Claiming a Gmail address is not available yet, because codes by email are switched off. Please contact support.",
+    "claimLink": "Someone else signed up with your Gmail?",
+    "passwordRules": {
+      "length": "10 characters or more",
+      "upper": "An uppercase letter (A–Z)",
+      "lower": "A lowercase letter (a–z)",
+      "digit": "A number (0–9)"
+    },
+    "ruleMet": "met",
+    "ruleNotMet": "not yet",
+    "strength": "Strength: {{level}}",
+    "strengthLevel": {
+      "weak": "weak",
+      "fair": "fair",
+      "good": "good",
+      "strong": "strong"
+    }
   },
   "kyc": {
     "title": "Verify your NID",
@@ -222,11 +240,11 @@
     "submitted": "Submitted — waiting for admin review",
     "approved": "Your account is verified",
     "rejected": "Rejected",
-    "banner": "Your NID is not verified yet. You can browse and chat, but not buy, sell or post.",
+    "banner": "Your account is limited: you can browse, chat and read public jobs, but not buy, sell, post or apply until your NID is verified.",
     "bannerCta": "Verify now",
     "deadline": "Complete before {{date}}",
     "privacy": "Your NID is encrypted and visible only to admins.",
-    "bannerWaiting": "Your NID is waiting for review. Meanwhile you can browse and chat.",
+    "bannerWaiting": "Your NID is waiting for review. Until then you can browse, chat and read public jobs, but not buy, sell, post or apply.",
     "send": "Send for verification"
   },
   "listing": {
@@ -546,7 +564,7 @@
     },
     "noProposals": "No proposals yet.",
     "noneMine": "You have not posted anything yet",
-    "signInTitle": "Log in to see jobs"
+    "proposalCount": "Proposals: {{n}}"
   },
   "msg": {
     "title": "Messages",
@@ -582,7 +600,8 @@
       "reports_open": "Open reports",
       "recovery_pending": "Recoveries to review",
       "refunds_pending": "Refunds to handle",
-      "contract_disputes": "Contract disputes"
+      "contract_disputes": "Contract disputes",
+      "email_claims_pending": "Gmail claims to review"
     },
     "nidNumber": "NID",
     "viewDocs": "Documents",
@@ -596,7 +615,6 @@
     "factors": "Checks",
     "factor": {
       "email": "Email link",
-      "sms": "SMS code",
       "nid": "NID matches",
       "password": "Password",
       "account_open": "Account not blocked"
@@ -704,6 +722,36 @@
       "reports": "No open reports",
       "disputes": "No disputed contracts",
       "audit": "The log is empty"
+    },
+    "verification": {
+      "open": "Verification",
+      "title": "Verification: {{name}}",
+      "via": "Verified at sign-up with",
+      "email": "Gmail address verified",
+      "emailNo": "Not verified",
+      "removedOn": "Removed {{date}}",
+      "none": "No way of verifying is set up.",
+      "resetHelp": "Only for a person whose NID is approved and who lost every way of verifying. They set up a new one at their next sign-in.",
+      "reset": "Reset ways of verifying",
+      "resetWarn": "This removes every way of verifying and all backup codes, and logs the person out everywhere.",
+      "resetConfirm": "Reset now",
+      "resetDone": "Reset done. Account status: {{status}}."
+    },
+    "claims": {
+      "title": "Gmail claims",
+      "sub": "Someone proved with a code that they own a Gmail address another, unverified account holds.",
+      "empty": "No claims here",
+      "holder": "Account holding the address",
+      "openBusiness": "Has open orders, contracts, postings or money",
+      "status": {
+        "pending_admin": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "approveTitle": "Approve the claim?",
+      "approveWarn": "This releases the address and closes the account holding it. That account is logged out everywhere.",
+      "approveConfirm": "Approve and close the account",
+      "reject": "Reject claim"
     }
   },
   "institution": {
@@ -728,6 +776,27 @@
       "international": "International",
       "other": "Other"
     }
+  },
+  "verify": {
+    "chooseMethod": "How do you want to verify your account?",
+    "methods": {
+      "totp": {
+        "title": "Authenticator app",
+        "desc": "Free and works without internet. Codes come from an app such as Google Authenticator."
+      },
+      "email_otp": {
+        "title": "Gmail code",
+        "desc": "We email a 6-digit code to your Gmail address."
+      }
+    },
+    "comingSoon": "Coming soon",
+    "phoneNote": "We ask for your phone number so people can reach you and so one phone belongs to one account. It is never verified by SMS, and we never send you an SMS code.",
+    "codeLabel": "Verification code",
+    "digit": "Digit {{n}} of {{total}}",
+    "emailIntro": "We will email a 6-digit code to your Gmail address.",
+    "sendCode": "Send code",
+    "resend": "Send a new code",
+    "codeSent": "We sent a 6-digit code to your Gmail address. Check spam too."
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -755,7 +824,7 @@
     "invalid_transition": "That action isn't possible right now.",
     "rate_limited": "Too many requests. Slow down.",
     "password_change_required": "Please change your password first.",
-    "totp_setup_required": "Finish authenticator setup first.",
+    "verification_required": "Verify your account first.",
     "account_exists": "An account with this email or phone already exists.",
     "already_applied": "You have already applied.",
     "already_reviewed": "You have already reviewed this.",
@@ -829,10 +898,14 @@
     "otp_expired": "The code expired. Ask for a new one.",
     "otp_attempts_exceeded": "Too many wrong codes. Ask for a new one.",
     "otp_cooldown": "Please wait a moment before asking for another code.",
-    "otp_send_limit": "No more codes for this sign-up. Start again later.",
-    "sms_limit": "Too many codes were sent to this number today. Try again tomorrow.",
+    "otp_send_limit": "Too many codes were sent. Try again in an hour.",
+    "method_disabled": "This way of verifying is not available. Choose another one.",
+    "method_not_enrolled": "You have not set up this way of verifying. Choose another one.",
+    "no_method_available": "None of the ways you set up to verify your account is available right now. Please contact support.",
+    "method_already_enrolled": "You have already set up this way of verifying.",
+    "proof_must_be_other_method": "To remove this way of verifying, confirm with a different one you have set up. Backup codes do not count.",
+    "last_method": "This is your only way of verifying. Add another one before you remove it.",
     "email_limit": "Too many emails were sent to this address today. Try again tomorrow.",
-    "sms_unavailable": "SMS is temporarily unavailable. Please try again later.",
     "service_unavailable": "The service is temporarily unavailable. Please try again shortly.",
     "identifier_in_use": "This email or mobile number already has an account. Log in, or contact support if the number is now yours.",
     "captcha_required": "Please complete the security check.",
@@ -843,6 +916,16 @@
     "session_not_found": "That device is not signed in.",
     "already_verified": "Already confirmed.",
     "cannot_review_own_recovery": "You cannot review your own recovery request.",
+    "cannot_review_own_claim": "You cannot review a claim on your own account's email address.",
+    "email_claim_not_found": "This email claim does not exist.",
+    "email_claim_not_pending": "This email claim was already decided.",
+    "email_already_verified": "The account has verified this email address in the meantime, so the claim cannot be approved.",
+    "nid_not_approved": "Only an account with an approved NID can have its verification methods reset.",
+    "cannot_reset_self": "You cannot reset your own verification methods.",
+    "cannot_reset_admin": "An admin's verification methods cannot be reset here.",
+    "admin_requires_totp": "Admins must keep the authenticator app. It cannot be removed.",
+    "email_verification_required": "This email address must be confirmed with a code sent to it. Choose \"Gmail code\" to sign up.",
+    "claim_target_has_open_business": "The account still has open orders, contracts, postings or money. Settle them before approving the claim.",
     "recovery_not_pending": "This request has already been reviewed.",
     "recovery_not_found": "Recovery request not found.",
     "invalid_item_payment_method": "This payment option is not available for this delivery type.",
@@ -919,7 +1002,11 @@
     "not_your_dispute": "Only the person who opened the dispute can withdraw it.",
     "cannot_resolve_own_dispute": "Another admin must decide a dispute you are part of.",
     "wishlist_full": "Your saved list is full (200). Remove some first.",
-    "cart_full": "Your cart is full (50). Order or remove some first."
+    "cart_full": "Your cart is full (50). Order or remove some first.",
+    "guest_page_limit": "Log in to see more results.",
+    "validation_error": "Some details are missing or not valid. Check what you entered and try again.",
+    "server_error": "Server problem — please try again.",
+    "server_error_ref": "Server problem — please try again. Reference: {{id}}"
   },
   "photos": {
     "title": "Photos",
@@ -955,7 +1042,36 @@
     "revokeAll": "Log out everywhere",
     "reenrolTitle": "Replace authenticator",
     "reenrolSub": "Moving to a new phone? Confirm with your password and a current code or a backup code.",
-    "reenrolDone": "New authenticator set up. Other devices were logged out."
+    "reenrolDone": "New authenticator set up. Other devices were logged out.",
+    "sub": "How you prove it is you, your backup codes and the devices you are signed in on.",
+    "methodsTitle": "Ways of verifying",
+    "methodsSub": "You need at least one. Two is safer: if you lose one, the other still works.",
+    "enrolled": "Set up",
+    "notEnrolled": "Not set up",
+    "addedOn": "Added {{date}}",
+    "lastUsed": "last used {{date}}",
+    "neverUsed": "not used yet",
+    "switchedOff": "Switched off for now. You can still remove it.",
+    "add": "Add",
+    "added": "{{method}} was added.",
+    "removed": "{{method}} was removed.",
+    "removeTitle": "Remove {{method}}?",
+    "removeWarn": "You will no longer be able to sign in or confirm actions with it. Your other devices will be logged out.",
+    "removeWarnTotp": "Your authenticator and all your backup codes will stop working, and your other devices will be logged out.",
+    "removeConfirm": "Remove for good",
+    "confirmWith": "Confirm with {{method}}",
+    "noProof": "You have no other way of verifying set up. Add one first.",
+    "addTotpTitle": "Add the authenticator app",
+    "addTotpSub": "First confirm it is you with a way you already have. Then scan the QR code with Google Authenticator.",
+    "addEmailTitle": "Add Gmail codes",
+    "backupTitle": "Backup codes",
+    "backupLeft": "Unused codes left: {{n}}. Each one works once, if you lose your authenticator.",
+    "backupNew": "Make new backup codes",
+    "backupNewWarn": "Your old codes stop working as soon as the new ones are made.",
+    "backupNewConfirm": "Make new codes",
+    "verifyEmailBanner": "Your Gmail address is not verified yet. Verify it to sign in with Gmail codes and to keep the address yours.",
+    "verifyEmailCta": "Verify Gmail",
+    "notNow": "Not now"
   },
   "wallet": {
     "title": "Wallet",
@@ -967,10 +1083,10 @@
     "noAccount": "Add your bKash or Nagad number to get paid.",
     "number": "Wallet number",
     "change": "Change wallet",
-    "totpHint": "For your safety, confirm with your authenticator code.",
     "saved": "Payout wallet saved.",
     "history": "Payout history",
-    "noHistory": "No payouts yet"
+    "noHistory": "No payouts yet",
+    "stepUpHint": "For your safety, confirm with one of your ways of verifying."
   },
   "chat": {
     "online": "Online",
@@ -1204,7 +1320,7 @@
     "hello": "Hello, {{name}}"
   },
   "account": {
-    "pending_2fa": "Authenticator not set up",
+    "pending_verify": "Not verified yet",
     "pending_kyc": "NID not verified",
     "active": "Active",
     "suspended": "Suspended",
@@ -1274,8 +1390,12 @@
     "refund_requested": "A refund of {{amount}} was proposed for order {{order_no}}.",
     "refund_approved": "The refund of {{amount}} for order {{order_no}} was approved.",
     "refund_paid": "{{amount}} for order {{order_no}} was refunded to you.",
+    "email_claimed": "The owner of this account's email address proved it and an admin approved their claim. This account is closed. Contact support if you think this is a mistake.",
+    "email_claim_pending": "A new email claim is waiting for review.",
+    "email_claim_filed": "Someone has claimed your email address. Verify it in Security settings to keep it.",
     "kyc_approved": "Your NID is verified.",
     "kyc_rejected": "Your NID was rejected.",
+    "recovery_approved": "A recovery of your account was approved. It can be used after {{usable_after}} (UTC). If this was not you, cancel it now.",
     "role_approved": "Your application was approved: {{role}}.",
     "role_rejected": "Your application was not approved: {{role}}.",
     "review_new": "You got a new review: {{rating}} stars.",
@@ -1283,7 +1403,12 @@
     "job_invite": "You are invited to apply: {{title}}.",
     "proposal_new": "New proposal on {{title}}.",
     "proposal_accepted": "You were hired: {{title}}.",
-    "proposal_rejected": "Your proposal was not selected: {{title}}."
+    "proposal_rejected": "Your proposal was not selected: {{title}}.",
+    "recoveryCancel": "Cancel this recovery",
+    "recoveryCancelAsk": "Cancel it? If it was not you, this stops the person who asked for it.",
+    "recoveryCancelYes": "Yes, cancel it",
+    "recoveryCancelNo": "No, keep it",
+    "recoveryCancelled": "The recovery was cancelled."
   },
   "shortcuts": {
     "title": "Shortcuts",
@@ -1308,6 +1433,9 @@
       "contract_view": "Admin opened a contract",
       "create_admin": "Admin created",
       "dispute_resolved": "Order dispute resolved",
+      "email_claim_approve": "Email claim approved (address released)",
+      "email_claim_reject": "Email claim rejected",
+      "email_claims_viewed": "Email claim queue viewed",
       "gateway_poll": "Checked online payments",
       "institution_add": "Institution added",
       "kyc_approve": "NID approved",
@@ -1337,13 +1465,19 @@
       "role_reject": "Application rejected",
       "rules_publish": "Delivery rules published",
       "user_block": "User blocked",
-      "user_unblock": "User unblocked"
+      "user_unblock": "User unblocked",
+      "verification_reset": "Verification methods reset",
+      "verification_viewed": "Verification methods viewed"
     },
     "auth": {
+      "backup_codes_regenerated": "New backup codes made",
+      "email_claim_submitted": "Email claim filed",
       "email_verified": "Email confirmed",
       "identifiers_vouched": "Email and phone confirmed by admin",
       "login": "Signed in",
       "logout_all": "Signed out everywhere",
+      "method_enrolled": "Verification method added",
+      "method_removed": "Verification method removed",
       "password_change": "Password changed",
       "password_reset": "Password reset",
       "phone_verified": "Phone confirmed",
@@ -1352,9 +1486,12 @@
       "register_started": "Sign-up started",
       "session_revoked": "Device signed out",
       "sessions_revoked_all": "All devices signed out",
+      "step_up_failed": "Wrong verification code in security settings",
       "totp_confirmed": "Authenticator set up",
+      "totp_enrol_started": "Authenticator setup started",
       "totp_reenrol_started": "Authenticator change started",
-      "totp_reenrolled": "Authenticator changed"
+      "totp_reenrolled": "Authenticator changed",
+      "register_resumed": "Unfinished sign-up completed"
     },
     "contract": {
       "cancel": "Contract cancelled",
@@ -1423,12 +1560,12 @@
     },
     "recovery": {
       "cancel": "Recovery cancelled",
+      "cancelled_by_reset": "Recovery cancelled by an admin method reset",
       "complete_failed": "Recovery could not be completed",
       "completed": "Recovery completed",
       "factor_failed": "Recovery check failed",
       "reenrol_started": "Recovery: new authenticator started",
       "refused_too_many_failures": "Recovery refused: too many failures",
-      "sms_not_sent": "Recovery SMS not sent",
       "start": "Recovery started",
       "start_ignored_open_request": "Recovery already open",
       "submitted": "Recovery submitted",
@@ -1445,10 +1582,38 @@
     },
     "wallet": {
       "payout_account_set": "Payout wallet saved",
-      "step_up_failed": "Wrong authenticator code on the payout wallet"
+      "step_up_failed": "Wrong verification code on the payout wallet"
     },
     "webhook": {
       "refused": "Payment notice refused"
     }
+  },
+  "guest": {
+    "bannerTitle": "Join to buy, sell and take jobs.",
+    "bannerCta": "Create a free account",
+    "promptTitle": "You need an account for this",
+    "promptBuy": "Sign up or log in to buy, save items and message the seller. You will come back to this page.",
+    "verifyTitle": "Verify your account first",
+    "verifyText": "You can browse and read jobs. Buying and applying open once an admin has verified your NID.",
+    "jobTitle": "Create a free account to read the full job and apply",
+    "jobText": "It takes a few minutes. You will come back to this post.",
+    "applyTitle": "Verify your NID to apply",
+    "jobGone": "This post isn't open to visitors",
+    "jobGoneText": "It may be finished or limited to certain people. If someone shared it with you, log in.",
+    "goBack": "Go back to where you were"
+  },
+  "fieldErrors": {
+    "required": "This field is required.",
+    "too_short": "Too short.",
+    "too_long": "Too long.",
+    "invalid": "This value is not valid.",
+    "invalid_email": "Enter a valid email address, e.g. name@gmail.com.",
+    "invalid_phone": "Enter a Bangladeshi mobile number: 11 digits starting 013–019.",
+    "weak_password": "The password does not meet all the rules below.",
+    "invalid_number": "Enter a number.",
+    "out_of_range": "This number is out of the allowed range.",
+    "batch_year": "Enter a year from 1990 to 2100.",
+    "invalid_choice": "Choose one of the options.",
+    "terms": "Tick the box to accept the terms."
   }
 }

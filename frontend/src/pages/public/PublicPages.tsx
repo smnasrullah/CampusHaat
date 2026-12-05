@@ -1,18 +1,22 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { BookOpen, ChevronLeft, ChevronRight, MapPin, PackageSearch, Search, SlidersHorizontal, Wrench } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Heart, MapPin, MessageSquare, PackageSearch, Search, ShoppingCart, SlidersHorizontal, Wrench } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CategoryChips } from '@/components/CategoryChips';
 import { TiltCard } from '@/components/fx/Motion';
+import { AccountPrompt } from '@/components/guest';
 import { Gallery } from '@/components/images';
 import { AddToCartButton, DistrictSelect, InstitutionPicker, ListingCard, LISTING_GRID, SaveButton } from '@/components/shared';
 import { Alert, Badge, Button, EmptyState, Field, Input, LinkButton, Loading, PageHeader, QueryState, Select } from '@/components/ui';
 import { num, rating, taka } from '@/i18n';
-import { api, errorMessage, type Category, type Institution, type Listing, type Page } from '@/lib/api';
+import { api, errorMessage, isMemberListing, type Category, type Institution, type Listing, type ListingBase, type Page, type PublicListing } from '@/lib/api';
 import { chipCategories } from '@/lib/homeSections';
 import { useIsWide } from '@/lib/useIsWide';
-import { useAreaChildren, useCategories, useDebounced, useDivisions, useInstitution, useInstitutionSearch, useLocalName } from '@/lib/hooks';
+import { GUEST_MAX_RESULTS, useAreaChildren, useCategories, useDebounced, useDivisions, useInstitution, useInstitutionSearch, useLocalName, useViewer } from '@/lib/hooks';
+import { rememberIntent, takeIntent, type Action } from '@/lib/intent';
+import { usePageMeta } from '@/lib/meta';
+import { useCart, useSetCart, useSetWish, useWishlist } from '@/lib/saved';
 import { useAuth } from '@/store/auth';
 
 // only a signed-in buyer opens this, and only after a tap
@@ -93,7 +97,8 @@ export function BrowsePage() {
   const sorts = [...(urlQ ? ['relevance'] : []), 'newest', 'price_asc', 'price_desc', 'rating'];
   const sort = sorts.includes(get('sort')) ? get('sort') : sorts[0];
   const params = Object.fromEntries([...sp.entries()].filter(([k, v]) => v && !(k === 'sort' && v !== sort)));
-  const query = useQuery({ queryKey: ['browse', params], queryFn: async () => (await api.get<Page<Listing>>('/listings', { params: { ...params, page_size: 24 } })).data, placeholderData: (p) => p });
+  const { viewer } = useViewer();
+  const query = useQuery({ queryKey: ['browse', params, viewer], queryFn: async () => (await api.get<Page<ListingBase>>('/listings', { params: { ...params, page_size: 24 } })).data, placeholderData: (p) => p });
   const wide = useIsWide('(min-width: 1024px)');
   const local = useLocalName();
   const inst = useInstitution(get('institution_id')).data;
@@ -103,6 +108,7 @@ export function BrowsePage() {
   const pickCategory = (c: Category | null) => set('category_id', c?.id ?? '', { kind: '' });
   const active = [...sp.keys()].filter((k) => !['q', 'sort', 'page'].includes(k)).length;
   const clear = () => { setText(''); setSp({}, { replace: true }); };
+  usePageMeta({ title: [category && local(category), inst && local(inst)].filter(Boolean).join(', ') || t('nav.browse'), description: t('home.heroSub') });
   const grid = `${LISTING_GRID} md:grid-cols-3`;
 
   return (
@@ -128,7 +134,7 @@ export function BrowsePage() {
           {(d) => (
             <>
               <div className={grid}>{d.items.map((l, i) => <ListingCard key={l.id} l={l} eager={i < 2} heading="h2" />)}</div>
-              <Pager page={page} total={d.total} size={d.page_size} onPage={(p) => set('page', String(p))} />
+              <Pager page={page} total={viewer === 'guest' ? Math.min(d.total, GUEST_MAX_RESULTS) : d.total} size={d.page_size} onPage={(p) => set('page', String(p))} />
             </>
           )}
         </QueryState>
@@ -140,6 +146,7 @@ export function BrowsePage() {
 // ------------------------------------------------------------- Universities
 export function UniversitiesPage() {
   const { t } = useTranslation();
+  usePageMeta({ title: t('nav.universities'), description: t('home.pickUniversity') });
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
   const [division, setDivision] = useState('');
@@ -206,30 +213,80 @@ export function UniversitiesPage() {
 }
 
 // ------------------------------------------------------------ Listing detail
+/** The buttons for someone who cannot buy yet: they look like the real ones and say what is needed. */
+function LockedActions({ listing, signedIn, onTap }: { listing: ListingBase; signedIn: boolean; onTap: (a: Action) => void }) {
+  const { t } = useTranslation();
+  const gone = listing.quantity < 1 || listing.status !== 'active';
+  return (
+    <>
+      <Button size="lg" onClick={() => onTap('buy')} disabled={gone}>{t('listing.buyNow')}</Button>
+      <Button size="lg" variant="secondary" onClick={() => onTap('cart')} disabled={gone}><ShoppingCart className="h-5 w-5" aria-hidden />{t('cart.add')}</Button>
+      {!signedIn && (
+        <>
+          <Button size="lg" variant="secondary" onClick={() => onTap('save')}><Heart className="h-5 w-5" aria-hidden />{t('wishlist.add')}</Button>
+          <Button size="lg" variant="ghost" onClick={() => onTap('chat')}><MessageSquare className="h-5 w-5" aria-hidden />{t('listing.chat')}</Button>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Back from signing in: do what was asked before leaving (lib/intent). Someone not verified yet keeps the wish. */
+function useResume(listing: Listing | null, run: Record<Action, (l: Listing) => void>) {
+  const me = useAuth((s) => s.me);
+  const cart = useCart();
+  const wishlist = useWishlist();
+  useEffect(() => {
+    if (me?.status !== 'active' || !listing || listing.seller_id === me.id || !cart.data || !wishlist.data) return;
+    const action = takeIntent(`/listing/${listing.id}`);
+    const onSale = listing.quantity > 0 && listing.status === 'active';
+    if (action === 'buy' && onSale) run.buy(listing);
+    if (action === 'cart' && onSale && !cart.data.some((x) => x.listing.id === listing.id)) run.cart(listing);
+    if (action === 'save' && !wishlist.data.some((x) => x.id === listing.id)) run.save(listing);
+    if (action === 'chat') run.chat(listing);
+  }, [me, listing, cart.data, wishlist.data]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function ListingDetailPage() {
   const { t } = useTranslation();
   const { id } = useParams();
   const nav = useNavigate();
   const me = useAuth((s) => s.me);
+  const { viewer, ready } = useViewer();
   const [checkout, setCheckout] = useState(false);
-  const query = useQuery({ queryKey: ['listing', id], queryFn: async () => (await api.get<Listing>(`/listings/${id}`)).data });
+  const [prompt, setPrompt] = useState(false);
+  const query = useQuery({ queryKey: ['listing', id, viewer], enabled: ready, queryFn: async () => (await api.get<Listing | PublicListing>(`/listings/${id}`)).data });
   const l = query.data;
+  const member = l && isMemberListing(l) ? l : null;
   const inst = useInstitution(l?.institution_id).data;
   const local = useLocalName();
-  const seller = useQuery({ queryKey: ['seller', l?.seller_id], enabled: !!l, queryFn: async () => (await api.get<{ display_name: string; rating_as_seller: number; rating_count: number }>(`/users/${l!.seller_id}`)).data });
+  const seller = useQuery({ queryKey: ['seller', member?.seller_id], enabled: !!member && !!me, queryFn: async () => (await api.get<{ display_name: string; rating_as_seller: number; rating_count: number }>(`/users/${member!.seller_id}`)).data });
+  usePageMeta({ title: l?.title, description: l && (l.description || l.title), image: l?.images[0]?.url });
 
   const chat = useMutation({
-    mutationFn: async () => (await api.post<{ id: string }>('/conversations', { other_user_id: l!.seller_id, kind: 'listing', context_id: l!.id })).data,
+    mutationFn: async (x: Listing) => (await api.post<{ id: string }>('/conversations', { other_user_id: x.seller_id, kind: 'listing', context_id: x.id })).data,
     onSuccess: (c) => nav(`/app/messages?c=${c.id}`),
+  });
+  const setCart = useSetCart();
+  const setWish = useSetWish();
+  useResume(member, {
+    buy: () => setCheckout(true),
+    cart: (x) => setCart.mutate({ listing: x, quantity: 1, announce: true }),
+    save: (x) => setWish.mutate({ listing: x, saved: true }),
+    chat: (x) => chat.mutate(x),
   });
 
   return (
     <QueryState query={query} loading={<Loading rows={2} grid="grid gap-8 lg:grid-cols-2" className="aspect-[4/3]" />}>
       {(l) => {
-        const mine = me?.id === l.seller_id;
+        const own = me && isMemberListing(l) ? l : null;
+        const mine = !!own && me?.id === own.seller_id;
         const Icon = l.kind === 'book' ? BookOpen : Wrench;
-        const buy = () => (me ? setCheckout(true) : nav(`/login?next=/listing/${l.id}`));
+        const locked = (action: Action) => { rememberIntent(`/listing/${l.id}`, action); setPrompt(true); };
         const facts = [['listing.isbn', l.isbn], ['listing.publisher', l.publisher], ['listing.brand', l.brand], ['listing.course', l.course_code], ['auth.department', l.department]] as const;
+        const who = isMemberListing(l)
+          ? seller.data && { name: seller.data.display_name, rating: seller.data.rating_as_seller, count: seller.data.rating_count }
+          : { name: l.seller.first_name, rating: l.seller.rating, count: l.seller.rating_count };
         return (
           <article className="grid gap-6 lg:grid-cols-2 lg:gap-8">
             <Gallery key={l.id} images={l.images} title={l.title} empty={<Icon className="h-28 w-28 text-muted-fg" aria-hidden />} />
@@ -237,14 +294,18 @@ export function ListingDetailPage() {
               <h1 className="break-words text-2xl font-bold leading-tight sm:text-3xl">{l.title}</h1>
               {l.author && <p className="text-muted-fg">{l.author}{l.edition ? `, ${l.edition}` : ''}</p>}
               <p className="price-tag text-2xl sm:text-3xl">{taka(l.price)}</p>
-              <div className="flex flex-wrap gap-2"><Badge tone={l.condition === 'new' ? 'success' : 'muted'}>{t(`listing.conditions.${l.condition}`)}</Badge><Badge>{t(`listing.${l.kind}`)}</Badge>{inst && <Badge tone="primary">{local(inst)}</Badge>}</div>
+              <div className="flex flex-wrap gap-2"><Badge tone={l.condition === 'new' ? 'success' : 'muted'}>{t(`listing.conditions.${l.condition}`)}</Badge><Badge>{t(`listing.${l.kind}`)}</Badge>{inst && <Badge tone="primary">{local(inst)}</Badge>}{!own && l.district && <Badge>{local(l.district)}</Badge>}</div>
               <p className="text-sm text-muted-fg">{l.quantity > 0 ? t('listing.inStock', { n: num(l.quantity) }) : t('listing.soldOut')}</p>
               {!mine && (
                 <div className="flex flex-wrap gap-3">
-                  <Button size="lg" onClick={buy} disabled={l.quantity < 1 || l.status !== 'active'}>{t('listing.buyNow')}</Button>
-                  <AddToCartButton listing={l} />
+                  {own && me?.status === 'active' ? (
+                    <>
+                      <Button size="lg" onClick={() => setCheckout(true)} disabled={l.quantity < 1 || l.status !== 'active'}>{t('listing.buyNow')}</Button>
+                      <AddToCartButton listing={own} />
+                    </>
+                  ) : <LockedActions listing={l} signedIn={!!me} onTap={locked} />}
                   <SaveButton listing={l} withLabel />
-                  {me && <Button size="lg" variant="ghost" onClick={() => chat.mutate()} loading={chat.isPending}>{t('listing.chat')}</Button>}
+                  {own && <Button size="lg" variant="ghost" onClick={() => chat.mutate(own)} loading={chat.isPending}>{t('listing.chat')}</Button>}
                   {chat.isError && <Alert tone="danger">{errorMessage(chat.error, t)}</Alert>}
                 </div>
               )}
@@ -252,14 +313,15 @@ export function ListingDetailPage() {
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 {facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-muted-fg">{t(k)}</dt><dd className="break-words font-medium">{v}</dd></div>)}
               </dl>
-              {seller.data && (
+              {who && (
                 <p className="card flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
-                  <span>{t('listing.sellerLabel')}: <b>{seller.data.display_name}</b></span>
-                  <span className="text-muted-fg">{seller.data.rating_count ? t('listing.sellerRating', { rating: rating(seller.data.rating_as_seller), n: num(seller.data.rating_count) }) : t('listing.noRating')}</span>
+                  <span>{t('listing.sellerLabel')}: <b>{who.name}</b></span>
+                  <span className="text-muted-fg">{who.count ? t('listing.sellerRating', { rating: rating(who.rating), n: num(who.count) }) : t('listing.noRating')}</span>
                 </p>
               )}
             </div>
-            {checkout && <Suspense fallback={null}><CheckoutModal onClose={() => setCheckout(false)} lines={[{ listing: l, quantity: 1 }]} editQuantity /></Suspense>}
+            <AccountPrompt open={prompt} onClose={() => setPrompt(false)} text={t('guest.promptBuy')} />
+            {checkout && own && <Suspense fallback={null}><CheckoutModal onClose={() => setCheckout(false)} lines={[{ listing: own, quantity: 1 }]} editQuantity /></Suspense>}
           </article>
         );
       }}

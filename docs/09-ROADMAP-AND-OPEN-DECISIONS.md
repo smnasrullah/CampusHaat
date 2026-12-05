@@ -6,7 +6,8 @@
 | Backend API, DB schema + migration, security core, 46 tests | ✅ built, tested |
 | Frontend (4 consoles, bn/en, dark/light, FX) | ✅ type-checks and builds; ⚠️ **never clicked through in a browser** |
 | Docker, Makefile, CI workflow | ✅ written; ⚠️ CI never run on GitHub, Docker images never built here |
-| Phase 3 identity hardening (email + SMS proof, recovery, sessions, Redis limits, CAPTCHA, key rotation) | ✅ built, 130 tests; ⚠️ BulkSMSBD and Brevo not yet tried with real credentials; new screens type-check and build but were not clicked through in a browser |
+| Phase 3 identity hardening (email + SMS proof, recovery, sessions, Redis limits, CAPTCHA, key rotation) | ✅ built, 130 tests; the email-link + SMS proof was **replaced in Phase 14** (below); sessions, limits, CAPTCHA and key rotation stand |
+| Phase 14 pluggable verification (ONE method proves identity: authenticator app on, Gmail code built but OFF; no SMS anywhere; recovery without SMS; email claim; admin method reset; migration 0011) | ✅ built 2026-11-30, backend and browser tests (`12-TESTING-AND-CI.md`); enabling Gmail codes is configuration only (`ENABLE-EMAIL-OTP.md`); ⚠️ Gmail codes never sent through a real SMTP relay; Bangla strings need a native reviewer |
 | Phase 4 money (double-entry ledger, escrow option, commission, refunds, weekly payouts, idempotency, reconciliation + CSV) | ✅ built; 155 backend tests (incl. hypothesis property tests and 6 concurrency tests that run on PostgreSQL only; `make test-pg`); ledger reconciliation asserted after every test; migration 0006 checked up/down on PostgreSQL; ⚠️ new money screens type-check and build but were not clicked through in a browser |
 | Phase 5 payment gateways (`PaymentProvider` interface; manual, bKash Tokenized Checkout, Nagad stub; signed SNS webhook; poll; refunds by API; payout CSV) | ✅ built against a fake bKash from the published samples; webhook forgery/replay tests; ⚠️ **not yet run against the bKash sandbox** (no credentials) and not clicked through in a browser; Nagad not integrated (no official spec) |
 | Phase 6 chat, search, notifications (Redis pub/sub, presence, typing, unread, photos, block / report, order + contract chats; `pg_trgm` + full-text Bangla/English search; email + Web Push with outbox, digest and preferences) | ✅ built; two-worker docker-compose chat test and k6 load test pass (`11-LOAD-TEST.md`); typo tolerance and indexes tested on PostgreSQL; new screens driven once in headless Edge; ⚠️ **push not yet tried through a real browser push service**, notification emails not tried with real SMTP |
@@ -14,6 +15,7 @@
 | Phase 8 UI polish (Phase 0 bugs, role skins, wishlist + cart, states, a11y, i18n check, performance, PWA) | ✅ built 2026-11-28; axe: no violations on 512 screen variants; Lighthouse mobile median 90 / 91 / 92 (Home / Browse / Listing, local build); screenshots in `phase-08-screenshots/`; ⚠️ not tried on real phones or with a screen reader; Bangla still needs a native reviewer |
 | Phase 9 e2e and CI (Playwright flows a–h, visual regression of the four consoles, CI and nightly workflows) | ✅ written; run on this machine 2026-11-28: 12 flow tests pass against PostgreSQL and against a fresh compose stack, 16 screenshots match; backend on PostgreSQL 308 passed, 1 failed (the money property test below); ⚠️ **workflows never run on GitHub** (no repository yet), branch protection not set |
 | Phase 10 security audit | ✅ done 2026-11-28: 24 findings (6 high, 12 medium, 6 low) fixed with regression tests (`SECURITY-AUDIT.md`); ⚠️ no independent penetration test; legal review open |
+| Phase 15 guest browsing (guest-safe listing and job answers, gate and return-to flow, limited accounts, sitemap) | ✅ built, backend and browser tests (`k-guest-browsing`); screenshots in `phase-15-screenshots/`; ⚠️ nginx rules for `/sitemap.xml` and `/robots.txt` not tried on the compose stack; link previews of single products need server-side rendering (the tags are set by the app after load); Bangla needs a native reviewer |
 | Everything else in Phases 11–12 | ⬜ for Claude Code (see `../prompts/`) |
 
 ## Order of work
@@ -27,14 +29,14 @@
 5. **Payout release / buyer confirmation**: decided 2026-11-27: money becomes payable when the **buyer confirms receipt, or 72 h after DELIVERED with no open dispute** (`auto_complete_hours`, default 72: DELIVERED → COMPLETED releases the money). The scheduler runs `order_service.auto_complete_delivered` every 10 minutes. Replaces `payout_require_buyer_confirmation` (removed).
 5b. **Payout method**: decided 2026-11-27: **one personal bKash or Nagad wallet number per payee**, Fernet-encrypted like other PII; changing it needs re-confirmation. The admin pays by hand and records the TrxID until the Phase 5 API integration.
 6. **NID closure**: 7-day grace (`kyc_grace_days`). Is that right? Should a rejected user be allowed to resubmit once?
-7. **Ownership proof**: decided 2026-11-27: email link + SMS OTP, BulkSMSBD for SMS, Brevo for email. Built in Phase 3. Still to set: `SMS_DAILY_CAP` to fit the SMS budget.
-8. **Lost authenticator**: decided 2026-11-27: email + SMS + approved-NID match + **password**, admin approval, 24 h cool-off; no self-service recovery before the NID is approved; one admin approves (a second approver later, once there are several admins).
+7. ~~**Ownership proof**: decided 2026-11-27: email link + SMS OTP, BulkSMSBD for SMS, Brevo for email.~~ **Superseded 2026-11-30** by decision 24: no SMS, no email link; one verification method.
+8. ~~**Lost authenticator**: decided 2026-11-27: email + SMS + approved-NID match + **password**, admin approval, 24 h cool-off.~~ **Superseded 2026-11-30** by decision 25 (the SMS factor is gone). Still true: no self-service recovery before the NID is approved; one admin approves (a second approver later, once there are several admins).
 9. **Who may sell**: students and teachers only? Can anyone with a verified NID but no university?
 10. **Institution list**: which authority is final (UGC / DGHS / BMDC)? Include coaching centres, madrasas, polytechnics, nursing institutes?
     - Decided 2026-11-27: UGC (universities) and DGME (medical, dental) are the sources; see `backend/app/seed/data/SOURCES.md`. Still open from that update: BMDC cross-check (site refused automated access); confirm the Ad-din Momin rename and the 3 unlisted medical colleges; dental list dates from May 2024; Ministry of Education special/affiliated list not found; 133 Bangla names and the Dhaka thana names to review (`NAME_BN_REVIEW.md`); possible 50th Dhaka thana; only institutions whose address names an upazila/thana are attached below district level. Non-university institute types are still undecided.
 11. **Prohibited items** list (pirated/photocopied books, exam leaks) and the reporting policy.
 12. **Legal**: terms, privacy policy, handling of NID data, business registration, payment-provider terms. Get a lawyer.
-13. **Hosting region** and budget (SMS, email, S3, VPS).
+13. **Hosting region** and budget (email, S3, VPS).
 14. **Nagad API**: decided 2026-11-27: **deferred** until Nagad's official merchant integration document is in hand (their site refuses automated access and the spec is not public; unofficial copies are not used). Until then `PAYMENT_MODE_NAGAD` must stay `manual` (startup refuses `api`) and `NagadProvider` refuses every call.
 15. **bKash IPN**: decided 2026-11-27: build it (SNS-signed webhook) in addition to redirect + poll. Needs bKash support to subscribe our URL and give the topic ARN (`BKASH_IPN_TOPIC_ARN`).
 16. **Payouts by API**: bKash publishes no payout-to-personal-wallet (B2C) API; its "B2B Payout" is merchant-to-merchant only. Payouts stay admin-recorded, with `GET /admin/payouts/due.csv` for bulk sending. Ask bKash/Nagad about disbursement products once the merchant accounts exist; the CSV columns may need to match their bulk-upload template.
@@ -49,7 +51,32 @@
 
 23. **Gmail only?** (asked in the Phase 0 report, still open): the rule says "one Gmail + one phone = one account", but registration accepts any email domain.
 
+24. **Verification methods**: decided 2026-11-30, replaces decision 7: ONE enabled method proves identity at sign-up, login, password reset and step-up. `VERIFICATION_METHODS=totp` by default; `email_otp` (Gmail code) is built and OFF until listed. **SMS is removed everywhere.** While Gmail codes are off, sign-up is by authenticator only and `email_verified_at` stays empty; once on, the real owner of an address reclaims it with an email claim (admin-reviewed, approval closes the squatter's account). Admin step-up stays authenticator-only. The phone is collected and uniqueness-checked but never verified.
+25. **Recovery without SMS**: decided 2026-11-30, replaces decision 8: NID match + password + account open (+ the mailed link only while Gmail codes are on), admin approval, 24 h cool-off. With Gmail codes off the requester gets a recovery key in the response and the owner's inbox gets token-free warning mails.
+26. **Notification email is optional**: decided 2026-11-30. Production may start without SMTP (`EMAIL_BACKEND=auto` resolves to `disabled`, with a start-up warning). Start-up fails only if `email_otp` is enabled and the SMTP settings are missing.
+27. **Phone squatting (open, your decision)**: a TOTP sign-up does not prove the phone, so someone can register with another person's number and hold it; email has the claim flow, phones have nothing. Options: an admin "release phone" action after identity checks, a claim flow like email's with the NID as proof, a paid OTP provider later, or accept it. Until decided a victim must go to support.
+28. **`identifier_in_use` at sign-up (open, accepted for now)**: finishing a sign-up with only an authenticator proof reveals whether the email or phone is already registered. Bounded by CAPTCHA and 10 an hour per IP on `/auth/register`; the previous justification ("both identifiers proven") no longer holds. Decide whether to keep accepting this long-term (`06-SECURITY.md`, `10-IDENTITY-THREAT-MODEL.md` T14).
+
 ## Known gaps / risks
+
+- Sign-up errors (Phase 16, 5 December 2026), not done:
+  - Bangla digits in phone and NID numbers are converted to ASCII since 5 December 2026. Rows written by older code keep
+    the old blind index and are not repaired (the owner's database had none). Check any other database that held real data.
+  - A compose stack built before a migration cannot restart after the database is migrated by newer code: rebuild it (`docker compose up -d --build`).
+  - Field-level server errors and inline rules exist on the sign-up form only (login, KYC, listing and other forms show one message).
+  - An abandoned sign-up's token stays usable until it expires or a newer one for the same details completes. Invalidating it at `/auth/register` would let anyone who knows both identifiers cancel another person's sign-up.
+  - Dev only warns about an outdated database; `make api` does not migrate by itself (`make dev` does).
+
+- Guest browsing (Phase 15), not built:
+  - Link-preview crawlers that run no JavaScript see only the site-wide Open Graph tags; per-product previews need prerendering or an API-rendered page.
+  - The sitemap is one file, capped at 45 000 products; split it before that.
+  - A password reset in the middle of a gate loses `next`.
+  - Decide whether posting chats should follow the stricter reading rule for unverified accounts (`06-SECURITY.md` known limit 16).
+
+- Found during Phase 14, not fixed:
+  - `tests/test_money_properties.py::TestLedgerMachine` fails on a saved Hypothesis example: a refunded order, fee 0.01 borne by the seller, refund paid, then the courier payout gives `platform_escrow` -0.01. Same issue as the two entries below; decide first (CI stays red until then).
+  - The user sub-navigation opens with the active tab out of view; disabled buttons have low contrast in dark mode.
+  - The `a-signup` "rejected" browser test failed once in 6 runs (the admin users row did not show `pending_kyc` after Reopen) and was not reproduced: possibly an admin-list invalidation bug.
 
 - **Open, found 28 November 2026:** `tests/test_money_properties.py::TestLedgerMachine` drew a sequence in which `platform_escrow` ends at -0.01 (more paid out in refunds and payouts than received), after a refund where the seller bears the fee. The ledger and refund code were not being changed at the time and the failure reproduces without that day's changes. Decide whether the platform may front that money (then the invariant is too strict) or the payout / refund rules need a guard. The saved example in `backend/.hypothesis/` replays it locally until fixed.
 - Security follow-ups from Phase 10 (details: residual risks R-01 to R-16 in `SECURITY-AUDIT.md`):
@@ -58,6 +85,13 @@
   - Password reset second factor, binding short-lived MFA tokens to the password, step-up for actions on admins, `HMAC_KEY` rotation (R-04 to R-06, R-08).
   - Separate database role for the app, off-host audit logs, TLS / HSTS / real client IP behind a front proxy, edge rate limits (R-09 to R-11).
   - Rate limits for chats and reports of unverified accounts, service-area check on offers, pinned dependencies and actions (R-12 to R-14).
+- Verification-method follow-ups (Phase 14):
+  - Drop the dead columns: `pending_registrations.email_token_hash / email_token_expires_at / email_verified_at / phone_verified_at` and `users.phone_verified_at` (kept so migration 0011 stays additive), and the dead settings `email_token_hours` and `email_per_address_per_day`.
+  - `PayoutAccountIn.totp_code` carries the code of `verify_method` (authenticator or Gmail code); rename it to `code` together with the frontend.
+  - Partial unique index so there is at most one open email claim per address (today enforced in code only; needs a migration).
+  - Durable email outbox instead of in-process background tasks (a crash loses a code mail; the user presses resend).
+  - Mailpit-backed `e2e-stack`: the `email-otp` Playwright project is not wired into the nightly compose run (`stack.mjs`); it reads the file outbox locally.
+  - Check with real SMTP: send a Gmail code through the real relay and through the sender domain's SPF/DKIM; click through the two-card method chooser (Gmail on) at 360 px, dark and light. The new verification screenshots are at 390 px and the selectable two-card chooser is not in the visual set.
 - Phase 9 follow-ups:
   - Create the GitHub repository, push, get a pull request green, then require the `ci-ok` check (`12-TESTING-AND-CI.md`).
   - CI stays red whenever the money property test below finds its case: take that decision first.
@@ -92,10 +126,10 @@
   - Search: no Bangla stemming (বই / বইগুলো match by substring or similarity only), no English ↔ Bangla transliteration; the typo threshold (`SEARCH_SIMILARITY_THRESHOLD`) needs tuning on real listings. Meilisearch if this stops being enough.
   - Alert admins when notification deliveries end up `failed`.
 - Identity follow-ups from Phase 3:
-  - Confirm the BulkSMSBD request/response format with a real API key (docs are behind their login); confirm the Brevo sender domain (SPF/DKIM).
-  - Durable email/SMS outbox instead of in-process background tasks.
-  - Alert admins (not only a log line) when the daily SMS cap is hit or the gateway fails repeatedly.
-  - Admin action "release phone" for a number recycled by the operator and still held by a dormant account (design §8); today it needs a manual DB fix.
+  - Confirm the sender domain (SPF/DKIM) with the chosen SMTP provider (the BulkSMSBD item is void: no SMS).
+  - Durable email outbox instead of in-process background tasks (see Phase 14 follow-ups).
+  - Alert admins (not only a log line) when mail sending fails repeatedly.
+  - Admin action "release phone" for a number recycled by the operator or held by a squatter; today it needs a manual DB fix (open decision 27).
   - Changing email or phone after sign-up (must repeat the proof).
   - `HMAC_KEY` rotation (recompute blind indexes and token hashes).
   - Second admin approval for recoveries, once there is more than one admin.

@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ['**/*.{html,js,css,svg}', 'assets/inter-latin-{400,600}-*.woff2', 'assets/hind-siliguri-{bengali,latin}-{400,600}-*.woff2'],
         globIgnores: ['push-sw.js', 'assets/Admin*', 'assets/DeliveryPages*', 'assets/ShopPages*'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/(sitemap\.xml|robots\.txt)$/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
@@ -49,6 +49,8 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5173,
     proxy: {
+      // built by the API (routers/public.py), served at the root where search engines look
+      '^/(sitemap\\.xml|robots\\.txt)$': { target: loadEnv(mode, '.', 'VITE_').VITE_API_TARGET || 'http://127.0.0.1:8000', rewrite: (p) => `/api/v1/public${p}` },
       // 127.0.0.1, not localhost: Node may resolve localhost to ::1 while the API listens on IPv4 only.
       // VITE_API_TARGET points at another API (the browser tests, a second instance).
       '/api': { target: loadEnv(mode, '.', 'VITE_').VITE_API_TARGET || 'http://127.0.0.1:8000', changeOrigin: true, ws: true },

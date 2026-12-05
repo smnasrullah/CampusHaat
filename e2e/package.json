@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "playwright test --project=flows",
+    "test": "playwright test --project=flows --project=email-otp",
+    "test:email-otp": "playwright test --project=email-otp",
     "visual": "playwright test --project=visual",
     "visual:docker": "node scripts/visual-docker.mjs"
   },

@@ -1,7 +1,10 @@
 """CAPTCHA hook and account-enumeration resistance across every public identity endpoint."""
 import pytest
+from sqlalchemy import func, select
 
 from app.core import captcha
+from app.core.db import SessionLocal
+from app.models import PendingRegistration
 from tests import helpers as h
 
 
@@ -23,12 +26,11 @@ async def test_register_needs_a_valid_captcha(client, turnstile):
     assert (await client.post("/auth/register", json=body)).json()["detail"]["code"] == "captcha_required"
     assert (await client.post("/auth/register", json=body, headers={"X-Captcha-Token": "bad"})).json()["detail"]["code"] == "captcha_failed"
     assert (await client.post("/auth/register", json=body, headers={"X-Captcha-Token": "good"})).status_code == 202
-    assert h.messaging.outbox  # only the good one sent anything
+    async with SessionLocal() as db:  # only the good one started a sign-up
+        assert (await db.execute(select(func.count()).select_from(PendingRegistration))).scalar_one() == 1
 
 
-async def test_sms_resend_and_recovery_start_need_a_captcha(client, turnstile):
-    r = await client.post("/auth/register/phone/resend", json={"registration_token": "x" * 20})
-    assert r.json()["detail"]["code"] == "captcha_required"
+async def test_recovery_start_needs_a_captcha(client, turnstile):
     r = await client.post("/auth/recovery/start", json={"identifier": "a@example.com"})
     assert r.json()["detail"]["code"] == "captcha_required"
 
@@ -67,6 +69,10 @@ async def test_login_reset_and_recovery_look_identical_for_known_and_unknown(cli
     ]
     for path, known, unknown in pairs:
         a, b = await client.post(path, json=known), await client.post(path, json=unknown)
+        if path == "/auth/recovery/start":  # each answer carries its own (real or decoy) recovery token of the same length
+            a_body, b_body = ({k: len(v) if k == "recovery_token" else v for k, v in r.json().items()} for r in (a, b))
+            assert (a.status_code, a_body) == (b.status_code, b_body), path
+            continue
         assert (a.status_code, a.json()) == (b.status_code, b.json()), path
     # a locked account answers exactly like an unknown one
     for _ in range(5):

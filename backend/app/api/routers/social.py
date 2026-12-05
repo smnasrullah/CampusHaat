@@ -1,4 +1,4 @@
-"""Reviews, public profiles, reports. (Chat: routers/chat.py; notifications: routers/notifications.py.)"""
+"""Reviews, member profiles (signed-in only: they name people), reports. (Chat: routers/chat.py; notifications: routers/notifications.py.)"""
 import uuid
 
 from fastapi import APIRouter, Query, Request
@@ -69,7 +69,7 @@ async def create_review(body: ReviewIn, db: DB, user: ActiveUser, request: Reque
 
 
 @router.get("/users/{user_id}", response_model=PublicUserOut)
-async def public_profile(user_id: uuid.UUID, db: DB):
+async def public_profile(user_id: uuid.UUID, db: DB, viewer: CurrentUser):
     u = (await db.execute(select(User).where(User.id == user_id, User.status == AccountStatus.ACTIVE))).scalar_one_or_none()
     if u is None:
         raise not_found("user_not_found")
@@ -80,7 +80,7 @@ async def public_profile(user_id: uuid.UUID, db: DB):
 
 
 @router.get("/users/{user_id}/reviews", response_model=list[ReviewOut])
-async def user_reviews(user_id: uuid.UUID, db: DB, limit: int = Query(default=30, le=100)):
+async def user_reviews(user_id: uuid.UUID, db: DB, viewer: CurrentUser, limit: int = Query(default=30, le=100)):
     return (await db.execute(select(Review).where(Review.reviewee_id == user_id).order_by(Review.created_at.desc()).limit(limit))).scalars().all()
 
 

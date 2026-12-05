@@ -5,7 +5,7 @@ flowchart LR
   B[Browser<br/>React 19 SPA] -- HTTPS /api/v1 + WS --> N[nginx]
   N --> A[FastAPI<br/>async]
   A --> P[(PostgreSQL 16)]
-  A --> R[(Redis<br/>rate limits, OTP,<br/>chat pub/sub, presence)]
+  A --> R[(Redis<br/>rate limits, counters,<br/>chat pub/sub, presence)]
   W[notifier worker] --> P
   W --> R
   W --> E[SMTP relay<br/>browser push services]
@@ -22,7 +22,7 @@ Layering (backend): `api/routers` (HTTP only) → `services` (business rules, st
 | 2 | **FastAPI + SQLAlchemy 2 async + Alembic** | typed schemas = free API docs (`/docs`), async WebSocket chat, you asked for Python | — |
 | 3 | **Fernet encrypt + HMAC blind index** for PII | NID/phone/email must be *readable* by admin (verify) yet *searchable/unique* without plaintext in DB | add KMS/envelope keys in prod |
 | 4 | **argon2id** passwords, **opaque hashed rotating refresh tokens**, 15-min JWT in memory | XSS cannot read refresh token (httpOnly cookie); reuse detection | — |
-| 5 | **TOTP only** (no SMS/email OTP) as requested | free, offline | add email link + SMS OTP to prove ownership (Phase 3) |
+| 5 | **Pluggable verification methods** (`services/verification/`): `totp` on, `email_otp` built and OFF by default (`VERIFICATION_METHODS`); any ONE enabled method proves identity; **no SMS anywhere** (superseded the 2026-11-27 email link + SMS design, decisions 7/8 in `09`) | free, offline; enabling Gmail codes is configuration only (`ENABLE-EMAIL-OTP.md`) | a phone-ownership proof is wanted (open decision in `09`) |
 | 6 | **Explicit order state machine** (`services/order_state.py`) | every transition checked by actor + audited in `order_events` | — |
 | 7 | **Manual bKash/Nagad TrxID** + admin verification | no merchant API needed on day 1 | Phase 5: `services/payment_providers/` (manual, bKash, Nagad stub) behind `PAYMENT_MODE_<METHOD>`; manual stays the fallback |
 | 8 | **SPA with role-split lazy bundles** | students never download admin code | — |

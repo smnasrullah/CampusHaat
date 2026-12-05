@@ -8,18 +8,17 @@ from tests import helpers as h
 
 async def test_register_requires_authenticator_before_any_session(client, totp_clock):
     reg_token = await h.start_registration(client, "a@example.com", "01711111111")
-    # before email + phone are proven there is no account at all
+    # before the proof there is no account at all, not even once the method is chosen
     r = await client.post("/auth/login", json={"identifier": "a@example.com", "password": h.PASSWORD})
     assert r.status_code == 401 and r.json()["detail"]["code"] == "invalid_credentials"
-    body = await h.verify_registration(client, reg_token, "a@example.com", "01711111111")
-    assert body["totp_uri"].startswith("otpauth://totp/") and body["setup_token"]
-    # nothing else works with only a setup token; login also steers to TOTP setup, not a session
+    body = await h.choose_totp(client, reg_token)
+    assert body["totp_uri"].startswith("otpauth://totp/") and body["totp_secret"]
     r = await client.post("/auth/login", json={"identifier": "a@example.com", "password": h.PASSWORD})
-    assert r.json()["next"] == "totp_setup"
-    # wrong code is rejected, right code activates -> PENDING_KYC
-    bad = await client.post("/auth/totp/confirm", json={"setup_token": body["setup_token"], "code": "000000"})
+    assert r.status_code == 401 and r.json()["detail"]["code"] == "invalid_credentials"
+    # wrong code is rejected, right code creates the account -> PENDING_KYC
+    bad = await client.post("/auth/register/totp/confirm", json={"registration_token": reg_token, "code": "000000"})
     assert bad.status_code == 400
-    ok = await client.post("/auth/totp/confirm", json={"setup_token": body["setup_token"], "code": h.next_code(totp_clock, body["totp_secret"])})
+    ok = await client.post("/auth/register/totp/confirm", json={"registration_token": reg_token, "code": h.next_code(totp_clock, body["totp_secret"])})
     assert ok.status_code == 200 and len(ok.json()["backup_codes"]) == 8
     me = (await client.get("/me", headers={"Authorization": f"Bearer {ok.json()['access_token']}"})).json()
     assert me["status"] == "pending_kyc" and me["roles"] == ["user"]
@@ -35,21 +34,14 @@ async def test_pii_is_not_stored_in_plaintext(client, totp_clock):
 
 
 async def test_one_person_one_account(client, totp_clock):
-    tok = await h.start_registration(client, "my.name@gmail.com", "01711111111")
-    await h.verify_registration(client, tok, "my.name@gmail.com", "01711111111")
-    # same gmail via dot / plus / googlemail alias: the sign-up is accepted (no enumeration) but can never complete;
-    # the real owner is told someone tried
-    for i, alias in enumerate(("myname@gmail.com", "my.name+2@gmail.com")):
-        await h.start_registration(client, alias, f"0172222222{i}")
-        assert h.sent("email", "reg_already", alias) and not h.sent("email", "reg_verify", alias), alias
-    # the per-address mail cap (3/day) counts the canonical address, so aliases cannot be used to flood one inbox
-    r = await client.post("/auth/register", json=h.reg_body("m.y.n.a.m.e@googlemail.com", "01722222229", await h.first_institution_id()))
-    assert r.status_code == 429 and r.json()["detail"]["code"] == "email_limit"
-    # same phone in another format: proving both identifiers ends in identifier_in_use, never in a second account
-    tok = await h.start_registration(client, "other@example.com", "+8801711111111")
-    await client.post("/auth/register/email/verify", json={"token": h.email_token("other@example.com")})
-    r = await client.post("/auth/register/phone/verify", json={"registration_token": tok, "code": h.sms_code("+8801711111111")})
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "identifier_in_use"
+    await h.register(client, totp_clock, email="my.name@gmail.com", phone="01711111111")
+    # same gmail via dot / plus / googlemail alias, or the same phone in another format: the sign-up is accepted
+    # (no enumeration) but proving it ends in identifier_in_use, never in a second account
+    for i, (email, phone) in enumerate((("myname@gmail.com", "01722222220"), ("m.y.n.a.m.e+2@googlemail.com", "01722222221"), ("other@example.com", "+8801711111111"))):
+        tok = await h.start_registration(client, email, phone)
+        setup = await h.choose_totp(client, tok)
+        r = await client.post("/auth/register/totp/confirm", json={"registration_token": tok, "code": h.next_code(totp_clock, setup["totp_secret"])})
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "identifier_in_use", (i, email)
     async with SessionLocal() as db:
         assert len((await db.execute(select(User))).scalars().all()) == 1
 
@@ -147,6 +139,17 @@ async def test_one_nid_cannot_back_two_accounts(client, totp_clock):
     assert (await h.submit_kyc(client, a, "1990123456789")).status_code == 201
     r = await h.submit_kyc(client, b, "1990 1234 56789")
     assert r.status_code == 409 and r.json()["detail"]["code"] == "nid_already_used"
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [("1990123456789", "১৯৯০১২৩৪৫৬৭৮৯"), ("১৯৯০১২৩৪৫৬৭৮৯", "1990123456789"), ("1990123456789", "1990-১২৩৪-56789")],
+)
+async def test_one_nid_in_any_digits_cannot_back_two_accounts(client, totp_clock, first, second):
+    a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    assert (await h.submit_kyc(client, a, first)).status_code == 201
+    r = await h.submit_kyc(client, b, second)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "nid_already_used", r.text
 
 
 async def test_kyc_rejection_closes_the_account(client, totp_clock):

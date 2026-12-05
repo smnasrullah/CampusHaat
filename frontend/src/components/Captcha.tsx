@@ -5,7 +5,7 @@ import { api } from '@/lib/api';
 import { preconnect } from '@/lib/preconnect';
 
 /** Public auth settings from GET /auth/config (no secrets). */
-export interface AuthConfig { captcha: 'disabled' | 'turnstile'; turnstile_site_key: string | null; otp_minutes: number; registration_hours: number }
+export interface AuthConfig { captcha: 'disabled' | 'turnstile'; turnstile_site_key: string | null; email_otp_minutes: number; registration_hours: number }
 
 export function useAuthConfig() {
   return useQuery({ queryKey: ['auth-config'], queryFn: async () => (await api.get<AuthConfig>('/auth/config')).data, staleTime: 10 * 60_000 });

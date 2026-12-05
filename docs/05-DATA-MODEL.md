@@ -1,4 +1,4 @@
-# Data model (54 tables)
+# Data model (57 tables)
 ```mermaid
 erDiagram
   users ||--o{ user_roles : has
@@ -11,6 +11,10 @@ erDiagram
   users ||--o{ known_devices : "has used"
   users ||--o{ backup_codes : holds
   users ||--o{ recovery_requests : "lost authenticator"
+  users ||--o{ user_verification_methods : "enrolled methods"
+  users ||--o{ email_otps : "codes mailed"
+  pending_registrations ||--o{ email_otps : "sign-up codes"
+  users ||--o{ email_claims : "address claimed from"
   pending_registrations }o--|| institutions : "chose"
   institutions }o--|| areas : in
   profiles }o--o| institutions : studies_at
@@ -58,12 +62,16 @@ Other tables: `areas` (division→district→upazila/thana tree), `cart_items`, 
 `kyc_submissions` has partial unique indexes on `nid_idx` and on `user_id` over rows that are not rejected: one live submission per NID and per account.
 `listing_images` holds `key`, `thumb_key` and `position` (0 = cover, at most 6 per listing); rows and files are removed when the seller deletes (archives) the listing.
 Identity (Phase 3, design in `10-IDENTITY-THREAT-MODEL.md`):
-- `pending_registrations`: a sign-up that has not proven both email and phone. Its `email_idx`/`phone_idx` are **not** unique (it reserves nothing); deleted 48 h after creation. A `users` row is created only when both are proven, so `users.email_idx`/`phone_idx` stay UNIQUE and every user has `email_verified_at` + `phone_verified_at` (admins created by an admin or `create_admin.py` are vouched for, audited as `auth.identifiers_vouched`).
+- `pending_registrations`: a sign-up that has not been proven by ONE enabled method. Its `email_idx`/`phone_idx` are **not** unique (it reserves nothing); deleted 48 h after creation. A `users` row is created only when the method is proven, so `users.email_idx`/`phone_idx` stay UNIQUE. New columns (migration 0011): `totp_secret_enc` (the authenticator secret chosen at sign-up, Fernet) and `verify_method` (`totp` / `email_otp`). `email_token_*` and `phone_verified_at` are dead columns kept for the additive migration (drop: roadmap).
+- `users.verified_via` (`totp` / `email_otp` / NULL for admins vouched for by the operator, audited as `auth.identifiers_vouched`): how the account was first proven; kept as history after a method reset. `users.email_verified_at` is set only by a Gmail code (sign-up by Gmail code, enrolling Gmail OTP later) and stays NULL for authenticator sign-ups; `users.phone_verified_at` is never set (the phone is not verified). `users.status` has `pending_verify` (renamed from `pending_2fa`), see `03-WORKFLOWS.md` section 2.
+- `user_verification_methods`: one row per (`user_id`, `method`), unique; `enrolled_at`, `last_used_at`, `disabled_at` (set by removal or an admin reset; a switched-off method is not deleted). The authenticator's secret and replay step stay in `users.totp_*`.
+- `email_otps`: one mailed code. Exactly one subject, enforced by a CHECK: `user_id` (existing account) XOR `pending_registration_id` (sign-up, no users row yet). `subject_idx` = blind index of the address (limits and lookup), `purpose` (`signup`, `login`, `password_reset`, `sensitive_action`, `enrol`, `email_claim`), `code_hash` (HMAC of purpose + row id + code), `expires_at`, `attempts`, `consumed_at`, `ip`. A new code consumes every older live code of the same subject and purpose.
+- `email_claims`: `email_idx`, `email_enc` (the claimant's typed address, for the outcome mail), `target_user_id` (the account holding it), `status` (`pending_admin → approved | rejected`), `reviewed_by/at`, `reject_reason`, `ip`. One open claim per address is enforced in code only (a partial unique index needs a migration: roadmap).
 - `user_sessions`: one per signed-in device; access JWTs carry its id as `sid` and are refused once it is revoked. `refresh_tokens.family_id` is the session id.
 - `known_devices`: HMAC of the `ch_device` cookie; a login from a device not listed sends a "new sign-in" email.
-- `recovery_requests`: status `started → pending_admin → approved → completed` (or `failed / rejected / cancelled / expired`); stores factor results (booleans only) and hashes of the one-time link tokens.
+- `recovery_requests`: status `started → pending_admin → approved → completed` (or `failed / rejected / cancelled / expired`); stores factor results (booleans only) and hashes of the one-time tokens: the mailed link (`email_token_hash`, only when Gmail OTP is on) or, with it off, `requester_token_hash` (unique; the key handed to the requester in the response).
 - `users.totp_pending_secret_enc`: new authenticator secret during re-enrolment, until proven with a code.
-- Short-lived state (OTP hashes, attempt counters, cooldowns, rate windows, the daily SMS counter) lives in Redis, not in the database.
+- Short-lived state (rate windows, authenticator-attempt counters, Gmail-code cooldowns and the per-address daily mail counter) lives in Redis (memory in tests/dev), not in the database. Gmail codes themselves are rows in `email_otps`. There is no SMS state anywhere.
 
 Money (Phase 4, flows in `03-WORKFLOWS.md` §6):
 - `ledger_accounts` (`code` unique, e.g. `courier_payable:<user id>`), `ledger_transactions` (`event_key` unique, links to the order / payment / payout / refund) and `ledger_entries` (`debit` xor `credit`, both ≥ 0, CHECK constraints). Transactions and entries are **append-only** (ORM guard + PostgreSQL trigger `ledger_append_only`).

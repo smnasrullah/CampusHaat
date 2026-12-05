@@ -26,6 +26,7 @@ from app.models import (
     Contract,
     DeliveryProfile,
     DeliveryRule,
+    EmailClaim,
     Institution,
     KycSubmission,
     Message,
@@ -42,6 +43,7 @@ from app.models.base import utcnow
 from app.models.enums import (
     AccountStatus,
     ContractStatus,
+    EmailClaimStatus,
     KycStatus,
     OrderStatus as S,
     PaymentStatus,
@@ -56,9 +58,12 @@ from app.schemas.api import (
     BlockIn,
     ContractResolveIn,
     ContractSummaryOut,
+    AdminVerificationOut,
     ContractWorkspaceOut,
     CreateAdminIn,
     DeliveryRuleIn,
+    EmailClaimAdminOut,
+    EmailClaimApproveIn,
     InstitutionIn,
     InstitutionOut,
     MessageOut,
@@ -75,6 +80,7 @@ from app.schemas.api import (
     ReportedMessageOut,
     ReportOut,
     ReportResolveIn,
+    VerificationResetIn,
 )
 from app.api.routers.contracts import download
 from app.services import chat
@@ -90,6 +96,7 @@ from app.services import refunds as refunds_svc
 from app.services import recovery as recovery_svc
 from app.services.accounts import require_totp, revoke_all, short_device
 from app.services.common import notify, user_email, user_phone
+from app.services.verification import claims as claims_svc
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -125,6 +132,7 @@ async def stats(db: DB, admin: AdminUser):
         "reports_open": await n(Report, Report.status == ReportStatus.OPEN),
         "contract_disputes": await n(Contract, Contract.status == ContractStatus.DISPUTED),
         "recovery_pending": await n(RecoveryRequest, RecoveryRequest.status == RecoveryStatus.PENDING_ADMIN),
+        "email_claims_pending": await n(EmailClaim, EmailClaim.status == EmailClaimStatus.PENDING_ADMIN),
     }
 
 
@@ -266,7 +274,8 @@ async def kyc_approve(kyc_id: uuid.UUID, db: DB, admin: AdminUser, request: Requ
         raise forbidden("cannot_review_own_kyc")
     u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
     k.status, k.reviewed_by, k.reviewed_at = KycStatus.APPROVED, admin.id, utcnow()
-    if u.status in (AccountStatus.PENDING_KYC, AccountStatus.CLOSED):
+    # an account closed because its address was reclaimed stays closed: only the audited reopen route undoes that
+    if u.status == AccountStatus.PENDING_KYC or (u.status == AccountStatus.CLOSED and u.blocked_reason != "email_claimed"):
         u.status = AccountStatus.ACTIVE
     u.kyc_deadline = None
     await notify(db, u.id, "kyc_approved")
@@ -282,7 +291,8 @@ async def kyc_reject(kyc_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser
         raise bad_request("kyc_not_pending")
     u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
     k.status, k.reviewed_by, k.reviewed_at, k.reject_reason = KycStatus.REJECTED, admin.id, utcnow(), body.reason
-    if u.status not in (AccountStatus.BLOCKED, AccountStatus.SUSPENDED):  # closing must not turn a block into "reopenable"
+    # closing must not turn a block into "reopenable", nor erase the reclaimed-address marker kyc_approve honours
+    if u.status not in (AccountStatus.BLOCKED, AccountStatus.SUSPENDED) and not (u.status == AccountStatus.CLOSED and u.blocked_reason == "email_claimed"):
         u.status, u.blocked_reason = AccountStatus.CLOSED, f"NID rejected: {body.reason}"
     await revoke_all(db, u.id, "kyc_rejected")
     await notify(db, u.id, "kyc_rejected")  # the admin's free-text reason is not mailed out
@@ -299,6 +309,44 @@ async def reopen_account(user_id: uuid.UUID, db: DB, admin: AdminUser, request: 
     u.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)
     await audit(db, "admin.reopen", admin, "user", u.id, request)
     return {"status": u.status.value}
+
+
+# -------------------------------------------------- verification methods
+@router.get("/users/{user_id}/verification", response_model=AdminVerificationOut)
+async def user_verification(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    """Which methods the account has, and when they were used. No secrets, hashes, codes or addresses."""
+    out = await claims_svc.admin_view(db, user_id)
+    await audit(db, "admin.verification_viewed", admin, "user", user_id, request)
+    return out
+
+
+@router.post("/users/{user_id}/verification/reset")
+async def user_verification_reset(user_id: uuid.UUID, body: VerificationResetIn, db: DB, admin: AdminUser, request: Request, bg: BackgroundTasks):
+    """Clear every method of a user with an approved NID (admin authenticator step-up). They set one up at next login."""
+    u = await claims_svc.admin_reset(db, admin, user_id, body.reason, body.totp_code, request, bg)
+    return {"status": u.status.value}
+
+
+# ------------------------------------------------------- email claim queue
+@router.get("/email-claims", response_model=list[EmailClaimAdminOut])
+async def email_claims(db: DB, admin: AdminUser, request: Request, status: EmailClaimStatus = EmailClaimStatus.PENDING_ADMIN):
+    rows = await claims_svc.list_claims(db, status)
+    await audit(db, "admin.email_claims_viewed", admin, "email_claim", None, request, count=len(rows))
+    return rows
+
+
+@router.post("/email-claims/{claim_id}/approve")
+async def email_claim_approve(claim_id: uuid.UUID, body: EmailClaimApproveIn, db: DB, admin: AdminUser, request: Request, bg: BackgroundTasks):
+    """Release the address from the unverified account holding it (that account is CLOSED) so the claimant can sign up.
+    Needs the admin's authenticator code (step-up), like a method reset."""
+    c = await claims_svc.approve(db, admin, claim_id, body.totp_code, request, bg)
+    return {"status": c.status.value}
+
+
+@router.post("/email-claims/{claim_id}/reject")
+async def email_claim_reject(claim_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request, bg: BackgroundTasks):
+    c = await claims_svc.reject(db, admin, claim_id, body.reason, request, bg)
+    return {"status": c.status.value}
 
 
 # ---------------------------------------------------- account recovery queue

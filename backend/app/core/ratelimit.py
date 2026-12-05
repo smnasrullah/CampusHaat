@@ -2,8 +2,8 @@
 
 `RateLimit(times, seconds, scope)` is a FastAPI dependency keyed on the client IP.
 `check_limit(...)` is the same thing for any other key, e.g. the blind index of an email or phone.
-Both honour RATE_LIMIT_ENABLED; abuse limits that must never be switched off (OTP attempts, SMS caps)
-live in app/services/otp.py and do not.
+Both honour RATE_LIMIT_ENABLED, except `check_limit(..., always=True)`. Abuse limits that must never be switched off
+(code attempts per token, email OTP send limits) are counted on the KV store directly and do not.
 """
 from fastapi import Request
 
