@@ -1631,5 +1631,26 @@
     "current": "চলছে",
     "remove": "{{name}} সরান",
     "withCount": "{{label}} ({{n}})"
+  },
+  "search": {
+    "label": "CampusHaat-এ খুঁজুন",
+    "placeholder": "বই, যন্ত্রপাতি, কোর্স কোড খুঁজুন…",
+    "category": "ক্যাটাগরি",
+    "allCategories": "সব ক্যাটাগরি",
+    "anyUniversity": "যেকোনো বিশ্ববিদ্যালয়",
+    "submit": "খুঁজুন",
+    "listings": "পণ্য",
+    "courseCodes": "কোর্স কোড",
+    "categories": "ক্যাটাগরি",
+    "universities": "বিশ্ববিদ্যালয়",
+    "searching": "খোঁজা হচ্ছে…",
+    "nothing": "কোনো পরামর্শ নেই। সব জায়গায় খুঁজতে Enter চাপুন।",
+    "courseCode": "কোর্স {{code}}"
+  },
+  "megaMenu": {
+    "button": "সব ক্যাটাগরি",
+    "allIn": "{{name}}-এর সব",
+    "empty": "এখনো কোনো ক্যাটাগরি নেই",
+    "title": "ক্যাটাগরি"
   }
 }

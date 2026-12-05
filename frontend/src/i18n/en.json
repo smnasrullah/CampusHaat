@@ -1631,5 +1631,26 @@
     "current": "current",
     "remove": "Remove {{name}}",
     "withCount": "{{label}} ({{n}})"
+  },
+  "search": {
+    "label": "Search CampusHaat",
+    "placeholder": "Search books, instruments, course codes…",
+    "category": "Category",
+    "allCategories": "All categories",
+    "anyUniversity": "Any university",
+    "submit": "Search",
+    "listings": "Listings",
+    "courseCodes": "Course codes",
+    "categories": "Categories",
+    "universities": "Universities",
+    "searching": "Searching…",
+    "nothing": "No suggestions. Press Enter to search everything.",
+    "courseCode": "Course {{code}}"
+  },
+  "megaMenu": {
+    "button": "All categories",
+    "allIn": "All in {{name}}",
+    "empty": "No categories yet",
+    "title": "Categories"
   }
 }
