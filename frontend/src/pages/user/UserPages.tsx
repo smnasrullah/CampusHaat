@@ -3,7 +3,8 @@ import { BadgeCheck, Briefcase, Heart, MessageSquare, Package, PlusCircle, Shopp
 import { useState, type FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { safeNext } from '@/lib/safeNext';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { DistrictSelect } from '@/components/shared';
 import { Alert, Badge, Button, Field, Input, LinkButton, Loading, PageHeader, QueryState, Select, Textarea } from '@/components/ui';
 import { dateFmt } from '@/i18n';
@@ -49,6 +50,9 @@ interface KycStatus { account_status: string; kyc_status: string | null; reject_
 export function KycPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const nav = useNavigate();
+  const [sp] = useSearchParams();
+  const next = safeNext(sp.get('next')); // where they were before being asked to verify
   const [err, setErr] = useState('');
   const status = useQuery({ queryKey: ['kyc'], queryFn: async () => (await api.get<KycStatus>('/kyc/status')).data });
   const { register, handleSubmit, formState: { errors } } = useForm<KycForm>();
@@ -60,7 +64,11 @@ export function KycPage() {
       if (v.selfie?.[0]) fd.set('selfie', v.selfie[0]);
       return api.post('/kyc', fd, { timeout: 120_000 });
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['kyc'] }); await loadMe(); },
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['kyc'] });
+      await loadMe();
+      if (next) { toast.success(t('kyc.submitted')); nav(next); }
+    },
     onError: (e) => setErr(errorMessage(e, t)),
   });
   const file = (name: 'front' | 'back' | 'selfie', required: boolean) => (
@@ -75,6 +83,7 @@ export function KycPage() {
             {s.account_status === 'active' && <Alert tone="success">{t('kyc.approved')}</Alert>}
             {s.kyc_status === 'submitted' && <Alert tone="primary">{t('kyc.submitted')}</Alert>}
             {s.kyc_status === 'rejected' && <Alert tone="danger">{t('kyc.rejected')}: {s.reject_reason}</Alert>}
+            {next && (s.account_status === 'active' || s.kyc_status === 'submitted') && <LinkButton to={next} className="mt-4">{t('guest.goBack')}</LinkButton>}
             {s.account_status === 'pending_kyc' && s.kyc_status !== 'submitted' && (
               <form onSubmit={handleSubmit((v) => { setErr(''); send.mutate(v); })} className="card mt-4 space-y-4 p-4 sm:p-6" noValidate>
                 {s.deadline && <Alert>{t('kyc.deadline', { date: dateFmt(s.deadline) })}</Alert>}

@@ -224,11 +224,11 @@
     "submitted": "Submitted — waiting for admin review",
     "approved": "Your account is verified",
     "rejected": "Rejected",
-    "banner": "Your NID is not verified yet. You can browse and chat, but not buy, sell or post.",
+    "banner": "Your account is limited: you can browse, chat and read public jobs, but not buy, sell, post or apply until your NID is verified.",
     "bannerCta": "Verify now",
     "deadline": "Complete before {{date}}",
     "privacy": "Your NID is encrypted and visible only to admins.",
-    "bannerWaiting": "Your NID is waiting for review. Meanwhile you can browse and chat.",
+    "bannerWaiting": "Your NID is waiting for review. Until then you can browse, chat and read public jobs, but not buy, sell, post or apply.",
     "send": "Send for verification"
   },
   "listing": {
@@ -548,7 +548,7 @@
     },
     "noProposals": "No proposals yet.",
     "noneMine": "You have not posted anything yet",
-    "signInTitle": "Log in to see jobs"
+    "proposalCount": "Proposals: {{n}}"
   },
   "msg": {
     "title": "Messages",
@@ -986,7 +986,8 @@
     "not_your_dispute": "Only the person who opened the dispute can withdraw it.",
     "cannot_resolve_own_dispute": "Another admin must decide a dispute you are part of.",
     "wishlist_full": "Your saved list is full (200). Remove some first.",
-    "cart_full": "Your cart is full (50). Order or remove some first."
+    "cart_full": "Your cart is full (50). Order or remove some first.",
+    "guest_page_limit": "Log in to see more results."
   },
   "photos": {
     "title": "Photos",
@@ -1566,5 +1567,19 @@
     "webhook": {
       "refused": "Payment notice refused"
     }
+  },
+  "guest": {
+    "bannerTitle": "Join to buy, sell and take jobs.",
+    "bannerCta": "Create a free account",
+    "promptTitle": "You need an account for this",
+    "promptBuy": "Sign up or log in to buy, save items and message the seller. You will come back to this page.",
+    "verifyTitle": "Verify your account first",
+    "verifyText": "You can browse and read jobs. Buying and applying open once an admin has verified your NID.",
+    "jobTitle": "Create a free account to read the full job and apply",
+    "jobText": "It takes a few minutes. You will come back to this post.",
+    "applyTitle": "Verify your NID to apply",
+    "jobGone": "This post isn't open to visitors",
+    "jobGoneText": "It may be finished or limited to certain people. If someone shared it with you, log in.",
+    "goBack": "Go back to where you were"
   }
 }

@@ -97,13 +97,23 @@ export interface LocalName { name_en: string; name_bn: string | null }
 export interface Institution { id: string; name_en: string; name_bn: string | null; short_name: string | null; kind: string; city: string | null; area_id: string | null; slug: string; district?: LocalName | null }
 export interface Category { id: string; parent_id: string | null; kind: 'book' | 'instrument'; name_en: string; name_bn: string; slug: string }
 export interface ListingImage { id: string; position: number; url: string; thumb_url: string }
-export interface Listing {
-  id: string; seller_id: string; shop_id: string | null; kind: 'book' | 'instrument'; category_id: string | null; title: string; description: string;
+/** What every listing answer holds, for members and for guests (backend schemas/public.py). */
+export interface ListingBase {
+  id: string; kind: 'book' | 'instrument'; category_id: string | null; title: string; description: string;
   condition: 'new' | 'like_new' | 'good' | 'fair'; price: string; quantity: number; status: string; institution_id: string | null; department: string | null;
-  course_code: string | null; area_id: string | null; author: string | null; isbn: string | null; edition: string | null; publisher: string | null; brand: string | null;
-  attributes: Record<string, unknown>; images: ListingImage[]; rating: number; rating_count: number; created_at: string;
-  /** Named by the list endpoints (/listings, /listings/by-category). */
+  course_code: string | null; author: string | null; isbn: string | null; edition: string | null; publisher: string | null; brand: string | null;
+  images: ListingImage[]; rating: number; rating_count: number; created_at: string;
+  /** Named by the list endpoints (/listings, /listings/by-category) and by every guest answer. */
   institution?: LocalName | null; district?: LocalName | null;
+}
+export interface Listing extends ListingBase { seller_id: string; shop_id: string | null; area_id: string | null; attributes: Record<string, unknown> }
+/** GET /listings/{id} without an account: the seller is a first name and a rating, never an id. */
+export interface PublicListing extends ListingBase { seller: { first_name: string; rating: number; rating_count: number } }
+export const isMemberListing = (l: ListingBase): l is Listing => 'seller_id' in l;
+/** GET /public/postings: the teaser of a public job post. */
+export interface PublicPosting {
+  id: string; post_type: 'job' | 'task' | 'project'; title: string; description_excerpt: string; skills: string[]; budget_min: string | null;
+  budget_max: string | null; institution_name: LocalName | null; created_at: string; proposal_count: '0' | '1–5' | '5+';
 }
 export interface CategorySection { category: Category; total: number; items: Listing[] }
 export interface CartLine { quantity: number; listing: Listing }

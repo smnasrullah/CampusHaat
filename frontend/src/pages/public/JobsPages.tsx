@@ -3,27 +3,18 @@ import { Briefcase, Lock, School } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { GateCard } from '@/components/guest';
 import { Chip, InviteField, PostStatusBadge, SkillInput } from '@/components/jobs';
 import { ConfirmButton, ContractStatusBadge, MilestoneCounts } from '@/components/contracts';
-import { DistrictSelect, InstitutionPicker } from '@/components/shared';
 import { Alert, Badge, Button, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, QueryState, Select, Textarea } from '@/components/ui';
 import { api, errorMessage, type ContractSummary, type Invite, type InviteBody, type Page, type Posting, type PostingDetail, type Proposal, type SavedSearch } from '@/lib/api';
 import { useDebounced } from '@/lib/hooks';
+import { usePageMeta } from '@/lib/meta';
 import { dateFmt, num, rating, taka } from '@/i18n';
+import { GuestBoard, GuestJob } from './GuestJobs';
+import { budget, JobFilterFields, NO_FILTERS, type Filters } from './jobParts';
 import { Pager } from './PublicPages';
 import { useAuth } from '@/store/auth';
-
-function LoginGate() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <PageHeader title={t('jobs.title')} />
-      <EmptyState icon={<Lock className="h-7 w-7" />} title={t('jobs.signInTitle')} hint={t('home.jobsSub')} action={<LinkButton to="/login?next=/jobs">{t('nav.login')}</LinkButton>} />
-    </>
-  );
-}
-
-const budget = (p: Posting) => (p.budget_min || p.budget_max ? `${p.budget_min ? taka(p.budget_min) : ''}${p.budget_min && p.budget_max ? ' – ' : ''}${p.budget_max ? taka(p.budget_max) : ''}` : '—');
 
 export function JobCard({ p }: { p: Posting }) {
   const { t } = useTranslation();
@@ -36,10 +27,6 @@ export function JobCard({ p }: { p: Posting }) {
     </Link>
   );
 }
-
-const NO_FILTERS = { q: '', post_type: '', institution_id: '', area_id: '', min_budget: '', max_budget: '', sort: '' };
-
-type Filters = typeof NO_FILTERS;
 
 function SavedSearches({ filters, onApply }: { filters: Filters; onApply: (f: Filters) => void }) {
   const { t } = useTranslation();
@@ -79,35 +66,38 @@ function SavedSearches({ filters, onApply }: { filters: Filters; onApply: (f: Fi
 export function JobsBoard() {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me);
+  const ready = useAuth((s) => s.ready);
+  usePageMeta({ title: t('jobs.title'), description: t('home.jobsSub') });
+  if (!ready) return <Loading rows={4} grid="grid gap-4 md:grid-cols-2" className="h-36" />;
+  return me ? <MemberBoard viewer={me.id} verified={me.status === 'active'} /> : <GuestBoard />;
+}
+
+/** Signed in. Until the NID is verified: public posts to read, nothing to save and no invitations. */
+function MemberBoard({ viewer, verified }: { viewer: string; verified: boolean }) {
+  const { t } = useTranslation();
   const [f, setF] = useState(NO_FILTERS);
   const [page, setPage] = useState(1);
   const [invited, setInvited] = useState(false);
-  const set = (k: keyof typeof NO_FILTERS, v: string) => { setF((x) => ({ ...x, [k]: v })); setPage(1); };
+  const set = (k: keyof Filters, v: string) => { setF((x) => ({ ...x, [k]: v })); setPage(1); };
   const q = useDebounced(f.q);
   const sorts = [...(q ? ['relevance'] : []), 'newest', 'deadline', 'budget_high', 'budget_low'];
   const sort = sorts.includes(f.sort) ? f.sort : sorts[0];
   const params = { ...Object.fromEntries(Object.entries({ ...f, q, sort }).filter(([, v]) => v)), page, ...(invited ? { invited: true } : {}) };
-  const query = useQuery({ queryKey: ['postings', params], enabled: !!me, placeholderData: (p) => p, queryFn: async () => (await api.get<Page<Posting>>('/postings', { params })).data });
+  const query = useQuery({ queryKey: ['postings', params, viewer], placeholderData: (p) => p, queryFn: async () => (await api.get<Page<Posting>>('/postings', { params })).data });
   const { data } = query;
-  if (!me) return <LoginGate />;
   const clear = () => { setF(NO_FILTERS); setPage(1); };
   return (
     <div>
       <PageHeader title={t('jobs.title')} actions={<LinkButton to="/app/posts/new">{t('nav.postJob')}</LinkButton>} />
-      <div className="mb-4 flex flex-wrap gap-2">
-        {[false, true].map((v) => <Button key={String(v)} size="sm" variant={invited === v ? 'primary' : 'secondary'} aria-pressed={invited === v} onClick={() => { setInvited(v); setPage(1); }}>{t(v ? 'jobs.invitations' : 'jobs.allPosts')}</Button>)}
-      </div>
+      {verified && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {[false, true].map((v) => <Button key={String(v)} size="sm" variant={invited === v ? 'primary' : 'secondary'} aria-pressed={invited === v} onClick={() => { setInvited(v); setPage(1); }}>{t(v ? 'jobs.invitations' : 'jobs.allPosts')}</Button>)}
+        </div>
+      )}
       <div className="card mb-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label={t('common.search')}><Input type="search" maxLength={100} value={f.q} onChange={(e) => set('q', e.target.value)} /></Field>
-        <Field label={t('jobs.kind')}><Select value={f.post_type} onChange={(e) => set('post_type', e.target.value)}><option value="">{t('common.all')}</option>{['job', 'task', 'project'].map((x) => <option key={x} value={x}>{t(`jobs.type.${x}`)}</option>)}</Select></Field>
-        <Field label={t('listing.forUniversity')}><InstitutionPicker value={f.institution_id || null} onChange={(id) => set('institution_id', id ?? '')} placeholder={t('listing.allUniversities')} /></Field>
-        <Field label={t('listing.area')}><DistrictSelect value={f.area_id} onChange={(v) => set('area_id', v)} allLabel={t('listing.allAreas')} /></Field>
-        <Field label={t('jobs.minBudget')}><Input type="number" min={0} value={f.min_budget} onChange={(e) => set('min_budget', e.target.value)} /></Field>
-        <Field label={t('jobs.maxBudget')}><Input type="number" min={0} value={f.max_budget} onChange={(e) => set('max_budget', e.target.value)} /></Field>
-        <Field label={t('common.sortBy')}><Select value={sort} onChange={(e) => set('sort', e.target.value)}>{sorts.map((s) => <option key={s} value={s}>{t(`jobs.sort.${s}`)}</option>)}</Select></Field>
-        <div className="flex items-end"><Button variant="ghost" onClick={clear}>{t('listing.clear')}</Button></div>
+        <JobFilterFields f={f} set={set} sort={sort} sorts={sorts} clear={clear} district />
       </div>
-      <SavedSearches filters={f} onApply={(next) => { setF(next); setPage(1); }} />
+      {verified && <SavedSearches filters={f} onApply={(next) => { setF(next); setPage(1); }} />}
       {data && <p className="mb-3 text-sm text-muted-fg">{t('listing.results', { n: num(data.total) })}</p>}
       <QueryState query={query} isEmpty={(d) => !d.items.length} loading={<Loading rows={4} grid="grid gap-4 md:grid-cols-2" className="h-36" />}
         empty={<EmptyState icon={<Briefcase className="h-7 w-7" />} title={t('jobs.empty')} action={<div className="flex flex-wrap justify-center gap-2"><Button variant="secondary" onClick={clear}>{t('listing.clear')}</Button><LinkButton to="/app/posts/new">{t('nav.postJob')}</LinkButton></div>} />}>
@@ -236,12 +226,19 @@ function OwnerPanel({ p, refresh }: { p: PostingDetail; refresh: () => void }) {
 }
 
 export function JobDetail() {
-  const { t } = useTranslation();
   const { id } = useParams();
   const me = useAuth((s) => s.me);
+  const ready = useAuth((s) => s.ready);
+  if (!ready) return <Loading rows={2} className="h-40" />;
+  return me ? <MemberJob key={id} id={id!} /> : <GuestJob key={id} id={id!} />;
+}
+
+function MemberJob({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const me = useAuth((s) => s.me)!;
   const qc = useQueryClient();
-  const post = useQuery({ queryKey: ['posting', id], enabled: !!me, queryFn: async () => (await api.get<PostingDetail>(`/postings/${id}`)).data });
-  if (!me) return <LoginGate />;
+  const post = useQuery({ queryKey: ['posting', id, me.id], queryFn: async () => (await api.get<PostingDetail>(`/postings/${id}`)).data });
+  usePageMeta({ title: post.data?.title, noindex: true }); // job posts are not for search engines
   if (!post.data) return post.isError ? <ErrorState error={post.error} onRetry={() => void post.refetch()} /> : <Loading rows={2} className="h-40" />;
   const p = post.data;
   const mine = p.poster_id === me.id;
@@ -257,7 +254,9 @@ export function JobDetail() {
         <div className="flex flex-wrap gap-2">{p.skills.map((s) => <Badge key={s}>{s}</Badge>)}</div>
         {mine && <div className="pt-4"><OwnerPanel p={p} refresh={refresh} /></div>}
       </div>
-      {mine ? <InvitePanel p={p} /> : <ApplyPanel key={p.my_proposal?.status ?? 'none'} p={p} refresh={refresh} />}
+      {mine ? <InvitePanel p={p} />
+        : me.status !== 'active' ? <GateCard title={t('guest.applyTitle')} text={t('guest.verifyText')} />
+        : <ApplyPanel key={p.my_proposal?.status ?? 'none'} p={p} refresh={refresh} />}
     </div>
   );
 }
