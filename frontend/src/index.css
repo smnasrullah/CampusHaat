@@ -129,7 +129,16 @@
   dialog.modal { @apply m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-[var(--radius)] border border-border bg-card p-0 text-fg shadow-soft; }
   dialog.modal-wide { @apply max-w-2xl; }
   dialog.sheet { @apply m-0 ml-auto h-dvh max-h-dvh w-[min(22rem,100%)] max-w-full overflow-auto border-l border-border bg-card p-0 text-fg; }
-  dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.55); animation: fade-in 200ms; }
+  dialog.modal[open] { animation: pop-in 200ms cubic-bezier(0.05, 0.7, 0.1, 1); }
+  /* <Sheet/>: slides in on the enter curve, out on the faster exit curve (.is-leaving), then unmounts */
+  dialog.sheet-panel { @apply m-0 max-w-full overflow-hidden border-border bg-card p-0 text-fg shadow-e3; }
+  dialog.sheet-right { @apply ml-auto h-dvh max-h-dvh w-[min(26rem,100%)] border-l; animation: in-right 320ms cubic-bezier(0.05, 0.7, 0.1, 1); }
+  dialog.sheet-bottom { @apply mb-0 mt-auto max-h-[88dvh] w-full rounded-t-ui-lg border-t; animation: in-bottom 320ms cubic-bezier(0.05, 0.7, 0.1, 1); }
+  dialog.sheet-full { @apply h-dvh max-h-dvh w-full; animation: fade-in 200ms; }
+  dialog.sheet-right.is-leaving { animation: out-right 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards; }
+  dialog.sheet-bottom.is-leaving { animation: out-bottom 240ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards; }
+  dialog.sheet-full.is-leaving { animation: out-fade 150ms forwards; }
   /* set by <Modal/>. Not body:has(dialog[open]): that selector re-checks the page on every DOM change. */
   html.modal-open body { overflow: hidden; }
 }
@@ -142,6 +151,18 @@
 .cursor-dot { position: fixed; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 9999px; background: hsl(var(--primary)); pointer-events: none; z-index: 9999; will-change: transform; }
 
 @keyframes page-enter { from { opacity: 0; transform: translateY(6px); } }
+/* CSS twins of src/lib/motion.ts for components on the first screen (they must not load framer-motion) */
+@keyframes bump { 50% { transform: scale(1.25); } }
+.anim-bump { animation: bump 200ms cubic-bezier(0.2, 0, 0, 1); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.96); } }
+@keyframes in-right { from { transform: translateX(100%); } }
+@keyframes out-right { to { transform: translateX(100%); } }
+@keyframes in-bottom { from { transform: translateY(100%); } }
+@keyframes out-bottom { to { transform: translateY(100%); } }
+@keyframes out-fade { to { opacity: 0; } }
+.anim-fade { animation: fade-in 200ms cubic-bezier(0.05, 0.7, 0.1, 1); }
+.anim-pop { animation: pop-in 200ms cubic-bezier(0.05, 0.7, 0.1, 1); transform-origin: top; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 /* the same, when the person chose "reduce effects" in their profile */
