@@ -105,7 +105,24 @@ on every section; scroll reveals only for the count-up board and the how-it-work
 numbers without counting, and turns off the tilt, spotlight and cursor effects. Pointer effects never run on touch.
 Tested in the browser suite with emulated reduced motion.
 
-## 6. Decisions needed from you
+## 6a. Decided (5 December 2026)
+
+1. **Direction**: Option A made compact as the base. The hero is cut to a headline, search and the count board, and
+   the category tiles become one scrolling row, so the first real product row is inside the first scroll at 390 and
+   1280 px. Sticky category bar and trust row stay. From C: the "All categories" mega-menu and the six-per-row
+   density, on Browse results. From B: course codes as a search-suggestion group and a Browse filter. The brand and
+   motion personality are A's.
+2. **`GET /public/stats`**: approved. Read-only aggregate counts: active listings, institutions with at least one
+   active listing, ACTIVE NID-verified members (never non-active or blocked accounts). No PII, no per-user data.
+   `Cache-Control: public`, a 5-minute server-side cache, a per-IP rate limit, and a test of the exact set of keys.
+   A counter of 0 is hidden. No rounding up.
+3. **Dependencies**: none in batch A. `cmdk` and `recharts` are pre-approved for batch D, lazy-loaded on admin routes
+   only.
+4. **Logo**: replace the box icon everywhere (header, footer, favicon, PWA and apple-touch icons, OG image, later
+   emails), after choosing from three concepts (`logo-concepts.png`, source `logos.html`). The mockups' stall mark is
+   not assumed.
+
+## 6. Decisions asked (answered above)
 
 1. **Option A, B or C** (or A with something specific from B or C).
 2. **Live counts need one small read-only endpoint**: `GET /public/stats` returns `{listings, institutions_served,
