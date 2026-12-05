@@ -6,7 +6,7 @@ from sqlalchemy import JSON, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, UTCDateTime, enum_type, utcnow
-from app.models.enums import Profession, RecoveryStatus
+from app.models.enums import AccountType, Profession, RecoveryStatus
 
 
 class PendingRegistration(Base, IdMixin):
@@ -15,18 +15,22 @@ class PendingRegistration(Base, IdMixin):
 
     __tablename__ = "pending_registrations"
 
+    account_type: Mapped[AccountType] = mapped_column(enum_type(AccountType), default=AccountType.USER)
     email_enc: Mapped[str] = mapped_column(Text)
     email_idx: Mapped[str] = mapped_column(String(64), index=True)
     phone_enc: Mapped[str] = mapped_column(Text)
     phone_idx: Mapped[str] = mapped_column(String(64), index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(120))
-    profession: Mapped[Profession] = mapped_column(enum_type(Profession))
-    institution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("institutions.id"))
+    # user accounts: profession + institution; delivery / shop accounts: their own fields in details_enc
+    profession: Mapped[Profession | None] = mapped_column(enum_type(Profession), nullable=True)
+    institution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("institutions.id"), nullable=True)
     department: Mapped[str | None] = mapped_column(String(120), nullable=True)
     batch_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     area_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("areas.id"), nullable=True)
     language: Mapped[str] = mapped_column(String(5), default="bn")
+    # delivery: vehicle, areas, address (admin-only data); shop: name, address, area, trade licence. Fernet JSON.
+    details_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     # verification chosen at sign-up: the TOTP secret waits here (encrypted) until the first code proves it
     totp_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     verify_method: Mapped[str | None] = mapped_column(String(20), nullable=True)

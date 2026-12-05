@@ -51,6 +51,5 @@ from app.models.user import (  # noqa: F401
     RefreshToken,
     Shop,
     User,
-    UserRole,
 )
 from app.models.verification import EmailClaim, EmailOtp, UserVerificationMethod  # noqa: F401
