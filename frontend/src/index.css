@@ -17,24 +17,35 @@
     --border: 40 14% 84%; --field-border: 215 9% 52%;
     --primary: 170 88% 22%; --primary-fg: 0 0% 100%; --accent: 41 100% 58%; --accent-fg: 30 60% 12%;
     --danger: 2 72% 40%; --danger-fg: 0 0% 100%; --success: 145 75% 22%; --success-fg: 0 0% 100%; --warn: 26 95% 29%; --rating: 32 95% 40%;
+    --surface-2: 42 22% 92%; --primary-soft: 160 40% 91%; --info: 212 80% 38%; --info-fg: 0 0% 100%;
     --mx: 50vw; --my: 20vh;
     --radius: 14px; --control-h: 2.75rem; --cell-y: 0.75rem;
+    /* Phase 17: three radii and three elevations (shadow tinted by the ink, not plain grey) */
+    --r-sm: 8px; --r-md: 12px; --r-lg: 18px; --header-h: 4rem;
+    --e1: 0 1px 0 hsl(var(--fg) / .05), 0 1px 2px hsl(var(--fg) / .06);
+    --e2: 0 2px 4px hsl(var(--fg) / .06), 0 8px 20px -6px hsl(var(--fg) / .14);
+    --e3: 0 12px 40px -12px hsl(var(--fg) / .28);
   }
   .dark {
     --bg: 200 24% 8%; --fg: 44 24% 94%; --card: 200 20% 12%; --muted: 200 16% 17%; --muted-fg: 190 10% 70%;
     --border: 200 14% 23%; --field-border: 195 10% 46%;
     --primary: 168 66% 50%; --primary-fg: 200 40% 7%; --accent: 41 96% 62%; --accent-fg: 30 60% 10%;
     --danger: 2 88% 72%; --danger-fg: 2 50% 9%; --success: 143 56% 58%; --success-fg: 145 50% 7%; --warn: 36 95% 64%; --rating: 41 96% 62%;
+    --surface-2: 196 20% 15%; --primary-soft: 166 50% 14%; --info: 212 90% 72%; --info-fg: 212 50% 9%;
+    /* in the dark, depth is a light hairline plus a deeper shadow */
+    --e1: 0 0 0 1px hsl(0 0% 100% / .05);
+    --e2: 0 0 0 1px hsl(0 0% 100% / .06), 0 10px 24px -8px hsl(0 0% 0% / .6);
+    --e3: 0 0 0 1px hsl(0 0% 100% / .06), 0 16px 48px -12px hsl(0 0% 0% / .7);
   }
   /* shop: a catalogue counter. Indigo ink, squarer corners. */
-  [data-role='shop'] { --primary: 236 62% 44%; --accent: 332 78% 62%; --radius: 8px; }
-  .dark[data-role='shop'] { --primary: 232 92% 76%; --primary-fg: 232 45% 10%; }
+  [data-role='shop'] { --primary: 236 62% 44%; --primary-soft: 236 60% 94%; --accent: 332 78% 62%; --radius: 8px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; }
+  .dark[data-role='shop'] { --primary: 232 92% 76%; --primary-fg: 232 45% 10%; --primary-soft: 232 40% 18%; }
   /* delivery: read at arm's length, tapped with one thumb. Bigger controls. */
-  [data-role='delivery'] { --primary: 17 88% 35%; --accent: 48 100% 52%; --radius: 18px; --control-h: 3.25rem; }
-  .dark[data-role='delivery'] { --primary: 22 96% 62%; --primary-fg: 18 60% 8%; }
+  [data-role='delivery'] { --primary: 17 88% 35%; --primary-soft: 20 80% 93%; --accent: 48 100% 52%; --radius: 18px; --control-h: 3.25rem; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; }
+  .dark[data-role='delivery'] { --primary: 22 96% 62%; --primary-fg: 18 60% 8%; --primary-soft: 20 50% 15%; }
   /* admin: dense and quiet. */
-  [data-role='admin'] { --primary: 218 76% 40%; --accent: 262 60% 48%; --accent-fg: 0 0% 100%; --radius: 6px; --control-h: 2.5rem; --cell-y: 0.5rem; }
-  .dark[data-role='admin'] { --primary: 214 90% 70%; --primary-fg: 218 50% 9%; }
+  [data-role='admin'] { --primary: 218 76% 40%; --primary-soft: 218 70% 94%; --accent: 262 60% 48%; --accent-fg: 0 0% 100%; --radius: 6px; --control-h: 2.5rem; --cell-y: 0.5rem; --r-sm: 6px; --r-md: 8px; --r-lg: 10px; }
+  .dark[data-role='admin'] { --primary: 214 90% 70%; --primary-fg: 218 50% 9%; --primary-soft: 214 45% 17%; }
 
   html { color-scheme: light; }
   html.dark { color-scheme: dark; }
@@ -109,7 +120,7 @@
 
   /* fill-mode backwards, not both: a transform left in effect would make position: fixed children (the courier's
      pinned button) stick to the page instead of the screen */
-  .page-enter { animation: page-enter .22s ease-out backwards; }
+  .page-enter { animation: page-enter 320ms cubic-bezier(0.05, 0.7, 0.1, 1) backwards; }
 
   /* horizontally scrolling tab bar: a fade on the right says there is more */
   .scroll-fade { mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); scrollbar-width: none; }
