@@ -3,12 +3,17 @@
 mindmap
   root((CampusHaat))
     Accounts
-      Register: profession, university
+      One account per type: student or teacher, delivery man, shop, admin
+      Join chooser and a sign-up and sign-in page per type
+      Same Gmail and phone allowed once per type
+      One signed-in account per browser
+      Register: profession, university for students and teachers
       Verify with ONE method: Google Authenticator or Gmail code, Gmail off by default
       Backup codes
       Forgot password via any enabled method or a backup code
       Email claim, recovery without SMS
-      NID KYC
+      NID KYC for delivery and shop only
+      Onboarding tracker until a courier or shop is approved
       Lockout and rate limits
     Guests
       Browse, search, filter, product detail
@@ -16,7 +21,6 @@ mindmap
       Gate card and login prompt
       Return to the same page and action
       Sitemap and link previews of products
-      Limited mode until the NID is approved
     Marketplace
       Listings: book, instrument
       Condition, edition, ISBN, course code
@@ -78,7 +82,7 @@ mindmap
       Ready message
     Admin
       KYC queue
-      Role approvals
+      Delivery and shop account approvals
       Payment verify
       Payouts
       Orders and disputes
@@ -90,7 +94,7 @@ mindmap
     Platform
       bn / en
       dark / light
-      Role skins
+      Account type skins and badge
       Cursor effects
       Reduce effects switch
       Installable app, offline shell

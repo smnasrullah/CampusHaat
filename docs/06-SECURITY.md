@@ -7,7 +7,7 @@
 | refresh token, backup codes, recovery tokens (emailed link or the one handed to the requester), device cookie | **HMAC-SHA256** (keyed with `HMAC_KEY`) of a high-entropy random value | DB leak ≠ session theft |
 | Gmail one-time codes (`email_otps.code_hash`) | HMAC of (purpose, row id, code), 10 min TTL | the code itself is never stored, never logged |
 | TOTP secret, NID number, DOB, phone, email | **Fernet (AES-128-CBC+HMAC) encrypted**, `MultiFernet` so keys can rotate | admin must *read* NID to verify; TOTP needs the secret |
-| email/phone/NID uniqueness + lookup | **HMAC-SHA256 blind index** of the canonical form (phone and NID digits in ASCII, whatever keyboard typed them) | "1 Gmail + 1 phone = 1 account" without plaintext in an index |
+| email/phone/NID uniqueness + lookup | **HMAC-SHA256 blind index** of the canonical form (phone and NID digits in ASCII, whatever keyboard typed them), unique per account type | "1 Gmail + 1 phone = 1 account of each type" without plaintext in an index |
 | backup codes | HMAC-hashed, single-use (8 per user) | |
 | NID images | private storage dir, magic-byte validated, served only to admins through an authenticated endpoint, `no-store`, every view audited | |
 | listing photos (public) | decoded and re-encoded to WebP (EXIF/GPS and appended payloads dropped), random names, kept apart from NID files (`storage/public` or the S3 bucket) | meant to be seen by anyone |
@@ -18,7 +18,7 @@
 - No enumeration: register, login, password reset and recovery start answer the same for known and unknown accounts (a locked account looks like a wrong password); mail goes out after the response.
 - Access JWT 15 min, kept **in memory** (not localStorage), bound to a `user_sessions` row (`sid`) that is checked on every request, so logout / "log out that device" / password change take effect immediately. Refresh = httpOnly + SameSite=Strict cookie, rotated every use, **reuse of an old token revokes that session**.
 - Email to the owner on new-device sign-in (`ch_device` cookie), password change/reset, authenticator re-enrolment and every recovery step.
-- Lost authenticator: backup code → self-service re-enrolment; otherwise recovery = NID (admin-approved one) + password + account open (+ the mailed link only while Gmail OTP is on), one try, admin approval (not one's own), 24 h cool-off with a cancel option, then re-enrolment with new backup codes and every session revoked. No SMS factor. All steps audited without PII; the mode with email off is described under "Verification methods" below.
+- Lost authenticator: backup code → self-service re-enrolment; otherwise recovery = NID (admin-approved one; delivery and shop accounts only) + password + account open (+ the mailed link only while Gmail OTP is on), one try, admin approval (not one's own), 24 h cool-off with a cancel option, then re-enrolment with new backup codes and every session revoked. No SMS factor. All steps audited without PII; the mode with email off is described under "Verification methods" below.
 - TOTP replay protection (`totp_last_step`), ±1 step window, 5 failed logins → 15 min lock.
 - Login and forgot-password accept any ONE enrolled + enabled method (TOTP, Gmail OTP) or a backup code (`services/signin.py`). Wrong codes of every method feed the same lockout counter; a locked account answers `invalid_code` before any check, so a correct code is not consumed. Enrolled methods that are all switched off give `403 no_method_available`, never a new authenticator on the password alone.
 - Security settings (`services/verification/enrolment.py`, `/me/verification*`): the overview never contains a secret, code or hash. Adding Gmail OTP needs a code mailed to the stored address (purpose `enrol`) and marks the email verified. Removing a method needs a fresh code of a DIFFERENT enrolled method (a code of the same method or a backup code gives `proof_must_be_other_method`), never removes the last usable one (`last_method`, re-checked under the row lock), revokes every other session and mails the owner. Removing the authenticator wipes its secret, replay step, pending secret and the backup codes, so the zero-method setup path can never hand the old secret back.
@@ -49,7 +49,7 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 
 **Lockout and administration**
 - Every wrong code of any method (authenticator, Gmail, backup code) counts on the one `failed_logins` counter. A locked account is refused before any code is checked, so a correct code is not consumed.
-- Admins can see `verified_via`, the enrolled methods and their dates, never a secret, hash or code. An admin may reset a user's methods only after an approved NID, with their own fresh authenticator code, never for themselves or another admin; the user then sets a method up again at next login (`PENDING_VERIFY`). `verified_via` is kept as history. Admins cannot remove their own authenticator, and admin step-up is authenticator-only. A reset cancels the user's open recovery requests (audited `recovery.cancelled_by_reset`), so a recovery approved earlier cannot re-enrol behind it. Recovery re-enrolment registers the new authenticator as the `totp` method, and the zero-method setup at login never shows a confirmed secret again: it makes a new one.
+- Admins can see `verified_via`, the enrolled methods and their dates, never a secret, hash or code. An admin may reset an account's methods only after an approved NID (delivery / shop; a student / teacher account has none), with their own fresh authenticator code, never for themselves or another admin; the user then sets a method up again at next login (`PENDING_VERIFY`). `verified_via` is kept as history. Admins cannot remove their own authenticator, and admin step-up is authenticator-only. A reset cancels the user's open recovery requests (audited `recovery.cancelled_by_reset`), so a recovery approved earlier cannot re-enrol behind it. Recovery re-enrolment registers the new authenticator as the `totp` method, and the zero-method setup at login never shows a confirmed secret again: it makes a new one.
 - Email claims: filing a claim gives the account holding the address an in-app notification (never an email: the mailbox is the contested channel) to verify the address in Security settings, which blocks approval. Approving a claim needs the admin's authenticator code (step-up), like a method reset.
 - Production refuses `EMAIL_BACKEND=console` or `memory` (full mails with addresses and links on disk or unbounded in memory); use `smtp`, `auto` or `disabled`.
 
@@ -59,12 +59,33 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 3. *Recovery with Gmail OTP off.* The requester gets a recovery key in the response (a decoy for unknown accounts), so the mailbox is not a factor; the factors are NID match, password and an open account, then admin approval and the 24 h cool-off. The owner's inbox gets token-free warning mails at submit and at approval, and the in-app notice has a cancel button. Anyone who knows an identifier can burn the 7-day recovery failure limit (3 failed requests). A request started with email off completes without the email factor even if email is turned on later. The in-app cancel keeps the cancelling session and revokes the others; the cancel mail says so (devices logged out except the one used to cancel).
 4. *Email claims:* claimant mails are in Bangla (no stored language).
 
+## Account types (Phase 19)
+- One `users` row = one account of one type (`user`, `delivery`, `shop`, `admin`). Every lookup by email or phone is
+  scoped by `(identifier, account_type)`: credentials, authenticator (and its replay step), backup codes, refresh-token
+  families, lockout counter and password reset belong to the row; captcha failure counters and reset-code subjects carry
+  the type. A sign-in, reset, recovery or email claim for one type answers an account of another type exactly like no
+  account (same status, body and argon2 work; tests compare the bodies).
+- Guards: `require_account_type(*types, approved=)` (`core/deps.py`): `MemberUser` (buy, cart, wishlist, jobs, contracts),
+  `SellerUser` (user or approved shop), `CourierUser` (approved delivery), `ShopUser`, `AdminUser`. Wrong type ->
+  `403 account_type_forbidden`; not ACTIVE -> `kyc_required`; not approved -> `application_pending|rejected|suspended`.
+  Order pages keep their per-order participant checks; admins act on orders only through the admin API.
+- NID: only delivery and shop accounts (`/kyc` answers `403 kyc_not_required` to the others); one live NID per
+  (account type, NID). The admin KYC queue lists delivery and shop accounts only.
+- One browser, one signed-in account: a sign-in of another account revokes the session of the browser's refresh cookie.
+- **Trade-off (decision 37): student / teacher accounts are no longer identity-checked.** Anyone with an authenticator
+  can open one and buy, sell, post and apply at once. What carries the weight: CAPTCHA and per-IP limits on sign-up,
+  one account per Gmail / phone per type (canonicalised), reports, user blocking, admin suspend / block, the audit log,
+  and money held by the platform only on the escrow path. Side effect: UNIVERSITY posts open to whoever *declares* that
+  university, and PRIVATE posts to whoever signs up with an invited (unproven) email address; before Phase 19 both waited
+  for an approved NID. Per-account new-seller limits are not built (only if the owner asks).
+- Migration 0012 logs which accounts held several roles and which applications were left behind (ids only, never PII).
+
 ## Rules added by the security audit (Phase 10, `SECURITY-AUDIT.md`)
 - Every password or one-time-code check reads the account through `accounts.lock_user` (row lock). A signed-in step-up uses `accounts.require_step_up(db, user, method, code, ...)` with any enrolled + enabled method (purpose `sensitive_action`; lockout checked first, replay protection, audited failures, one strike on the shared counter). Admin step-up stays authenticator-only (`accounts.require_totp`). Backup codes are not step-up proof. Do not call `verify_totp` on a user row directly.
 - A refresh token rotates once (row lock); the web app serialises refreshes across tabs with a Web Lock. A refresh with no cookie answers `204` (nobody is signed in, nothing is issued); a bad, expired or reused token is still `401`.
 - On an order, taking part wins over being an admin. Role endpoints change delivery / shop applications only, never one's own.
 - Couriers get `CourierRequestOut` for open orders (items and areas). Transaction ids never go into order history or chat.
-- NID uploads are decoded before anything is stored; one live submission per NID and per account is a database index.
+- NID uploads are decoded before anything is stored; one live submission per NID per account type and one per account are database indexes.
 - `audit_logs` is append-only (ORM guard + PostgreSQL triggers). Admin screens that show personal data write an audit row.
 - Production refuses signing keys under 32 characters, insecure cookie or wildcard CORS settings.
 - The proxy overwrites `X-Forwarded-For`, sends a content security policy without inline scripts and logs no query strings. A load balancer or TLS terminator in front of it needs `set_real_ip_from` / `real_ip_header`.
@@ -124,7 +145,7 @@ This is a privacy boundary: a guest answer is built field by field (`schemas/pub
 - Guest job search matches titles and skills only, so hidden description text cannot be guessed through it. There is no area filter on the guest board.
 - Anti-scraping: pages of at most 24, at most 480 results deep (`guest_page_limit`), per-IP limits, ids are UUIDs. Guest lists carry `Cache-Control: public, max-age=30` + `Vary: Authorization`; every other answer stays `no-store`.
 - One address, two shapes: a listing route without a token gives the guest answer; with a bad token it gives 401 (the web app then refreshes), never silently the guest one.
-- **Until the NID is approved** a signed-in account reads PUBLIC posts only (and its own). Its university and email address are only what it typed (the authenticator method proves neither), so reading (list and detail) opens no UNIVERSITY or PRIVATE post. Chat is unchanged (known limit 16). Archived and draft listings are 404 for guests.
+- **Until the account is ACTIVE** a signed-in account reads PUBLIC posts only (and its own). Since Phase 19 a student / teacher account is ACTIVE right after sign-up (no NID), see "Account types" below. Its university and email address are only what it typed (the authenticator method proves neither), so reading (list and detail) opens no UNIVERSITY or PRIVATE post. Chat is unchanged (known limit 16). Archived and draft listings are 404 for guests.
 
 ## Rotating ENCRYPTION_KEY
 1. `make secrets`, copy the new `ENCRYPTION_KEY` value.
@@ -137,7 +158,7 @@ This is a privacy boundary: a guest answer is built field by field (`schemas/pub
 
 ## Known limits (be honest)
 1. With the authenticator (default) sign-up proves neither the Gmail address nor the phone, and the phone is never verified; see "Verification methods" below. Changing the email or phone later is not built yet (roadmap); when it is, it must repeat the proof.
-2. Recovery needs an admin-approved NID; an account still waiting for NID review has no self-service recovery (by decision). A user who lost the password too needs an in-person / video check outside the app.
+2. Recovery of a delivery / shop account needs an admin-approved NID; one still waiting for NID review has no self-service recovery (by decision). A student / teacher account recovers with its password (+ the mailed link while Gmail codes are on), an admin's approval and the cool-off: weaker, because there is no NID to match (decision 33). A user who lost the password too needs an in-person / video check outside the app.
 3. Keep `ENCRYPTION_KEY` / `HMAC_KEY` backed up outside the server. `HMAC_KEY` rotation is not built.
 4. NID images are on local disk (the S3 backend covers listing photos only): use an encrypted volume in production.
 5. Bangladesh NID data is personal data — follow the Personal Data Protection law/rules in force; get legal advice before launch.

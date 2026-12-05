@@ -1,17 +1,36 @@
 # Workflows (mermaid — renders on GitHub / VS Code / mermaid.live)
 
-## 1. Sign-up: details, then ONE verification method, then NID
-Details and threat model: `10-IDENTITY-THREAT-MODEL.md`.
+## 1. Sign-up per account type: details, then ONE verification method, then (delivery / shop) NID and approval
+Details and threat model: `10-IDENTITY-THREAT-MODEL.md`. Since Phase 19 an account has exactly one **type**
+(`users.account_type`): `user` (student / teacher), `delivery`, `shop`, or `admin` (made by an admin only). Each type has
+its own sign-up and sign-in page; the same Gmail and phone may hold one account of each type (unique per
+`(account_type, blind index)`), each with its own password, authenticator, backup codes, sessions and lockout.
+
+```mermaid
+flowchart LR
+  J[/join: three cards/] --> RU[/register: student or teacher/]
+  J --> RD[/delivery/register/]
+  J --> RS[/shop/register/]
+  RU -->|verified| UA[ACTIVE: /app at once, no NID]
+  RD -->|verified| DK[PENDING_KYC: /delivery/onboarding]
+  RS -->|verified| SK[PENDING_KYC: /shop/onboarding]
+  DK -->|NID sent, admin approves NID| DA[ACTIVE, approval pending]
+  SK -->|NID sent, admin approves NID| SA[ACTIVE, approval pending]
+  DA -->|admin approves the account| DC[/delivery console: accept the rules before the first offer/]
+  SA -->|admin approves the account| SC[/shop console/]
+```
+
 ```mermaid
 sequenceDiagram
-  actor U as User
+  actor U as Person
   participant W as Web
   participant A as API
   actor Ad as Admin
   W->>A: GET /auth/methods  -> every method + enabled (VERIFICATION_METHODS, default totp)
-  U->>W: email, phone, password, profession, university (+ CAPTCHA)
-  W->>A: POST /auth/register
-  A->>A: canonicalise gmail + BD phone, pending_registrations row (reserves nothing, sends nothing)
+  U->>W: email, phone, password + the type's own details (+ CAPTCHA)
+  Note over U,W: user: profession, university, department, batch / delivery: vehicle, base district, served districts, address / shop: name, address, district, trade licence (optional)
+  W->>A: POST /auth/register {account_type: user | delivery | shop, ...}  ("admin" -> 422)
+  A->>A: canonicalise gmail + BD phone, pending_registrations row with account_type (+ delivery / shop details encrypted); reserves nothing, sends nothing
   A-->>W: 202 {registration_token, expires_at, methods}  (same answer for every valid input)
   U->>W: picks one enabled method
   W->>A: POST /auth/register/method {registration_token, method}
@@ -19,43 +38,57 @@ sequenceDiagram
     A-->>W: {totp_uri, totp_secret}  (secret kept encrypted on the pending row, same secret on repeat)
     U->>W: scan QR, enter 6-digit code
     W->>A: POST /auth/register/totp/confirm  (5 tries per sign-up)
-    A-->>W: access token + 8 backup codes (shown once)
+    A-->>W: access token + 8 backup codes (shown once) + replaced_account_type
   else email_otp (only when switched on)
-    A--)U: 6-digit code by email (or "you already have an account", same response)
+    A--)U: 6-digit code by email (or "you already have an account" of this type, same response)
     W->>A: POST /auth/register/email-otp/verify   (resend: POST /auth/email-otp/send purpose=signup)
     A-->>W: access token (email_verified_at set, no backup codes)
   end
-  Note over A: proven: re-check uniqueness, INSERT users (UNIQUE) as PENDING_KYC, deadline = now+7d, verified_via
-  U->>W: NID number, name, DOB, front/back (+selfie)
-  W->>A: POST /kyc  (magic-byte image check, private storage)
-  Ad->>A: GET /admin/kyc/{id}  (decrypt NID, audited)
-  alt approve
-    Ad->>A: POST approve --> ACTIVE
-  else reject / deadline missed
-    Ad->>A: POST reject --> CLOSED  (admin may reopen)
+  Note over A: proven: re-check uniqueness WITHIN the type, INSERT users (UNIQUE per type). user -> ACTIVE; delivery / shop -> PENDING_KYC (deadline now+7d) + delivery_profiles / shops row (approval pending)
+  opt delivery / shop only (a user account calling /kyc gets 403 kyc_not_required)
+    U->>W: NID number, name, DOB, front/back (+selfie) on the onboarding screen
+    W->>A: POST /kyc  (magic-byte image check, private storage; one live NID per (type, NID))
+    Ad->>A: GET /admin/kyc/{id}  (decrypt NID, audited; the queue lists delivery and shop accounts only)
+    alt approve
+      Ad->>A: POST approve --> ACTIVE
+      Ad->>A: POST /admin/applications/{account}/approve --> approval_status approved (needs the NID first)
+    else reject / deadline missed
+      Ad->>A: POST reject --> CLOSED  (admin may reopen)
+    end
   end
 ```
+
+One signed-in account per browser: a sign-in or sign-up of another account in the same browser ends the session the
+browser's refresh cookie belonged to (`replaced_by_sign_in`), and the answer's `replaced_account_type` lets the app say
+which account was signed out.
 
 ## 2. Account state machine
 ```mermaid
 stateDiagram-v2
   [*] --> pending_registration: register (not a users row)
   pending_registration --> [*]: 48 h without a proof (deleted)
-  pending_registration --> PENDING_KYC: one enabled method proven (TOTP or Gmail OTP)
+  pending_registration --> ACTIVE: user account, one method proven (TOTP or Gmail OTP)
+  pending_registration --> PENDING_KYC: delivery / shop account, one method proven
   PENDING_KYC --> ACTIVE: admin approves NID
-  PENDING_KYC --> CLOSED: rejected, or deadline passed with no NID submitted
-  CLOSED --> PENDING_KYC: admin reopen (new deadline)
+  PENDING_KYC --> CLOSED: rejected, or deadline passed with no NID submitted (delivery / shop only)
+  CLOSED --> PENDING_KYC: admin reopen of a delivery / shop account (new deadline)
+  CLOSED --> ACTIVE: admin reopen of a user account (no NID)
   ACTIVE --> SUSPENDED: admin
   ACTIVE --> BLOCKED: admin
   SUSPENDED --> ACTIVE: admin unblock
   BLOCKED --> ACTIVE: admin unblock
-  ACTIVE --> PENDING_VERIFY: admin resets the user's methods (NID approved)
-  PENDING_KYC --> PENDING_VERIFY: admin resets the user's methods (NID approved)
-  PENDING_VERIFY --> ACTIVE: user sets up a method at next login (status_after_verify, NID already approved)
-  PENDING_VERIFY --> PENDING_KYC: same, NID not approved yet (new deadline)
+  ACTIVE --> PENDING_VERIFY: admin resets the account's methods
+  PENDING_KYC --> PENDING_VERIFY: admin resets the account's methods (NID approved)
+  PENDING_VERIFY --> ACTIVE: method set up at next login (user account, or NID already approved)
+  PENDING_VERIFY --> PENDING_KYC: same, delivery / shop with no approved NID yet (new deadline)
   PENDING_KYC --> CLOSED: email claim approved (email_claimed)
   ACTIVE --> CLOSED: email claim approved (email_claimed)
 ```
+Delivery and shop accounts carry a second, admin-owned state on `delivery_profiles.approval_status` /
+`shops.approval_status`: `pending` -> `approved` (needs the account ACTIVE, i.e. the NID approved) -> `suspended` or
+`rejected` (and back to `approved`). Until approved, the console routes answer `403 application_pending` /
+`application_rejected` / `application_suspended` and the web app shows the onboarding screen.
+
 `PENDING_VERIFY` (formerly `PENDING_2FA`, renamed by migration 0011) means "no verification method yet": every signed-in route answers `403 verification_required`,
 and the password at login only leads to setting a method up. It is entered only by an admin method reset; a blocked, suspended or closed
 account keeps its status through a reset. An email claim closes the squatting account with `blocked_reason = email_claimed`;
@@ -73,8 +106,9 @@ instead of answering `identifier_in_use`:
 
 | Condition | Rule |
 |---|---|
-| exactly one account holds the email or the phone | required; two different accounts are never merged |
-| it never got anywhere | `pending_verify`; no `verified_via`, confirmed authenticator, method row, NID submission, session, sign-in, username, blocked reason or temporary password; no role but `user` |
+| exactly one account of the sign-up's type holds the email or the phone | required; two different accounts are never merged |
+| it never got anywhere | `pending_verify`; no `verified_via`, confirmed authenticator, method row, NID submission, session, sign-in, username, blocked reason or temporary password |
+| it is the same account type | always: an unfinished account of another type is never touched (its row stays, the new sign-up makes a separate account) |
 | same email **and** phone | resumed at once |
 | only one of the two | only when the account is older than 1 hour |
 | its mailbox or phone was proven before (pre-0011) | only a Gmail-code sign-up proving that same address; an authenticator proves neither identifier |
@@ -85,7 +119,7 @@ answers the same either way. Active, NID-stage, reset, closed, blocked and admin
 ## 3. Login, sessions, forgot password
 ```mermaid
 flowchart TD
-  L[POST /auth/login password] -->|ok| M[mfa_token 5 min + enrolled AND enabled methods, last used first]
+  L[POST /auth/login identifier + password + account_type, from that type's own sign-in page] -->|ok| M[mfa_token 5 min + enrolled AND enabled methods, last used first]
   L -->|methods enrolled, none enabled| NM[403 no_method_available: contact support, never a new TOTP setup]
   L -->|no method enrolled yet| SU[setup payload: TOTP setup, or method_setup when TOTP is off]
   M -->|email_otp| EO[POST /auth/email-otp/send purpose=login + mfa_token: code to the STORED address]
@@ -103,6 +137,9 @@ flowchart TD
 ```
 
 `/auth/login/totp` is kept as an alias of `/auth/login/verify` (6 digits = totp, anything else = backup_code).
+Every sign-in, reset and recovery names its `account_type` (default `user`); an account of another type with the same
+identifier answers exactly like no account. Captcha counters and reset-code subjects carry the type, so one account's
+failures never slow down or lock the same person's account of another type.
 Reset email codes are keyed on the blind index of the identifier as typed (canonicalised), so cooldowns and limits never
 link a phone number to an email address; send and verify must use the same identifier. Sign-up, reset and email-claim
 codes (anyone can ask for them without signing in) are capped at `EMAIL_OTP_PER_ADDRESS_PER_DAY` (20) mails per
@@ -133,14 +170,14 @@ add / remove methods in the security settings. Recovery is for someone with **no
 ```mermaid
 flowchart TD
   B{backup code or other method left?} -->|yes| BC[log in with it -> /me/totp/reenrol password + code -> confirm new app]
-  B -->|no| RS[POST /auth/recovery/start identifier + CAPTCHA: always 202, same shape]
-  RS -->|account exists, not blocked, approved NID, under 3 failures in 7 days, none open| MODE{Gmail OTP enabled?}
+  B -->|no| RS[POST /auth/recovery/start identifier + account_type + CAPTCHA: always 202, same shape]
+  RS -->|account of that type exists, not blocked, approved NID if delivery / shop, under 3 failures in 7 days, none open| MODE{Gmail OTP enabled?}
   RS -->|anything else| DEC[same 202, with email off a decoy token that is never stored]
   MODE -->|yes: email mode| EM[link mailed to the STORED address]
   MODE -->|no: key mode| KEY[recovery_token in the response, shown once]
   EM --> V
   KEY --> V
-  V[POST /auth/recovery/verify token + NID + password, ONE try]
+  V[POST /auth/recovery/verify token + NID for delivery / shop + password, ONE try]
   V -->|any factor wrong| FL[failed, one generic recovery_failed]
   V -->|all pass| PA[pending_admin: owner mailed a token-free warning in key mode]
   PA -->|admin reject| RJ[rejected + mail]
@@ -149,8 +186,9 @@ flowchart TD
   AP -->|after 24 h: token + password| RE[new secret pending -> code from new app: POST /auth/totp/reenrol/confirm]
   RE --> DONE[completed: new app registered as the totp method, account active again, new backup codes, all old sessions revoked, mail]
 ```
-Factors: NID matches the account's approved NID, password, account open, plus the mailed link only in email mode. There is
-no SMS factor. In key mode the response token proves no inbox, which is why the owner's inbox gets the warning mails at
+Factors: NID matches the account's approved NID (delivery and shop accounts only: a student / teacher account has no
+NID, so its password and the admin's review carry the decision), password, account open, plus the mailed link only in
+email mode. There is no SMS factor. Admin accounts cannot start a recovery: another admin resets their methods. In key mode the response token proves no inbox, which is why the owner's inbox gets the warning mails at
 submit and at approval, and why the cool-off and the cancel button matter. A request started in one mode completes in that
 mode (flipping `VERIFICATION_METHODS` mid-request does not add the email factor). The in-app cancel keeps the session
 that cancelled and revokes the others; the mailed cancel link revokes every device.
@@ -187,7 +225,8 @@ with that account until an admin acts (`09-ROADMAP-AND-OPEN-DECISIONS.md`, open 
 
 ## 3d. Admin resets a user's methods
 `POST /admin/users/{id}/verification/reset {reason, totp_code}`: needs the admin's own fresh authenticator code, an
-approved NID on the target, and never targets oneself or another admin. All methods and backup codes are cleared, sessions
+approved NID on a delivery / shop target (a student / teacher account has none: the admin checks it another way), and
+never targets oneself or another admin. All methods and backup codes are cleared, sessions
 are revoked, open recovery requests are cancelled, the account becomes `PENDING_VERIFY` (unless blocked, suspended or
 closed) and the user sets a method up at the next login (always a NEW authenticator secret: a confirmed one is never shown
 on the password alone). `GET /admin/users/{id}/verification` shows `verified_via`, the methods and their dates, never a secret.
@@ -229,6 +268,7 @@ sequenceDiagram
   actor S as Seller
   actor Ad as Admin
   participant A as API + ledger
+  Note over C,A: a delivery account: NID approved + account approved by an admin (otherwise 403 kyc_required / application_pending)
   C->>A: acknowledge latest delivery rules (required)
   C->>A: POST offer {fee, eta} (only orders in my service areas)
   A-->>B: offers list (first name, rating, deliveries)

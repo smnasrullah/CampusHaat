@@ -1,11 +1,10 @@
-# Data model (57 tables)
+# Data model (56 tables)
 ```mermaid
 erDiagram
-  users ||--o{ user_roles : has
   users ||--|| profiles : has
-  users ||--o{ kyc_submissions : submits
-  users ||--o| delivery_profiles : "courier"
-  users ||--o{ shops : owns
+  users ||--o{ kyc_submissions : "submits (delivery / shop)"
+  users ||--o| delivery_profiles : "1:1 when account_type = delivery"
+  users ||--o| shops : "1:1 when account_type = shop"
   users ||--o{ user_sessions : "signed in on"
   user_sessions ||--o{ refresh_tokens : "rotates (family_id = session id)"
   users ||--o{ known_devices : "has used"
@@ -59,10 +58,20 @@ erDiagram
 
 Other tables: `areas` (division→district→upazila/thana tree), `cart_items`, `wishlists` (own rows only, addressed by listing id; the cart reserves no stock), `order_meta`, `delivery_rules`, `audit_logs` (append-only: ORM guard and PostgreSQL triggers, migration 0010).
 
-`kyc_submissions` has partial unique indexes on `nid_idx` and on `user_id` over rows that are not rejected: one live submission per NID and per account.
+Account types (Phase 19, migration 0012): `users.account_type` (`user` / `delivery` / `shop` / `admin`) replaces the dropped
+`user_roles` table. `users` has unique indexes `uq_users_type_email (account_type, email_idx)` and
+`uq_users_type_phone (account_type, phone_idx)` instead of global ones: the same Gmail / phone may hold one account per
+type. `delivery_profiles` and `shops` carry the admin's decision: `approval_status` (`pending` / `approved` / `rejected` /
+`suspended`), `approved_by`, `approved_at`, `reject_reason`. `pending_registrations.account_type` and `details_enc` (the
+delivery / shop sign-up details, Fernet JSON; the courier address is admin-only data) were added; `profession` and
+`institution_id` became nullable there and on `profiles` (only `user` accounts have them).
+
+`kyc_submissions` (delivery and shop accounts only) carries `account_type` and has partial unique indexes on
+`(account_type, nid_idx)` and on `user_id` over rows that are not rejected: one live submission per NID per account type
+(the same person may back a delivery AND a shop account) and one per account.
 `listing_images` holds `key`, `thumb_key` and `position` (0 = cover, at most 6 per listing); rows and files are removed when the seller deletes (archives) the listing.
 Identity (Phase 3, design in `10-IDENTITY-THREAT-MODEL.md`):
-- `pending_registrations`: a sign-up that has not been proven by ONE enabled method. Its `email_idx`/`phone_idx` are **not** unique (it reserves nothing); deleted 48 h after creation. A `users` row is created only when the method is proven, so `users.email_idx`/`phone_idx` stay UNIQUE. New columns (migration 0011): `totp_secret_enc` (the authenticator secret chosen at sign-up, Fernet) and `verify_method` (`totp` / `email_otp`). `email_token_*` and `phone_verified_at` are dead columns kept for the additive migration (drop: roadmap).
+- `pending_registrations`: a sign-up that has not been proven by ONE enabled method. Its `email_idx`/`phone_idx` are **not** unique (it reserves nothing); deleted 48 h after creation. A `users` row is created only when the method is proven, so `(account_type, email_idx)` / `(account_type, phone_idx)` stay UNIQUE. New columns (migration 0011): `totp_secret_enc` (the authenticator secret chosen at sign-up, Fernet) and `verify_method` (`totp` / `email_otp`). `email_token_*` and `phone_verified_at` are dead columns kept for the additive migration (drop: roadmap).
 - `users.verified_via` (`totp` / `email_otp` / NULL for admins vouched for by the operator, audited as `auth.identifiers_vouched`): how the account was first proven; kept as history after a method reset. `users.email_verified_at` is set only by a Gmail code (sign-up by Gmail code, enrolling Gmail OTP later) and stays NULL for authenticator sign-ups; `users.phone_verified_at` is never set (the phone is not verified). `users.status` has `pending_verify` (renamed from `pending_2fa`), see `03-WORKFLOWS.md` section 2.
 - `user_verification_methods`: one row per (`user_id`, `method`), unique; `enrolled_at`, `last_used_at`, `disabled_at` (set by removal or an admin reset; a switched-off method is not deleted). The authenticator's secret and replay step stay in `users.totp_*`.
 - `email_otps`: one mailed code. Exactly one subject, enforced by a CHECK: `user_id` (existing account) XOR `pending_registration_id` (sign-up, no users row yet). `subject_idx` = blind index of the address (limits and lookup), `purpose` (`signup`, `login`, `password_reset`, `sensitive_action`, `enrol`, `email_claim`), `code_hash` (HMAC of purpose + row id + code), `expires_at`, `attempts`, `consumed_at`, `ip`. A new code consumes every older live code of the same subject and purpose.
