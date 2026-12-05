@@ -119,6 +119,17 @@ def require_role(*roles: Role):
     return dep
 
 
+async def optional_user(db: DB, request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> User | None:
+    """For pages a guest may open too: None without a token. A token that is sent must still be good (401 makes the
+    web app refresh it, rather than quietly showing a member the guest page). An account that still has to change its
+    password gets the guest answer."""
+    if creds is None:
+        return None
+    user = await _load_user(db, creds, request)
+    return None if user.must_change_password else user
+
+
+OptionalUser = Annotated[User | None, Depends(optional_user)]
 CurrentUser = Annotated[User, Depends(current_user)]
 ActiveUser = Annotated[User, Depends(active_user)]
 AdminUser = Annotated[User, Depends(require_role(Role.ADMIN))]

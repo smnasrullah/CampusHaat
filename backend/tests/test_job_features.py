@@ -72,12 +72,13 @@ async def test_visibility_matrix(client, totp_clock, visibility, sees):
         assert await count(client, user, "job_invite") == (1 if expected and name.startswith("by_") else 0), f"{visibility}: notice for {name}"
 
 
-async def test_signed_out_and_unverified_users_see_no_posts(client, totp_clock):
+async def test_signed_out_users_see_nothing_here_and_unverified_ones_public_posts_only(client, totp_clock):
     _, u = await people(client, totp_clock, poster=0)
     p = await post(client, u["poster"])
     assert (await client.get(f"/postings/{p['id']}")).status_code == 401
     fresh = await h.register(client, totp_clock)
-    assert (await client.get(f"/postings/{p['id']}", headers=fresh["headers"])).status_code == 403
+    assert (await client.get(f"/postings/{p['id']}", headers=fresh["headers"])).status_code == 200  # may read, may not apply
+    assert (await apply(client, fresh, p)).status_code == 403
 
 
 # ------------------------------------------------------------------ invitations

@@ -6,7 +6,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Query, Request
 from sqlalchemy import select
 
-from app.core.deps import DB, ActiveUser, audit
+from app.core.deps import DB, ActiveUser, CurrentUser, audit
 from app.models import Contract, Proposal, User
 from app.models.enums import PostType, ProposalStatus
 from app.schemas.api import (
@@ -50,7 +50,7 @@ async def create_posting(body: PostingIn, db: DB, user: ActiveUser, request: Req
 @router.get("/postings")
 async def list_postings(
     db: DB,
-    user: ActiveUser,
+    user: CurrentUser,  # not yet verified: public posts only (services/postings.may_read)
     q: str | None = Query(default=None, max_length=100),
     post_type: PostType | None = None,
     institution_id: uuid.UUID | None = None,
@@ -73,7 +73,7 @@ async def list_postings(
 
 
 @router.get("/postings/{posting_id}", response_model=PostingDetailOut)
-async def get_posting(posting_id: uuid.UUID, db: DB, user: ActiveUser):
+async def get_posting(posting_id: uuid.UUID, db: DB, user: CurrentUser):
     return await _detail(db, await jobs.visible_posting(db, posting_id, user), user)
 
 

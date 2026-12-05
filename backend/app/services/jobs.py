@@ -33,7 +33,7 @@ def _locked(db: AsyncSession, stmt):
 
 async def visible_posting(db: AsyncSession, posting_id: uuid.UUID, user: User) -> Posting:
     p = (await db.execute(select(Posting).where(Posting.id == posting_id))).scalar_one_or_none()
-    if p is None or not postings.can_see(p, user):
+    if p is None or not postings.may_read(p, user):
         raise not_found("posting_not_found")  # don't reveal that a private post exists
     return p
 
