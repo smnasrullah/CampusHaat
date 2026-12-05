@@ -45,7 +45,7 @@ test('language and theme persist', async ({ actors }) => {
 });
 
 test('each console wears its role skin', async ({ actors }) => {
-  const [courier, shop] = await Promise.all([actors.courier(), actors.shopkeeper()]);
+  const [student, courier, shop] = await Promise.all([actors.user(), actors.courier(), actors.shopkeeper()]);
   const admin = await actors.adminPage();
   const skin = async (page: Page, path: string, role: string) => {
     await page.goto(path);
@@ -53,13 +53,13 @@ test('each console wears its role skin', async ({ actors }) => {
     return html(page).evaluate((el) => getComputedStyle(el).getPropertyValue('--primary').trim());
   };
   const colours = [
-    await skin(courier.page, '/app', 'user'),
+    await skin(student.page, '/app', 'user'),
     await skin(shop.page, '/shop', 'shop'),
     await skin(courier.page, '/delivery', 'delivery'),
     await skin(admin.page, '/admin', 'admin'),
   ];
   expect(new Set(colours).size, colours.join(' | ')).toBe(4);
-  // leaving a console takes the skin off again
-  await skin(courier.page, '/app', 'user');
+  // leaving a console takes the skin off again (a public page; a courier's /app goes back to the console since Phase 19)
+  await skin(courier.page, '/browse', 'user');
   await json(courier.api.get('/delivery/me'));
 });
