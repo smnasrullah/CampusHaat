@@ -94,9 +94,16 @@ async def test_admin_view_has_no_secrets(client, totp_clock, mail_room):
 
 
 # -------------------------------------------------------------------- reset
+async def test_admin_reset_of_a_student_account_needs_no_nid(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    u = await h.register(client, totp_clock)  # a user account never has an NID
+    r = await _reset(client, admin, u["id"], h.next_code(totp_clock, admin["secret"]))
+    assert r.status_code == 200 and r.json() == {"status": "pending_verify"}, r.text
+
+
 async def test_admin_reset_requires_approved_nid_and_is_audited(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     other = await h.login(client, totp_clock, dict(u))  # a second session
 
     r = await _reset(client, admin, u["id"], h.next_code(totp_clock, admin["secret"]))

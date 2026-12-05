@@ -2,10 +2,10 @@
  * One account per type (Phase 19-1): the same Gmail and phone open a student account AND a delivery account, each with
  * its own sign-in page; one browser holds one signed-in account and says which one it signed out.
  */
-import { json, refused } from '../support/api.ts';
+import { json, refused, type Account } from '../support/api.ts';
 import { newEmail, newPhone, PASSWORD, tag } from '../support/data.ts';
 import { expect, test } from '../support/fixtures.ts';
-import { t } from '../support/i18n.ts';
+import { t, type Lang } from '../support/i18n.ts';
 import { totp } from '../support/totp.ts';
 import { button, field, fillOtp, heading, loginThroughUi } from '../support/ui.ts';
 
@@ -73,4 +73,48 @@ test('one browser, one signed-in account: signing in to another type says which 
   g.api.token = '';
   await g.api.login(student);
   expect((await json(g.api.get('/me'))).account_type).toBe('user');
+});
+
+test('screenshots of the account-type screens, no console errors, nothing scrolls sideways', async ({ actors, admin }) => {
+  const folder = process.env.E2E_SHOTS;
+  test.skip(!folder, 'set E2E_SHOTS to a folder');
+  test.setTimeout(20 * 60_000);
+  // the people the signed-in screens need, made once
+  const applicant = await actors.applicant('delivery', 'Shot');
+  const shopApplicant = await actors.applicant('shop', 'ShotShop');
+  const courier = await actors.courier('ShotRider');
+  const student = await actors.user('ShotStudent');
+  void admin;
+  for (const width of [390, 768, 1280]) {
+    for (const lang of ['bn', 'en'] as Lang[]) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const errors: string[] = [];
+        const open = async (who?: Account) => {
+          const g = await actors.guest({ lang, colorScheme: scheme, viewport: { width, height: width < 500 ? 844 : 900 } });
+          g.page.on('console', (m) => { if (m.type() === 'error') errors.push(`${m.text()} @ ${g.page.url()}`); });
+          g.page.on('pageerror', (e) => errors.push(String(e)));
+          if (who) await g.api.login(who);
+          return g.page;
+        };
+        const shot = async (page: Awaited<ReturnType<typeof open>>, name: string, path: string, fullPage = true) => {
+          await page.goto(path);
+          await page.waitForLoadState('networkidle');
+          await expect(page.locator('main h1').first()).toBeVisible();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${name} ${width}`).toBeLessThanOrEqual(0);
+          await page.screenshot({ path: `${folder}/${name}-${width}-${lang}-${scheme}.png`, fullPage });
+        };
+        const guest = await open();
+        for (const [name, path] of [
+          ['join', '/join'], ['register-user', '/register'], ['register-delivery', '/delivery/register'], ['register-shop', '/shop/register'],
+          ['login-user', '/login'], ['login-delivery', '/delivery/login'], ['login-shop', '/shop/login'], ['login-admin', '/admin/login'],
+        ] as const) await shot(guest, name, path);
+        await shot(await open(applicant), 'onboarding-delivery', '/delivery/onboarding');
+        await shot(await open(shopApplicant), 'onboarding-shop', '/shop/onboarding');
+        await shot(await open(student), 'header-badge-user', '/app', false);
+        await shot(await open(courier), 'console-badge-delivery', '/delivery', false);
+        await shot(await open(admin.account), 'admin-applications', '/admin/applications');
+        expect(errors, `${width} ${lang} ${scheme}`).toEqual([]);
+      }
+    }
+  }
 });
