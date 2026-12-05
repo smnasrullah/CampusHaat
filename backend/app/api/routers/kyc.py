@@ -1,4 +1,5 @@
-"""NID submission (user side) + role applications (delivery / shop)."""
+"""NID submission: delivery and shop accounts only (a `user` account never needs an NID -> 403 kyc_not_required).
+The delivery / shop details themselves are given at sign-up (services/registration.py)."""
 import re
 import uuid
 from datetime import date
@@ -11,13 +12,12 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser, audit
-from app.core.errors import bad_request, conflict
+from app.core.errors import bad_request, conflict, forbidden
 from app.core.images import check_decodable, read_image_upload
 from app.core.ratelimit import check_limit
 from app.core.security import blind_index, encrypt_str, normalize_nid
-from app.models import DeliveryProfile, KycSubmission, Shop, UserRole
-from app.models.enums import AccountStatus, KycStatus, Role, RoleStatus
-from app.schemas.api import DeliveryApplyIn, ShopApplyIn
+from app.models import KycSubmission, User
+from app.models.enums import AccountStatus, KycStatus
 
 router = APIRouter(tags=["kyc"])
 
@@ -28,6 +28,11 @@ async def read_nid_image(upload: UploadFile) -> tuple[bytes, str]:
     data, ext = await read_image_upload(upload)
     await run_in_threadpool(check_decodable, data)
     return data, ext
+
+
+def _needs_nid(user: User) -> None:
+    if not user.needs_nid:
+        raise forbidden("kyc_not_required", "This account type does not verify with an NID.")
 
 
 def save_private_image(owner: uuid.UUID, data: bytes, ext: str) -> str:
@@ -51,6 +56,7 @@ async def submit_kyc(
     back: UploadFile = File(...),
     selfie: UploadFile | None = File(default=None),
 ):
+    _needs_nid(user)
     if user.status not in (AccountStatus.PENDING_KYC, AccountStatus.ACTIVE):
         raise bad_request("kyc_not_allowed_in_state")
     await check_limit("kyc_submit", user.id.hex, SUBMITS_PER_HOUR, 3600)
@@ -61,11 +67,12 @@ async def submit_kyc(
         raise bad_request("invalid_name")
     nid_idx = blind_index(nid)
 
-    # one NID = one account. Rejected submissions don't count.
+    # one NID = one account per type (a person may back a delivery AND a shop account). Rejected submissions don't count.
     clash = (
         await db.execute(
             select(KycSubmission).where(
-                KycSubmission.nid_idx == nid_idx, KycSubmission.user_id != user.id, KycSubmission.status != KycStatus.REJECTED
+                KycSubmission.account_type == user.account_type, KycSubmission.nid_idx == nid_idx,
+                KycSubmission.user_id != user.id, KycSubmission.status != KycStatus.REJECTED,
             )
         )
     ).first()
@@ -86,6 +93,7 @@ async def submit_kyc(
         keys = [save_private_image(user.id, data, ext) for data, ext in images]
         sub = KycSubmission(
             user_id=user.id,
+            account_type=user.account_type,
             nid_enc=encrypt_str(nid),
             nid_idx=nid_idx,
             name_on_nid=name_on_nid.strip(),
@@ -110,6 +118,7 @@ async def submit_kyc(
 
 @router.get("/kyc/status")
 async def kyc_status(db: DB, user: CurrentUser):
+    _needs_nid(user)
     sub = (await db.execute(select(KycSubmission).where(KycSubmission.user_id == user.id).order_by(KycSubmission.created_at.desc()))).scalars().first()
     return {
         "account_status": user.status.value,
@@ -117,50 +126,3 @@ async def kyc_status(db: DB, user: CurrentUser):
         "reject_reason": sub.reject_reason if sub else None,
         "deadline": user.kyc_deadline,
     }
-
-
-# ------------------------------------------------------------ role applications
-async def _ensure_applicable(user, role: Role) -> UserRole | None:
-    if user.status != AccountStatus.ACTIVE:
-        raise bad_request("kyc_required", "Get your NID verified first")
-    existing = next((r for r in user.roles if r.role == role), None)
-    if existing and existing.status in (RoleStatus.PENDING, RoleStatus.APPROVED):
-        raise conflict("already_applied")
-    return existing
-
-
-@router.post("/delivery/apply", status_code=201, tags=["delivery"])
-async def apply_delivery(body: DeliveryApplyIn, db: DB, user: CurrentUser, request: Request):
-    existing = await _ensure_applicable(user, Role.DELIVERY)
-    dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == user.id))).scalar_one_or_none()
-    if dp is None:
-        dp = DeliveryProfile(user_id=user.id, vehicle=body.vehicle, base_area_id=body.base_area_id, address=body.address.strip())
-        db.add(dp)
-    dp.vehicle, dp.base_area_id, dp.address = body.vehicle, body.base_area_id, body.address.strip()
-    dp.service_area_ids = [str(a) for a in body.service_area_ids]
-    if existing:
-        existing.status = RoleStatus.PENDING
-    else:
-        user.roles.append(UserRole(role=Role.DELIVERY, status=RoleStatus.PENDING))
-    await audit(db, "role.apply", user, "role", "delivery", request)
-    return {"status": "pending"}
-
-
-@router.post("/shops/apply", status_code=201, tags=["shop"])
-async def apply_shop(body: ShopApplyIn, db: DB, user: CurrentUser, request: Request):
-    existing = await _ensure_applicable(user, Role.SHOP)
-    base = re.sub(r"[^a-z0-9]+", "-", body.name.lower()).strip("-") or "shop"
-    slug = f"{base}-{uuid.uuid4().hex[:6]}"
-    shop = (await db.execute(select(Shop).where(Shop.owner_id == user.id))).scalar_one_or_none()
-    if shop is None:
-        shop = Shop(owner_id=user.id, name=body.name.strip(), slug=slug, address=body.address.strip())
-        db.add(shop)
-    shop.name, shop.description, shop.address, shop.area_id = body.name.strip(), body.description, body.address.strip(), body.area_id
-    shop.lat, shop.lng = body.lat, body.lng
-    shop.trade_license_enc = encrypt_str(body.trade_license) if body.trade_license else None
-    if existing:
-        existing.status = RoleStatus.PENDING
-    else:
-        user.roles.append(UserRole(role=Role.SHOP, status=RoleStatus.PENDING))
-    await audit(db, "role.apply", user, "role", "shop", request)
-    return {"status": "pending"}

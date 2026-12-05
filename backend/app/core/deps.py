@@ -11,9 +11,9 @@ from app.core.db import get_db
 from app.core.errors import forbidden, unauthorized
 from app.core.net import client_ip
 from app.core.security import decode_jwt
-from app.models import AuditLog, KycSubmission, User, UserSession
+from app.models import AuditLog, DeliveryProfile, KycSubmission, Shop, User, UserSession
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, KycStatus, Role
+from app.models.enums import AccountStatus, AccountType, ApprovalStatus, KycStatus
 
 bearer = HTTPBearer(auto_error=False)
 # scope="function": get_db commits BEFORE the response is sent. With the default ("request") the client was answered
@@ -30,9 +30,10 @@ _BLOCKING = {
 
 
 async def close_if_kyc_expired(db: AsyncSession, user: User) -> bool:
-    """NID not verified in time -> account is closed (admin can reopen).
-    An account whose NID is already submitted and waiting for admin is NOT closed: admin slowness is not the user's fault."""
-    if user.status != AccountStatus.PENDING_KYC or user.kyc_deadline is None or user.kyc_deadline > utcnow():
+    """NID not verified in time -> account is closed (admin can reopen). Delivery and shop accounts only: a `user`
+    account never needs an NID. An account whose NID is already submitted and waiting for admin is NOT closed: admin
+    slowness is not the user's fault."""
+    if not user.needs_nid or user.status != AccountStatus.PENDING_KYC or user.kyc_deadline is None or user.kyc_deadline > utcnow():
         return False
     waiting = (await db.execute(select(KycSubmission.id).where(KycSubmission.user_id == user.id, KycSubmission.status == KycStatus.SUBMITTED))).first()
     if waiting:
@@ -45,7 +46,10 @@ async def close_if_kyc_expired(db: AsyncSession, user: User) -> bool:
 
 async def sweep_expired_kyc(db: AsyncSession) -> int:
     """For the scheduler: close every expired, un-submitted account. Safe to run any number of times."""
-    rows = (await db.execute(select(User).where(User.status == AccountStatus.PENDING_KYC, User.kyc_deadline <= utcnow()))).scalars().all()
+    stmt = select(User).where(
+        User.account_type.in_([t for t in AccountType if t.needs_nid]), User.status == AccountStatus.PENDING_KYC, User.kyc_deadline <= utcnow()
+    )
+    rows = (await db.execute(stmt)).scalars().all()
     return sum([await close_if_kyc_expired(db, u) for u in rows])
 
 
@@ -104,16 +108,41 @@ async def current_user(user: User = Depends(current_user_any)) -> User:
 
 
 async def active_user(user: User = Depends(current_user)) -> User:
-    """Signed-in AND admin-verified (NID approved). Needed for any money / posting action."""
+    """Signed-in AND ready to act: a `user` account once verified; a delivery / shop account once its NID was approved."""
     if user.status != AccountStatus.ACTIVE:
         raise forbidden("kyc_required", "Your NID must be verified by admin first.")
     return user
 
 
-def require_role(*roles: Role):
-    async def dep(user: User = Depends(active_user)) -> User:
-        if not any(user.has_role(r) for r in roles):
-            raise forbidden("role_required", f"Requires role: {', '.join(r.value for r in roles)}")
+_APPROVAL_ERRORS = {
+    ApprovalStatus.PENDING: "application_pending",
+    ApprovalStatus.REJECTED: "application_rejected",
+    ApprovalStatus.SUSPENDED: "application_suspended",
+}
+
+
+async def approval_status(db: AsyncSession, user: User) -> ApprovalStatus | None:
+    """The admin decision on a delivery / shop account (None for the other types)."""
+    if user.account_type == AccountType.DELIVERY:
+        return (await db.execute(select(DeliveryProfile.approval_status).where(DeliveryProfile.user_id == user.id))).scalar_one_or_none() or ApprovalStatus.PENDING
+    if user.account_type == AccountType.SHOP:
+        return (await db.execute(select(Shop.approval_status).where(Shop.owner_id == user.id))).scalar_one_or_none() or ApprovalStatus.PENDING
+    return None
+
+
+def require_account_type(*types: AccountType, approved: bool = False):
+    """The caller's account is one of `types` (else 403 account_type_forbidden), ACTIVE (else kyc_required) and, with
+    approved=True, a delivery / shop account the admin approved (else application_pending / _rejected / _suspended)."""
+
+    async def dep(db: DB, user: User = Depends(current_user)) -> User:
+        if user.account_type not in types:
+            raise forbidden("account_type_forbidden", "This account type cannot do that.")
+        if user.status != AccountStatus.ACTIVE:
+            raise forbidden("kyc_required", "Your NID must be verified by admin first.")
+        if approved:
+            status = await approval_status(db, user)
+            if status is not None and status != ApprovalStatus.APPROVED:
+                raise forbidden(_APPROVAL_ERRORS[status])
         return user
 
     return dep
@@ -132,9 +161,13 @@ async def optional_user(db: DB, request: Request, creds: HTTPAuthorizationCreden
 OptionalUser = Annotated[User | None, Depends(optional_user)]
 CurrentUser = Annotated[User, Depends(current_user)]
 ActiveUser = Annotated[User, Depends(active_user)]
-AdminUser = Annotated[User, Depends(require_role(Role.ADMIN))]
-CourierUser = Annotated[User, Depends(require_role(Role.DELIVERY))]
-ShopUser = Annotated[User, Depends(require_role(Role.SHOP))]
+# what each account type may do (docs/09 "Account types"): buy, jobs, contracts -> user; sell -> user or approved shop;
+# deliver -> approved delivery; admin console -> admin. Chat and the account's own settings stay CurrentUser.
+MemberUser = Annotated[User, Depends(require_account_type(AccountType.USER))]
+SellerUser = Annotated[User, Depends(require_account_type(AccountType.USER, AccountType.SHOP, approved=True))]
+CourierUser = Annotated[User, Depends(require_account_type(AccountType.DELIVERY, approved=True))]
+ShopUser = Annotated[User, Depends(require_account_type(AccountType.SHOP, approved=True))]
+AdminUser = Annotated[User, Depends(require_account_type(AccountType.ADMIN))]
 
 
 async def audit(

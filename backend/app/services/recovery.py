@@ -1,12 +1,13 @@
 """Account recovery when the authenticator is lost and no backup code is left.
 
-start    : identifier -> ALWAYS a 202 of the same shape. A real request is made only if the account exists, is not
-           blocked, has an admin-APPROVED NID, is not over the failure limit and has no open request.
+start    : identifier + account type -> ALWAYS a 202 of the same shape. A real request is made only if the account of
+           that type exists, is not blocked, is not over the failure limit and has no open request, and (delivery / shop
+           accounts) has an admin-APPROVED NID. `user` accounts have no NID: password (+ email) and the admin decide.
            Gmail OTP ON : `{"status": "sent"}`; the link goes to the STORED address.
            Gmail OTP OFF: `{"status": "sent", "recovery_token": ...}` for EVERY input. A refused or unknown account
            gets a decoy token of the same length that is never stored, so it fails at verify like a wrong factor.
-verify   : token + NID number + password, all in one go, ONE try per request. Factors: nid, password, account_open
-           (+ email when the token came by mail). Any wrong factor gives the same `recovery_failed`; the request is then
+verify   : token + NID number (delivery / shop only) + password, all in one go, ONE try per request. Factors: nid
+           (delivery / shop), password, account_open (+ email when the token came by mail). Any wrong factor gives the same `recovery_failed`; the request is then
            dead and counts towards the 7-day failure limit.
 admin    : approve / reject (never their own request). Approval starts a cool-off; the owner gets an in-app notice
            (cancel button: POST /me/recovery/{id}/cancel), and with an emailed start also an email with complete + cancel links.
@@ -40,7 +41,7 @@ from app.core.security import (
 )
 from app.models import AuditLog, KycSubmission, RecoveryRequest, User
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, KycStatus, RecoveryStatus as R
+from app.models.enums import AccountStatus, AccountType, KycStatus, RecoveryStatus as R
 from app.schemas.api import TotpSetupInfo
 from app.services import notifications
 from app.services.accounts import find_user, mail_user, notify_admins, revoke_all, totp_setup_payload
@@ -59,11 +60,11 @@ async def _approved_nid_idx(db: AsyncSession, user_id) -> str | None:
     ).scalar_one_or_none()
 
 
-async def start(db: AsyncSession, identifier: str, request: Request, bg: BackgroundTasks) -> dict:
+async def start(db: AsyncSession, identifier: str, account_type: str, request: Request, bg: BackgroundTasks) -> dict:
     """The response body: the same shape for every input in the current mode (see the module docstring)."""
     by_email = get_settings().email_otp_enabled
     raw = new_opaque_token(32)  # a decoy unless _open_request stores it
-    user = await _open_request(db, identifier, raw, by_email, request, bg)
+    user = await _open_request(db, identifier, AccountType(account_type), raw, by_email, request, bg)
     if by_email:
         if user is not None:
             mail_user(bg, user, "recovery_verify", link=f"{get_settings().frontend_base_url}/recover/verify?t={raw}", token=raw)
@@ -71,10 +72,14 @@ async def start(db: AsyncSession, identifier: str, request: Request, bg: Backgro
     return {"status": "sent", "recovery_token": raw}
 
 
-async def _open_request(db: AsyncSession, identifier: str, raw: str, by_email: bool, request: Request, bg: BackgroundTasks) -> User | None:
+async def _open_request(
+    db: AsyncSession, identifier: str, account_type: AccountType, raw: str, by_email: bool, request: Request, bg: BackgroundTasks
+) -> User | None:
     """Store a new request carrying hash(`raw`) and return its user, or None when nothing may be started."""
     s, now = get_settings(), utcnow()
-    user = await find_user(db, identifier)
+    if account_type == AccountType.ADMIN:  # an admin's methods are reset by another admin
+        return None
+    user = await find_user(db, identifier, account_type)
     if user is None or user.status == AccountStatus.BLOCKED:
         return None
     failures = (
@@ -83,7 +88,7 @@ async def _open_request(db: AsyncSession, identifier: str, raw: str, by_email: b
     if failures >= s.recovery_max_failures:
         await audit(db, "recovery.refused_too_many_failures", None, "user", user.id, request)
         return None
-    if await _approved_nid_idx(db, user.id) is None:
+    if user.needs_nid and await _approved_nid_idx(db, user.id) is None:
         await audit(db, "recovery.unavailable_no_nid", None, "user", user.id, request)
         mail_user(bg, user, "recovery_unavailable")
         return None
@@ -106,7 +111,7 @@ async def _open_request(db: AsyncSession, identifier: str, raw: str, by_email: b
     return user
 
 
-async def verify(db: AsyncSession, token: str, nid_number: str, password: str, request: Request, bg: BackgroundTasks) -> None:
+async def verify(db: AsyncSession, token: str, nid_number: str | None, password: str, request: Request, bg: BackgroundTasks) -> None:
     stmt = select(RecoveryRequest).where(RecoveryRequest.email_token_hash == hash_token(token or ""))
     if db.bind is not None and db.bind.dialect.name == "postgresql":
         stmt = stmt.with_for_update()  # one try per token, also for parallel requests
@@ -116,9 +121,10 @@ async def verify(db: AsyncSession, token: str, nid_number: str, password: str, r
         raise _generic()
     user = (await db.execute(select(User).where(User.id == rr.user_id))).scalar_one()
     factors: dict[str, bool] = {} if rr.requester_token_hash else {"email": True}  # a token from the response proves no inbox
-    nid = normalize_nid(nid_number)
-    approved_idx = await _approved_nid_idx(db, user.id)
-    factors["nid"] = bool(nid and approved_idx and blind_index(nid) == approved_idx)
+    if user.needs_nid:  # a `user` account has no NID: password (+ email) and the admin review carry the decision
+        nid = normalize_nid(nid_number or "")
+        approved_idx = await _approved_nid_idx(db, user.id)
+        factors["nid"] = bool(nid and approved_idx and blind_index(nid) == approved_idx)
     factors["password"] = verify_password(password, user.password_hash)
     factors["account_open"] = user.status not in (AccountStatus.BLOCKED,)
     # one try: the token is spent for verify either way. requester_token_hash stays: with email off it completes the request.

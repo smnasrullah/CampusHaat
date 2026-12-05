@@ -2,12 +2,13 @@ import uuid
 
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import select
 
 from app.core import kv
 from app.core.captcha import CaptchaRequired
 from app.core.config import get_settings
-from app.core.deps import DB, CurrentUser, audit, current_user_any
+from app.core.deps import DB, CurrentUser, approval_status, audit, current_user_any
 from app.core.errors import bad_request, not_found, unauthorized
 from app.core.ratelimit import RateLimit
 from app.core.security import (
@@ -67,6 +68,7 @@ from app.services import recovery as recovery_svc
 from app.services import registration as reg
 from app.services import signin
 from app.services import totp_reenrol
+from app.services.accounts import token_out
 from app.services.accounts import (
     DEVICE_COOKIE,
     REFRESH_COOKIE,
@@ -111,6 +113,9 @@ async def auth_methods():
 @router.post("/register", response_model=RegistrationStarted, status_code=202, dependencies=[Depends(RateLimit(10, 3600, "register")), Depends(CaptchaRequired())])
 async def register(body: RegisterIn, db: DB, request: Request):
     """Starts a sign-up and sends nothing. The account exists only once one enabled method proves it."""
+    missing = body.missing_for_type()
+    if missing:  # the same 422 shape as any other missing field, so the form shows it under that field
+        raise RequestValidationError([{"type": "missing", "loc": ("body", f), "msg": "Field required", "input": None} for f in missing])
     return await reg.start(db, body, request)
 
 
@@ -167,7 +172,7 @@ async def confirm_totp(body: TotpConfirmIn, db: DB, request: Request, response: 
         db.add(BackupCode(user_id=user.id, code_hash=hash_token(c)))
     access = await issue_session(db, user, request, response, bg)
     await audit(db, "auth.totp_confirmed", user, "user", user.id, request)
-    return TokenOut(access_token=access, must_change_password=user.must_change_password, backup_codes=codes)
+    return token_out(request, access, user, codes)
 
 
 @router.post(
@@ -289,7 +294,7 @@ async def password_change(body: PasswordChangeIn, db: DB, request: Request, bg: 
 async def recovery_start(body: RecoveryStartIn, db: DB, request: Request, bg: BackgroundTasks):
     """Always 202 with the same body shape, whether or not the account exists or can be recovered. With Gmail OTP off the
     body carries a `recovery_token` (a never-stored decoy when nothing was started); with it on, the link is emailed."""
-    return await recovery_svc.start(db, body.identifier, request, bg)
+    return await recovery_svc.start(db, body.identifier, body.account_type, request, bg)
 
 
 @router.post("/recovery/verify", status_code=202, dependencies=[Depends(RateLimit(10, 3600, "recovery-verify"))])
@@ -322,7 +327,7 @@ async def reenrol_confirm(body: TotpConfirmIn, db: DB, request: Request, respons
 async def email_claim_start(body: EmailClaimStartIn, db: DB, request: Request, bg: BackgroundTasks):
     """Public. "This address is mine": always the same 202. A code goes out only when an account holds the address and
     has not verified it (see services/verification/claims.py)."""
-    return await claims.start(db, str(body.email), request, bg)
+    return await claims.start(db, str(body.email), body.account_type, request, bg)
 
 
 @router.post(
@@ -331,11 +336,12 @@ async def email_claim_start(body: EmailClaimStartIn, db: DB, request: Request, b
 )
 async def email_claim_verify(body: EmailClaimVerifyIn, db: DB, request: Request):
     """Public. The mailed code files a claim for an admin to decide; every failure is the same invalid_code."""
-    return await claims.verify(db, str(body.email), body.code, request)
+    return await claims.verify(db, str(body.email), body.code, body.account_type, request)
 
 
 # --------------------------------------------------------------------- /me
-def _me(user: User) -> MeOut:
+async def _me(db, user: User) -> MeOut:
+    approval = await approval_status(db, user)
     return MeOut(
         id=user.id,
         email=user_email(user),
@@ -343,7 +349,8 @@ def _me(user: User) -> MeOut:
         full_name=user.full_name,
         username=user.username,
         status=user.status.value,
-        roles=user.role_names,
+        account_type=user.account_type.value,
+        approval_status=approval.value if approval else None,
         must_change_password=user.must_change_password,
         kyc_deadline=user.kyc_deadline,
         email_verified=user.email_verified_at is not None,
@@ -355,8 +362,8 @@ def _me(user: User) -> MeOut:
 
 
 @me_router.get("", response_model=MeOut)
-async def get_me(user: User = Depends(current_user_any)):
-    return _me(user)
+async def get_me(db: DB, user: User = Depends(current_user_any)):
+    return await _me(db, user)
 
 
 @me_router.patch("", response_model=MeOut)
@@ -371,7 +378,7 @@ async def update_me(body: ProfileUpdate, db: DB, user: CurrentUser):
         user.full_name = data.pop("full_name").strip()
     for k, v in data.items():
         setattr(user.profile, k, v)
-    return _me(user)
+    return await _me(db, user)
 
 
 @me_router.post("/totp/reenrol", response_model=TotpSetupInfo, dependencies=[Depends(RateLimit(5, 600, "me-reenrol"))])

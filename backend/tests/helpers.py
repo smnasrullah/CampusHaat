@@ -84,6 +84,12 @@ async def type_body(client, email: str, phone: str, account_type: str, districts
     return base | kw
 
 
+def new_browser(client) -> None:
+    """Forget the refresh cookie, as if the next sign-in happened in another browser. One browser holds one signed-in
+    account: without this, each helper sign-in would sign the previous test person out."""
+    client.cookies.delete("ch_refresh")
+
+
 async def start_registration(client, email: str, phone: str, institution_id: str | None = None, *, account_type: str = "user", districts: tuple[str, ...] = ("Dhaka",), **kw) -> str:
     if account_type == "user":
         body = reg_body(email, phone, institution_id or await first_institution_id(), **kw)
@@ -103,11 +109,13 @@ async def choose_totp(client, reg_token: str) -> dict:
 
 async def register(
     client, clock, n: int | None = None, institution_id: str | None = None, *, email: str | None = None, phone: str | None = None,
-    full_name: str | None = None, account_type: str = "user", districts: tuple[str, ...] = ("Dhaka",),
+    full_name: str | None = None, account_type: str = "user", districts: tuple[str, ...] = ("Dhaka",), same_browser: bool = False,
 ) -> dict:
-    """Full sign-up through the real API with the authenticator app.
+    """Full sign-up through the real API with the authenticator app, in a fresh browser unless same_browser.
     Returns dict(email, phone, secret, token, headers, id, backup_codes, account_type)."""
     n = n or next(_counter)
+    if not same_browser:
+        new_browser(client)
     email, phone = email or f"user{n}@example.com", phone or f"0171{n:07d}"
     reg_token = await start_registration(
         client, email, phone, institution_id, account_type=account_type, districts=districts, full_name=full_name or f"Test User {n}"
@@ -137,7 +145,9 @@ async def register_email(client, n: int | None = None) -> dict:
     return {"email": email, "phone": phone, "token": token, "headers": {"Authorization": f"Bearer {token}"}, "id": me["id"]}
 
 
-async def login(client, clock, u: dict, password: str = PASSWORD) -> dict:
+async def login(client, clock, u: dict, password: str = PASSWORD, same_browser: bool = False) -> dict:
+    if not same_browser:
+        new_browser(client)
     r = await client.post("/auth/login", json={"identifier": u["email"], "password": password, "account_type": u.get("account_type", "user")})
     assert r.status_code == 200, r.text
     r = await client.post("/auth/login/totp", json={"mfa_token": r.json()["mfa_token"], "code": next_code(clock, u["secret"])})
@@ -201,7 +211,10 @@ async def submit_kyc(client, u: dict, nid: str) -> dict:
 
 
 async def verify_user(client, clock, admin: dict, u: dict, nid: str | None = None) -> None:
-    """submit NID as a delivery or shop account, approve as admin -> account ACTIVE."""
+    """Make the account ACTIVE. A `user` account already is (no NID since 0012); a delivery or shop account submits its
+    NID and the admin approves it."""
+    if u.get("account_type", "user") == "user":
+        return
     nid = nid or f"19{abs(hash(u['email'])) % 10**11:011d}"
     r = await submit_kyc(client, u, nid)
     assert r.status_code == 201, r.text

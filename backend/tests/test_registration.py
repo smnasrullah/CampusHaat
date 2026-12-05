@@ -48,7 +48,7 @@ async def test_auth_config_has_email_otp_minutes_not_otp_minutes(client):
     assert cfg["email_otp_minutes"] == 10 and "otp_minutes" not in cfg
 
 
-async def test_signup_with_totp_only_reaches_pending_kyc(client, totp_clock):
+async def test_signup_with_totp_only_makes_an_active_user_account(client, totp_clock):
     inst = await h.first_institution_id()
     r = await client.post("/auth/register", json=h.reg_body("t1@example.com", "01711111111", inst))
     assert r.status_code == 202, r.text
@@ -61,11 +61,11 @@ async def test_signup_with_totp_only_reaches_pending_kyc(client, totp_clock):
     assert ok.status_code == 200, ok.text
     assert len(ok.json()["backup_codes"]) == 8
     me = (await client.get("/me", headers={"Authorization": f"Bearer {ok.json()['access_token']}"})).json()
-    assert me["status"] == "pending_kyc" and me["roles"] == ["user"]
+    assert me["status"] == "active" and me["account_type"] == "user"  # no NID for a student / teacher account
     row = await _user("t1@example.com")
     assert row.verified_via == "totp" and row.email_verified_at is None and row.phone_verified_at is None
     assert row.totp_confirmed_at is not None and row.totp_last_step is not None  # the code used can never be replayed
-    assert row.kyc_deadline is not None
+    assert row.kyc_deadline is None
     assert await _method_rows(row.id) == ["totp"]
     assert messaging.outbox == []  # still nothing sent (no SMS, no link)
     # the registration is used up
@@ -139,7 +139,7 @@ async def test_signup_via_email_otp_only(client, email_otp_on):
     assert ok.status_code == 200, ok.text
     assert ok.json()["backup_codes"] is None
     me = (await client.get("/me", headers={"Authorization": f"Bearer {ok.json()['access_token']}"})).json()
-    assert me["status"] == "pending_kyc"
+    assert me["status"] == "active"
     row = await _user("mail1@example.com")
     assert row.verified_via == "email_otp" and row.email_verified_at is not None and row.phone_verified_at is None
     assert row.totp_secret_enc is None and row.totp_confirmed_at is None

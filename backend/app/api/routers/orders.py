@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import or_, select
 
 from app.core.config import get_settings
-from app.core.deps import DB, ActiveUser, CourierUser, IdempotencyKey, audit
+from app.core.deps import DB, ActiveUser, CourierUser, IdempotencyKey, MemberUser, audit
 from app.core.errors import bad_request, forbidden, not_found
 from app.core.ratelimit import RateLimit
 from app.core.security import decrypt_str, encrypt_str
@@ -50,7 +50,8 @@ router = APIRouter(tags=["orders"])
 
 
 @router.post("/orders", response_model=OrderOut, status_code=201)
-async def create_order(body: OrderIn, db: DB, user: ActiveUser, request: Request):
+async def create_order(body: OrderIn, db: DB, user: MemberUser, request: Request):
+    """Only a `user` account buys; shop, courier and admin accounts cannot place orders."""
     order = await svc.place_order(
         db,
         user,

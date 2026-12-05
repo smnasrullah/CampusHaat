@@ -36,8 +36,8 @@ from app.models import (
     RecoveryRequest,
     Refund,
     Report,
+    Shop,
     User,
-    UserRole,
 )
 from app.models.base import utcnow
 from app.models.enums import (
@@ -51,8 +51,8 @@ from app.models.enums import (
     RefundStatus,
     ReportStatus,
     ReportTarget,
-    Role,
-    RoleStatus,
+    AccountType,
+    ApprovalStatus,
 )
 from app.schemas.api import (
     BlockIn,
@@ -108,7 +108,7 @@ def _user_row(u: User) -> dict:
         "email": user_email(u),
         "phone": user_phone(u),
         "status": u.status.value,
-        "roles": [{"role": r.role.value, "status": r.status.value} for r in u.roles],
+        "account_type": u.account_type.value,
         "created_at": u.created_at,
         "last_login_at": u.last_login_at,
     }
@@ -123,7 +123,8 @@ async def stats(db: DB, admin: AdminUser):
     return {
         "users": await n(User),
         "kyc_pending": await n(KycSubmission, KycSubmission.status == KycStatus.SUBMITTED),
-        "role_applications_pending": await n(UserRole, UserRole.status == RoleStatus.PENDING),
+        "applications_pending": await n(DeliveryProfile, DeliveryProfile.approval_status == ApprovalStatus.PENDING)
+        + await n(Shop, Shop.approval_status == ApprovalStatus.PENDING),
         "orders_total": await n(Order),
         "orders_active": await n(Order, Order.status.notin_(list(st.TERMINAL))),
         "payments_to_verify": await n(Payment, Payment.status == PaymentStatus.SUBMITTED),
@@ -138,10 +139,16 @@ async def stats(db: DB, admin: AdminUser):
 
 # --------------------------------------------------------------------- users
 @router.get("/users")
-async def list_users(db: DB, admin: AdminUser, request: Request, status: AccountStatus | None = None, q: str | None = Query(default=None, max_length=120), limit: int = Query(50, le=200), offset: int = 0):
+async def list_users(
+    db: DB, admin: AdminUser, request: Request, status: AccountStatus | None = None, account_type: AccountType | None = None,
+    q: str | None = Query(default=None, max_length=120), limit: int = Query(50, le=200), offset: int = 0,
+):
+    """Every account of every type. A person with a user AND a delivery account shows up twice (one row per account)."""
     stmt = select(User).order_by(User.created_at.desc()).limit(limit).offset(offset)
     if status:
         stmt = stmt.where(User.status == status)
+    if account_type:
+        stmt = stmt.where(User.account_type == account_type)
     if q:
         # exact email/phone lookups use the blind index; name uses ILIKE
         conds = [User.full_name.ilike(f"%{q}%")]
@@ -161,8 +168,6 @@ async def block_user(user_id: uuid.UUID, body: BlockIn, db: DB, admin: AdminUser
     u = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
     if u is None:
         raise not_found("user_not_found")
-    if u.has_role(Role.ADMIN) and u.id != admin.id and not admin.has_role(Role.ADMIN):
-        raise forbidden()
     if u.id == admin.id:
         raise bad_request("cannot_block_self")
     u.status = AccountStatus.BLOCKED if body.status == "blocked" else AccountStatus.SUSPENDED
@@ -177,9 +182,10 @@ async def unblock_user(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Re
     u = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
     if u is None:
         raise not_found("user_not_found")
-    # go back to ACTIVE only if an approved KYC exists, else back to waiting for KYC
+    # a user / admin account goes back to ACTIVE; a delivery / shop account only if an approved NID exists, else it
+    # waits for its NID again
     approved = (await db.execute(select(KycSubmission.id).where(KycSubmission.user_id == u.id, KycSubmission.status == KycStatus.APPROVED))).first()
-    u.status = AccountStatus.ACTIVE if approved else AccountStatus.PENDING_KYC
+    u.status = AccountStatus.ACTIVE if approved or not u.needs_nid else AccountStatus.PENDING_KYC
     u.blocked_reason = None
     await audit(db, "admin.user_unblock", admin, "user", u.id, request)
     return {"status": u.status.value}
@@ -194,12 +200,14 @@ async def create_admin(body: CreateAdminIn, db: DB, admin: AdminUser, request: R
     if phone is None:
         raise bad_request("invalid_phone")
     email_idx, phone_idx = blind_index(normalize_email(body.email)), blind_index(phone)
-    if (await db.execute(select(User.id).where(or_(User.email_idx == email_idx, User.phone_idx == phone_idx)))).first():
+    taken = select(User.id).where(User.account_type == AccountType.ADMIN, or_(User.email_idx == email_idx, User.phone_idx == phone_idx))
+    if (await db.execute(taken)).first():  # one admin account per email / phone; the person's other accounts are separate
         raise bad_request("account_exists")
     import secrets
 
     temp_pw = "Aa1-" + secrets.token_urlsafe(12)
     new = User(
+        account_type=AccountType.ADMIN,
         email_enc=encrypt_str(body.email.strip().lower()),
         email_idx=email_idx,
         phone_enc=encrypt_str(phone),
@@ -213,7 +221,6 @@ async def create_admin(body: CreateAdminIn, db: DB, admin: AdminUser, request: R
         email_verified_at=utcnow(),
         phone_verified_at=utcnow(),
     )
-    new.roles.append(UserRole(role=Role.ADMIN, status=RoleStatus.APPROVED, approved_by=admin.id, approved_at=utcnow()))
     db.add(new)
     await db.flush()
     await audit(db, "admin.create_admin", admin, "user", new.id, request)
@@ -224,11 +231,17 @@ async def create_admin(body: CreateAdminIn, db: DB, admin: AdminUser, request: R
 # ----------------------------------------------------------------------- KYC
 @router.get("/kyc")
 async def kyc_queue(db: DB, admin: AdminUser, request: Request, status: KycStatus = KycStatus.SUBMITTED):
-    rows = (await db.execute(select(KycSubmission).where(KycSubmission.status == status).order_by(KycSubmission.created_at))).scalars().all()
+    stmt = select(KycSubmission).where(
+        KycSubmission.status == status, KycSubmission.account_type.in_([AccountType.DELIVERY, AccountType.SHOP])
+    ).order_by(KycSubmission.created_at)
+    rows = (await db.execute(stmt)).scalars().all()
     out = []
     for k in rows:
         u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
-        out.append({"id": str(k.id), "user_id": str(k.user_id), "full_name": u.full_name, "name_on_nid": k.name_on_nid, "status": k.status.value, "submitted_at": k.created_at})
+        out.append({
+            "id": str(k.id), "user_id": str(k.user_id), "account_type": k.account_type.value, "full_name": u.full_name,
+            "name_on_nid": k.name_on_nid, "status": k.status.value, "submitted_at": k.created_at,
+        })
     await audit(db, "admin.kyc_queue_viewed", admin, "kyc", None, request, count=len(out))
     return out
 
@@ -305,8 +318,11 @@ async def reopen_account(user_id: uuid.UUID, db: DB, admin: AdminUser, request: 
     u = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
     if u is None or u.status != AccountStatus.CLOSED:
         raise bad_request("not_closed")
-    u.status, u.blocked_reason = AccountStatus.PENDING_KYC, None
-    u.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)
+    if u.needs_nid:  # delivery / shop: a fresh NID deadline
+        u.status, u.blocked_reason = AccountStatus.PENDING_KYC, None
+        u.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)
+    else:  # a user account never needs an NID (e.g. closed before 0012 only for a missing NID)
+        u.status, u.blocked_reason, u.kyc_deadline = AccountStatus.ACTIVE, None, None
     await audit(db, "admin.reopen", admin, "user", u.id, request)
     return {"status": u.status.value}
 
@@ -394,56 +410,83 @@ async def recovery_reject(recovery_id: uuid.UUID, body: RejectIn, db: DB, admin:
     return {"status": rr.status.value}
 
 
-# --------------------------------------------------------- role applications
-@router.get("/roles/pending")
-async def pending_roles(db: DB, admin: AdminUser, request: Request):
-    rows = (await db.execute(select(UserRole).where(UserRole.status == RoleStatus.PENDING, UserRole.role.in_([Role.DELIVERY, Role.SHOP])))).scalars().all()
-    out = []
-    for r in rows:
-        u = (await db.execute(select(User).where(User.id == r.user_id))).scalar_one()
-        item = {"id": str(r.id), "user_id": str(u.id), "role": r.role.value, "full_name": u.full_name, "user_status": u.status.value}
-        if r.role == Role.DELIVERY:
-            dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == u.id))).scalar_one_or_none()
-            if dp:
-                item.update(address=dp.address, vehicle=dp.vehicle.value, base_area_id=str(dp.base_area_id), service_area_ids=dp.service_area_ids)
-        out.append(item)
-    await audit(db, "admin.applications_viewed", admin, "role", None, request, count=len(out))
+# ------------------------------------------------- delivery / shop applications
+async def _application_row(db, u: User) -> dict:
+    item = {"account_id": str(u.id), "account_type": u.account_type.value, "full_name": u.full_name, "account_status": u.status.value}
+    if u.account_type == AccountType.DELIVERY:
+        dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == u.id))).scalar_one()
+        # courier address and areas are admin-only data
+        item.update(
+            approval_status=dp.approval_status.value, vehicle=dp.vehicle.value, address=dp.address,
+            base_area_id=str(dp.base_area_id), service_area_ids=dp.service_area_ids, applied_at=dp.created_at,
+        )
+    else:
+        shop = (await db.execute(select(Shop).where(Shop.owner_id == u.id))).scalar_one()
+        item.update(
+            approval_status=shop.approval_status.value, shop_name=shop.name, address=shop.address, area_id=str(shop.area_id) if shop.area_id else None,
+            has_trade_license=shop.trade_license_enc is not None, applied_at=shop.created_at,
+        )
+    return item
+
+
+@router.get("/applications")
+async def applications(db: DB, admin: AdminUser, request: Request, status: ApprovalStatus = ApprovalStatus.PENDING):
+    """Delivery and shop accounts waiting for (or holding) the admin's decision. Approval needs the NID approved first."""
+    stmt = (
+        select(User)
+        .outerjoin(DeliveryProfile, DeliveryProfile.user_id == User.id)
+        .outerjoin(Shop, Shop.owner_id == User.id)
+        .where(or_(DeliveryProfile.approval_status == status, Shop.approval_status == status))
+        .order_by(User.created_at)
+    )
+    out = [await _application_row(db, u) for u in (await db.execute(stmt)).scalars().all()]
+    await audit(db, "admin.applications_viewed", admin, "application", None, request, count=len(out))
     return out
 
 
-async def _application(db, role_id: uuid.UUID, admin, allowed: tuple[RoleStatus, ...]) -> UserRole:
-    """A delivery / shop application. Admin and user roles are never changed here: a new admin needs
-    POST /admin/admins and the creator's authenticator code."""
-    r = (await db.execute(select(UserRole).where(UserRole.id == role_id))).scalar_one_or_none()
-    if r is None:
-        raise not_found()
-    if r.role not in (Role.DELIVERY, Role.SHOP) or r.status not in allowed:
-        raise bad_request("role_not_pending")
-    if r.user_id == admin.id:
-        raise forbidden("cannot_review_own_role")
-    return r
+async def _application(db, account_id: uuid.UUID, admin: User, allowed: tuple[ApprovalStatus, ...]) -> tuple[User, DeliveryProfile | Shop]:
+    """A delivery / shop account's application. Admin accounts are never made here: POST /admin/admins needs the
+    creator's authenticator code."""
+    u = (await db.execute(select(User).where(User.id == account_id))).scalar_one_or_none()
+    if u is None or u.account_type not in (AccountType.DELIVERY, AccountType.SHOP):
+        raise not_found("application_not_found")
+    if u.id == admin.id:
+        raise forbidden("cannot_review_own_application")
+    model, owner = (DeliveryProfile, DeliveryProfile.user_id) if u.account_type == AccountType.DELIVERY else (Shop, Shop.owner_id)
+    row = (await db.execute(select(model).where(owner == u.id))).scalar_one()
+    if row.approval_status not in allowed:
+        raise bad_request("application_not_pending")
+    return u, row
 
 
-@router.post("/roles/{role_id}/approve")
-async def approve_role(role_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
-    r = await _application(db, role_id, admin, (RoleStatus.PENDING,))
-    u = (await db.execute(select(User).where(User.id == r.user_id))).scalar_one()
-    if u.status != AccountStatus.ACTIVE:
-        raise bad_request("user_not_kyc_verified")
-    r.status, r.approved_by, r.approved_at = RoleStatus.APPROVED, admin.id, utcnow()
-    await notify(db, u.id, "role_approved", role=r.role.value)
-    await audit(db, "admin.role_approve", admin, "role", r.id, request, role=r.role.value)
+@router.post("/applications/{account_id}/approve")
+async def approve_application(account_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    u, row = await _application(db, account_id, admin, (ApprovalStatus.PENDING, ApprovalStatus.SUSPENDED, ApprovalStatus.REJECTED))
+    if u.status != AccountStatus.ACTIVE:  # the NID comes first
+        raise bad_request("kyc_required", "Approve the account's NID first.")
+    row.approval_status, row.approved_by, row.approved_at, row.reject_reason = ApprovalStatus.APPROVED, admin.id, utcnow(), None
+    await notify(db, u.id, "role_approved", role=u.account_type.value)
+    await audit(db, "admin.application_approve", admin, "user", u.id, request, account_type=u.account_type.value)
     return {"status": "approved"}
 
 
-@router.post("/roles/{role_id}/reject")
-async def reject_role(role_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request):
-    """Also takes an approved delivery / shop role away again."""
-    r = await _application(db, role_id, admin, (RoleStatus.PENDING, RoleStatus.APPROVED))
-    r.status = RoleStatus.REJECTED
-    await notify(db, r.user_id, "role_rejected", role=r.role.value, reason=body.reason)
-    await audit(db, "admin.role_reject", admin, "role", r.id, request, reason=body.reason)
+@router.post("/applications/{account_id}/reject")
+async def reject_application(account_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request):
+    """Also takes an approval away again (the account stays; it can no longer deliver / sell)."""
+    u, row = await _application(db, account_id, admin, (ApprovalStatus.PENDING, ApprovalStatus.APPROVED, ApprovalStatus.SUSPENDED))
+    row.approval_status, row.reject_reason = ApprovalStatus.REJECTED, body.reason
+    await notify(db, u.id, "role_rejected", role=u.account_type.value, reason=body.reason)
+    await audit(db, "admin.application_reject", admin, "user", u.id, request, reason=body.reason)
     return {"status": "rejected"}
+
+
+@router.post("/applications/{account_id}/suspend")
+async def suspend_application(account_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser, request: Request):
+    u, row = await _application(db, account_id, admin, (ApprovalStatus.APPROVED,))
+    row.approval_status, row.reject_reason = ApprovalStatus.SUSPENDED, body.reason
+    await notify(db, u.id, "role_rejected", role=u.account_type.value, reason=body.reason)
+    await audit(db, "admin.application_suspend", admin, "user", u.id, request, reason=body.reason)
+    return {"status": "suspended"}
 
 
 # ---------------------------------------------------- orders / payments / payouts

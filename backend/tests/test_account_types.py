@@ -21,11 +21,13 @@ async def _login(client, identifier: str, password: str, account_type: str):
 
 
 async def test_same_gmail_and_phone_open_one_account_of_each_type(client, totp_clock):
-    accounts = [await h.register(client, totp_clock, email=GMAIL, phone=PHONE, account_type=t) for t in ("user", "delivery", "shop")]
+    accounts = [await h.register(client, totp_clock, email=GMAIL, phone=PHONE, account_type=t, same_browser=True) for t in ("user", "delivery", "shop")]
     assert len({a["id"] for a in accounts}) == 3
-    for a in accounts:
-        me = (await client.get("/me", headers=a["headers"])).json()
-        assert me["account_type"] == a["account_type"] and "roles" not in me
+    me = (await client.get("/me", headers=accounts[-1]["headers"])).json()
+    assert me["account_type"] == "shop" and "roles" not in me
+    # one signed-in account per browser: each sign-up signed the previous account out
+    for a in accounts[:-1]:
+        assert code(await client.get("/me", headers=a["headers"])) == "session_revoked"
     async with SessionLocal() as db:
         rows = (await db.execute(select(User))).scalars().all()
         assert sorted(r.account_type.value for r in rows) == ["delivery", "shop", "user"]
@@ -225,7 +227,7 @@ async def test_role_apply_endpoints_are_gone(client, totp_clock):
 
 async def test_one_signed_in_account_per_browser(client, totp_clock):
     user = await h.register(client, totp_clock, email=GMAIL, phone=PHONE)
-    courier = await h.register(client, totp_clock, email=GMAIL, phone=PHONE, account_type="delivery")
+    courier = await h.register(client, totp_clock, email=GMAIL, phone=PHONE, account_type="delivery", same_browser=True)
     # registering the courier in the same browser signed the user account out
     assert code(await client.get("/me", headers=user["headers"])) == "session_revoked"
     r = await _login(client, GMAIL, h.PASSWORD, "user")

@@ -6,7 +6,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Query, Request
 from sqlalchemy import select
 
-from app.core.deps import DB, ActiveUser, CurrentUser, audit
+from app.core.deps import DB, MemberUser, CurrentUser, audit
 from app.models import Contract, Proposal, User
 from app.models.enums import PostType, ProposalStatus
 from app.schemas.api import (
@@ -41,7 +41,7 @@ async def _detail(db, p, user) -> dict:
 
 
 @router.post("/postings", response_model=PostingOut, status_code=201)
-async def create_posting(body: PostingIn, db: DB, user: ActiveUser, request: Request):
+async def create_posting(body: PostingIn, db: DB, user: MemberUser, request: Request):
     p = await jobs.create_posting(db, user, body)
     await audit(db, "posting.create", user, "posting", p.id, request)
     return p
@@ -78,7 +78,7 @@ async def get_posting(posting_id: uuid.UUID, db: DB, user: CurrentUser):
 
 
 @router.post("/postings/{posting_id}/close-hiring", response_model=PostingDetailOut)
-async def close_hiring(posting_id: uuid.UUID, db: DB, user: ActiveUser, request: Request):
+async def close_hiring(posting_id: uuid.UUID, db: DB, user: MemberUser, request: Request):
     p = await jobs.close_hiring(db, posting_id, user)
     await audit(db, "posting.close_hiring", user, "posting", p.id, request)
     await db.flush()
@@ -86,7 +86,7 @@ async def close_hiring(posting_id: uuid.UUID, db: DB, user: ActiveUser, request:
 
 
 @router.get("/postings/{posting_id}/contracts", response_model=list[ContractSummaryOut])
-async def posting_team(posting_id: uuid.UUID, db: DB, user: ActiveUser):
+async def posting_team(posting_id: uuid.UUID, db: DB, user: MemberUser):
     """The poster's team view: one contract per hired person, each with its own milestones."""
     p = await jobs.own_posting(db, posting_id, user)
     rows = (await db.execute(select(Contract).where(Contract.posting_id == p.id).order_by(Contract.created_at))).scalars()
@@ -95,12 +95,12 @@ async def posting_team(posting_id: uuid.UUID, db: DB, user: ActiveUser):
 
 # --------------------------------------------------------------- invitations
 @router.get("/postings/{posting_id}/invites", response_model=list[InviteOut])
-async def list_invites(posting_id: uuid.UUID, db: DB, user: ActiveUser):
+async def list_invites(posting_id: uuid.UUID, db: DB, user: MemberUser):
     return await jobs.invite_list(db, await jobs.own_posting(db, posting_id, user))
 
 
 @router.post("/postings/{posting_id}/invites", response_model=list[InviteOut], status_code=201)
-async def add_invite(posting_id: uuid.UUID, body: InviteIn, db: DB, user: ActiveUser, request: Request):
+async def add_invite(posting_id: uuid.UUID, body: InviteIn, db: DB, user: MemberUser, request: Request):
     p = await jobs.own_posting(db, posting_id, user, lock=True)
     await jobs.invite(db, p, user, [body])
     await audit(db, "posting.invite", user, "posting", p.id, request)
@@ -108,14 +108,14 @@ async def add_invite(posting_id: uuid.UUID, body: InviteIn, db: DB, user: Active
 
 
 @router.delete("/postings/{posting_id}/invites/{invite_id}", status_code=204)
-async def delete_invite(posting_id: uuid.UUID, invite_id: uuid.UUID, db: DB, user: ActiveUser, request: Request):
+async def delete_invite(posting_id: uuid.UUID, invite_id: uuid.UUID, db: DB, user: MemberUser, request: Request):
     p = await jobs.own_posting(db, posting_id, user, lock=True)
     await jobs.remove_invite(db, p, invite_id)
     await audit(db, "posting.invite_remove", user, "posting", p.id, request)
 
 
 @router.get("/user-lookup", response_model=UserLookupOut)
-async def user_lookup(db: DB, user: ActiveUser, username: str = Query(min_length=3, max_length=31)):
+async def user_lookup(db: DB, user: MemberUser, username: str = Query(min_length=3, max_length=31)):
     """Exact username only; there is no search over people."""
     u = await jobs.find_by_username(db, user, username)
     return {"username": u.username, "name": u.full_name}
@@ -123,7 +123,7 @@ async def user_lookup(db: DB, user: ActiveUser, username: str = Query(min_length
 
 # ----------------------------------------------------------------- proposals
 @router.post("/postings/{posting_id}/proposals", response_model=ProposalOut, status_code=201)
-async def submit_proposal(posting_id: uuid.UUID, body: ProposalIn, db: DB, user: ActiveUser, request: Request):
+async def submit_proposal(posting_id: uuid.UUID, body: ProposalIn, db: DB, user: MemberUser, request: Request):
     prop = await jobs.submit_proposal(db, posting_id, user, body)
     await audit(db, "proposal.submit", user, "posting", posting_id, request)
     await db.flush()
@@ -131,14 +131,14 @@ async def submit_proposal(posting_id: uuid.UUID, body: ProposalIn, db: DB, user:
 
 
 @router.get("/postings/{posting_id}/proposals", response_model=list[ProposalOut])
-async def list_proposals(posting_id: uuid.UUID, db: DB, user: ActiveUser):
+async def list_proposals(posting_id: uuid.UUID, db: DB, user: MemberUser):
     p = await jobs.own_posting(db, posting_id, user)
     stmt = select(Proposal).where(Proposal.posting_id == p.id, Proposal.status != ProposalStatus.WITHDRAWN).order_by(Proposal.created_at)
     return await jobs.proposal_rows(db, list((await db.execute(stmt)).scalars()))
 
 
 @router.patch("/proposals/{proposal_id}", response_model=ProposalOut)
-async def edit_proposal(proposal_id: uuid.UUID, body: ProposalIn, db: DB, user: ActiveUser, request: Request):
+async def edit_proposal(proposal_id: uuid.UUID, body: ProposalIn, db: DB, user: MemberUser, request: Request):
     prop = await jobs.edit_proposal(db, proposal_id, user, body)
     await audit(db, "proposal.edit", user, "proposal", prop.id, request)
     await db.flush()
@@ -146,7 +146,7 @@ async def edit_proposal(proposal_id: uuid.UUID, body: ProposalIn, db: DB, user: 
 
 
 @router.post("/proposals/{proposal_id}/withdraw", response_model=ProposalOut)
-async def withdraw_proposal(proposal_id: uuid.UUID, db: DB, user: ActiveUser, request: Request):
+async def withdraw_proposal(proposal_id: uuid.UUID, db: DB, user: MemberUser, request: Request):
     prop = await jobs.withdraw_proposal(db, proposal_id, user)
     await audit(db, "proposal.withdraw", user, "proposal", prop.id, request)
     await db.flush()
@@ -154,7 +154,7 @@ async def withdraw_proposal(proposal_id: uuid.UUID, db: DB, user: ActiveUser, re
 
 
 @router.post("/proposals/{proposal_id}/accept", response_model=ContractOut, status_code=201)
-async def accept_proposal(proposal_id: uuid.UUID, db: DB, user: ActiveUser, request: Request):
+async def accept_proposal(proposal_id: uuid.UUID, db: DB, user: MemberUser, request: Request):
     contract = await jobs.accept_proposal(db, proposal_id, user)
     await audit(db, "proposal.accept", user, "proposal", proposal_id, request)
     return contract
@@ -162,20 +162,20 @@ async def accept_proposal(proposal_id: uuid.UUID, db: DB, user: ActiveUser, requ
 
 # ------------------------------------------------- saved searches and skills
 @router.get("/saved-searches", response_model=list[SavedSearchOut])
-async def list_saved_searches(db: DB, user: ActiveUser):
+async def list_saved_searches(db: DB, user: MemberUser):
     return await jobs.saved_searches(db, user)
 
 
 @router.post("/saved-searches", response_model=SavedSearchOut, status_code=201)
-async def save_search(body: SavedSearchIn, db: DB, user: ActiveUser):
+async def save_search(body: SavedSearchIn, db: DB, user: MemberUser):
     return await jobs.save_search(db, user, body.name, body.filters.model_dump(mode="json", exclude_none=True))
 
 
 @router.delete("/saved-searches/{search_id}", status_code=204)
-async def delete_saved_search(search_id: uuid.UUID, db: DB, user: ActiveUser):
+async def delete_saved_search(search_id: uuid.UUID, db: DB, user: MemberUser):
     await jobs.delete_search(db, user, search_id)  # only ever the caller's own
 
 
 @router.get("/skills", response_model=list[str])
-async def skills(db: DB, user: ActiveUser, q: str = Query(default="", max_length=40), limit: int = Query(default=10, ge=1, le=30)):
+async def skills(db: DB, user: MemberUser, q: str = Query(default="", max_length=40), limit: int = Query(default=10, ge=1, le=30)):
     return await jobs.suggest_skills(db, user, q, limit)

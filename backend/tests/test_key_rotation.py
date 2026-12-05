@@ -11,7 +11,7 @@ from tests import helpers as h
 
 async def test_rotation_reencrypts_every_column_and_is_idempotent(client, totp_clock, settings):
     admin = await h.make_admin(client, totp_clock)
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     await h.verify_user(client, totp_clock, admin, u, nid="1990123456789")  # NID + DOB encrypted too
     new = Fernet.generate_key().decode()
     settings(encryption_keys=f"{new},{_DEV_KEY}")

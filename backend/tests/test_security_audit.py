@@ -10,8 +10,8 @@ from sqlalchemy import select
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
-from app.models import AuditLog, User, UserRole
-from app.models.enums import AccountStatus, Role, RoleStatus
+from app.models import AuditLog, User
+from app.models.enums import AccountStatus, AccountType
 from tests import helpers as h
 from tests import money_flow as m
 
@@ -43,8 +43,11 @@ async def _actions() -> list[str]:
 
 
 async def _make_admin_role(user_id: str) -> None:
+    """Defence in depth: an account that is an order participant AND an admin (cannot happen through the API since
+    0012: an admin account neither buys nor sells) still acts only as the participant."""
     async with SessionLocal() as db:
-        db.add(UserRole(user_id=uuid.UUID(user_id), role=Role.ADMIN, status=RoleStatus.APPROVED))
+        row = (await db.execute(select(User).where(User.id == uuid.UUID(user_id)))).scalar_one()
+        row.account_type = AccountType.ADMIN
         await db.commit()
 
 
@@ -142,33 +145,19 @@ async def test_sa05_admin_payee_cannot_reject_the_payment_or_the_refund(client, 
     assert r.status_code == 403, r.text
 
 
-# ------------------------------------------------------------ SA-06 role applications only
-async def _role_id(user_id: str, role: Role) -> str:
-    async with SessionLocal() as db:
-        return str((await db.execute(select(UserRole.id).where(UserRole.user_id == uuid.UUID(user_id), UserRole.role == role))).scalar_one())
-
-
-async def test_sa06_role_endpoints_cannot_demote_or_restore_an_admin(client, totp_clock):
+# ------------------------------------------------------------ SA-06 application endpoints touch delivery / shop only
+async def test_sa06_application_endpoints_cannot_demote_or_restore_an_admin(client, totp_clock):
     admin, other = await h.make_admin(client, totp_clock), await h.make_admin(client, totp_clock, 9001)
-    rid = await _role_id(other["id"], Role.ADMIN)
-    r = await client.post(f"/admin/roles/{rid}/reject", headers=admin["headers"], json={"reason": "demote"})
-    assert r.status_code == 400, r.text
+    for action, body in (("reject", {"reason": "demote"}), ("suspend", {"reason": "demote"}), ("approve", None)):
+        r = await client.post(f"/admin/applications/{other['id']}/{action}", headers=admin["headers"], json=body)
+        assert r.status_code == 404, (action, r.text)
     assert (await client.get("/admin/stats", headers=other["headers"])).status_code == 200
-    async with SessionLocal() as db:  # however it got revoked, approving must not bring it back without a step-up
-        row = (await db.execute(select(UserRole).where(UserRole.id == uuid.UUID(rid)))).scalar_one()
-        row.status = RoleStatus.REJECTED
-        await db.commit()
-    assert (await client.post(f"/admin/roles/{rid}/approve", headers=admin["headers"])).status_code == 400
-    assert (await client.get("/admin/stats", headers=other["headers"])).status_code == 403
 
 
-async def test_sa06_admin_cannot_approve_their_own_application(client, totp_clock):
+async def test_sa06_admin_cannot_review_their_own_account(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    dhaka = await h.district_id(client, "Dhaka")
-    body = {"vehicle": "motorbike", "base_area_id": dhaka, "address": "House 1, Road 2, Dhaka", "service_area_ids": [dhaka]}
-    assert (await client.post("/delivery/apply", headers=admin["headers"], json=body)).status_code == 201
-    r = await client.post(f"/admin/roles/{await _role_id(admin['id'], Role.DELIVERY)}/approve", headers=admin["headers"])
-    assert r.status_code == 403, r.text
+    r = await client.post(f"/admin/applications/{admin['id']}/approve", headers=admin["headers"])
+    assert r.status_code == 404, r.text  # an admin account has no application, so there is nothing to approve
 
 
 # ------------------------------------------------------------ SA-07 password change / re-enrolment
@@ -275,8 +264,8 @@ async def test_sa13_the_database_allows_one_live_submission_per_nid(client, totp
 
     from app.models import KycSubmission
 
-    a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
-    row = dict(nid_enc="x", nid_idx="same", name_on_nid="N", dob_enc="x", front_key="f", back_key="b")
+    a, b = await h.register(client, totp_clock, account_type="delivery"), await h.register(client, totp_clock, account_type="delivery")
+    row = dict(account_type=AccountType.DELIVERY, nid_enc="x", nid_idx="same", name_on_nid="N", dob_enc="x", front_key="f", back_key="b")
     async with SessionLocal() as db:
         db.add(KycSubmission(user_id=uuid.UUID(a["id"]), **row))
         await db.commit()
@@ -286,20 +275,20 @@ async def test_sa13_the_database_allows_one_live_submission_per_nid(client, totp
 
 
 async def test_sa14_a_file_that_only_has_magic_bytes_is_refused(client, totp_clock):
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     r = await client.post("/kyc", headers=u["headers"], data=KYC_DATA, files=_files(front=b"\x89PNG\r\n\x1a\n<script>alert(1)</script>"))
     assert r.status_code == 400 and _code(r) == "invalid_image", r.text
 
 
 async def test_sa14_a_refused_submission_leaves_no_nid_image_behind(client, totp_clock):
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     r = await client.post("/kyc", headers=u["headers"], data=KYC_DATA, files=_files(back=b"not an image"))
     assert r.status_code == 400
     assert _stored_nid_files(u["id"]) == []
 
 
 async def test_sa14_nid_submissions_are_rate_limited_per_account(client, totp_clock, settings):
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     settings(rate_limit_enabled=True)
     codes = [(await client.post("/kyc", headers=u["headers"], data=KYC_DATA | {"nid_number": "1"}, files=_files())).status_code for _ in range(11)]
     assert codes[-1] == 429, codes
@@ -309,7 +298,7 @@ async def test_sa14_nid_submissions_are_rate_limited_per_account(client, totp_cl
 async def test_sa16_listing_users_and_applications_is_audited(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
     await client.get("/admin/users", params={"q": "01812345678"}, headers=admin["headers"])
-    await client.get("/admin/roles/pending", headers=admin["headers"])
+    await client.get("/admin/applications", headers=admin["headers"])
     await client.get("/admin/kyc", headers=admin["headers"])
     actions = await _actions()
     for a in ("admin.users_viewed", "admin.applications_viewed", "admin.kyc_queue_viewed"):
@@ -396,7 +385,7 @@ async def test_sa21_password_reset_drops_a_half_finished_reenrolment(client, tot
 
 async def test_sa22_rejecting_an_nid_does_not_lift_a_block(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     kid = (await h.submit_kyc(client, u, "1990123456789")).json()["id"]
     assert (await client.post(f"/admin/users/{u['id']}/block", headers=admin["headers"], json={"reason": "fraud report"})).status_code == 200
     assert (await client.post(f"/admin/kyc/{kid}/reject", headers=admin["headers"], json={"reason": "blurry"})).status_code == 200

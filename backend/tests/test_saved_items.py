@@ -49,12 +49,18 @@ async def test_cart_rules_and_isolation(client, totp_clock):
     assert (await client.get("/cart", headers=buyer["headers"])).json() == []
 
 
-async def test_saved_items_need_sign_in_and_cart_needs_verified_nid(client, totp_clock):
+async def test_saved_items_need_sign_in_and_a_user_account(client, totp_clock):
     *_, listing = await _world(client, totp_clock)
     calls = (("get", "/wishlist"), ("get", "/cart"), ("put", f"/wishlist/{listing['id']}"), ("delete", f"/cart/{listing['id']}"))
     for method, url in calls:
         assert (await getattr(client, method)(url)).status_code == 401, url
-    pending = await h.register(client, totp_clock)
-    assert (await client.put(f"/wishlist/{listing['id']}", headers=pending["headers"])).status_code == 204
-    r = await client.put(f"/cart/{listing['id']}", headers=pending["headers"], json={"quantity": 1})
-    assert r.json()["detail"]["code"] == "kyc_required"
+    # a new student account may save and buy at once (no NID); a delivery account may do neither
+    fresh = await h.register(client, totp_clock)
+    assert (await client.put(f"/wishlist/{listing['id']}", headers=fresh["headers"])).status_code == 204
+    assert (await client.put(f"/cart/{listing['id']}", headers=fresh["headers"], json={"quantity": 1})).status_code == 204
+    courier = await h.register(client, totp_clock, account_type="delivery")
+    for r in (
+        await client.put(f"/wishlist/{listing['id']}", headers=courier["headers"]),
+        await client.put(f"/cart/{listing['id']}", headers=courier["headers"], json={"quantity": 1}),
+    ):
+        assert r.status_code == 403 and r.json()["detail"]["code"] == "account_type_forbidden"

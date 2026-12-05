@@ -14,6 +14,8 @@ address can be held by someone who does not own it. Once Gmail OTP is on, the ow
 - A wrong claim code is NOT a strike on the holding account (the claimant is not its holder; striking would let anyone
   lock it). Guessing is bounded by the 5 tries per code, a per-IP rate limit on verify and CAPTCHA on start.
 - Caller contract of EmailOtpMethod.verify: nothing writes this subject's email_otps rows before verify here.
+- Account types: a claim is about the account of ONE type holding the address (the same address may be held once
+  per type). The claim row names that account; "reclaimed" is per type too.
 """
 from __future__ import annotations
 
@@ -31,7 +33,16 @@ from app.core.net import client_ip, rate_key_ip
 from app.core.security import blind_index, decrypt_str, encrypt_str, mask_email, normalize_email
 from app.models import BackupCode, Contract, EmailClaim, EmailOtp, KycSubmission, Order, Posting, RecoveryRequest, User, UserVerificationMethod
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, ContractStatus, EmailClaimStatus, KycStatus, LedgerAccountKind, PostStatus, RecoveryStatus, Role
+from app.models.enums import (
+    AccountStatus,
+    AccountType,
+    ContractStatus,
+    EmailClaimStatus,
+    KycStatus,
+    LedgerAccountKind,
+    PostStatus,
+    RecoveryStatus,
+)
 from app.services import ledger, templates
 from app.services import order_state as order_st
 from app.services.accounts import lock_user, mail_user, notify_admins, require_totp, revoke_all, when
@@ -47,25 +58,25 @@ def _idx(typed: str) -> str:
     return blind_index(normalize_email(typed))
 
 
-async def _holder(db: AsyncSession, idx: str) -> User | None:
-    """The account holding this address, only while it has NOT verified it (otherwise nothing can be claimed)."""
-    user = (await db.execute(select(User).where(User.email_idx == idx))).scalar_one_or_none()
+async def _holder(db: AsyncSession, idx: str, account_type: AccountType) -> User | None:
+    """The account of that type holding this address, only while it has NOT verified it (otherwise nothing can be claimed)."""
+    user = (await db.execute(select(User).where(User.account_type == account_type, User.email_idx == idx))).scalar_one_or_none()
     return user if user is not None and user.email_verified_at is None else None
 
 
 # ---------------------------------------------------------------- claimant
-async def start(db: AsyncSession, typed: str, request: Request, bg: BackgroundTasks) -> dict:
+async def start(db: AsyncSession, typed: str, account_type: str, request: Request, bg: BackgroundTasks) -> dict:
     method = registry.get("email_otp")
     idx = _idx(typed)
-    target = await _holder(db, idx)
+    target = await _holder(db, idx, AccountType(account_type))
     subject = Subject(user=target, subject_idx=target.email_idx, email=decrypt_str(target.email_enc)) if target else Subject(subject_idx=idx)
     return await method.begin(db, subject, Purpose.EMAIL_CLAIM, ip_key=rate_key_ip(request), bg=bg)
 
 
-async def verify(db: AsyncSession, typed: str, code: str, request: Request) -> dict:
+async def verify(db: AsyncSession, typed: str, code: str, account_type: str, request: Request) -> dict:
     method = registry.get("email_otp")
     idx = _idx(typed)
-    target = await _holder(db, idx)
+    target = await _holder(db, idx, AccountType(account_type))
     if target is None:
         raise bad_request("invalid_code")
     subject = Subject(user=target, subject_idx=target.email_idx, email=decrypt_str(target.email_enc))
@@ -76,9 +87,11 @@ async def verify(db: AsyncSession, typed: str, code: str, request: Request) -> d
     if not ok:  # no register_failure: the claimant is not the account holder
         raise bad_request("invalid_code")
     open_claim = (
-        await db.execute(select(EmailClaim.id).where(EmailClaim.email_idx == idx, EmailClaim.status == EmailClaimStatus.PENDING_ADMIN))
+        await db.execute(
+            select(EmailClaim.id).where(EmailClaim.target_user_id == target.id, EmailClaim.status == EmailClaimStatus.PENDING_ADMIN)
+        )
     ).first()
-    if open_claim is None:  # one open claim per address; a second proof just confirms it
+    if open_claim is None:  # one open claim per address and account; a second proof just confirms it
         claim = EmailClaim(
             id=uuid.uuid4(), email_idx=idx, email_enc=encrypt_str(typed.strip().lower()), target_user_id=target.id,
             status=EmailClaimStatus.PENDING_ADMIN, ip=client_ip(request)[:64],
@@ -94,12 +107,16 @@ async def verify(db: AsyncSession, typed: str, code: str, request: Request) -> d
 
 
 # ------------------------------------------------------- sign-up guard
-async def address_reclaimed(db: AsyncSession, email_idx: str) -> bool:
-    """An admin released this address to the person who proved the mailbox. While Gmail OTP is on, a sign-up with it
-    must prove the mailbox again (email OTP only), or the squatter could take it straight back with an authenticator."""
+async def address_reclaimed(db: AsyncSession, email_idx: str, account_type: AccountType) -> bool:
+    """An admin released this address (from an account of this type) to the person who proved the mailbox. While Gmail
+    OTP is on, a sign-up of that type with it must prove the mailbox again (email OTP only), or the squatter could take
+    it straight back with an authenticator."""
     if not registry.get("email_otp", require_enabled=False).is_enabled():
         return False
-    q = exists().where(EmailClaim.email_idx == email_idx, EmailClaim.status == EmailClaimStatus.APPROVED)
+    q = exists().where(
+        EmailClaim.email_idx == email_idx, EmailClaim.status == EmailClaimStatus.APPROVED,
+        EmailClaim.target_user_id == User.id, User.account_type == account_type,
+    )
     return bool((await db.execute(select(q))).scalar())
 
 
@@ -218,15 +235,16 @@ async def admin_view(db: AsyncSession, user_id: uuid.UUID) -> dict:
 
 
 async def admin_reset(db: AsyncSession, admin: User, user_id: uuid.UUID, reason: str, totp_code: str, request: Request, bg: BackgroundTasks) -> User:
-    """The user lost every method: an admin who checked them (approved NID) clears all of them. At the next login the
-    user sets up a method again (signin.py's zero-method branch) and status_after_verify makes them ACTIVE."""
+    """The user lost every method: an admin who checked them clears all of them (delivery / shop: only with an approved
+    NID; a `user` account has none, the admin checks it another way). At the next login the user sets up a method
+    again (signin.py's zero-method branch) and status_after_verify makes them ACTIVE."""
     user = await _user(db, user_id)
     if user.id == admin.id:
         raise forbidden("cannot_reset_self")
-    if user.has_role(Role.ADMIN):  # an admin's authenticator is never handed over on a password alone
+    if user.is_admin:  # an admin's authenticator is never handed over on a password alone
         raise forbidden("cannot_reset_admin")
     approved = (await db.execute(select(exists().where(KycSubmission.user_id == user.id, KycSubmission.status == KycStatus.APPROVED)))).scalar()
-    if not approved:
+    if user.needs_nid and not approved:
         raise bad_request("nid_not_approved")
     await require_totp(db, admin, totp_code, request, "admin.step_up_failed")
     user = await lock_user(db, user.id)

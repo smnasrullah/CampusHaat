@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFi
 from sqlalchemy import select
 
 from app.api import guest
-from app.core.deps import DB, ActiveUser, OptionalUser, audit
+from app.core.deps import DB, ActiveUser, OptionalUser, SellerUser, audit
 from app.core.errors import bad_request, not_found
 from app.core.ratelimit import RateLimit
 from app.models import Listing, Shop
-from app.models.enums import Condition, ListingKind, ListingStatus, Role, RoleStatus
+from app.models.enums import AccountType, Condition, ListingKind, ListingStatus
 from app.schemas.api import CategoryOut, ImageOrderIn, ListingCardOut, ListingImageOut, ListingIn, ListingOut, ListingUpdate, NameOut
 from app.services import listing_images, places, public_view, search
 
@@ -105,11 +105,11 @@ async def get_listing(listing_id: uuid.UUID, db: DB, request: Request, viewer: O
 
 
 @router.post("", response_model=ListingOut, status_code=201)
-async def create_listing(body: ListingIn, db: DB, user: ActiveUser, request: Request):
+async def create_listing(body: ListingIn, db: DB, user: SellerUser, request: Request):
+    """A user account sells as a person; an approved shop account sells under its shop."""
     shop_id = None
-    shop = (await db.execute(select(Shop).where(Shop.owner_id == user.id))).scalar_one_or_none()
-    if shop and any(r.role == Role.SHOP and r.status == RoleStatus.APPROVED for r in user.roles):
-        shop_id = shop.id
+    if user.account_type == AccountType.SHOP:
+        shop_id = (await db.execute(select(Shop.id).where(Shop.owner_id == user.id))).scalar_one()
     data = body.model_dump()
     if data.get("institution_id") is None and user.profile:
         data["institution_id"] = user.profile.institution_id  # default: my own university
@@ -122,7 +122,7 @@ async def create_listing(body: ListingIn, db: DB, user: ActiveUser, request: Req
 
 
 @router.patch("/{listing_id}", response_model=ListingOut)
-async def update_listing(listing_id: uuid.UUID, body: ListingUpdate, db: DB, user: ActiveUser):
+async def update_listing(listing_id: uuid.UUID, body: ListingUpdate, db: DB, user: SellerUser):
     row = await listing_images.owned_listing(db, listing_id, user)
     if row.status == ListingStatus.REMOVED:  # taken down by the platform: the seller cannot bring it back
         raise bad_request("listing_unavailable")
@@ -138,7 +138,7 @@ async def archive_listing(listing_id: uuid.UUID, db: DB, user: ActiveUser):
 
 # ------------------------------------------------------------ photos
 @router.post("/{listing_id}/images", response_model=ListingImageOut, status_code=201, dependencies=[Depends(RateLimit(60, 60, scope="listing_image"))])
-async def upload_image(listing_id: uuid.UUID, db: DB, user: ActiveUser, file: UploadFile = File(...)):
+async def upload_image(listing_id: uuid.UUID, db: DB, user: SellerUser, file: UploadFile = File(...)):
     return await listing_images.add_image(db, listing_id, user, file)
 
 

@@ -93,7 +93,7 @@ async def test_order_events_reach_email_and_push_in_the_users_language(client, t
 
 async def test_nid_result_is_sent_also_when_the_account_gets_closed(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    good, bad = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    good, bad = await h.register(client, totp_clock, account_type="delivery"), await h.register(client, totp_clock, account_type="delivery")
     await h.verify_user(client, totp_clock, admin, good)
     kid = (await h.submit_kyc(client, bad, "1998000000123")).json()["id"]
     r = await client.post(f"/admin/kyc/{kid}/reject", headers=admin["headers"], json={"reason": "photo unreadable PRIVATE-NOTE"})
@@ -122,7 +122,7 @@ async def test_preferences_default_on_and_are_per_user_and_per_channel(client, t
 
 async def test_switched_off_channels_are_skipped(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     url = await subscribe(client, u, "pref")
     await client.patch("/notifications/preferences", headers=u["headers"], json={"preferences": {"kyc": {"email": False}}})
     await h.verify_user(client, totp_clock, admin, u)

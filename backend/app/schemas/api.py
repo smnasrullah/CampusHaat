@@ -33,18 +33,64 @@ class ORM(BaseModel):
 
 
 # ------------------------------------------------------------------ auth
+# Which account a sign-in, reset or recovery is about. One person may hold one account of each type.
+SignInType = Literal["user", "delivery", "shop", "admin"]
+
+
+class DeliveryDetailsIn(BaseModel):
+    """Sign-up of a delivery account. The address and the areas are visible to admins only."""
+
+    vehicle: VehicleType
+    base_area_id: uuid.UUID  # base district
+    service_area_ids: list[uuid.UUID] = Field(min_length=1, max_length=64)  # districts served
+    address: str = Field(min_length=8, max_length=500)
+
+
+class ShopDetailsIn(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    description: str | None = Field(default=None, max_length=2000)
+    address: str = Field(min_length=8, max_length=500)
+    area_id: uuid.UUID  # district
+    trade_license: str | None = Field(default=None, max_length=60)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+
+
 class RegisterIn(BaseModel):
+    """One sign-up form per account type (admin accounts are made by an admin only, so "admin" is refused here).
+    user: profession + institution (+ department, batch); delivery: `delivery`; shop: `shop`."""
+
+    account_type: Literal["user", "delivery", "shop"] = "user"
     email: EmailStr
     phone: str
     password: str = Field(min_length=10, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
-    profession: Profession
-    institution_id: uuid.UUID
+    profession: Profession | None = None
+    institution_id: uuid.UUID | None = None
     department: str | None = Field(default=None, max_length=120)
     batch_year: int | None = Field(default=None, ge=1990, le=2100)
     area_id: uuid.UUID | None = None
+    delivery: DeliveryDetailsIn | None = None
+    shop: ShopDetailsIn | None = None
     accept_terms: bool
     language: str = Field(default="bn", pattern="^(bn|en)$")  # language of the verification email
+
+    @model_validator(mode="after")
+    def _no_fields_of_another_type(self) -> "RegisterIn":
+        """Details of another account type are refused (the required ones of this type: missing_for_type)."""
+        student = (self.profession, self.institution_id, self.department, self.batch_year)
+        if self.account_type != "user" and any(v is not None for v in student):
+            raise ValueError(f"a {self.account_type} account has no student / teacher details")
+        if self.account_type != "delivery" and self.delivery is not None:
+            raise ValueError("only a delivery account has delivery details")
+        if self.account_type != "shop" and self.shop is not None:
+            raise ValueError("only a shop account has shop details")
+        return self
+
+    def missing_for_type(self) -> list[str]:
+        """The fields this account type needs and the body lacks (answered as 422 `required` on each field)."""
+        need = {"user": ("profession", "institution_id"), "delivery": ("delivery",), "shop": ("shop",)}[self.account_type]
+        return [f for f in need if getattr(self, f) is None]
 
     @field_validator("department", "batch_year", "area_id", mode="before")
     @classmethod
@@ -67,6 +113,7 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     identifier: str = Field(min_length=3, max_length=254)  # email or phone
     password: str = Field(min_length=1, max_length=128)
+    account_type: SignInType = "user"
 
 
 class TotpSetupInfo(BaseModel):
@@ -119,10 +166,12 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
     must_change_password: bool = False
     backup_codes: list[str] | None = None  # only returned once, right after TOTP is confirmed
+    replaced_account_type: str | None = None  # this sign-in ended the browser's session of another account (that type)
 
 
 class PasswordResetIn(BaseModel):
     identifier: str = Field(max_length=254)
+    account_type: SignInType = "user"
     method: Literal["totp", "email_otp", "backup_code"] = "totp"
     code: str = Field(min_length=6, max_length=20)  # authenticator code, email code or backup code
     new_password: str = Field(min_length=10, max_length=128)
@@ -174,11 +223,13 @@ class MethodsOut(BaseModel):
 
 class EmailClaimStartIn(BaseModel):
     email: EmailStr
+    account_type: Literal["user", "delivery", "shop"] = "user"
 
 
 class EmailClaimVerifyIn(BaseModel):
     email: EmailStr
     code: str = Field(min_length=6, max_length=8)
+    account_type: Literal["user", "delivery", "shop"] = "user"
 
 
 class EmailOtpSendIn(BaseModel):
@@ -188,6 +239,7 @@ class EmailOtpSendIn(BaseModel):
     registration_token: str | None = Field(default=None, min_length=10, max_length=2048)
     mfa_token: str | None = Field(default=None, max_length=2048)
     identifier: str | None = Field(default=None, min_length=3, max_length=254)
+    account_type: SignInType = "user"  # password_reset: which account of that identifier
 
     @model_validator(mode="after")
     def _reset_needs_identifier(self) -> "EmailOtpSendIn":
@@ -259,11 +311,13 @@ class LinkTokenIn(BaseModel):
 # ----------------------------------------------------- recovery / 2FA reset
 class RecoveryStartIn(BaseModel):
     identifier: str = Field(min_length=3, max_length=254)
+    account_type: Literal["user", "delivery", "shop"] = "user"  # admins are reset by another admin
 
 
 class RecoveryVerifyIn(BaseModel):
     token: str = Field(min_length=20, max_length=128)  # the recovery token from /recovery/start, or from the email link
-    nid_number: str = Field(min_length=10, max_length=30)
+    # delivery / shop accounts: the approved NID. user accounts have none: password (+ email) and an admin decide.
+    nid_number: str | None = Field(default=None, min_length=10, max_length=30)
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -307,7 +361,7 @@ class RevokeAllIn(BaseModel):
 
 
 class ProfileOut(ORM):
-    profession: Profession
+    profession: Profession | None
     institution_id: uuid.UUID | None
     department: str | None
     batch_year: int | None
@@ -325,7 +379,8 @@ class MeOut(BaseModel):
     full_name: str
     username: str | None = None
     status: str
-    roles: list[str]
+    account_type: str
+    approval_status: str | None = None  # delivery / shop: the admin's decision on the account (pending/approved/...)
     must_change_password: bool
     kyc_deadline: datetime | None
     email_verified: bool = False
@@ -736,24 +791,7 @@ class OrderMoneyOut(BaseModel):
     release_after_hours: int  # DELIVERED + this with no dispute -> released
 
 
-# -------------------------------------------------------- roles / kyc
-class DeliveryApplyIn(BaseModel):
-    vehicle: VehicleType
-    base_area_id: uuid.UUID
-    address: str = Field(min_length=8, max_length=500)
-    service_area_ids: list[uuid.UUID] = Field(min_length=1, max_length=64)
-
-
-class ShopApplyIn(BaseModel):
-    name: str = Field(min_length=2, max_length=160)
-    description: str | None = None
-    address: str = Field(min_length=8, max_length=500)
-    area_id: uuid.UUID
-    trade_license: str | None = None
-    lat: float | None = Field(default=None, ge=-90, le=90)
-    lng: float | None = Field(default=None, ge=-180, le=180)
-
-
+# -------------------------------------------------------- kyc / applications
 class RejectIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 

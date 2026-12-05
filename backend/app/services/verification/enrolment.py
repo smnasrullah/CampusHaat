@@ -28,9 +28,9 @@ from app.core.net import rate_key_ip
 from app.core.security import decode_jwt, decrypt_str, encrypt_str, hash_token, new_backup_codes, new_totp_secret, verify_totp
 from app.models import BackupCode, User, UserVerificationMethod
 from app.models.base import utcnow
-from app.models.enums import Role
 from app.schemas.api import MethodStatus, TokenOut, TotpSetupInfo, VerificationOverview
 from app.services import templates
+from app.services.accounts import token_out
 from app.services.accounts import (
     check_account_open,
     is_locked,
@@ -186,7 +186,7 @@ async def remove(db: AsyncSession, user: User, key: str, proof_method: str, code
     m = registry.get(key, require_enabled=False)  # unknown -> 404; a switched-off method may still be removed
     if not await m.is_enrolled(db, user):
         raise bad_request("method_not_enrolled")
-    if key == "totp" and user.has_role(Role.ADMIN):  # admin step-up is authenticator-only: an admin always keeps it
+    if key == "totp" and user.is_admin:  # admin step-up is authenticator-only: an admin always keeps it
         raise bad_request("admin_requires_totp")
     if proof_method in (key, BACKUP):  # Review Focus 5: refused before any check, nothing is consumed
         raise bad_request("proof_must_be_other_method")
@@ -264,4 +264,4 @@ async def setup_confirm(db: AsyncSession, setup_token: str, code: str, request: 
     await status_after_verify(db, user)
     access = await issue_session(db, user, request, response, bg)
     await audit(db, "auth.method_enrolled", user, "user", user.id, request, method="email_otp", via="method_setup")
-    return TokenOut(access_token=access, must_change_password=user.must_change_password)
+    return token_out(request, access, user)

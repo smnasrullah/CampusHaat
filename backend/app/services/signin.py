@@ -12,6 +12,9 @@
   same `invalid_code`. Reset email codes are keyed on the blind index of the identifier AS TYPED (canonicalised), never
   on the account's email index, so limits and cooldowns cannot link a phone number to an email address; the code goes
   only to the address stored on the account.
+- Account types: every lookup is scoped by (identifier, account_type). Captcha counters and reset-code subjects carry
+  the type too, so one account's failures never lock or slow down the same person's account of another type, and an
+  account of another type is never revealed (it answers exactly like no account).
 """
 from __future__ import annotations
 
@@ -39,6 +42,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models import User
+from app.models.enums import AccountType
 from app.schemas.api import EmailOtpSendIn, LoginIn, LoginVerifyIn, MethodSetupRequired, MethodUse, MfaRequired, PasswordResetIn, TokenOut, TotpSetupInfo
 from app.services import registration as reg
 from app.services.accounts import (
@@ -50,6 +54,7 @@ from app.services.accounts import (
     mail_user,
     register_failure,
     revoke_all,
+    token_out,
     totp_setup_payload,
     when,
 )
@@ -62,6 +67,19 @@ _MASKED = {"otp_expired", "otp_attempts_exceeded", "method_not_enrolled"}
 
 # constant-time decoy so unknown accounts cost the same as known ones
 _DECOY_HASH = hash_password("decoy-password-for-timing-1A")
+
+
+def typed(account_type: str, identifier: str | None) -> str:
+    """The key of an identifier for one account type (captcha counters). `user` keeps the bare identifier."""
+    identifier = identifier or ""
+    return identifier if account_type == AccountType.USER.value else f"{account_type}|{_canonical(identifier)}"
+
+
+def reset_subject_idx(identifier: str, account_type: str) -> str:
+    """Blind index of the identifier AS TYPED (canonicalised), per account type: reset codes of one type never answer
+    for another."""
+    canonical = _canonical(identifier)
+    return blind_index(canonical if account_type == AccountType.USER.value else f"{account_type}|{canonical}")
 
 
 def _mfa_user_id(token: str | None) -> uuid.UUID:
@@ -90,20 +108,21 @@ async def _prove(db: AsyncSession, user: User, method: str, code: str, purpose: 
 
 # -------------------------------------------------------------------- login
 async def login(db: AsyncSession, body: LoginIn, request: Request) -> MfaRequired | TotpSetupInfo | MethodSetupRequired:
-    await captcha_after_failures("login", request, body.identifier)
-    user = await find_user(db, body.identifier)
+    key = typed(body.account_type, body.identifier)
+    await captcha_after_failures("login", request, key)
+    user = await find_user(db, body.identifier, AccountType(body.account_type))
     if user is not None:
         user = await lock_user(db, user.id)  # one attempt at a time per account
     # unknown account, locked account and wrong password all look the same (status, body and argon2 work)
     if user is None or is_locked(user):
         verify_password(body.password, _DECOY_HASH)
-        await record_failure("login", request, body.identifier)
+        await record_failure("login", request, key)
         raise unauthorized("invalid_credentials")
     if not verify_password(body.password, user.password_hash):
-        await record_failure("login", request, body.identifier)
+        await record_failure("login", request, key)
         await register_failure(db, user)
         raise unauthorized("invalid_credentials")
-    await clear_failures("login", request, body.identifier)
+    await clear_failures("login", request, key)
     check_account_open(user)
 
     if not await enrolled_keys(db, user):  # no method yet: set one up (as before)
@@ -142,7 +161,7 @@ async def login_verify(db: AsyncSession, body: LoginVerifyIn, request: Request, 
         await registry.mark_used(db, user, body.method)
     access = await issue_session(db, user, request, response, bg)
     await audit(db, "auth.login", user, "user", user.id, request, method=body.method)
-    return TokenOut(access_token=access, must_change_password=user.must_change_password)
+    return token_out(request, access, user)
 
 
 def legacy_totp_method(code: str) -> str:
@@ -168,8 +187,8 @@ async def send_email_code(db: AsyncSession, body: EmailOtpSendIn, request: Reque
         return await method.begin(db, subject, Purpose.LOGIN, ip_key=rate_key_ip(request), bg=bg)
     # password_reset: the same answer for every identifier; mail only to an account that enrolled Gmail OTP
     identifier = (body.identifier or "").strip()
-    subject_idx = blind_index(_canonical(identifier))  # as typed, never user.email_idx (see the module docstring)
-    user = await find_user(db, identifier)
+    subject_idx = reset_subject_idx(identifier, body.account_type)  # as typed, never user.email_idx (module docstring)
+    user = await find_user(db, identifier, AccountType(body.account_type))
     if user is not None and await method.is_enrolled(db, user):
         subject = Subject(user=user, subject_idx=subject_idx, email=decrypt_str(user.email_enc))
     else:
@@ -179,24 +198,25 @@ async def send_email_code(db: AsyncSession, body: EmailOtpSendIn, request: Reque
 
 # ----------------------------------------------------------- password reset
 async def password_reset(db: AsyncSession, body: PasswordResetIn, request: Request, bg: BackgroundTasks) -> None:
-    await captcha_after_failures("reset", request, body.identifier)
+    key = typed(body.account_type, body.identifier)
+    await captcha_after_failures("reset", request, key)
     problems = validate_password_strength(body.new_password)
     if problems:
         raise bad_request("weak_password", "Password needs: " + ", ".join(problems))
     if body.method != BACKUP:
         registry.get(body.method)  # which methods are on is public; says nothing about the account
-    user = await find_user(db, body.identifier)
+    user = await find_user(db, body.identifier, AccountType(body.account_type))
     if user is not None:
         user = await lock_user(db, user.id)
     ok = await _reset_proof(db, user, body) if user is not None and not is_locked(user) else None
     if not ok:  # None = nothing was checked, False = a wrong guess: the answer is the same
-        await record_failure("reset", request, body.identifier)
+        await record_failure("reset", request, key)
         if ok is False:
             await register_failure(db, user)  # type: ignore[arg-type]
         raise bad_request("invalid_code")
     assert user is not None
 
-    await clear_failures("reset", request, body.identifier)
+    await clear_failures("reset", request, key)
     user.password_hash = hash_password(body.new_password)
     user.must_change_password = False
     user.failed_logins, user.locked_until = 0, None
@@ -212,7 +232,7 @@ async def _reset_proof(db: AsyncSession, user: User, body: PasswordResetIn) -> b
     """True = proven, False = wrong guess (a lockout strike), None = the proof could not succeed (no live code,
     attempts used up, method not enrolled): masked as the generic answer, not a strike."""
     try:
-        return await _prove(db, user, body.method, body.code, Purpose.PASSWORD_RESET, subject_idx=blind_index(_canonical(body.identifier)))
+        return await _prove(db, user, body.method, body.code, Purpose.PASSWORD_RESET, subject_idx=reset_subject_idx(body.identifier, body.account_type))
     except AppError as e:
         if isinstance(e.detail, dict) and e.detail.get("code") in _MASKED:
             return None

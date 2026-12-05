@@ -209,7 +209,7 @@ async def test_client_cannot_inject_image_keys(client, world):
 
 
 async def test_nid_images_are_not_reachable_through_media(client, totp_clock):
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     assert (await h.submit_kyc(client, u, "1234567890")).status_code == 201
     nid_file = next((Path(get_settings().storage_dir) / "kyc").rglob("*.png"))
     assert stored_files() == []  # NID images are not written to public storage

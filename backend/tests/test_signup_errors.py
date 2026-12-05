@@ -12,9 +12,9 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.core.security import blind_index, encrypt_str, hash_password, new_totp_secret, normalize_bd_phone, normalize_email
 from app.main import run_startup_checks
-from app.models import KycSubmission, PendingRegistration, Profile, User, UserRole, UserSession
+from app.models import KycSubmission, PendingRegistration, Profile, User, UserSession
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, Profession, Role, RoleStatus
+from app.models.enums import AccountStatus, AccountType, Profession
 from app.services import readiness
 from tests import helpers as h
 
@@ -291,7 +291,6 @@ async def _unfinished(email: str, phone: str, *, age: timedelta = timedelta(days
         ) | kw
         user = User(**values)
         user.profile = Profile(profession=Profession.TEACHER, language="en")
-        user.roles.append(UserRole(role=Role.USER, status=RoleStatus.APPROVED))
         db.add(user)
         await db.commit()
         return user
@@ -312,7 +311,7 @@ async def test_the_same_person_resumes_an_unfinished_account_at_once(client, tot
     r = await _sign_up(client, totp_clock, "resume@gmail.com", "01922222222")
     assert r.status_code == 200, r.text
     me = (await client.get("/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"})).json()
-    assert me["id"] == str(old.id) and me["status"] == "pending_kyc" and me["full_name"] == "New Attempt"
+    assert me["id"] == str(old.id) and me["status"] == "active" and me["full_name"] == "New Attempt"
     assert me["profile"]["profession"] == "student" and me["profile"]["department"] == "CSE"
     assert await _count(User) == 1
     stale = await client.post("/auth/totp/confirm", json={"setup_token": old_setup["setup_token"], "code": "123456"})
@@ -354,7 +353,7 @@ async def test_one_matching_identifier_takes_over_only_after_an_hour(client, tot
 
 @pytest.mark.parametrize(
     "why",
-    ["confirmed", "kyc_stage", "reset_by_admin", "has_nid", "admin", "signed_in_before", "blocked_note", "mailbox_proven"],
+    ["confirmed", "kyc_stage", "reset_by_admin", "has_nid", "signed_in_before", "blocked_note", "mailbox_proven"],
 )
 async def test_an_account_that_ever_got_anywhere_is_never_touched(client, totp_clock, why):
     kw = {
@@ -367,9 +366,7 @@ async def test_an_account_that_ever_got_anywhere_is_never_touched(client, totp_c
     old = await _unfinished("keep@gmail.com", "01944444444", **kw)
     async with SessionLocal() as db:
         if why == "has_nid":
-            db.add(KycSubmission(user_id=old.id, nid_enc="x", nid_idx="x", name_on_nid="x", dob_enc="x", front_key="x", back_key="x"))
-        if why == "admin":
-            db.add(UserRole(user_id=old.id, role=Role.ADMIN, status=RoleStatus.APPROVED))
+            db.add(KycSubmission(user_id=old.id, account_type=AccountType.USER, nid_enc="x", nid_idx="x", name_on_nid="x", dob_enc="x", front_key="x", back_key="x"))
         if why == "signed_in_before":
             db.add(UserSession(user_id=old.id, last_seen_at=utcnow()))
         await db.commit()
@@ -378,6 +375,18 @@ async def test_an_account_that_ever_got_anywhere_is_never_touched(client, totp_c
     async with SessionLocal() as db:
         row = await db.get(User, old.id)
     assert row.full_name == "Old Attempt" and row.password_hash == old.password_hash
+
+
+async def test_an_unfinished_account_of_another_type_is_never_taken_over(client, totp_clock):
+    """A user sign-up never touches an unfinished admin / delivery account with the same address: it is another
+    account type, so a separate user account is made and the other row stays as it was."""
+    old = await _unfinished("keep@gmail.com", "01944444444", account_type=AccountType.ADMIN)
+    r = await _sign_up(client, totp_clock, "keep@gmail.com", "01944444444")
+    assert r.status_code == 200, r.text
+    async with SessionLocal() as db:
+        row = await db.get(User, old.id)
+        assert row.full_name == "Old Attempt" and row.password_hash == old.password_hash and row.account_type == AccountType.ADMIN
+        assert await _count(User) == 2
 
 
 async def test_a_proven_mailbox_may_be_resumed_by_proving_it_again(client, email_otp_on):
