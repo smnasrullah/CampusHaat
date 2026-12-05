@@ -3,6 +3,7 @@
  * the API. Each page is measured 5 times and the median kept (Home swung 88–92 between runs in Phase 8).
  * Only with E2E_LIGHTHOUSE=<folder>: the reports and summary.json go there.
  *   make e2e ARGS="--project=flows n-lighthouse"  with  E2E_LIGHTHOUSE set
+ * E2E_LIGHTHOUSE_RUNS=<n> changes the number of runs.
  * Lighthouse itself is fetched by npx at run time (not a project dependency); it drives Playwright's Chromium.
  */
 import { chromium } from '@playwright/test';
@@ -13,7 +14,9 @@ import { tag } from '../support/data.ts';
 import { expect, test } from '../support/fixtures.ts';
 
 const OUT = process.env.E2E_LIGHTHOUSE;
-const RUNS = 5;
+const RUNS = Number(process.env.E2E_LIGHTHOUSE_RUNS ?? 5);
+/** E2E_LIGHTHOUSE_TRACE=1 keeps each run's trace (…-0.trace.json) to see what the main thread did. */
+const TRACE = !!process.env.E2E_LIGHTHOUSE_TRACE;
 const CATEGORIES = ['performance', 'accessibility', 'best-practices', 'seo'] as const;
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
@@ -32,7 +35,7 @@ test('lighthouse on home, browse and a product @lighthouse', async ({ actors, ba
     const runs: Record<string, number>[] = [];
     for (let r = 0; r < RUNS; r++) {
       const file = path.join(OUT!, `${name}-${r + 1}.json`);
-      execFileSync(npx, ['--yes', 'lighthouse@12', `${baseURL}${at}`, '--output=json', `--output-path=${file}`, '--quiet',
+      execFileSync(npx, ['--yes', 'lighthouse@12', `${baseURL}${at}`, '--output=json', `--output-path=${file}`, '--quiet', ...(TRACE ? ['--save-assets'] : []),
         `--only-categories=${CATEGORIES.join(',')}`, '--chrome-flags=--headless=new --no-sandbox'],
       { env: { ...process.env, CHROME_PATH: chromium.executablePath() }, stdio: 'inherit', shell: process.platform === 'win32' });
       const lhr = JSON.parse(fs.readFileSync(file, 'utf8'));

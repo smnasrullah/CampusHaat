@@ -10,12 +10,16 @@ import { LangToggle, ThemeToggle } from '@/components/shared';
 import { IconButton, LinkButton } from '@/components/ui';
 import { useCart } from '@/lib/saved';
 import { withNext } from '@/lib/safeNext';
+import { useIsWide } from '@/lib/useIsWide';
 import { useAuth } from '@/store/auth';
 import { AccountMenu } from './account';
 import { MegaMenu } from './MegaMenu';
 import { MiniCart } from './MiniCart';
 import { SearchBar } from './SearchBar';
 
+/** From here the header has its desktop layout (Tailwind `lg`); the university scope joins the search at `xl`. */
+export const DESKTOP = '(min-width: 1024px)';
+const WIDE = '(min-width: 1280px)';
 /** Past this many pixels the header lifts off the page (shadow and a little blur). */
 const LIFT_AT = 8;
 
@@ -56,6 +60,10 @@ export function Header() {
   const me = useAuth((s) => s.me);
   const here = useHere();
   const scrolled = useScrolled();
+  // rendered by screen size, not hidden with CSS: a phone should not build the desktop search, its university picker
+  // and the category row (measured: that work showed up as blocking time in Lighthouse's phone run)
+  const desktop = useIsWide(DESKTOP);
+  const wide = useIsWide(WIDE);
   const link = ({ isActive }: { isActive: boolean }) => clsx('flex min-h-11 items-center rounded-ui-sm px-3 text-sm font-medium hover:bg-muted', isActive && 'text-primary');
   return (
     <>
@@ -63,7 +71,7 @@ export function Header() {
         scrolled ? 'border-transparent bg-bg/85 shadow-e2 backdrop-blur-md' : 'border-border bg-bg')}>
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
           <Logo className="max-[419px]:[&>span]:sr-only" />
-          <SearchBar variant="header" className="min-w-0 flex-1 max-lg:hidden" />
+          {desktop && <SearchBar variant="header" withUniversity={wide} className="min-w-0 flex-1" />}
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
             <LangToggle />
             <ThemeToggle className="max-sm:hidden" />
@@ -71,12 +79,13 @@ export function Header() {
             <CartButton />
             {me && <NotificationBell />}
             {/* members reach their pages from the tab bar on phones; guests keep Log in at hand */}
-            <div className={me ? 'max-lg:hidden' : undefined}><AccountMenu /></div>
+            {(desktop || !me) && <AccountMenu />}
           </div>
         </div>
-        <div className="px-3 pb-2 lg:hidden"><SearchBar variant="mobile" /></div>
+        {!desktop && <div className="px-3 pb-2"><SearchBar variant="mobile" /></div>}
       </header>
-      <nav aria-label={t('nav.main')} className="border-b border-border bg-bg max-lg:hidden">
+      {desktop && (
+      <nav aria-label={t('nav.main')} className="border-b border-border bg-bg">
         <div className="mx-auto flex h-12 max-w-7xl items-center gap-1 px-4">
           <MegaMenu />
           <NavLink to="/browse" className={link}>{t('nav.browse')}</NavLink>
@@ -87,6 +96,7 @@ export function Header() {
           </LinkButton>
         </div>
       </nav>
+      )}
     </>
   );
 }

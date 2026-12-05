@@ -82,6 +82,30 @@ test('reduced motion: the mini-cart is there at once; with motion it slides in',
   expect(await duration('no-preference')).toBeCloseTo(0.32, 2);
 });
 
+test('nothing above the content moves it after the first paint (CLS under 0.05) for a guest on a phone', async ({ actors }) => {
+  const { listing } = await market(actors);
+  const { page } = await actors.guest({ lang: null, viewport: { width: 412, height: 823 }, reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const w = window as unknown as { cls: number; moved: string[] };
+    w.cls = 0;
+    w.moved = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean; sources: { node?: Node; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[] }[]) {
+        if (e.hadRecentInput) continue;
+        w.cls += e.value;
+        for (const s of e.sources) w.moved.push(`${e.value.toFixed(3)} ${(s.node as Element | undefined)?.outerHTML?.slice(0, 90) ?? s.node?.nodeName} y ${s.previousRect.y}→${s.currentRect.y} h ${s.previousRect.height}→${s.currentRect.height}`);
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  for (const at of ['/', '/browse', `/listing/${listing.id}`]) {
+    await page.goto(at);
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(1500); // the session check and the guest offer arrive after the first paint
+    const { cls, moved } = await page.evaluate(() => { const w = window as unknown as { cls: number; moved: string[] }; return { cls: w.cls, moved: w.moved }; });
+    expect(cls, `${at}: ${moved.join(' | ')}`).toBeLessThan(0.05);
+  }
+});
+
 test('guests going to cart, saved items or Sell are asked to log in and come back', async ({ actors }) => {
   const { page } = await actors.guest({ viewport: { width: 1280, height: 900 } });
   await page.goto('/browse');

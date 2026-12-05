@@ -13,9 +13,9 @@ interface Option { id: string; label: string; hint?: string; href: string; icon:
 /**
  * The one search: category and university scopes, a box with suggestions (WAI-ARIA combobox: ↑ ↓ Enter Esc,
  * aria-activedescendant), and Enter that always searches Browse, even when suggestions failed or are still loading.
- * `header`: scopes beside the box (the university scope from 1280 px); `mobile`: the box alone, full width.
+ * `header`: the category scope beside the box, and the university scope with `withUniversity`; `mobile`: the box alone.
  */
-export function SearchBar({ variant, className }: { variant: 'header' | 'mobile'; className?: string }) {
+export function SearchBar({ variant, withUniversity, className }: { variant: 'header' | 'mobile'; withUniversity?: boolean; className?: string }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const local = useLocalName();
@@ -76,7 +76,7 @@ export function SearchBar({ variant, className }: { variant: 'header' | 'mobile'
         {variant === 'header' && (
           <select
             aria-label={t('search.category')} value={category} onChange={(e) => setCategory(e.target.value)}
-            className="max-w-40 shrink-0 cursor-pointer truncate rounded-l-full border-r border-border bg-transparent pl-4 pr-2 text-sm font-semibold outline-none max-lg:hidden"
+            className="max-w-40 shrink-0 cursor-pointer truncate rounded-l-full border-r border-border bg-transparent pl-4 pr-2 text-sm font-semibold outline-none"
           >
             <option value="">{t('search.allCategories')}</option>
             {parents.map((p) => [
@@ -85,8 +85,8 @@ export function SearchBar({ variant, className }: { variant: 'header' | 'mobile'
             ])}
           </select>
         )}
-        {variant === 'header' && (
-          <div className="w-56 shrink-0 border-r border-border max-xl:hidden [&_.input]:h-11 [&_.input]:rounded-none [&_.input]:border-0 [&_.input]:bg-transparent">
+        {variant === 'header' && withUniversity && (
+          <div className="w-56 shrink-0 border-r border-border [&_.input]:h-11 [&_.input]:rounded-none [&_.input]:border-0 [&_.input]:bg-transparent">
             <InstitutionPicker value={university} onChange={setUniversity} placeholder={t('search.anyUniversity')} aria-label={t('search.anyUniversity')} />
           </div>
         )}

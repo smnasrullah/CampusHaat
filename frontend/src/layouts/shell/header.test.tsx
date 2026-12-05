@@ -95,6 +95,15 @@ describe('a member', () => {
   });
 });
 
+describe('on a phone (jsdom matches no min-width query)', () => {
+  it('renders one search and no desktop navigation row, so a phone does no desktop work', () => {
+    shell(<Header />);
+    expect(screen.getAllByRole('search')).toHaveLength(1);
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /all categories/i })).toBeNull();
+  });
+});
+
 describe('Footer', () => {
   it('states the three trust facts', () => {
     shell(<Footer />);

@@ -85,9 +85,12 @@ export function GuestBanner() {
     try { localStorage.setItem(DISMISSED, '1'); } catch { /* closed for this visit only */ }
     setClosed(true);
   };
+  // a floating card, not a strip above the page: it arrives after the session check, and a strip would push the content
+  // down under the reader (layout shift). Above the tab bar on phones, at the bottom left on wide screens.
   return (
-    <aside aria-label={t('guest.bannerTitle')} className="border-b border-primary/30 bg-primary/10">
-      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-1.5 text-sm">
+    <aside aria-label={t('guest.bannerTitle')}
+      className="anim-rise fixed inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 rounded-ui-lg border border-primary/30 bg-card shadow-e3 lg:inset-x-auto lg:bottom-6 lg:left-6 lg:max-w-sm">
+      <div className="flex items-center gap-2 py-2 pl-4 pr-1 text-sm">
         <p className="min-w-0 flex-1">{t('guest.bannerTitle')} <LinkButton to={withNext('/register', here)} variant="ghost" size="sm" className="!px-2 underline">{t('guest.bannerCta')}</LinkButton></p>
         <button type="button" className="icon-btn shrink-0" onClick={close} aria-label={t('common.close')}><X className="h-4 w-4" aria-hidden /></button>
       </div>

@@ -10,7 +10,8 @@ import { COUNT, NotificationBell } from '@/components/NotificationBell';
 import { GuestBanner, useHere } from '@/components/guest';
 import { doLogout, WorkspaceSwitcher } from './shell/account';
 import { Footer } from './shell/Footer';
-import { Header } from './shell/Header';
+import { DESKTOP, Header } from './shell/Header';
+import { useIsWide } from '@/lib/useIsWide';
 import { TabBar } from './shell/TabBar';
 import { LangToggle, Logo, ThemeToggle } from '@/components/shared';
 import { PageTransition } from '@/components/fx/Motion';
@@ -91,6 +92,7 @@ const menuLink = ({ isActive }: { isActive: boolean }) => clsx('flex min-h-11 it
 
 export function PublicLayout() {
   const loc = useLocation();
+  const desktop = useIsWide(DESKTOP);
   const main = useRef<HTMLElement>(null);
   useRoleSkin('user');
   useRouteFocus(main);
@@ -101,11 +103,12 @@ export function PublicLayout() {
       <GuestBanner />
       <KycBanner />
       <VerifyEmailBanner />
-      <main id="main" ref={main} tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:py-8">
+      {/* at least one screen tall: the footer starts below the fold, so short results never pull it up into view (layout shift) */}
+      <main id="main" ref={main} tabIndex={-1} className="mx-auto min-h-[calc(100dvh-var(--header-h))] w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:py-8">
         <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
       </main>
       <Footer />
-      <TabBar />
+      {!desktop && <TabBar />}
     </div>
   );
 }
