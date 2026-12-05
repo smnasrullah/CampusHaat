@@ -7,7 +7,7 @@
 | refresh token, backup codes, recovery tokens (emailed link or the one handed to the requester), device cookie | **HMAC-SHA256** (keyed with `HMAC_KEY`) of a high-entropy random value | DB leak ≠ session theft |
 | Gmail one-time codes (`email_otps.code_hash`) | HMAC of (purpose, row id, code), 10 min TTL | the code itself is never stored, never logged |
 | TOTP secret, NID number, DOB, phone, email | **Fernet (AES-128-CBC+HMAC) encrypted**, `MultiFernet` so keys can rotate | admin must *read* NID to verify; TOTP needs the secret |
-| email/phone/NID uniqueness + lookup | **HMAC-SHA256 blind index** | "1 Gmail + 1 phone = 1 account" without plaintext in an index |
+| email/phone/NID uniqueness + lookup | **HMAC-SHA256 blind index** of the canonical form (phone and NID digits in ASCII, whatever keyboard typed them) | "1 Gmail + 1 phone = 1 account" without plaintext in an index |
 | backup codes | HMAC-hashed, single-use (8 per user) | |
 | NID images | private storage dir, magic-byte validated, served only to admins through an authenticated endpoint, `no-store`, every view audited | |
 | listing photos (public) | decoded and re-encoded to WebP (EXIF/GPS and appended payloads dropped), random names, kept apart from NID files (`storage/public` or the S3 bucket) | meant to be seen by anyone |
@@ -27,7 +27,9 @@
 - Strict role dependencies on every route; admin creation needs the creator's fresh TOTP; admin actions + PII views written to `audit_logs`.
 - The service worker stores the app files and the PUBLIC reference data only (`/areas`, `/institutions`, `/categories`). Never add an authenticated or personal response to its cache (`frontend/vite.config.ts`).
 - A write is committed before the response is sent (`Depends(get_db, scope="function")`), so a failed commit is never reported as success.
-- Security headers, generic 500 handler (no stack traces), CORS allow-list, CI runs `pip-audit`, `npm audit`, gitleaks.
+- Errors (`core/diagnostics.py`): every response has an `X-Request-ID` chosen by the server. An unexpected error answers `500 {detail:{code:"server_error", request_id}}`; its traceback is logged under that id with e-mail addresses, long numbers and rejected input removed. A schema mismatch answers `422 {detail:{code:"validation_error", fields:[{field, code, message}]}}`, never echoing what was sent.
+- Startup (`main.run_startup_checks`, `services/readiness.py`): a `SECRET_KEY` / `HMAC_KEY` that is set but shorter than 32 characters, or an `ENCRYPTION_KEY(S)` that is not a Fernet key, stops the API in every environment. A database that is unreachable or not at the migration head stops it in production and is a warning in development; `/health/ready` is 503 until it is fixed. Missing reference data is logged. `make doctor` shows all of it.
+- Security headers, CORS allow-list, CI runs `pip-audit`, `npm audit`, gitleaks.
 - `.env` and `storage/` are gitignored and excluded from the zip.
 
 ## Verification methods (Phase 14)
@@ -106,6 +108,24 @@ Things the public docs leave open; confirm each in the sandbox and update `payme
 7. IPN: ask bKash support to subscribe `https://<domain>/api/v1/payments/webhooks/bkash`, set `BKASH_IPN_TOPIC_ARN` from the confirmation, check whether `Message` arrives as a JSON string (SNS standard, required by us) and the SignatureVersion.
 8. Browser end-to-end: pay a sandbox order with a sandbox wallet, land on `/app/orders/<id>/pay/bkash`, see COURIER_ASSIGNED; cancel one; close the tab on another and let `python -m app.scripts.poll_gateway_payments` settle it; refund one from the admin Refunds page.
 
+## What a guest can read (Phase 15)
+This is a privacy boundary: a guest answer is built field by field (`schemas/public.py`, `services/public_view.py`) and never from a members' model. `tests/test_guest_access.py` and `e2e/tests/k-guest-browsing.spec.ts` assert the exact key sets.
+
+| Route (no token) | Answer | Limit per IP / min |
+|---|---|---|
+| `GET /public/postings` | PUBLIC + open posts: `id`, `post_type`, `title`, `description_excerpt` (about 140 characters), `skills` (≤ 6), `budget_min`, `budget_max`, `institution_name`, `created_at`, `proposal_count` (`0` / `1–5` / `5+`) | 120 |
+| `GET /public/postings/{id}` | the same + `requires_login`; every other post is `404 posting_not_found`, exactly like an unknown id | 120 |
+| `GET /listings`, `/listings/by-category` | product fields, photos, university, district. No `seller_id`, `shop_id`, `area_id`, `attributes` | 240 (shared) |
+| `GET /listings/{id}` | the same + `seller` {`first_name`, `rating`, `rating_count`}; only active or sold listings | 240 |
+| `GET /public/sitemap.xml`, `/public/robots.txt` | public pages and products on sale; never a job post or a person | 30 / 60 |
+
+- Member profiles and reviews (`/users/{id}`, `/users/{id}/reviews`) need a login: they carry full names and user ids.
+- Phone numbers (Bangladeshi mobile, Latin or Bangla digits) and email addresses typed into titles, descriptions, skills and the other free-text fields are replaced with `[…]` for guests.
+- Guest job search matches titles and skills only, so hidden description text cannot be guessed through it. There is no area filter on the guest board.
+- Anti-scraping: pages of at most 24, at most 480 results deep (`guest_page_limit`), per-IP limits, ids are UUIDs. Guest lists carry `Cache-Control: public, max-age=30` + `Vary: Authorization`; every other answer stays `no-store`.
+- One address, two shapes: a listing route without a token gives the guest answer; with a bad token it gives 401 (the web app then refreshes), never silently the guest one.
+- **Until the NID is approved** a signed-in account reads PUBLIC posts only (and its own). Its university and email address are only what it typed (the authenticator method proves neither), so reading (list and detail) opens no UNIVERSITY or PRIVATE post. Chat is unchanged (known limit 16). Archived and draft listings are 404 for guests.
+
 ## Rotating ENCRYPTION_KEY
 1. `make secrets`, copy the new `ENCRYPTION_KEY` value.
 2. In `.env`: `ENCRYPTION_KEYS=<new>,<old>` (newest **first**). While set it replaces `ENCRYPTION_KEY`: new data is written with `<new>`, both keys can read.
@@ -129,3 +149,6 @@ Things the public docs leave open; confirm each in the sandbox and update `payme
 11. The bKash integration was built from the public docs and tested against a fake built from their samples, **not** against the real sandbox (no credentials yet). Work through the sandbox checklist above before turning `api` on. Calls to bKash happen inside the DB transaction that holds the payment/order row locks (≤ 30 s timeout); if the commit fails after bKash captured, the payment stays INITIATED and Query (return page, IPN or poll) settles it.
 12. Chat content is stored unencrypted in the database and is not moderated; photos are not scanned. There is no admin view of a whole order chat for disputes (roadmap).
 13. Browser push was tested up to the push service (real `pywebpush` encryption with the HTTP call faked, and the service worker with an injected push); delivery through Google / Mozilla / Apple has **not** been tried.
+14. Guest masking covers email addresses and Bangladeshi mobile numbers. It does not recognise street addresses, handles, spelled-out numbers or text inside photos, and the guest listing search still matches the unmasked description (a number someone already knows can be confirmed). Public posts and listings are public: say so to sellers.
+15. The per-IP guest limits count a whole campus behind one address together.
+16. A posting chat still uses the older rule (`postings.can_see`): an account whose NID is not approved, holding a post's id and its poster's id, can open a chat on a PRIVATE post that invites its (possibly unproven) email address, or a UNIVERSITY post of the university it declared, and sees the title. It cannot read the post.

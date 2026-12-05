@@ -10,6 +10,13 @@ mindmap
       Email claim, recovery without SMS
       NID KYC
       Lockout and rate limits
+    Guests
+      Browse, search, filter, product detail
+      Job board teasers of public posts
+      Gate card and login prompt
+      Return to the same page and action
+      Sitemap and link previews of products
+      Limited mode until the NID is approved
     Marketplace
       Listings: book, instrument
       Condition, edition, ISBN, course code

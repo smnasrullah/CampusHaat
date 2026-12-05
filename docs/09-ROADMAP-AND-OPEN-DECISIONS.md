@@ -15,6 +15,7 @@
 | Phase 8 UI polish (Phase 0 bugs, role skins, wishlist + cart, states, a11y, i18n check, performance, PWA) | ✅ built 2026-11-28; axe: no violations on 512 screen variants; Lighthouse mobile median 90 / 91 / 92 (Home / Browse / Listing, local build); screenshots in `phase-08-screenshots/`; ⚠️ not tried on real phones or with a screen reader; Bangla still needs a native reviewer |
 | Phase 9 e2e and CI (Playwright flows a–h, visual regression of the four consoles, CI and nightly workflows) | ✅ written; run on this machine 2026-11-28: 12 flow tests pass against PostgreSQL and against a fresh compose stack, 16 screenshots match; backend on PostgreSQL 308 passed, 1 failed (the money property test below); ⚠️ **workflows never run on GitHub** (no repository yet), branch protection not set |
 | Phase 10 security audit | ✅ done 2026-11-28: 24 findings (6 high, 12 medium, 6 low) fixed with regression tests (`SECURITY-AUDIT.md`); ⚠️ no independent penetration test; legal review open |
+| Phase 15 guest browsing (guest-safe listing and job answers, gate and return-to flow, limited accounts, sitemap) | ✅ built, backend and browser tests (`k-guest-browsing`); screenshots in `phase-15-screenshots/`; ⚠️ nginx rules for `/sitemap.xml` and `/robots.txt` not tried on the compose stack; link previews of single products need server-side rendering (the tags are set by the app after load); Bangla needs a native reviewer |
 | Everything else in Phases 11–12 | ⬜ for Claude Code (see `../prompts/`) |
 
 ## Order of work
@@ -58,9 +59,22 @@
 
 ## Known gaps / risks
 
+- Sign-up errors (Phase 16, 5 December 2026), not done:
+  - Bangla digits in phone and NID numbers are converted to ASCII since 5 December 2026. Rows written by older code keep
+    the old blind index and are not repaired (the owner's database had none). Check any other database that held real data.
+  - A compose stack built before a migration cannot restart after the database is migrated by newer code: rebuild it (`docker compose up -d --build`).
+  - Field-level server errors and inline rules exist on the sign-up form only (login, KYC, listing and other forms show one message).
+  - An abandoned sign-up's token stays usable until it expires or a newer one for the same details completes. Invalidating it at `/auth/register` would let anyone who knows both identifiers cancel another person's sign-up.
+  - Dev only warns about an outdated database; `make api` does not migrate by itself (`make dev` does).
+
+- Guest browsing (Phase 15), not built:
+  - Link-preview crawlers that run no JavaScript see only the site-wide Open Graph tags; per-product previews need prerendering or an API-rendered page.
+  - The sitemap is one file, capped at 45 000 products; split it before that.
+  - A password reset in the middle of a gate loses `next`.
+  - Decide whether posting chats should follow the stricter reading rule for unverified accounts (`06-SECURITY.md` known limit 16).
+
 - Found during Phase 14, not fixed:
   - `tests/test_money_properties.py::TestLedgerMachine` fails on a saved Hypothesis example: a refunded order, fee 0.01 borne by the seller, refund paid, then the courier payout gives `platform_escrow` -0.01. Same issue as the two entries below; decide first (CI stays red until then).
-  - "Buy now" clicked before the signed-in session is restored sends the user to `/login` (`PublicPages.tsx`, around line 231).
   - The user sub-navigation opens with the active tab out of view; disabled buttons have low contrast in dark mode.
   - The `a-signup` "rejected" browser test failed once in 6 runs (the admin users row did not show `pending_kyc` after Reopen) and was not reproduced: possibly an admin-list invalidation bug.
 

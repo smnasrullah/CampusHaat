@@ -25,6 +25,8 @@
 | `h-role-guards` | consoles and APIs closed to other roles; a courier sees only their own areas and the orders inside them |
 | `i-home-theme` | university picker (list, search, required at sign-up); unreachable server + Retry; listings under their categories, chips and URL; theme menu by mouse, keyboard and on a 360 px phone |
 | `j-verification-methods` | `flows`: the Gmail card is "coming soon" and every Gmail route is off; authenticator login without a picker. `email-otp` (tag `@email-otp`): sign-up by Gmail code (a resend kills the old code), login and password reset by Gmail, a taken Gmail gets "you already have an account" and no code, add the authenticator in the security settings, then remove Gmail |
+| `k-guest-browsing` | a visitor browses by category and opens a product; job teasers and gate; private and university posts never appear; captured API answers hold only the whitelisted keys; Buy → log in → back with checkout open; sign up from a gate → NID → back, limited; `E2E_SHOTS=<folder>` saves the screenshots |
+| `l-signup-errors` | empty form marks every field and focuses the first; leave at the QR step, start again (new key) and finish; a 500 shows its reference id, a lost connection offers Retry; `E2E_SHOTS=<folder>` saves the screenshots |
 
 How it works:
 - **No demo data.** Every spec creates its own people through the API (`support/fixtures.ts`), with unique values. Each worker's admin is made with `app.scripts.create_admin`, as on a real server.

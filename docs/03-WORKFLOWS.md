@@ -61,6 +61,27 @@ and the password at login only leads to setting a method up. It is entered only 
 account keeps its status through a reset. An email claim closes the squatting account with `blocked_reason = email_claimed`;
 a later NID approval does not reopen it, and an admin "reopen" leaves it on a placeholder email (phone login only).
 
+### Unfinished accounts (resume instead of refuse)
+Leaving a sign-up half-way blocks nothing: a pending registration reserves nothing, so the same details simply start a new
+one (new registration token, new authenticator key). The first one proven makes the account; the older token can then
+create or change nothing (`identifier_in_use`).
+
+A `users` row that nobody ever verified can still exist (the sign-up before migration 0011 created the row first, status
+`pending_2fa`, now `pending_verify`). When a new sign-up is proven and its email or phone is on such a row, the row is
+**finished with the new details** (`services/registration.py::_unfinished_account`, audited `auth.register_resumed`)
+instead of answering `identifier_in_use`:
+
+| Condition | Rule |
+|---|---|
+| exactly one account holds the email or the phone | required; two different accounts are never merged |
+| it never got anywhere | `pending_verify`; no `verified_via`, confirmed authenticator, method row, NID submission, session, sign-in, username, blocked reason or temporary password; no role but `user` |
+| same email **and** phone | resumed at once |
+| only one of the two | only when the account is older than 1 hour |
+| its mailbox or phone was proven before (pre-0011) | only a Gmail-code sign-up proving that same address; an authenticator proves neither identifier |
+
+The password, profile and verification method are replaced; old authenticator setup tokens stop working. `/auth/register`
+answers the same either way. Active, NID-stage, reset, closed, blocked and admin accounts are never touched.
+
 ## 3. Login, sessions, forgot password
 ```mermaid
 flowchart TD
@@ -271,7 +292,7 @@ Escrow is offered for delivery orders only; pickup orders are cash (COD / cash a
 ```mermaid
 flowchart LR
   P[Poster: job / task / private / project] --> V{visibility}
-  V -->|PUBLIC| all[everyone verified]
+  V -->|PUBLIC| all[any member; guests see a teaser]
   V -->|UNIVERSITY| uni[same university]
   V -->|PRIVATE| inv[invited by username or email]
   all & uni & inv --> Q[Taker sends proposal: cover letter, bid, days - may edit, withdraw, send again]
@@ -428,3 +449,26 @@ sequenceDiagram
   S->>A: DELETE /listings/{id}  (archive)
   A->>St: delete the listing's files after the commit
 ```
+
+## 13. Guests: browse, gate, sign in, return
+```mermaid
+flowchart TD
+  G[Guest: no account] --> B[Browse and filter products, open one]
+  G --> J[Job board: PUBLIC open posts as teasers]
+  B -->|Buy / cart / save / message| M[Prompt: Sign up or Log in. The action is noted in this tab]
+  J -->|open a teaser| T[Teaser + gate card]
+  M --> A["/login?next=… or /register?next=…"]
+  T --> A
+  A -->|log in| R[Back on the same page]
+  A -->|sign up| V[Verification method] --> N["/app/kyc?next=…: send NID"] --> R
+  R --> S{account active?}
+  S -->|yes| D[Noted action done: checkout opens, item added or saved, chat opens]
+  S -->|"no (NID not approved)"| L[Limited: browse, chat, read PUBLIC posts; banner links to verification; the action stays noted]
+```
+| Who | Products | Job board | Full job | Buy, apply, post, sell, review |
+|---|---|---|---|---|
+| Guest | public fields only | PUBLIC + open, teaser | no | no |
+| Signed in, NID not approved | full | PUBLIC (+ own) | PUBLIC (+ own) | no |
+| Active | full | PUBLIC, own university, invitations | yes, by visibility | yes |
+
+`next` is accepted only as a path of this site (`lib/safeNext.ts`). The noted action lives in `sessionStorage` for at most an hour and is written only by a click on our own button, so a link cannot make someone add, save or message anything (`lib/intent.ts`).
