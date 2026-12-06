@@ -3,7 +3,7 @@ from functools import lru_cache
 from typing import Literal
 
 from cryptography.fernet import Fernet
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -141,6 +141,10 @@ class Settings(BaseSettings):
     chat_edit_minutes: int = 15  # own messages can be edited this long after sending
     chat_deleted_retention_days: int = Field(default=30, ge=1)  # deleted messages are purged after this (not while reported)
     people_search_per_minute: int = 30
+
+    # --- footer (Phase 19-3): the feedback form link and "Report to admin" ---
+    feedback_form_url: str = "https://forms.gle/LjoZQFhrdVNw5hfCA"  # shown as the words "Google Form"; empty hides the link
+    support_reports_per_hour: int = Field(default=5, ge=1)  # "Report to admin" messages per account
     ws_ticket_seconds: int = 30  # a WebSocket ticket is single-use and lives this long
     ws_auth_seconds: float = 10.0  # the first frame must carry the ticket
     ws_idle_seconds: float = 75.0  # clients ping every 25 s; silent sockets are closed
@@ -192,6 +196,13 @@ class Settings(BaseSettings):
     admin_password: str = ""
     admin_name: str = "Platform Admin"
 
+    @field_validator("feedback_form_url")
+    @classmethod
+    def _feedback_url_is_https(cls, v: str) -> str:
+        v = v.strip()
+        if v and not (v.startswith("https://") and len(v) > len("https://") and " " not in v):
+            raise ValueError("FEEDBACK_FORM_URL must be an https:// address (or empty to hide the link)")
+        return v
 
     def secret_problems(self) -> list[str]:
         """Secrets that are set but unusable (checked at startup in every environment). A secret that is not set at all

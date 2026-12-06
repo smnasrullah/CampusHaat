@@ -6,6 +6,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, Query, Response
 
 from app.api import guest
+from app.core.config import get_settings
 from app.core.deps import DB
 from app.core.ratelimit import RateLimit
 from app.models.enums import PostType
@@ -13,6 +14,12 @@ from app.schemas.public import PostingPublicDetailOut, PostingPublicPage
 from app.services import public_view, search
 
 router = APIRouter(prefix="/public", tags=["public"])
+
+
+@router.get("/config", dependencies=[Depends(RateLimit(120, 60, "public-config"))])
+async def public_config():
+    """The few settings every page may read, signed in or not. No secrets; add a key only if a guest may see it."""
+    return {"feedback_form_url": get_settings().feedback_form_url or None}
 
 
 @router.get("/postings", response_model=PostingPublicPage, dependencies=[Depends(RateLimit(120, 60, "public-postings"))])
