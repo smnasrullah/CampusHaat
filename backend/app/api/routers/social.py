@@ -87,11 +87,16 @@ async def user_reviews(user_id: uuid.UUID, db: DB, viewer: CurrentUser, limit: i
 # ----------------------------------------------------------------- reports
 @router.post("/reports", response_model=ReportOut, status_code=201)
 async def create_report(body: ReportIn, db: DB, user: CurrentUser, request: Request):
+    chosen: list[uuid.UUID] = []
     if body.target_type == ReportTarget.MESSAGE:
-        await chat.check_reportable_message(db, body.target_id, user)
-    r = Report(reporter_id=user.id, **body.model_dump())
+        chosen = await chat.reportable_messages(db, body.target_id, body.message_ids, user)
+    elif body.message_ids:
+        raise bad_request("invalid_report")
+    r = Report(reporter_id=user.id, **body.model_dump(exclude={"message_ids"}))
     db.add(r)
     await db.flush()
+    if chosen:
+        await chat.attach_report_messages(db, r, chosen)
     await audit(db, "report.create", user, "report", r.id, request)
     return r
 

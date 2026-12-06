@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, fie
 
 from app.core.storage import media_url
 from app.models.enums import (
+    AccountType,
     BudgetType,
     Condition,
     ConversationKind,
@@ -22,6 +23,7 @@ from app.models.enums import (
     PostType,
     Profession,
     ReportTarget,
+    RequestState,
     ReviewContext,
     VehicleType,
     Visibility,
@@ -1082,52 +1084,92 @@ class ContractResolveIn(BaseModel):
 
 
 # ----------------------------------------------------- social / support
+CLIENT_MSG_ID = r"^[A-Za-z0-9_-]{8,64}$"
+
+
 class StartConversationIn(BaseModel):
     other_user_id: uuid.UUID
     kind: ConversationKind = ConversationKind.DIRECT
     context_id: uuid.UUID | None = None
     first_message: str | None = Field(default=None, max_length=2000)
+    client_msg_id: str | None = Field(default=None, pattern=CLIENT_MSG_ID)
 
 
 class MessageIn(BaseModel):
-    body: str = Field(min_length=1, max_length=4000)
+    body: str = Field(min_length=1, max_length=2000)
+    client_msg_id: str | None = Field(default=None, pattern=CLIENT_MSG_ID)  # a retry with the same id returns the first message
+    reply_to_id: uuid.UUID | None = None
 
 
-class MessageOut(ORM):
+class MessageEditIn(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class QuoteOut(BaseModel):
+    id: uuid.UUID
+    sender_id: uuid.UUID | None
+    from_admin: bool = False
+    body: str  # at most 200 characters; "" when removed
+    attachment_count: int = 0
+    deleted: bool = False
+
+
+class MessageOut(BaseModel):
+    """Built by services/chat.py after decrypting (never from the row directly: the row holds only ciphertext)."""
+
     id: uuid.UUID
     conversation_id: uuid.UUID
-    sender_id: uuid.UUID | None
-    body: str
+    seq: int
+    sender_id: uuid.UUID | None  # None for system messages and, for the account, for admin answers in support chats
+    from_admin: bool = False  # written by "CampusHaat Admin"
+    body: str  # "" when removed
     is_system: bool
     system_code: str | None = None  # translate in the UI; `body` is the English fallback
     system_params: dict[str, str] = Field(default_factory=dict)
     attachment_count: int = 0
+    reply_to: QuoteOut | None = None
+    client_msg_id: str | None = None
     created_at: datetime
+    edited_at: datetime | None = None
+    deleted: bool = False
 
 
 class ParticipantOut(BaseModel):
     id: uuid.UUID
     name: str
+    account_type: AccountType
     online: bool
     blocked_by_me: bool
 
 
-class ConversationOut(ORM):
+class ConversationOut(BaseModel):
     id: uuid.UUID
     kind: ConversationKind
     context_id: uuid.UUID | None
     last_message_at: datetime | None
-    title: str | None = None  # the other participants' names
+    title: str | None = None  # the other participants' names ("CampusHaat Admin" in support chats)
     context_label: str | None = None  # listing / posting title or order number
     unread: int = 0
     last_message: MessageOut | None = None
     participants: list[ParticipantOut] = Field(default_factory=list)
     can_send: bool = True
+    # message requests: "pending" + requested_by_me=False -> show accept / decline / block. A declined request looks
+    # pending to the person who sent it.
+    request_state: RequestState = RequestState.NONE
+    requested_by_me: bool = False
+    muted_until: datetime | None = None
+    last_seq: int = 0
+    my_read_seq: int = 0
+    # ticks: the lowest seq every other member's devices received / read. read is None when receipts are hidden
+    # (by the other side, or by me: it works both ways).
+    others_delivered_seq: int = 0
+    others_read_seq: int | None = None
 
 
 class UnreadOut(BaseModel):
     messages: int
     conversations: int
+    requests: int = 0
 
 
 class BlockUserIn(BaseModel):
@@ -1139,8 +1181,50 @@ class BlockedUserOut(BaseModel):
     name: str
 
 
+class ReceiptIn(BaseModel):
+    seq: int = Field(ge=0)
+
+
+class MuteIn(BaseModel):
+    hours: int | None = Field(default=None, ge=1, le=24 * 365)  # None = unmute
+
+
+class ChatSettingsIO(BaseModel):
+    read_receipts: bool
+    show_online: bool
+
+
+class PersonOut(BaseModel):
+    """People search: never email, phone, NID or address."""
+
+    id: uuid.UUID
+    name: str
+    account_type: AccountType
+    institution: str | None = None  # user accounts only
+
+
+class WsTicketOut(BaseModel):
+    ticket: str
+    expires_in: int
+
+
+class RevisionOut(BaseModel):
+    revision: int
+    body: str
+
+
 class ReportedMessageOut(MessageOut):
     sender_name: str | None = None
+    revisions: list[RevisionOut] = Field(default_factory=list)  # the text before each edit
+
+
+class SupportConversationOut(BaseModel):
+    id: uuid.UUID
+    account_id: uuid.UUID
+    account_name: str
+    account_type: AccountType
+    last_message_at: datetime | None
+    waiting: bool  # the last message is the account's: an admin should answer
 
 
 # ------------------------------------------------------------ notifications
@@ -1213,6 +1297,9 @@ class ReportIn(BaseModel):
     target_id: uuid.UUID
     reason: str = Field(min_length=3, max_length=60)
     details: str | None = Field(default=None, max_length=2000)
+    # target_type=message: every message the reporter chose, all from one conversation they can see (default: target_id).
+    # An admin can then decrypt exactly these.
+    message_ids: list[uuid.UUID] | None = Field(default=None, min_length=1, max_length=20)
 
 
 class ReportOut(ORM):

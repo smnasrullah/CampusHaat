@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import func, or_, select
 
 from app.core.config import get_settings
@@ -50,7 +50,6 @@ from app.models.enums import (
     RecoveryStatus,
     RefundStatus,
     ReportStatus,
-    ReportTarget,
     AccountType,
     ApprovalStatus,
 )
@@ -66,6 +65,7 @@ from app.schemas.api import (
     EmailClaimApproveIn,
     InstitutionIn,
     InstitutionOut,
+    MessageIn,
     MessageOut,
     OrderOut,
     PaymentOut,
@@ -80,10 +80,12 @@ from app.schemas.api import (
     ReportedMessageOut,
     ReportOut,
     ReportResolveIn,
+    RevisionOut,
+    SupportConversationOut,
     VerificationResetIn,
 )
 from app.api.routers.contracts import download
-from app.services import chat
+from app.services import chat, chat_keys
 from app.services import contracts as contracts_svc
 from app.services import gateway_payments as gateway
 from app.services import idempotency as idem
@@ -672,31 +674,74 @@ async def list_reports(db: DB, admin: AdminUser, status: ReportStatus = ReportSt
     return (await db.execute(select(Report).where(Report.status == status).order_by(Report.created_at))).scalars().all()
 
 
-async def _reported_message(db, report_id: uuid.UUID) -> tuple[Report, Message]:
-    r = (await db.execute(select(Report).where(Report.id == report_id))).scalar_one_or_none()
-    if r is None or r.target_type != ReportTarget.MESSAGE:
-        raise not_found("message_not_found")
-    msg = (await db.execute(select(Message).where(Message.id == r.target_id))).scalar_one_or_none()
+REASON = Query(min_length=3, max_length=200, description="why the admin opens it; written to the audit log")
+
+
+@router.get("/reports/{report_id}/messages", response_model=list[ReportedMessageOut])
+async def reported_messages(report_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, reason: str = REASON):
+    """Only the messages the reporter chose, decrypted on demand (with the text before any edit), never the rest of
+    the conversation. One audit entry per decrypted message, with the reason."""
+    r, msgs = await chat.reported_messages(db, report_id)
+    names = await chat.display_names(db, {m.sender_id for m in msgs if m.sender_id}, admin)
+    out = []
+    for msg, shaped in zip(msgs, await chat.render(db, msgs, admin), strict=True):
+        revisions = [RevisionOut(revision=n, body=t) for n, t in await chat_keys.open_revisions(db, msg)]
+        # a removed message is still shown to the admin: it was reported, and removal must not hide evidence
+        body = shaped.body or (await chat_keys.open_text(db, msg) if msg.deleted_at else "")
+        out.append(ReportedMessageOut(**{**shaped.model_dump(), "body": body, "attachment_count": len(msg.attachments or [])},
+                                      sender_name=names.get(msg.sender_id, (None,))[0] if msg.sender_id else None, revisions=revisions))
+        await audit(db, "admin.reported_message_decrypt", admin, "message", msg.id, request, report=r.id, reason=reason)
+    return out
+
+
+@router.get("/reports/{report_id}/messages/{message_id}/attachments/{index}")
+async def reported_attachment(report_id: uuid.UUID, message_id: uuid.UUID, index: int, db: DB, admin: AdminUser, request: Request, reason: str = REASON):
+    r, msgs = await chat.reported_messages(db, report_id)
+    msg = next((m for m in msgs if m.id == message_id), None)
     if msg is None:
         raise not_found("message_not_found")
-    return r, msg
+    if not 0 <= index < len(msg.attachments or []):
+        raise not_found("file_not_found")
+    probe = msg
+    if msg.deleted_at:  # removed but still held for the report
+        probe = Message(id=msg.id, conversation_id=msg.conversation_id, sender_id=msg.sender_id, attachments=msg.attachments, key_version=msg.key_version)
+    data = await chat.attachment_bytes(db, probe, index, thumb=False)
+    await audit(db, "admin.reported_attachment_decrypt", admin, "message", msg.id, request, report=r.id, index=index, reason=reason)
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "no-store"})
 
 
-@router.get("/reports/{report_id}/message", response_model=ReportedMessageOut)
-async def reported_message(report_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
-    """Only the message that was reported, never the rest of the conversation. Every view is audited."""
-    r, msg = await _reported_message(db, report_id)
-    sender = (await db.execute(select(User.full_name).where(User.id == msg.sender_id))).scalar_one_or_none() if msg.sender_id else None
-    await audit(db, "admin.reported_message_view", admin, "message", msg.id, request, report=r.id)
-    return ReportedMessageOut(**MessageOut.model_validate(msg).model_dump(), sender_name=sender)
+# --------------------------------------------------------- support chats
+@router.get("/support", response_model=list[SupportConversationOut])
+async def support_inbox(db: DB, admin: AdminUser):
+    return await chat.admin_support_inbox(db)
 
 
-@router.get("/reports/{report_id}/message/attachments/{index}")
-async def reported_attachment(report_id: uuid.UUID, index: int, db: DB, admin: AdminUser, request: Request):
-    r, msg = await _reported_message(db, report_id)
-    stream = await chat.attachment_stream(msg, index, thumb=False)
-    await audit(db, "admin.reported_attachment_view", admin, "message", msg.id, request, report=r.id, index=index)
-    return StreamingResponse(stream, media_type="image/webp", headers={"Cache-Control": "no-store"})
+@router.get("/support/{conv_id}/messages", response_model=list[MessageOut])
+async def support_messages(
+    conv_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, before_seq: int | None = Query(default=None, ge=1), limit: int = Query(default=50, ge=1, le=100),
+):
+    """Support chats are addressed to the admin team; every opening is audited (no reason needed)."""
+    out = await chat.admin_support_history(db, conv_id, admin, before_seq, limit)
+    await audit(db, "admin.support_view", admin, "conversation", conv_id, request, messages=len(out))
+    return out
+
+
+@router.post("/support/{conv_id}/messages", response_model=MessageOut, status_code=201)
+async def support_reply(conv_id: uuid.UUID, body: MessageIn, db: DB, admin: AdminUser, request: Request):
+    out = await chat.admin_support_reply(db, conv_id, admin, body.body, body.client_msg_id, body.reply_to_id)
+    await audit(db, "admin.support_reply", admin, "conversation", conv_id, request)
+    return out
+
+
+@router.get("/support/{conv_id}/messages/{message_id}/attachments/{index}")
+async def support_attachment(conv_id: uuid.UUID, message_id: uuid.UUID, index: int, db: DB, admin: AdminUser, request: Request, thumb: bool = False):
+    await chat.admin_support_history(db, conv_id, admin, None, 1)  # 404 unless a support chat
+    msg = (await db.execute(select(Message).where(Message.id == message_id, Message.conversation_id == conv_id))).scalar_one_or_none()
+    if msg is None:
+        raise not_found("message_not_found")
+    data = await chat.attachment_bytes(db, msg, index, thumb)
+    await audit(db, "admin.support_attachment_view", admin, "message", msg.id, request, index=index)
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "no-store"})
 
 
 @router.post("/reports/{report_id}/resolve", response_model=ReportOut)
