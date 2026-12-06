@@ -29,7 +29,7 @@ export default defineConfig(({ mode }) => ({
         importScripts: ['push-sw.js'], // browser push (lib/push.ts)
         // the offline shell: the app and its everyday fonts. The role consoles are fetched when a role opens them.
         globPatterns: ['**/*.{html,js,css,svg}', 'assets/inter-latin-{400,600}-*.woff2', 'assets/hind-siliguri-{bengali,latin}-{400,600}-*.woff2'],
-        globIgnores: ['push-sw.js', 'assets/Admin*', 'assets/DeliveryPages*', 'assets/ShopPages*'],
+        globIgnores: ['push-sw.js', 'assets/Admin*', 'assets/DeliveryPages*', 'assets/ShopPages*', 'assets/ChartImpl*', 'assets/CommandPalette*'], // the chart library and the palette load when first wanted
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/(sitemap\.xml|robots\.txt)$/],
         cleanupOutdatedCaches: true,

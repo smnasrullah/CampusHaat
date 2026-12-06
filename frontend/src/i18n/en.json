@@ -109,7 +109,19 @@
     "console_delivery": "Delivery console",
     "console_shop": "Shop console",
     "console_admin": "Admin console",
-    "support": "Inbox"
+    "support": "Inbox",
+    "details": "Details",
+    "waiting": "{{n}} waiting",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu",
+    "group": {
+      "review": "Review",
+      "people": "People",
+      "platform": "Platform",
+      "shopping": "Shopping",
+      "work": "Work",
+      "account": "Account"
+    }
   },
   "role": {
     "user": "Student / Teacher",
@@ -835,7 +847,14 @@
       "reasonHint": "3 to 200 characters",
       "open": "Open messages",
       "editedFrom": "edited from: {{text}}"
-    }
+    },
+    "kycApproveAsk": "Approve {{name}}?",
+    "kycKeys": "j / k: next or previous · a: approve · r: reason to reject",
+    "kycPick": "Pick someone from the queue to review.",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomFit": "Fit to the frame"
   },
   "institution": {
     "division": "Division",
@@ -1838,7 +1857,10 @@
     "done": "done",
     "current": "current",
     "remove": "Remove {{name}}",
-    "withCount": "{{label}} ({{n}})"
+    "withCount": "{{label}} ({{n}})",
+    "sortBy": "Sort by",
+    "ascending": "A → Z",
+    "descending": "Z → A"
   },
   "search": {
     "label": "Search CampusHaat",
@@ -1985,5 +2007,166 @@
     "guestTitle": "Log in to report",
     "guestText": "A report goes to the admins from your account, so they can answer you. Anonymous messages are not accepted.",
     "adminNote": "Admins answer reports from the Inbox."
+  },
+  "palette": {
+    "title": "Search and jump",
+    "placeholder": "Search pages and actions…",
+    "none": "Nothing matches.",
+    "do": "Do",
+    "go": "Go to",
+    "hint": "↑ ↓ to move, Enter to open, Esc to close.",
+    "seeRequests": "See delivery requests",
+    "reviewKyc": "Review NID checks",
+    "verifyPayments": "Verify payments"
+  },
+  "dash": {
+    "viewAll": "View all",
+    "chart": {
+      "when": "When"
+    },
+    "user": {
+      "kpiActive": "Orders in progress",
+      "kpiSelling": "Items on sale",
+      "kpiJobs": "Open posts",
+      "kpiMessages": "Unread messages",
+      "contracts": "{{n}} running contracts",
+      "next": "What to do next",
+      "nextAccept": "Orders waiting for your answer: {{n}}",
+      "nextPay": "Delivery fee to pay: {{n}}",
+      "nextChoose": "Courier offers to compare: {{n}}",
+      "nextMessages": "Unread messages: {{n}}",
+      "nothing": "You are all caught up.",
+      "nothingHint": "Look at the newest books and instruments, or post a task.",
+      "money": "Bought and sold",
+      "moneySub": "Last 6 months, finished orders",
+      "bought": "Bought",
+      "sold": "Sold",
+      "moneyEmpty": "Nothing finished yet",
+      "moneyEmptyHint": "Finished orders show here, month by month.",
+      "moneySummary": "In the last 6 months you bought for {{bought}} and sold for {{sold}}.",
+      "active": "Orders in progress",
+      "activeEmpty": "No orders in progress",
+      "activeEmptyHint": "When you buy or sell something it shows here with its progress.",
+      "buying": "You are buying",
+      "selling": "You are selling",
+      "step": {
+        "placed": "Placed",
+        "accepted": "Accepted",
+        "moving": "On its way",
+        "done": "Done"
+      },
+      "recent": "Recent activity",
+      "recentEmpty": "Nothing yet",
+      "postJob": "Post a job"
+    },
+    "shop": {
+      "kpiNew": "New orders",
+      "inProgress": "{{n}} in progress",
+      "kpiSales": "Sales, 30 days",
+      "orders30": "{{n}} finished orders",
+      "salesTrend": "Sales per day for the last 30 days",
+      "kpiLow": "Running low",
+      "lowHint": "{{n}} or fewer left",
+      "kpiMessages": "Customer messages",
+      "sales": "Sales",
+      "salesSub": "Finished orders, per day",
+      "salesEmpty": "No sales in 30 days",
+      "salesEmptyHint": "Finished orders appear here.",
+      "salesSummary": "{{total}} from {{n}} finished orders in the last 30 days.",
+      "low": "Running low",
+      "lowEmpty": "Every listing has enough stock",
+      "left": "{{n}} left",
+      "top": "Best sellers, 30 days",
+      "topEmpty": "Nothing sold yet.",
+      "units": "{{n}} sold",
+      "board": "Order board"
+    },
+    "delivery": {
+      "activeJob": "Your delivery now",
+      "openJob": "Open the delivery",
+      "step": {
+        "assigned": "Assigned",
+        "pickedUp": "Picked up",
+        "onTheWay": "On the way",
+        "delivered": "Delivered"
+      },
+      "pending": "To be paid to you",
+      "paid": "Paid so far {{v}}",
+      "rating": "Rating",
+      "earnings": "Earnings",
+      "earningsSub": "Delivery fees from finished jobs, per week",
+      "earned": "Earned",
+      "earningsEmpty": "No earnings yet",
+      "earningsEmptyHint": "Fees from finished deliveries show here.",
+      "earningsSummary": "Earned {{earned}} in all, paid out {{paid}}, still to be paid {{pending}}.",
+      "account": "Your account",
+      "trackNid": "NID check",
+      "trackApproval": "Admin approval",
+      "trackRules": "Delivery rules",
+      "nid": {
+        "none": "Not sent",
+        "submitted": "Waiting for the admin",
+        "approved": "Verified",
+        "rejected": "Not accepted"
+      },
+      "approval": {
+        "pending": "Waiting for the admin",
+        "approved": "Approved",
+        "rejected": "Not approved",
+        "suspended": "Suspended"
+      },
+      "rulesDone": "You have read the latest rules",
+      "rulesTodo": "Read and accept them before you offer",
+      "nearby": "Requests near you"
+    },
+    "admin": {
+      "sub": "What needs attention, and how the platform is doing",
+      "last30": "Last 30 days",
+      "hours": "{{n}} h",
+      "days": "{{n}} days",
+      "kpiSignups": "New accounts",
+      "signupsTrend": "New accounts per day",
+      "kpiKyc": "NID checks waiting",
+      "oldest": "oldest {{v}}",
+      "noWait": "nobody is waiting",
+      "kpiOrders": "Orders in progress",
+      "ordersTotal": "{{n}} in all",
+      "kpiGmv": "Sales value",
+      "gmvTotal": "{{v}} in all",
+      "gmvTrend": "Sales value per day",
+      "kpiFees": "Delivery fees collected",
+      "feesPaid": "paid to couriers {{v}}",
+      "kpiReports": "Open reports",
+      "supportOpen": "{{n}} support chats open",
+      "signups": "New accounts",
+      "signupsEmpty": "No new accounts",
+      "signupsEmptyHint": "Sign-ups show here, by account type.",
+      "signupsSummary": "{{n}} new accounts in the last 30 days.",
+      "gmv": "Sales value",
+      "gmvEmpty": "No finished orders yet",
+      "gmvEmptyHint": "The value of finished orders shows here, per day.",
+      "gmvSummary": "{{v}} of finished orders in the last 30 days.",
+      "byStatus": "Orders by status",
+      "byStatusEmpty": "No orders yet",
+      "byStatusSummary": "Orders in {{n}} different statuses.",
+      "orders": "Orders",
+      "queues": "Queues"
+    },
+    "views": {
+      "title": "Views",
+      "name": "Name this view",
+      "none": "No saved views yet. Set a filter or an order, then save it here.",
+      "remove": "Remove the view {{name}}"
+    },
+    "audit": {
+      "filters": "Filter the audit log",
+      "actor": "Done by (account id)",
+      "actorBad": "An account id looks like 8-4-4-4-12 letters and numbers.",
+      "from": "From",
+      "to": "To",
+      "apply": "Filter",
+      "newer": "Newer",
+      "older": "Older"
+    }
   }
 }
