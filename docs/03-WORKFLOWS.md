@@ -467,6 +467,35 @@ stateDiagram-v2
 - **Block:** the pair cannot start or continue a chat and sees no presence or typing; blocking someone who sent a request declines it. In an order or contract chat they can still write **while it is running**, so a block cannot strand a delivery. A chat with a blocked, suspended or closed account is read-only.
 - **Report:** a member reports a person, or ticks up to 20 messages of one chat; an admin types a reason and sees only those messages (with the text before any edit), each decrypt audited. `support` chats are the admin team's inbox (`/admin/support`).
 
+### Report to admin (Phase 19-3, `services/support_reports.py`)
+The footer's **Report to admin** writes into the sender's one `support` chat (so it is sealed like every message) and adds a ticket row for the admins' queue.
+```mermaid
+sequenceDiagram
+  participant U as member (user / delivery / shop)
+  participant A as API
+  participant C as support chat (encrypted)
+  participant Q as support_reports (no text)
+  participant D as admin Inbox -> Reports
+  U->>A: POST /support/reports {category, text, screenshot_url?, client_msg_id}
+  A->>A: clean text, https-only link, 10..1500 chars, 5 per hour per account, same text once a day
+  A->>C: message "Report · Payment ..." (chat rules apply too)
+  A->>Q: ticket: category, status open, no assignee
+  A-->>D: live "support" event (no text)
+  D->>A: PATCH /admin/support/reports/{id}  (assign / resolve / reopen)
+  D->>C: admin reply (audited) -> sender gets the "new message" notification, the answer is from "CampusHaat Admin"
+```
+```mermaid
+stateDiagram-v2
+  [*] --> open: report sent
+  open --> in_progress: an admin assigns it, or sends the first reply (replier takes it if nobody has)
+  open --> resolved: admin
+  in_progress --> resolved: admin
+  resolved --> open: admin reopens
+  note right of resolved: a later reply does not reopen it;
+the Chats tab's "waiting" flag still shows it
+```
+Guests get a log-in prompt (nothing anonymous). Admins have no Report button (they have no support chat). The queue list shows category, account, status, assignee and age, never text; reading a report means opening its chat, which is audited (`admin.support_view`). A new report always opens a new ticket in the same chat.
+
 ## 10. Notifications (`services/notifications.py`)
 ```mermaid
 flowchart LR

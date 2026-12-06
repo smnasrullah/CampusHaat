@@ -55,6 +55,7 @@ mindmap
       Direct chat with anyone, by people search (name + type + university)
       Message requests from strangers: accept, decline, block
       Support chat with the admin team
+      Report to admin (footer button): category, message, screenshot link; queue with status, assignee and quick replies
       Order chat
       Contract chat
       System messages

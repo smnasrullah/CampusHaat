@@ -110,6 +110,10 @@ Messenger (Phase 19-2, migration 0013; encryption in `06-SECURITY.md` "Chat encr
 - `message_revisions`: `message_id`, `revision`, `body_ct`, `nonce`, `key_version` (the text before each edit; admins see it only on a report; purged with the message).
 - `report_messages`: (`report_id`, `message_id`) unique: the messages a report covers (copied from old message reports by the migration).
 - `users.chat_read_receipts`, `users.chat_show_online` (both default true).
+
+Report to admin (Phase 19-3, migration 0014):
+- `support_reports`: `account_id`, `conversation_id` (the account's `support` chat), `message_id` (the first message), `category` (`bug` / `payment` / `delivery` / `account` / `abuse` / `other`), `status` (`open` / `in_progress` / `resolved`), `assignee_id` (an admin), `resolved_at`, `resolved_by`. **No text column:** the text is an encrypted message. Indexes (`status`, `created_at`), `account_id`, `conversation_id`, `assignee_id`.
+- Short-lived: the "same report twice" guard is an HMAC counter in Redis (24 h); the 5-an-hour limit is a sliding window there too.
 - Short-lived: WebSocket tickets (hash → user + session, 30 s) and the repeated-text counter (HMAC, 10 min) are in Redis.
 - `listings` / `postings`: `search_title`, `search_doc`, `search_body` (normalised copies, kept by an ORM event; `python -m app.scripts.reindex_search` rebuilds them). GIN: `pg_trgm` on the first two, `to_tsvector('simple', …)` on the third. The database needs a UTF-8 locale or trigrams ignore Bangla (the migration checks).
 - `notification_deliveries`: outbox, one row per channel; `pending → sent | skipped | failed`; finished rows are purged after 30 days. `push_subscriptions`: endpoint and keys Fernet-encrypted, unique keyed hash of the endpoint, tied to a login session. `notification_preferences`: JSON switches (missing = on) + digest watermarks.
