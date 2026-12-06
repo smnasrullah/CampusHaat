@@ -86,11 +86,13 @@ mindmap
       Earnings
       Admin rules acknowledgement
     Shop console
+      Sales, stock and order overview
       Incoming orders
       Listings
       Ready message
     Admin
-      KYC queue
+      Overview KPIs and charts
+      KYC split view
       Delivery and shop account approvals
       Payment verify
       Payouts
@@ -108,5 +110,6 @@ mindmap
       Reduce effects switch
       Installable app, offline shell
       Admin keyboard shortcuts
+      Console dashboards, Ctrl K palette
 ```
 Sub-feature checklists live in `../prompts/` acceptance criteria per phase.

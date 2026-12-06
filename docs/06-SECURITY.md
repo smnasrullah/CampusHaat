@@ -111,6 +111,12 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 - **Audit:** `support.report` (category only) and `admin.support_report_update` (status / assignee ids). Reading the text is the existing audited `admin.support_view`. The queue list cannot leak text: its response model has no text field (exact key set tested).
 - **Footer:** the feedback link comes from `FEEDBACK_FORM_URL` through `GET /public/config` (no secrets there; the setting must be `https://` or empty, startup refuses anything else), opens with `rel="noopener noreferrer"`, and the address is never printed.
 
+## Console summaries (Phase 19-4)
+- `GET /dashboard/user` (`MemberUser`), `/dashboard/shop` (`ShopUser`), `/dashboard/delivery` (`CourierUser`), `/admin/dashboard` (`AdminUser`): read-only and **scoped to the caller** (rows are filtered by the caller's id; the admin summary is aggregate only). They return counts, money (Decimal text) and short series: **no names, emails, phones, NID data, order addresses or message text**. `tests/test_dashboards.py` checks the auth matrix (anonymous 401, every other account type 403 `account_type_forbidden`), that one account never sees another's numbers, that no contact or NID field appears in any payload, and a bounded query count.
+- The audit-log endpoint gained filters (account id, target type, dates, offset); it is still `AdminUser` only and read-only.
+- The admin's NID review still uses the existing audited, `no-store` image endpoint; the split view adds no new path to a photo.
+- The student summary tells a user how many orders wait for them: it is their own data. Nothing here adds a rule for users beyond Phase 19-1's.
+
 ## Chat encryption (Phase 19-2)
 **Goal:** a copy of the database or of the object storage (a stolen backup, a leaked dump, a curious operator with SQL access) must not reveal what people wrote to each other. **Not** a goal: protecting chats from the running server itself (that would be end-to-end encryption, see below).
 
