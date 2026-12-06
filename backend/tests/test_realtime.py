@@ -16,9 +16,15 @@ from tests import helpers as h
 from tests.test_order_flow import place, world
 
 
-async def open_socket(url: str, user: dict):
-    ws = await connect(url)
-    await ws.send(json.dumps({"type": "auth", "token": user["token"]}))
+async def ticket(client, user: dict) -> str:
+    r = await client.post("/ws/ticket", headers=user["headers"])
+    assert r.status_code == 200, r.text
+    return r.json()["ticket"]
+
+
+async def open_socket(client, url: str, user: dict, **headers):
+    ws = await connect(url, additional_headers=headers or None)
+    await ws.send(json.dumps({"type": "auth", "ticket": await ticket(client, user)}))
     ready = await receive(ws, "ready")
     return ws, ready
 
@@ -47,29 +53,92 @@ async def closed_with(ws, timeout: float = 5.0) -> int:
 
 
 async def chat_between(client, a, b) -> str:
-    return (await client.post("/conversations", headers=a["headers"], json={"other_user_id": b["id"]})).json()["id"]
+    """An accepted chat (a direct chat between strangers starts as a message request)."""
+    conv = (await client.post("/conversations", headers=a["headers"], json={"other_user_id": b["id"]})).json()["id"]
+    await client.post(f"/conversations/{conv}/request/accept", headers=b["headers"])
+    return conv
 
 
-async def test_socket_needs_a_valid_token_as_the_first_frame(client, totp_clock, live_server, settings):
+async def test_socket_needs_a_valid_ticket_as_the_first_frame(client, totp_clock, live_server, settings, kv_clock):
     u = await h.register(client, totp_clock)
-    for frame in ("not json", json.dumps({"type": "ping"}), json.dumps({"type": "auth", "token": "forged"}), json.dumps({"type": "auth", "token": 5}), "[1]"):
+    frames = (
+        "not json", json.dumps({"type": "ping"}), json.dumps({"type": "auth", "ticket": "forged-ticket-forged-ticket-forged"}),
+        json.dumps({"type": "auth", "ticket": 5}), "[1]",
+        json.dumps({"type": "auth", "token": u["token"]}),  # the access token itself is no longer accepted
+    )
+    for frame in frames:
         async with connect(live_server) as ws:
             await ws.send(frame)
             assert await closed_with(ws) == 4401, frame
+    # single use
+    t = await ticket(client, u)
+    ws, _ = await open_with_ticket(live_server, t)
+    async with connect(live_server) as again:
+        await again.send(json.dumps({"type": "auth", "ticket": t}))
+        assert await closed_with(again) == 4401
+    await ws.close()
+    # short-lived
+    t = await ticket(client, u)
+    kv_clock["t"] += 31
+    async with connect(live_server) as late:
+        await late.send(json.dumps({"type": "auth", "ticket": t}))
+        assert await closed_with(late) == 4401
     settings(ws_auth_seconds=0.2)
     async with connect(live_server) as ws:
         assert await closed_with(ws) == 4408
-    # a token in the URL is not accepted
+    # nothing in the URL is accepted
     async with connect(f"{live_server}?token={u['token']}") as ws:
         assert await closed_with(ws) == 4408
+
+
+async def open_with_ticket(url: str, t: str):
+    ws = await connect(url)
+    await ws.send(json.dumps({"type": "auth", "ticket": t}))
+    return ws, await receive(ws, "ready")
+
+
+async def test_a_ticket_dies_with_its_session(client, totp_clock, live_server):
+    u = await h.register(client, totp_clock)
+    t = await ticket(client, u)
+    assert (await client.post("/me/sessions/revoke-all", headers=u["headers"], json={"keep_current": False})).status_code < 300
+    async with connect(live_server) as ws:
+        await ws.send(json.dumps({"type": "auth", "ticket": t}))
+        assert await closed_with(ws) == 4401
+    assert (await client.post("/ws/ticket")).status_code == 401  # tickets need a signed-in caller
+
+
+async def test_foreign_browser_origin_is_refused(client, totp_clock, live_server, settings):
+    settings(cors_origins=["http://localhost:5173"])
+    u = await h.register(client, totp_clock)
+    async with connect(live_server, additional_headers={"Origin": "https://evil.example"}) as ws:
+        assert await closed_with(ws) == 4403
+    ws, _ = await open_socket(client, live_server, u, Origin="http://localhost:5173")
+    await ws.close()
+
+
+async def test_delivered_frames_need_membership_and_move_the_ticks(client, totp_clock, live_server):
+    a, b, c = [await h.register(client, totp_clock) for _ in range(3)]
+    conv = await chat_between(client, a, b)
+    sent = (await client.post(f"/conversations/{conv}/messages", headers=a["headers"], json={"body": "hi"})).json()
+    wa, _ = await open_socket(client, live_server, a)
+    wb, _ = await open_socket(client, live_server, b)
+    wc, _ = await open_socket(client, live_server, c)
+    await wc.send(json.dumps({"type": "delivered", "conversation_id": conv, "seq": sent["seq"]}))  # not a member
+    await nothing(wa, "receipt")
+    await wb.send(json.dumps({"type": "delivered", "conversation_id": conv, "seq": sent["seq"]}))
+    assert (await receive(wa, "receipt"))["conversation_id"] == conv
+    row = next(x for x in (await client.get("/conversations", headers=a["headers"])).json() if x["id"] == conv)
+    assert row["others_delivered_seq"] == sent["seq"] and row["others_read_seq"] == 0
+    for ws in (wa, wb, wc):
+        await ws.close()
 
 
 async def test_messages_reach_members_only(client, totp_clock, live_server):
     a, b, c = [await h.register(client, totp_clock) for _ in range(3)]
     conv = await chat_between(client, a, b)
-    wa, _ = await open_socket(live_server, a)
-    wb, _ = await open_socket(live_server, b)
-    wc, _ = await open_socket(live_server, c)
+    wa, _ = await open_socket(client, live_server, a)
+    wb, _ = await open_socket(client, live_server, b)
+    wc, _ = await open_socket(client, live_server, c)
     sent = (await client.post(f"/conversations/{conv}/messages", headers=a["headers"], json={"body": "বই আছে?"})).json()
     for ws in (wa, wb):  # the sender's other tabs get it too
         event = await receive(ws, "message")
@@ -84,10 +153,10 @@ async def test_messages_reach_members_only(client, totp_clock, live_server):
 async def test_typing_and_presence_between_chat_partners_only(client, totp_clock, live_server):
     a, b, c = [await h.register(client, totp_clock) for _ in range(3)]
     conv = await chat_between(client, a, b)
-    wa, ready = await open_socket(live_server, a)
+    wa, ready = await open_socket(client, live_server, a)
     assert ready["online"] == []
-    wc, _ = await open_socket(live_server, c)
-    wb, ready_b = await open_socket(live_server, b)
+    wc, _ = await open_socket(client, live_server, c)
+    wb, ready_b = await open_socket(client, live_server, b)
     assert ready_b["online"] == [a["id"]]
     assert await receive(wa, "presence") == {"type": "presence", "user_id": b["id"], "online": True}
     await nothing(wc, "presence")
@@ -105,7 +174,7 @@ async def test_typing_and_presence_between_chat_partners_only(client, totp_clock
     await receive(wc, "pong")  # junk is ignored, the socket stays open
 
     # a second tab: closing one of two does not make the user offline
-    wb2, _ = await open_socket(live_server, b)
+    wb2, _ = await open_socket(client, live_server, b)
     await wb2.close()
     await nothing(wa, "presence")
     await wb.close()
@@ -118,8 +187,8 @@ async def test_blocked_pair_sees_no_typing_or_presence(client, totp_clock, live_
     a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
     conv = await chat_between(client, a, b)
     await client.post("/blocks", headers=a["headers"], json={"user_id": b["id"]})
-    wa, _ = await open_socket(live_server, a)
-    wb, ready = await open_socket(live_server, b)
+    wa, _ = await open_socket(client, live_server, a)
+    wb, ready = await open_socket(client, live_server, b)
     assert ready["online"] == []
     await nothing(wa, "presence")
     await wb.send(json.dumps({"type": "typing", "conversation_id": conv}))
@@ -131,7 +200,7 @@ async def test_blocked_pair_sees_no_typing_or_presence(client, totp_clock, live_
 
 async def test_order_updates_arrive_live_and_the_courier_joins(client, totp_clock, live_server):
     admin, inst, dhaka, seller, buyer, courier, listing = await world(client, totp_clock)
-    ws, _ = await open_socket(live_server, seller)
+    ws, _ = await open_socket(client, live_server, seller)
     oid = (await place(client, buyer, listing, dhaka)).json()["id"]
     event = await receive(ws, "message")
     assert event["message"]["system_code"] == "order.placed"
@@ -145,23 +214,25 @@ async def test_logout_and_block_close_open_sockets(client, totp_clock, live_serv
     settings(ws_revalidate_seconds=0.2)
     admin = await h.make_admin(client, totp_clock)
     a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
-    wa, _ = await open_socket(live_server, a)
-    wb, _ = await open_socket(live_server, b)
+    wa, _ = await open_socket(client, live_server, a)
+    wb, _ = await open_socket(client, live_server, b)
     assert (await client.post("/me/sessions/revoke-all", headers=a["headers"], json={"keep_current": False})).status_code < 300
     assert await closed_with(wa) == 4401
+    spare = await ticket(client, b)  # taken before the block
     assert (await client.post(f"/admin/users/{b['id']}/block", headers=admin["headers"], json={"reason": "abuse"})).status_code < 300
     assert await closed_with(wb) == 4401
     async with connect(live_server) as ws:
-        await ws.send(json.dumps({"type": "auth", "token": b["token"]}))
-        assert await closed_with(ws) in (4401, 4403)
+        await ws.send(json.dumps({"type": "auth", "ticket": spare}))
+        assert await closed_with(ws) == 4401
+    assert (await client.post("/ws/ticket", headers=b["headers"])).status_code in (401, 403)
 
 
 async def test_connection_cap_flood_and_idle(client, totp_clock, live_server, settings):
     settings(ws_connections_per_user=1)
     u = await h.register(client, totp_clock)
-    first, _ = await open_socket(live_server, u)
+    first, _ = await open_socket(client, live_server, u)
     async with connect(live_server) as extra:
-        await extra.send(json.dumps({"type": "auth", "token": u["token"]}))
+        await extra.send(json.dumps({"type": "auth", "ticket": await ticket(client, u)}))
         assert await closed_with(extra) == 4429
     for _ in range(60):
         try:
@@ -169,11 +240,11 @@ async def test_connection_cap_flood_and_idle(client, totp_clock, live_server, se
         except ConnectionClosed:
             break
     assert await closed_with(first) == 4429
-    big, _ = await open_socket(live_server, u)  # the slot was freed
+    big, _ = await open_socket(client, live_server, u)  # the slot was freed
     await big.send("x" * 5000)
     assert await closed_with(big) == 4429
     settings(ws_idle_seconds=0.3)
-    quiet, _ = await open_socket(live_server, u)
+    quiet, _ = await open_socket(client, live_server, u)
     assert await closed_with(quiet) == 4408
 
 
