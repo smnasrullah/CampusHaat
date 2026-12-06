@@ -25,6 +25,8 @@ from app.models.enums import (
     ReportTarget,
     RequestState,
     ReviewContext,
+    SupportReportCategory,
+    SupportReportStatus,
     VehicleType,
     Visibility,
 )
@@ -1225,6 +1227,23 @@ class SupportConversationOut(BaseModel):
     account_type: AccountType
     last_message_at: datetime | None
     waiting: bool  # the last message is the account's: an admin should answer
+
+
+class SupportReportIn(BaseModel):
+    """"Report to admin" (footer). The length floor and the link rules are checked in services/support_reports.py."""
+
+    category: SupportReportCategory
+    text: str = Field(max_length=1500)
+    screenshot_url: str | None = Field(default=None, max_length=300)
+    client_msg_id: str | None = Field(default=None, pattern=CLIENT_MSG_ID)
+
+
+class SupportReportOut(BaseModel):
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    category: SupportReportCategory
+    status: SupportReportStatus
+    created_at: datetime
 
 
 # ------------------------------------------------------------ notifications

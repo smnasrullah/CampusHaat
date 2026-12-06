@@ -490,6 +490,12 @@ async def _send(
         return dup
 
 
+async def post_as_member(db: AsyncSession, conv: Conversation, user: User, text: str, client_msg_id: str | None = None) -> Message:
+    """A member's message into a conversation the server already picked for them (a "Report to admin" in their support
+    chat), with every normal chat rule: length, links, spam, per-minute rate, ciphertext."""
+    return await _send(db, conv, user, text, client_msg_id, None)
+
+
 async def send_text(db: AsyncSession, conv_id: uuid.UUID, user: User, body: str, client_msg_id: str | None = None, reply_to_id: uuid.UUID | None = None) -> MessageOut:
     conv = await _writable(db, conv_id, user)
     msg = await _send(db, conv, user, body, client_msg_id, reply_to_id)

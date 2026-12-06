@@ -8,7 +8,7 @@ from fastapi.responses import Response
 
 from app.core import wsticket
 from app.core.config import get_settings
-from app.core.deps import DB, CurrentUser
+from app.core.deps import DB, CurrentUser, audit
 from app.models.enums import AccountType
 from app.schemas.api import (
     CLIENT_MSG_ID,
@@ -23,10 +23,12 @@ from app.schemas.api import (
     PersonOut,
     ReceiptIn,
     StartConversationIn,
+    SupportReportIn,
+    SupportReportOut,
     UnreadOut,
     WsTicketOut,
 )
-from app.services import chat
+from app.services import chat, support_reports
 
 router = APIRouter(tags=["chat"])
 
@@ -122,6 +124,15 @@ async def support_conversation(db: DB, user: CurrentUser):
     """The caller's chat with the admin team (opened on first use)."""
     conv = await chat.support_conversation(db, user)
     return await chat.one_conversation(db, conv.id, user)
+
+
+@router.post("/support/reports", response_model=SupportReportOut, status_code=201)
+async def report_to_admin(body: SupportReportIn, db: DB, user: CurrentUser, request: Request):
+    """The footer's "Report to admin": a message in the caller's support chat plus a queue row for the admins."""
+    report = await support_reports.create(db, user, body.category, body.text, body.screenshot_url, body.client_msg_id)
+    await audit(db, "support.report", user, "support_report", report.id, request, category=report.category.value)
+    await db.commit()
+    return report
 
 
 @router.get("/people", response_model=list[PersonOut])
