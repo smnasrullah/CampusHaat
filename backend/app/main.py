@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routers import admin, auth, chat, contracts, jobs, kyc, listings, media, notifications, orders, public, realtime as live, reference, saved, social, webhooks
+from app.api.routers import admin, auth, chat, contracts, dashboards, jobs, kyc, listings, media, notifications, orders, public, realtime as live, reference, saved, social, webhooks
 from app.core import diagnostics, events, kv, realtime
 from app.core.config import get_settings
 from app.services import readiness
@@ -118,5 +118,5 @@ async def ready():
     return JSONResponse(status_code=200 if ok else 503, content={"status": "ready" if ok else "not_ready", "checks": checks})
 
 
-for r in (auth.router, auth.me_router, reference.router, kyc.router, listings.router, media.router, orders.router, jobs.router, contracts.router, social.router, chat.router, live.router, notifications.router, saved.router, public.router, admin.router, webhooks.router):
+for r in (auth.router, auth.me_router, reference.router, kyc.router, listings.router, media.router, orders.router, jobs.router, contracts.router, social.router, chat.router, live.router, notifications.router, saved.router, public.router, dashboards.router, admin.router, webhooks.router):
     app.include_router(r, prefix=settings.api_prefix)

@@ -1,6 +1,6 @@
 """Admin console API. Every mutating action is audit-logged."""
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -838,8 +838,18 @@ async def publish_delivery_rules(body: DeliveryRuleIn, db: DB, admin: AdminUser,
 
 
 @router.get("/audit-logs")
-async def audit_logs(db: DB, admin: AdminUser, action: str | None = None, limit: int = Query(100, le=500)):
-    stmt = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)
-    if action:
-        stmt = stmt.where(AuditLog.action == action)
+@router.get("/audit-logs")
+async def audit_logs(
+    db: DB, admin: AdminUser, action: str | None = None, actor_id: uuid.UUID | None = None, target_type: str | None = Query(default=None, max_length=40),
+    since: datetime | None = None, until: datetime | None = None, limit: int = Query(100, le=500), offset: int = Query(0, ge=0, le=100_000),
+):
+    """Newest first. Filters combine; page with limit + offset (ask for one row more than shown to know whether there is a next page)."""
+    stmt = select(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id).limit(limit).offset(offset)
+    for col, val in ((AuditLog.action, action), (AuditLog.actor_id, actor_id), (AuditLog.target_type, target_type)):
+        if val is not None and val != "":
+            stmt = stmt.where(col == val)
+    if since:
+        stmt = stmt.where(AuditLog.created_at >= since)
+    if until:
+        stmt = stmt.where(AuditLog.created_at <= until)
     return [{"id": str(a.id), "actor_id": str(a.actor_id) if a.actor_id else None, "action": a.action, "target": f"{a.target_type}:{a.target_id}", "ip": a.ip, "meta": a.meta, "at": a.created_at} for a in (await db.execute(stmt)).scalars()]
