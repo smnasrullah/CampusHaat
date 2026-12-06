@@ -1246,6 +1246,42 @@ class SupportReportOut(BaseModel):
     created_at: datetime
 
 
+class SupportReportRow(BaseModel):
+    """A line of the admin Inbox -> Reports queue. Never carries the report's text."""
+
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    account_id: uuid.UUID
+    account_name: str
+    account_type: AccountType
+    category: SupportReportCategory
+    status: SupportReportStatus
+    assignee_id: uuid.UUID | None
+    assignee_name: str | None
+    created_at: datetime
+    updated_at: datetime
+    resolved_at: datetime | None
+
+
+class SupportReportPatch(BaseModel):
+    """Send only what changes. `assignee_id: null` clears the assignee."""
+
+    status: SupportReportStatus | None = None
+    assignee_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _something_changes(self):
+        if not self.model_fields_set & {"status", "assignee_id"} or ("status" in self.model_fields_set and self.status is None):
+            raise ValueError("nothing to change")
+        return self
+
+
+class SupportReportCounts(BaseModel):
+    open: int
+    in_progress: int
+    resolved: int
+
+
 # ------------------------------------------------------------ notifications
 class PreferencesIn(BaseModel):
     preferences: dict[NotifyEvent, dict[DeliveryChannel, bool]]

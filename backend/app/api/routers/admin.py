@@ -52,6 +52,7 @@ from app.models.enums import (
     ReportStatus,
     AccountType,
     ApprovalStatus,
+    SupportReportStatus,
 )
 from app.schemas.api import (
     BlockIn,
@@ -82,10 +83,13 @@ from app.schemas.api import (
     ReportResolveIn,
     RevisionOut,
     SupportConversationOut,
+    SupportReportCounts,
+    SupportReportPatch,
+    SupportReportRow,
     VerificationResetIn,
 )
 from app.api.routers.contracts import download
-from app.services import chat, chat_keys
+from app.services import chat, chat_keys, support_reports
 from app.services import contracts as contracts_svc
 from app.services import gateway_payments as gateway
 from app.services import idempotency as idem
@@ -716,6 +720,27 @@ async def support_inbox(db: DB, admin: AdminUser):
     return await chat.admin_support_inbox(db)
 
 
+@router.get("/support/reports", response_model=list[SupportReportRow])
+async def support_reports_queue(
+    db: DB, admin: AdminUser, status: SupportReportStatus | None = None,
+    assignee: str | None = Query(default=None, pattern=r"^(me|none|[0-9a-fA-F-]{36})$"), limit: int = Query(default=100, ge=1, le=200), offset: int = Query(default=0, ge=0),
+):
+    """The "Report to admin" tickets: category, status, assignee. No text (opening the chat is audited)."""
+    return await support_reports.queue(db, admin, status, assignee, limit, offset)
+
+
+@router.get("/support/reports/counts", response_model=SupportReportCounts)
+async def support_reports_counts(db: DB, admin: AdminUser):
+    return await support_reports.counts(db)
+
+
+@router.patch("/support/reports/{report_id}", response_model=SupportReportRow)
+async def support_report_update(report_id: uuid.UUID, body: SupportReportPatch, db: DB, admin: AdminUser, request: Request):
+    row = await support_reports.update(db, admin, report_id, set(body.model_fields_set), body.status, body.assignee_id)
+    await audit(db, "admin.support_report_update", admin, "support_report", report_id, request, **{k: getattr(body, k) for k in body.model_fields_set})
+    return row
+
+
 @router.get("/support/{conv_id}/messages", response_model=list[MessageOut])
 async def support_messages(
     conv_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, before_seq: int | None = Query(default=None, ge=1), limit: int = Query(default=50, ge=1, le=100),
@@ -729,6 +754,7 @@ async def support_messages(
 @router.post("/support/{conv_id}/messages", response_model=MessageOut, status_code=201)
 async def support_reply(conv_id: uuid.UUID, body: MessageIn, db: DB, admin: AdminUser, request: Request):
     out = await chat.admin_support_reply(db, conv_id, admin, body.body, body.client_msg_id, body.reply_to_id)
+    await support_reports.on_admin_reply(db, conv_id, admin)
     await audit(db, "admin.support_reply", admin, "conversation", conv_id, request)
     return out
 
