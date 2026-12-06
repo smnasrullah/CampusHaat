@@ -64,7 +64,8 @@ export function MessagesPage() {
     <div>
       <h1 className="sr-only">{t('msg.title')}</h1>
       {support.isError && <div className="mb-3"><Alert tone="danger">{errorMessage(support.error, t)}</Alert></div>}
-      <div className="card grid h-[calc(100dvh-13rem)] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_minmax(0,1fr)]">
+      {/* below lg the header is taller and the tab bar is fixed at the bottom: keep the composer above it */}
+      <div className="card grid h-[calc(100dvh-20rem)] min-h-[26rem] lg:h-[calc(100dvh-13rem)] grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_minmax(0,1fr)]">
         <div className={clsx('flex min-h-0 flex-col border-border md:border-r', activeId && 'hidden md:flex')}>
           <ConversationList
             items={list.data ?? []} loading={list.isLoading} error={list.isError && !list.data ? list.error : null} onRetry={() => void list.refetch()}
