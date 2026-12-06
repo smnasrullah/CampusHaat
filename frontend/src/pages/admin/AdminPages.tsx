@@ -587,24 +587,49 @@ export function AdminEmailClaims() {
 }
 
 // ------------------------------------------------------ Reports / rules / audit / admins
-/** Only the reported message; every view is written to the audit log. */
-function ReportedMessage({ reportId, onClose }: { reportId: string; onClose: () => void }) {
+/** The messages a report points at. They are encrypted: the admin gives a reason first, and the opening is audited. */
+interface ReportedMessage {
+  id: string; seq: number; sender_name: string | null; from_admin: boolean; body: string; deleted: boolean; attachment_count: number; created_at: string; edited_at: string | null;
+  is_system: boolean; revisions: { revision: number; body: string }[];
+}
+function ReportedMessages({ reportId, onClose }: { reportId: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: ['admin', 'reported-message', reportId], queryFn: async () => (await api.get<{ body: string; sender_name: string | null; created_at: string; attachment_count: number }>(`/admin/reports/${reportId}/message`)).data });
+  const [reason, setReason] = useState('');
+  const [opened, setOpened] = useState<string | null>(null);
+  const ok = reason.trim().length >= 3;
+  const q = useQuery({
+    queryKey: ['admin', 'reported-messages', reportId, opened],
+    enabled: !!opened,
+    gcTime: 0, // decrypted text is not kept around
+    queryFn: async () => (await api.get<ReportedMessage[]>(`/admin/reports/${reportId}/messages`, { params: { reason: opened } })).data,
+  });
   return (
-    <Modal open onClose={onClose} title={t('chat.viewMessage')}>
-      {!q.data ? (q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <Skeleton className="h-24" />) : (
-        <div className="space-y-3">
-          <p className="text-sm text-muted-fg">{q.data.sender_name ?? '—'} · {dateFmt(q.data.created_at)}</p>
-          {q.data.body && <p className="whitespace-pre-wrap break-words rounded-xl bg-muted p-3 text-sm">{q.data.body}</p>}
-          {Array.from({ length: q.data.attachment_count }, (_, i) => <PrivateImage key={i} path={`/admin/reports/${reportId}/message/attachments/${i}`} alt={t('chat.photo')} className="max-h-96 rounded-lg" />)}
-        </div>
+    <Modal open onClose={onClose} title={t('chat.viewMessage')} wide>
+      {!opened ? (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (ok) setOpened(reason.trim()); }}>
+          <p className="text-sm text-muted-fg">{t('admin.reported.help')}</p>
+          <Field label={t('admin.reported.reason')} hint={t('admin.reported.reasonHint')}><Input autoFocus value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Button type="submit" className="w-full" disabled={!ok}>{t('admin.reported.open')}</Button>
+        </form>
+      ) : !q.data ? (q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <Skeleton className="h-24" />) : (
+        <ul className="space-y-3">
+          {q.data.map((m) => (
+            <li key={m.id} className="space-y-2">
+              <p className="text-sm text-muted-fg">{m.from_admin ? t('chat.adminName') : m.sender_name ?? '—'} · {dateFmt(m.created_at)}{m.edited_at && ` · ${t('chat.edited')}`}</p>
+              {m.deleted ? <p className="rounded-xl bg-muted p-3 text-sm italic">{t('chat.removed')}</p> : m.body && <p className="whitespace-pre-wrap break-words rounded-xl bg-muted p-3 text-sm">{m.body}</p>}
+              {m.revisions.map((r) => <p key={r.revision} className="whitespace-pre-wrap break-words border-l-2 border-border pl-3 text-xs text-muted-fg">{t('admin.reported.editedFrom', { text: r.body })}</p>)}
+              {Array.from({ length: m.attachment_count }, (_, i) => <PrivateImage key={i} path={`/admin/reports/${reportId}/messages/${m.id}/attachments/${i}?reason=${encodeURIComponent(opened)}`} alt={t('chat.photo')} className="max-h-96 rounded-lg" />)}
+            </li>
+          ))}
+        </ul>
       )}
     </Modal>
   );
 }
 
 interface ReportRow { id: string; target_type: string; target_id: string; reason: string; details: string | null; created_at: string }
+export { AdminSupport } from '@/features/messenger/AdminSupport';
+
 export function AdminReports() {
   const { t } = useTranslation();
   const query = useAdminList<ReportRow>('reports', '/admin/reports');
@@ -614,7 +639,7 @@ export function AdminReports() {
   return (
     <div>
       <PageHeader title={t('nav.reports')} />
-      {viewing && <ReportedMessage reportId={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <ReportedMessages reportId={viewing} onClose={() => setViewing(null)} />}
       {act.err && <Alert tone="danger">{act.err}</Alert>}
       <AdminTable query={query} empty={t('admin.empty.reports')} label={t('nav.reports')} rowKey={(r) => r.id} onOpen={(r) => r.target_type === 'message' && setViewing(r.id)} find={(r) => `${r.reason} ${r.details ?? ''} ${r.target_type}`}
         columns={[
