@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # Key rotation: comma-separated Fernet keys, NEWEST FIRST. When set it replaces ENCRYPTION_KEY.
     encryption_keys: str = ""
     hmac_key: str = "dev-only-hmac-key-change-me"  # blind-index key (email/phone/NID uniqueness lookups)
+    # Chat encryption at rest (core/msgcrypto.py): Fernet keys, comma-separated, NEWEST FIRST. They wrap the
+    # per-conversation data keys. Must differ from ENCRYPTION_KEY(S). Rotation: python -m app.scripts.rotate_message_keys
+    message_master_keys: str = ""
 
     # --- client IP: peers allowed to set X-Forwarded-For (CIDRs). Empty = trust nobody. ---
     trusted_proxies: list[str] = Field(default_factory=list)
@@ -129,7 +132,17 @@ class Settings(BaseSettings):
     chat_attachments_per_hour: int = 30  # per user
     ws_connections_per_user: int = 5  # per API worker
     ws_connects_per_ip_per_minute: int = 300  # a whole campus can share one address
-    ws_auth_seconds: float = 10.0  # the first frame must carry the access token
+    chat_max_length: int = 2000  # characters per message
+    chat_max_links: int = 3  # links per message (none while a message request is pending)
+    chat_duplicate_per_10min: int = 5  # the same long text / text with a link, from one account -> spam_suspected
+    chat_requests_per_day: int = 20  # new message requests to strangers, per account
+    chat_request_max_messages: int = 3  # what a requester may send before the other side accepts
+    chat_request_cooldown_days: int = 30  # after a decline, before the same person may ask again
+    chat_edit_minutes: int = 15  # own messages can be edited this long after sending
+    chat_deleted_retention_days: int = Field(default=30, ge=1)  # deleted messages are purged after this (not while reported)
+    people_search_per_minute: int = 30
+    ws_ticket_seconds: int = 30  # a WebSocket ticket is single-use and lives this long
+    ws_auth_seconds: float = 10.0  # the first frame must carry the ticket
     ws_idle_seconds: float = 75.0  # clients ping every 25 s; silent sockets are closed
     ws_revalidate_seconds: float = 30.0  # how often an open socket re-checks that session and account are still valid
     presence_ttl_seconds: int = 90
@@ -191,7 +204,24 @@ class Settings(BaseSettings):
         name = "encryption_keys" if self.encryption_keys.strip() else "encryption_key"
         if not all(_is_fernet_key(k.strip()) for k in getattr(self, name).split(",") if k.strip()):
             p.append(f"{name.upper()} is not a Fernet key (url-safe base64 of 32 bytes)")
+        if not all(_is_fernet_key(k) for k in self.message_keys):
+            p.append("MESSAGE_MASTER_KEYS has an entry that is not a Fernet key (url-safe base64 of 32 bytes)")
         return p
+
+    @property
+    def message_keys(self) -> list[str]:
+        return [k.strip() for k in self.message_master_keys.split(",") if k.strip()]
+
+    def message_key_problems(self) -> list[str]:
+        keys = self.message_keys
+        if not keys:
+            return ["MESSAGE_MASTER_KEYS (chat encryption: make secrets)"]
+        if not all(_is_fernet_key(k) for k in keys):
+            return ["MESSAGE_MASTER_KEYS (an entry is not a Fernet key)"]
+        pii = {k.strip() for k in f"{self.encryption_keys},{self.encryption_key}".split(",") if k.strip()}
+        if pii & set(keys):
+            return ["MESSAGE_MASTER_KEYS must not reuse ENCRYPTION_KEY(S)"]
+        return []
 
     def production_problems(self) -> list[str]:
         """Settings that must be fixed before the API may start with ENV=production."""
@@ -210,6 +240,7 @@ class Settings(BaseSettings):
             p.append("TURNSTILE_SECRET")
         if not (self.encryption_key or self.encryption_keys):
             p.append("ENCRYPTION_KEY")
+        p.extend(self.message_key_problems())
         if not self.redis_url:
             p.append("REDIS_URL (rate limits and OTPs must be shared by all workers)")
         if self.captcha_backend != "turnstile":
