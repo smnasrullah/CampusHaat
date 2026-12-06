@@ -82,6 +82,7 @@ def _production(**kw) -> list[str]:
         env="production", secret_key="s" * 48, hmac_key="h" * 48, encryption_key="k", redis_url="redis://r", email_backend="smtp",
         captcha_backend="turnstile", turnstile_secret="t", cookie_secure=True, cors_origins=["https://campushaat.example"],
         push_backend="disabled", payment_mode_bkash="manual", payment_mode_nagad="manual",
+        message_master_keys="P6oNtvCq0AyD6zOx3s8Vr4WZ7wJm1xQkfL2uYbHcE5I=",  # a Fernet key (chat encryption, Phase 19-2)
     )
     return Settings(_env_file=None, **(good | kw)).production_problems()
 

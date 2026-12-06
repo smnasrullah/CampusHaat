@@ -222,6 +222,7 @@ async def test_other_lists_have_fixed_query_counts_too(client, totp_clock, count
         return r.json()["id"]
 
     conv = await talk(friend["id"])
+    await client.post(f"/conversations/{conv}/request/accept", headers=friend["headers"])  # so `me` may send more than 3
     for i in range(2):
         await post(client, me, f"Posting number {i}")
     few_convs = await statements_for(client, count_queries, "/conversations", 1, me["headers"])
