@@ -20,6 +20,23 @@ Machine: a developer laptop, Docker Desktop with 12 CPUs and 7.6 GiB; load gener
 
 Thresholds in the script (all passed): every socket ready, none dropped, delivery p95 < 1000 ms, HTTP failures < 1 %.
 
+## Result, 2026-12-06 (Phase 19-2 messenger)
+Same machine and setup. What changed in the path: bodies are encrypted (AES-256-GCM) and numbered (`seq`), each socket first fetches a single-use ticket over HTTP, and the pairs' chats are accepted message requests (`cluster/load_users.py`).
+
+| Measure | 100 sockets, 120 s |
+|---|---|
+| Sockets ready / dropped | 100 of 100 / 0 |
+| Messages sent / delivered | 3000 / 3000 (about 24 per second) |
+| **Delivery, send → received: p95** | **86 ms** (median 42, p99 142, max 416) |
+| `POST /conversations/{id}/messages` and ticket: p95 | 119 ms (median 44, p99 427) |
+| HTTP errors | 0 |
+| WebSocket connect: p95 (all 100 at once) | 360 ms |
+| Ticket + connect → `ready`: p95 (all 100 at once) | 1.59 s (was 861 ms without the ticket request) |
+
+A first run the same day, while a 36-minute test suite and a frontend build ran on the same laptop, gave delivery p95 4.8 s: on a shared machine the numbers mean nothing.
+
+`make load-ws` is a quicker in-process check (one API, SQLite, `tests/test_load_ws.py`): every chat sends at the same instant, so the end-to-end time is bound by SQLite's single writer (p95 about 3.8 s for 50 simultaneous sends); the live fan-out after the commit is under 1 ms. Use it to catch a broken socket path, not to judge speed.
+
 ## What it does not show
 - Not a capacity limit: only 100 sockets and about 24 messages a second were tried.
 - Everything shared one machine with no real network, TLS or the production nginx.
