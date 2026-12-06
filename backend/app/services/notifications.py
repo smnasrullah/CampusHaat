@@ -24,6 +24,7 @@ from app.core.config import get_settings
 from app.core.errors import bad_request
 from app.core.security import blind_index, decrypt_str, encrypt_str
 from app.models import (
+    Conversation,
     ConversationMember,
     Message,
     Notification,
@@ -35,7 +36,7 @@ from app.models import (
     UserSession,
 )
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, DeliveryChannel, DeliveryStatus, NotifyEvent
+from app.models.enums import AccountStatus, DeliveryChannel, DeliveryStatus, NotifyEvent, RequestState
 from app.services import templates
 
 log = logging.getLogger("campushaat.notifications")
@@ -181,13 +182,13 @@ async def plan_message_digests(db: AsyncSession, limit: int = 500) -> int:
             stmt = (
                 select(M.user_id, func.count(Message.id), func.count(distinct(Message.conversation_id)))
                 .join(Message, Message.conversation_id == M.conversation_id)
+                .join(Conversation, Conversation.id == M.conversation_id)
                 .outerjoin(P, P.user_id == M.user_id)
                 .where(
                     Message.is_system.is_(False),  # order events already notify on their own
-                    Message.sender_id != M.user_id,
+                    *_chat_unread(M),
                     Message.created_at <= cutoff,
                     Message.created_at > now - DIGEST_MAX_AGE,
-                    or_(M.last_read_at.is_(None), Message.created_at > M.last_read_at),
                     or_(M.visible_from.is_(None), Message.created_at >= M.visible_from),
                     or_(at.is_(None), at <= now - timedelta(minutes=interval)),
                     or_(until.is_(None), Message.created_at > until),
@@ -229,6 +230,18 @@ def link_for(kind: str, params: dict) -> str:
     return f"/delivery/jobs/{order_id}" if kind == "offer_selected" else f"/app/orders/{order_id}"
 
 
+def _chat_unread(M) -> list:
+    """Unread for digests, as the chat counts it (services/chat.unread_counts): by seq, not removed, not my own, and
+    never a message request I received or a chat I muted (a stranger must not be able to make us email someone)."""
+    return [
+        Message.sender_id != M.user_id,
+        Message.seq > M.last_read_seq,
+        Message.deleted_at.is_(None),
+        or_(M.muted_until.is_(None), M.muted_until <= utcnow()),
+        Conversation.request_state.in_((RequestState.NONE, RequestState.ACCEPTED)),
+    ]
+
+
 async def _unread_total(db: AsyncSession, user_id: uuid.UUID) -> int:
     M = ConversationMember
     return (
@@ -236,10 +249,8 @@ async def _unread_total(db: AsyncSession, user_id: uuid.UUID) -> int:
             select(func.count(Message.id))
             .select_from(M)
             .join(Message, Message.conversation_id == M.conversation_id)
-            .where(
-                M.user_id == user_id, Message.is_system.is_(False), Message.sender_id != user_id,
-                or_(M.last_read_at.is_(None), Message.created_at > M.last_read_at),
-            )
+            .join(Conversation, Conversation.id == M.conversation_id)
+            .where(M.user_id == user_id, Message.is_system.is_(False), *_chat_unread(M))
         )
     ).scalar_one()
 
