@@ -1,4 +1,4 @@
-.PHONY: secrets install db-up storage-up migrate seed admin api web dev doctor notify scheduler test test-pg chat-test load-test e2e e2e-visual e2e-stack lint build zip rotate-key
+.PHONY: secrets install db-up storage-up migrate seed admin api web dev doctor notify scheduler test test-pg chat-test load-test load-ws e2e e2e-visual e2e-stack lint build zip rotate-key
 # the project's virtualenv when it exists (`make install` creates it), so nothing has to be activated first
 ifeq ($(OS),Windows_NT)
 VENV_PY := backend/.venv/Scripts/python.exe
@@ -41,6 +41,8 @@ CLUSTER_IMAGE = docker build -q -t campushaat-api:cluster ./backend
 chat-test:      ## two API workers + Redis on a THROWAWAY database: the chat must work across them
 	$(CLUSTER_IMAGE)
 	$(CLUSTER) --profile test run --rm tester; s=$$?; $(CLUSTER) --profile test down -v; exit $$s
+load-ws:        ## 100 sockets against one in-process API on the throwaway test DB, prints p50/p95 (quick; make load-test is the real one)
+	cd backend && $(PY) -m pytest -q -s -m load tests/test_load_ws.py
 load-test:      ## k6: SOCKETS=100 concurrent chat sockets against two workers, prints p95 (docs/11-LOAD-TEST.md)
 	$(CLUSTER_IMAGE)
 	$(CLUSTER) --profile load run --rm k6; s=$$?; $(CLUSTER) --profile load down -v; exit $$s

@@ -35,12 +35,14 @@ export const options = {
 export default function () {
   const me = users[exec.vu.idInTest - 1];
   const started = Date.now();
+  // a single-use ticket for the socket's first frame (the access token never travels over the socket)
+  const ticket = http.post(`${BASE}/ws/ticket`, null, { headers: { Authorization: `Bearer ${me.token}` }, tags: { name: 'ws ticket' } }).json('ticket');
   const ws = new WebSocket('ws://lb/api/v1/ws');
   let sender, pinger;
   let closing = false;
   let isReady = false;
 
-  ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', token: me.token }));
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', ticket }));
   ws.onmessage = (m) => {
     const e = JSON.parse(m.data);
     if (e.type === 'ready') {

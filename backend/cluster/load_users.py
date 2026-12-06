@@ -18,6 +18,8 @@ async def main(out: str) -> None:
             r = await c.post("/conversations", headers={"Authorization": f"Bearer {a['token']}"}, json={"other_user_id": b["id"]})
             r.raise_for_status()
             a["conversation"] = b["conversation"] = r.json()["id"]
+            # strangers' direct chats are message requests: the partner accepts, so both may send freely
+            (await c.post(f"/conversations/{a['conversation']}/request/accept", headers={"Authorization": f"Bearer {b['token']}"})).raise_for_status()
     Path(out).write_text(json.dumps(users), encoding="utf-8")
     print(f"{len(users)} users in {len(users) // 2} conversations")
 
