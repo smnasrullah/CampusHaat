@@ -108,7 +108,8 @@
     "accountType": "Account type",
     "console_delivery": "Delivery console",
     "console_shop": "Shop console",
-    "console_admin": "Admin console"
+    "console_admin": "Admin console",
+    "support": "Support"
   },
   "role": {
     "user": "Student / Teacher",
@@ -580,7 +581,15 @@
     "send": "Send",
     "empty": "No conversations yet",
     "pick": "Select a conversation",
-    "emptyHint": "Open a listing and tap “Chat with seller”."
+    "emptyHint": "Open a listing and tap “Chat with seller”.",
+    "newChat": "New chat",
+    "search": "Search chats",
+    "noResults": "No chats match your search",
+    "tabChats": "Chats",
+    "tabRequests": "Requests",
+    "noRequests": "No message requests",
+    "noRequestsHint": "When someone you do not know writes to you, the chat appears here first.",
+    "support": "Message CampusHaat Admin"
   },
   "admin": {
     "console": "Admin console",
@@ -762,7 +771,21 @@
       "reject": "Reject claim"
     },
     "applicationsSub": "Delivery and shop accounts. Approve the NID first, then the account.",
-    "nidStep": "NID"
+    "nidStep": "NID",
+    "support": {
+      "sub": "Chats people started with “Message CampusHaat Admin”. Opening a chat is written to the audit log.",
+      "waitingCount": "{{n}} waiting for an answer",
+      "empty": "No support chats yet",
+      "pick": "Choose a chat to read and answer",
+      "waiting": "Waiting"
+    },
+    "reported": {
+      "help": "These messages are encrypted. Give the reason you need to read them: it is written to the audit log with your name.",
+      "reason": "Reason",
+      "reasonHint": "3 to 200 characters",
+      "open": "Open messages",
+      "editedFrom": "edited from: {{text}}"
+    }
   },
   "institution": {
     "division": "Division",
@@ -1025,7 +1048,22 @@
     "application_not_found": "No delivery or shop account with that id.",
     "application_not_pending": "This account is not waiting for a decision.",
     "cannot_review_own_application": "You cannot decide on your own account.",
-    "unknown_area": "Choose a district from the list."
+    "unknown_area": "Choose a district from the list.",
+    "chat_read_only": "This chat is read-only.",
+    "client_msg_id_reused": "This message id was already used for a different message.",
+    "conversation_not_found": "Conversation not found.",
+    "edit_window_passed": "A message can only be edited within 15 minutes.",
+    "invalid_report": "This report is not valid. Choose messages from one chat you are in.",
+    "links_after_accept": "Links can be sent once the other person accepts your request.",
+    "message_deleted": "This message was removed.",
+    "message_too_long": "The message is too long (2000 characters at most).",
+    "no_request": "There is no message request to answer.",
+    "not_your_message": "You can only change your own messages.",
+    "query_too_short": "Type at least 2 letters.",
+    "request_pending": "Waiting for the other person to accept. Until then you can send up to 3 messages.",
+    "spam_suspected": "This message looks like spam and was not sent.",
+    "too_many_links": "Too many links in one message.",
+    "use_support": "To contact the team, use “Message CampusHaat Admin”."
   },
   "photos": {
     "title": "Photos",
@@ -1137,7 +1175,8 @@
       "listing": "Listing",
       "order": "Order",
       "posting": "Job post",
-      "contract": "Contract"
+      "contract": "Contract",
+      "support": "Support"
     },
     "system": {
       "order": {
@@ -1172,7 +1211,87 @@
         "resolved_complete": "Admin completed the contract: {{title}}",
         "resolved_cancel": "Admin cancelled the contract: {{title}}"
       }
-    }
+    },
+    "adminName": "CampusHaat Admin",
+    "removed": "Message removed",
+    "you": "You",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "toast": "New message from {{name}}",
+    "toastAnon": "New message",
+    "open": "Open",
+    "desktopText": "You have a new message",
+    "reply": "Reply",
+    "replyingTo": "Replying to {{name}}",
+    "cancelReply": "Cancel reply",
+    "edit": "Edit",
+    "editing": "Editing message",
+    "cancelEdit": "Cancel edit",
+    "delete": "Delete",
+    "deleteTitle": "Delete this message?",
+    "deleteBody": "It will show as “Message removed” for everyone in this chat.",
+    "edited": "edited",
+    "notSent": "Not sent",
+    "retry": "Retry",
+    "discard": "Discard",
+    "jumpTo": "Go to the message from {{name}}",
+    "newMessages": "New messages",
+    "readOnly": "You cannot reply in this chat.",
+    "emoji": "Emoji",
+    "removePhoto": "Remove photo",
+    "supportSub": "CampusHaat team",
+    "tick": {
+      "sending": "Sending",
+      "failed": "Not sent",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "seen": "Seen"
+    },
+    "mute": "Mute",
+    "muted": "Muted",
+    "muteTitle": "Mute notifications",
+    "mute1h": "For 1 hour",
+    "mute8h": "For 8 hours",
+    "mute1w": "For 1 week",
+    "muteForever": "Until I unmute",
+    "unmute": "Unmute",
+    "requestTitle": "Message request",
+    "requestFrom": "{{name}} wants to message you",
+    "requestHelp": "You can reply only after you accept. Declining or blocking stops the messages.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "waiting": "Waiting for {{name}} to accept · you can send up to 3 messages, no links",
+    "requestPreview": "Message request",
+    "requestsCount": "Requests: {{n}}",
+    "findPeople": "Find people",
+    "searchName": "Name",
+    "searchNamePlaceholder": "Search by name",
+    "accountType": "Account type",
+    "typeAll": "Everyone",
+    "minChars": "Type at least 2 letters.",
+    "noPeople": "Nobody found.",
+    "requestExplain": "A chat with someone you do not know starts as a message request. They choose whether to accept.",
+    "selectToReport": "Select messages to report",
+    "selectHint": "Tick the messages to report (up to 20).",
+    "selectedCount": "{{n}} selected",
+    "reportSelected": "Report",
+    "maxSelected": "You can choose up to {{n}} messages.",
+    "selectMessage": "Select the message from {{name}}",
+    "reportingCount": "Reporting {{n}} message(s).",
+    "reportPrivacy": "Only the messages you ticked can be opened by an admin, and every opening is logged.",
+    "settingsTitle": "Chat settings",
+    "readReceipts": "Read receipts",
+    "readReceiptsHelp": "When this is off, others cannot see when you read their messages, and you cannot see when they read yours. It works both ways.",
+    "showOnline": "Online status",
+    "showOnlineHelp": "When this is off, others cannot see when you are online, and you cannot see when they are. It works both ways.",
+    "desktop": "Desktop alerts",
+    "desktopHelp": "Shows the sender’s name when CampusHaat is in the background. The message itself is never shown.",
+    "desktopTurnOn": "Turn on desktop alerts",
+    "desktopTurnOff": "Turn off desktop alerts",
+    "desktopDenied": "Notifications are blocked for this site. Allow them in your browser settings.",
+    "desktopUnsupported": "This browser does not support desktop alerts.",
+    "blockedList": "Blocked people",
+    "noBlocked": "You have not blocked anyone."
   },
   "notify": {
     "language": "Language of emails and notifications",
@@ -1489,7 +1608,12 @@
       "verification_viewed": "Verification methods viewed",
       "application_approve": "Delivery / shop account approved",
       "application_reject": "Delivery / shop account rejected",
-      "application_suspend": "Delivery / shop account suspended"
+      "application_suspend": "Delivery / shop account suspended",
+      "reported_attachment_decrypt": "Reported photo decrypted",
+      "reported_message_decrypt": "Reported messages decrypted",
+      "support_attachment_view": "Support photo opened",
+      "support_reply": "Admin answered a support chat",
+      "support_view": "Support chat opened"
     },
     "auth": {
       "backup_codes_regenerated": "New backup codes made",

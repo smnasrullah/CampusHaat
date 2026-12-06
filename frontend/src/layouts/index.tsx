@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import {
-  BadgeCheck, BellRing, Briefcase, Mail, ClipboardList, CreditCard, FileClock, Flag, Heart, Home, KeyRound, LayoutDashboard, LogOut, MessageSquare, MoreHorizontal, Package, PlusCircle, ScrollText, Search, ShieldCheck, ShoppingCart, Store, Truck, UserCog, Users, Wallet, Wrench, Gavel, GraduationCap, Handshake, Menu, Scale, Undo2,
+  BadgeCheck, BellRing, Briefcase, Mail, ClipboardList, CreditCard, FileClock, Flag, Heart, Home, KeyRound, LayoutDashboard, LogOut, MessageSquare, MoreHorizontal, Package, PlusCircle, ScrollText, Search, ShieldCheck, ShoppingCart, Store, Truck, UserCog, Users, Wallet, Wrench, Gavel, GraduationCap, Handshake, Menu, Scale, Undo2, LifeBuoy,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
@@ -258,6 +258,7 @@ export function AdminLayout() {
     { to: '/admin/reconciliation', label: t('nav.reconciliation'), icon: Scale },
     { to: '/admin/users', label: t('nav.users'), icon: Users },
     { to: '/admin/reports', label: t('nav.reports'), icon: Flag },
+    { to: '/admin/support', label: t('nav.support'), icon: LifeBuoy },
     { to: '/admin/contracts', label: t('nav.disputes'), icon: Gavel },
     { to: '/admin/rules', label: t('nav.rules'), icon: ScrollText },
     { to: '/admin/audit', label: t('nav.audit'), icon: FileClock },
