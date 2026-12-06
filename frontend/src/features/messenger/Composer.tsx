@@ -21,6 +21,8 @@ export interface ComposerProps {
   /** the up arrow in an empty box */
   onEditLast: () => void;
   onProblem: (text: string) => void;
+  /** Words an admin can put in the box with one click (answering a report). They are edited, then sent like any text. */
+  quickReplies?: { id: string; label: string; text: string }[];
 }
 
 /** Enter sends, Shift+Enter is a new line, Esc cancels a reply or an edit, ↑ in an empty box edits my last message. */
@@ -76,8 +78,18 @@ export function Composer(p: ComposerProps) {
     requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(from + emoji.length, from + emoji.length); });
   };
 
+  const quick = (words: string) => {
+    setText((v) => (v.trim() ? `${v.replace(/\s+$/, '')}\n${words}` : words).slice(0, MAX_BODY));
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   return (
     <div className="border-t border-border p-2 sm:p-3">
+      {!!p.quickReplies?.length && !editing && (
+        <div role="group" aria-label={t('admin.support.quick.label')} className="scroll-fade mb-2 flex gap-1.5 overflow-x-auto pb-1">
+          {p.quickReplies.map((q) => <button key={q.id} type="button" className="chip shrink-0" onClick={() => quick(q.text)}>{q.label}</button>)}
+        </div>
+      )}
       {(p.replyTo || editing) && (
         <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs">
           {editing ? <Pencil className="h-4 w-4 shrink-0 text-primary" aria-hidden /> : <Reply className="h-4 w-4 shrink-0 text-primary" aria-hidden />}

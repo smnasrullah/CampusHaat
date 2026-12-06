@@ -150,6 +150,13 @@ export interface Conversation {
 export interface Person { id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; institution: string | null }
 export interface ChatSettings { read_receipts: boolean; show_online: boolean }
 export interface SupportRow { id: string; account_id: string; account_name: string; account_type: Participant['account_type']; last_message_at: string | null; waiting: boolean }
+export type SupportReportStatus = 'open' | 'in_progress' | 'resolved';
+/** A line of the admin Inbox -> Reports queue (GET /admin/support/reports). Never carries the report's text. */
+export interface SupportReportRow {
+  id: string; conversation_id: string; account_id: string; account_name: string; account_type: Participant['account_type'];
+  category: 'bug' | 'payment' | 'delivery' | 'account' | 'abuse' | 'other'; status: SupportReportStatus; assignee_id: string | null; assignee_name: string | null;
+  created_at: string; updated_at: string; resolved_at: string | null;
+}
 export interface Page<T> { items: T[]; total: number; page: number; page_size: number }
 export interface OrderEvent { from_status: string | null; to_status: string; note: string | null; created_at: string; actor_id: string | null }
 export interface Order {

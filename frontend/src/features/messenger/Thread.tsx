@@ -15,7 +15,7 @@ import { useEffectsEnabled } from '@/lib/effects';
 import { setOpenConversation, useLive } from '@/lib/realtime';
 import type { ChatMessage, Quote } from '@/lib/socket';
 import { useAuth } from '@/store/auth';
-import { Composer } from './Composer';
+import { Composer, type ComposerProps } from './Composer';
 import { dayLabel } from './fmt';
 import { MessageBubble } from './MessageBubble';
 import { PeopleDialog } from './PeopleDialog';
@@ -51,7 +51,7 @@ function MuteMenu({ conv }: { conv: Conversation }) {
 
 /** One conversation: header, the message log, the request banner and the composer. `admin` reads and answers a support chat
  *  through the admin endpoints (no edit, delete, attachments or receipts). */
-export function Thread({ conv, admin = false, onBack }: { conv: Conversation; admin?: boolean; onBack: () => void }) {
+export function Thread({ conv, admin = false, onBack, quickReplies }: { conv: Conversation; admin?: boolean; onBack: () => void; quickReplies?: ComposerProps['quickReplies'] }) {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me)!;
   const qc = useQueryClient();
@@ -303,6 +303,7 @@ export function Thread({ conv, admin = false, onBack }: { conv: Conversation; ad
           onTyping={() => { if (!admin) sendTyping(conv.id); }}
           onEditLast={() => { const m = lastEditable(); if (m) startEdit(m); }}
           onProblem={setProblem}
+          quickReplies={quickReplies}
         />
       ) : !awaitingMyAnswer && <p className="border-t border-border p-4 text-center text-sm text-muted-fg">{t('chat.readOnly')}</p>}
 

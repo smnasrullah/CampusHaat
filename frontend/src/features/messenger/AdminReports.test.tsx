@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+/** Admin Inbox -> Reports: the queue of "Report to admin" tickets, filters with counts, assign / resolve / reopen,
+ *  and the chat opened beside it with quick replies. (The chat itself is Thread, covered by the messenger e2e.) */
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import Toaster from '@/components/Toaster';
+import { setLanguage } from '@/i18n';
+import { renderApp, setupDom } from '@/test/setup';
+import { useAuth, type Me } from '@/store/auth';
+import { AdminReports } from './AdminReports';
+
+vi.mock('./Thread', () => ({
+  Thread: ({ conv, quickReplies }: { conv: { id: string; title: string | null }; quickReplies?: { id: string; label: string }[] }) => (
+    <div data-testid="thread">{conv.id}|{conv.title}|{(quickReplies ?? []).map((q) => q.label).join(',')}</div>
+  ),
+}));
+
+const admin = { id: 'a1', full_name: 'Admin', account_type: 'admin' } as Me;
+const row = (o: Record<string, unknown>): Record<string, unknown> => ({
+  id: 'r1', conversation_id: 'c1', account_id: 'u1', account_name: 'Mina Rahman', account_type: 'user', category: 'payment', status: 'open', assignee_id: null, assignee_name: null,
+  created_at: '2026-12-06T08:00:00Z', updated_at: '2026-12-06T08:00:00Z', resolved_at: null, ...o,
+});
+let rows = [row({}), row({ id: 'r2', conversation_id: 'c2', account_name: 'Rafi Hasan', account_type: 'shop', category: 'bug', status: 'in_progress', assignee_id: 'a2', assignee_name: 'CampusHaat Admin' })];
+const asked: string[] = [];
+const patches: Record<string, unknown>[] = [];
+const server = setupServer(
+  http.get('*/api/v1/admin/support/reports/counts', () => HttpResponse.json({ open: 1, in_progress: 1, resolved: 4 })),
+  http.get('*/api/v1/admin/support/reports', ({ request }) => {
+    asked.push(new URL(request.url).search);
+    return HttpResponse.json(rows);
+  }),
+  http.patch('*/api/v1/admin/support/reports/:id', async ({ params, request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    patches.push({ id: params.id, ...body });
+    const next = rows.map((r) => (r.id === params.id ? { ...r, ...body, ...(body.assignee_id === 'a1' ? { assignee_name: 'Admin', status: 'in_progress' } : {}) } : r));
+    rows = next;
+    return HttpResponse.json(next.find((r) => r.id === params.id));
+  }),
+);
+
+setupDom();
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+beforeEach(() => {
+  asked.length = 0; patches.length = 0;
+  rows = [row({}), row({ id: 'r2', conversation_id: 'c2', account_name: 'Rafi Hasan', account_type: 'shop', category: 'bug', status: 'in_progress', assignee_id: 'a2', assignee_name: 'CampusHaat Admin' })];
+  useAuth.setState({ me: admin, token: 't', ready: true });
+});
+afterEach(() => { server.resetHandlers(); return setLanguage('en'); });
+afterAll(() => server.close());
+
+function Where() { const l = useLocation(); return <output data-testid="where">{l.search}</output>; }
+const open = () => renderApp(<><Routes><Route path="*" element={<AdminReports />} /></Routes><Where /><Toaster /></>);
+
+describe('the queue', () => {
+  it('lists open reports first: who, what, state and who has it, with no message text', async () => {
+    open();
+    const list = await screen.findByRole('list', { name: 'Reports' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]).getByText('Mina Rahman')).toBeTruthy();
+    expect(within(items[0]).getByText('Payment')).toBeTruthy();
+    expect(within(items[0]).getByText('Nobody yet')).toBeTruthy();
+    expect(within(items[1]).getByText('CampusHaat Admin')).toBeTruthy();
+    expect(asked[0]).toBe('?status=open');
+  });
+
+  it('shows the counts on the filters and asks the server for each', async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByRole('list', { name: 'Reports' });
+    expect(screen.getByRole('button', { name: 'Open (1)' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'In progress (1)' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Resolved (4)' }));
+    await waitFor(() => expect(asked).toContain('?status=resolved'));
+    await user.click(screen.getByRole('button', { name: 'Mine' }));
+    await waitFor(() => expect(asked).toContain('?assignee=me'));
+    await user.click(screen.getByRole('button', { name: 'All' }));
+    await waitFor(() => expect(asked).toContain(''));
+  });
+
+  it('says so when there is nothing', async () => {
+    rows = [];
+    open();
+    expect(await screen.findByText('No reports here')).toBeTruthy();
+  });
+});
+
+describe('one report', () => {
+  const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => user.click((await screen.findAllByRole('button', { name: new RegExp(name) }))[0]);
+
+  it('opens its chat with quick replies, and the address keeps the choice', async () => {
+    const user = userEvent.setup();
+    open();
+    await pick(user, 'Mina Rahman');
+    expect((await screen.findByTestId('thread')).textContent).toBe('c1|Mina Rahman|Received,Need details,Payment check,Fixed,Closing');
+    expect(screen.getByTestId('where').textContent).toContain('r=r1');
+  });
+
+  it('is taken with "Assign to me", which starts the work', async () => {
+    const user = userEvent.setup();
+    open();
+    await pick(user, 'Mina Rahman');
+    await user.click(await screen.findByRole('button', { name: 'Assign to me' }));
+    await waitFor(() => expect(patches).toEqual([{ id: 'r1', assignee_id: 'a1' }]));
+    expect(await screen.findByText('Report updated')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Remove' })).toBeTruthy(); // now it is mine: it can be let go
+  });
+
+  it('is resolved, then reopened', async () => {
+    const user = userEvent.setup();
+    open();
+    await pick(user, 'Mina Rahman');
+    await user.click(await screen.findByRole('button', { name: 'Mark resolved' }));
+    await waitFor(() => expect(patches).toEqual([{ id: 'r1', status: 'resolved' }]));
+    await user.click(await screen.findByRole('button', { name: 'Reopen' }));
+    await waitFor(() => expect(patches[1]).toEqual({ id: 'r1', status: 'open' }));
+  });
+
+  it('shows what the server refused', async () => {
+    server.use(http.patch('*/api/v1/admin/support/reports/:id', () => HttpResponse.json({ detail: { code: 'report_not_found', message: 'x' } }, { status: 404 })));
+    const user = userEvent.setup();
+    open();
+    await pick(user, 'Mina Rahman');
+    await user.click(await screen.findByRole('button', { name: 'Mark resolved' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('That report does not exist.');
+  });
+});
+
+describe('in Bangla', () => {
+  it('reads the filters and states in Bangla', async () => {
+    await setLanguage('bn');
+    open();
+    expect(await screen.findByRole('button', { name: /খোলা/ })).toBeTruthy();
+    expect((await screen.findAllByText('পেমেন্ট')).length).toBeGreaterThan(0);
+  });
+});

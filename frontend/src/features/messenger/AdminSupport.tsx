@@ -4,15 +4,42 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Avatar, Badge, EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui';
+import { Tabs } from '@/components/ui/Tabs';
 import { num } from '@/i18n';
 import { api, type SupportRow } from '@/lib/api';
 import { useLive } from '@/lib/realtime';
 import { listTime } from './fmt';
 import { Thread } from './Thread';
+import { AdminReports } from './AdminReports';
 import { supportConversation } from './util';
 
-/** Admin console: chats people started with "Message CampusHaat Admin". Waiting chats first; each opening is audited by the API. */
+/** Admin Inbox: the chats people started with "Message CampusHaat Admin" and the reports they sent with "Report to admin". */
 export function AdminSupport() {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'reports' ? 'reports' : 'chats';
+  const counts = useQuery({
+    queryKey: ['admin', 'support', 'reports-counts'],
+    refetchInterval: 60_000,
+    queryFn: async () => (await api.get<{ open: number; in_progress: number; resolved: number }>('/admin/support/reports/counts')).data,
+  });
+  return (
+    <div>
+      <PageHeader title={t('nav.support')} />
+      <Tabs
+        label={t('nav.support')} value={tab} className="[&>[role=tabpanel]]:px-0"
+        onChange={(id) => setParams(id === 'reports' ? { tab: 'reports' } : {}, { replace: true })}
+        tabs={[
+          { id: 'chats', label: t('admin.support.tabChats'), panel: <SupportChats /> },
+          { id: 'reports', label: t('admin.support.tabReports'), badge: counts.data?.open, panel: <AdminReports /> },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** Chats people started. Waiting chats first; each opening is audited by the API. */
+function SupportChats() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const { connected } = useLive();
@@ -29,8 +56,8 @@ export function AdminSupport() {
 
   return (
     <div>
-      <PageHeader title={t('nav.support')} sub={waiting ? t('admin.support.waitingCount', { n: num(waiting) }) : t('admin.support.sub')} />
-      <div className="card grid h-[calc(100dvh-13rem)] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_minmax(0,1fr)]">
+      <p className="mb-3 text-sm text-muted-fg">{waiting ? t('admin.support.waitingCount', { n: num(waiting) }) : t('admin.support.sub')}</p>
+      <div className="card grid h-[calc(100dvh-17rem)] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_minmax(0,1fr)]">
         <div className={clsx('min-h-0 overflow-y-auto border-border md:border-r', activeId && 'hidden md:block')}>
           {list.isError && !list.data ? <div className="p-3"><ErrorState compact error={list.error} onRetry={() => void list.refetch()} /></div>
             : list.isLoading ? <div className="p-3"><Loading rows={4} className="h-14" /></div>

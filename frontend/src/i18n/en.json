@@ -801,15 +801,32 @@
         "resolve": "Mark resolved",
         "reopen": "Reopen",
         "updated": "Report updated",
-        "assignTo": "Assign to"
+        "list": "Reports"
       },
       "quick": {
         "label": "Quick replies",
-        "received": "Thank you for telling us. We have your report and are looking into it.",
-        "moreInfo": "Could you send a screenshot, the order number and the time it happened?",
-        "payment": "We are checking your payment. Please do not pay again until we reply.",
-        "fixed": "This is fixed now. Please try again and tell us if it still happens.",
-        "closing": "We are closing this report. Write here any time if it happens again."
+        "items": {
+          "received": {
+            "title": "Received",
+            "text": "Thank you for telling us. We have your report and are looking into it."
+          },
+          "moreInfo": {
+            "title": "Need details",
+            "text": "Could you send a screenshot, the order number and the time it happened?"
+          },
+          "payment": {
+            "title": "Payment check",
+            "text": "We are checking your payment. Please do not pay again until we reply."
+          },
+          "fixed": {
+            "title": "Fixed",
+            "text": "This is fixed now. Please try again and tell us if it still happens."
+          },
+          "closing": {
+            "title": "Closing",
+            "text": "We are closing this report. Write here any time if it happens again."
+          }
+        }
       }
     },
     "reported": {
