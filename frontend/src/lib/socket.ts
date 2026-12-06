@@ -1,5 +1,5 @@
-/** The live connection to the API (backend/app/api/routers/realtime.py): authenticates with the first frame, pings,
- *  reconnects with backoff, and refreshes the access token when the server says the login is no longer accepted.
+/** The live connection to the API (backend/app/api/routers/realtime.py): authenticates with a single-use ticket in the
+ *  first frame, pings, reconnects with backoff (a new ticket each time) and refreshes the session on close code 4401.
  *  No React here, so it can be tested with a fake WebSocket. */
 
 export type LiveEvent =
@@ -7,20 +7,33 @@ export type LiveEvent =
   | { type: 'pong' }
   | { type: 'resync' }
   | { type: 'message'; conversation_id: string; message: ChatMessage }
+  | { type: 'message_edited'; conversation_id: string; message: ChatMessage }
+  | { type: 'message_deleted'; conversation_id: string; message_id: string; seq: number }
+  | { type: 'receipt'; conversation_id: string }
+  | { type: 'conversation'; conversation_id: string }
+  | { type: 'support'; conversation_id: string }
   | { type: 'typing'; conversation_id: string; user_id: string }
   | { type: 'presence'; user_id: string; online: boolean }
-  | { type: 'read'; conversation_id: string }
+  | { type: 'read'; conversation_id: string; seq?: number }
   | { type: 'notification'; kind: string };
 
+export interface Quote {
+  id: string; sender_id: string | null; from_admin: boolean; body: string; attachment_count: number; deleted: boolean;
+}
+
 export interface ChatMessage {
-  id: string; conversation_id: string; sender_id: string | null; body: string; is_system: boolean;
-  system_code: string | null; system_params: Record<string, string>; attachment_count: number; created_at: string;
+  id: string; conversation_id: string; seq: number; sender_id: string | null; from_admin: boolean; body: string; is_system: boolean;
+  system_code: string | null; system_params: Record<string, string>; attachment_count: number; reply_to: Quote | null;
+  client_msg_id: string | null; created_at: string; edited_at: string | null; deleted: boolean;
+  /** Client only: a message that is still on its way (never sent by the server). */
+  pending?: 'sending' | 'failed';
 }
 
 export interface SocketOptions {
   url: string;
-  getToken: () => string | null;
-  /** Get a new access token; null = the user is signed out. */
+  /** A fresh single-use ticket (POST /ws/ticket) for every connection; null = not possible now. */
+  getTicket: () => Promise<string | null>;
+  /** Refresh the session (used after close code 4401); null = the user is signed out. */
   refresh: () => Promise<string | null>;
   onEvent: (e: LiveEvent) => void;
   onStatus?: (connected: boolean) => void;
@@ -47,16 +60,22 @@ export function createLiveSocket(o: SocketOptions) {
   function schedule(delay: number) {
     if (stopped) return;
     clearTimeout(retry);
-    retry = setTimeout(connect, delay);
+    retry = setTimeout(() => { void connect(); }, delay);
   }
 
-  function connect() {
+  async function connect() {
     if (stopped) return;
-    const token = o.getToken();
-    if (!token) return;
+    let ticket: string | null = null;
+    try { ticket = await o.getTicket(); } catch { ticket = null; }
+    if (stopped) return;
+    if (!ticket) {
+      schedule(backoff(attempt));
+      attempt += 1;
+      return;
+    }
     const sock = new Impl(o.url);
     ws = sock;
-    sock.onopen = () => sock.send(JSON.stringify({ type: 'auth', token })); // never in the URL: proxies log URLs
+    sock.onopen = () => sock.send(JSON.stringify({ type: 'auth', ticket })); // never in the URL: proxies log URLs
     sock.onmessage = (m: MessageEvent) => {
       let event: LiveEvent;
       try { event = JSON.parse(String(m.data)) as LiveEvent; } catch { return; }
@@ -81,9 +100,10 @@ export function createLiveSocket(o: SocketOptions) {
     };
   }
 
-  connect();
+  void connect();
   return {
     typing: (conversationId: string) => send({ type: 'typing', conversation_id: conversationId }),
+    delivered: (conversationId: string, seq: number) => send({ type: 'delivered', conversation_id: conversationId, seq }),
     close() {
       stopped = true;
       clearInterval(ping);

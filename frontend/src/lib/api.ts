@@ -138,11 +138,18 @@ export interface PublicPosting {
 }
 export interface CategorySection { category: Category; total: number; items: Listing[] }
 export interface CartLine { quantity: number; listing: Listing }
-export interface Participant { id: string; name: string; online: boolean; blocked_by_me: boolean }
+export interface Participant { id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; online: boolean; blocked_by_me: boolean }
 export interface Conversation {
-  id: string; kind: 'direct' | 'listing' | 'order' | 'posting' | 'contract'; context_id: string | null; last_message_at: string | null;
+  id: string; kind: 'direct' | 'listing' | 'order' | 'posting' | 'contract' | 'support'; context_id: string | null; last_message_at: string | null;
   title: string | null; context_label: string | null; unread: number; last_message: ChatMessage | null; participants: Participant[]; can_send: boolean;
+  request_state: 'none' | 'pending' | 'accepted' | 'declined'; requested_by_me: boolean; muted_until: string | null;
+  last_seq: number; my_read_seq: number; others_delivered_seq: number;
+  /** null = the other side hides read receipts */
+  others_read_seq: number | null;
 }
+export interface Person { id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; institution: string | null }
+export interface ChatSettings { read_receipts: boolean; show_online: boolean }
+export interface SupportRow { id: string; account_id: string; account_name: string; account_type: Participant['account_type']; last_message_at: string | null; waiting: boolean }
 export interface Page<T> { items: T[]; total: number; page: number; page_size: number }
 export interface OrderEvent { from_status: string | null; to_status: string; note: string | null; created_at: string; actor_id: string | null }
 export interface Order {
