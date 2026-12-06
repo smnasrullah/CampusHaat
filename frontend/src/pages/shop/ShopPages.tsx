@@ -11,6 +11,7 @@ import { toast } from '@/lib/toast';
 import { OrdersList } from '@/pages/user/OrderPages';
 import { SellForm } from '@/pages/user/SellForm';
 import { useAuth } from '@/store/auth';
+import { ShopOverview } from './ShopOverview';
 
 /** The shop's day as columns: what needs the counter first is on the left (on a phone, on top). */
 const QUEUE = [
@@ -53,6 +54,8 @@ export function ShopHome() {
   return (
     <div>
       <PageHeader title={t('shop.queue')} actions={<LinkButton to="/shop/sell"><PlusCircle className="h-4 w-4" aria-hidden />{t('shop.addListing')}</LinkButton>} />
+      <ShopOverview />
+      <h2 className="mb-2 text-base font-semibold">{t('dash.shop.board')}</h2>
       <QueryState query={orders} isEmpty={(d) => !d.some((o) => QUEUE.some((q) => (q.statuses as readonly string[]).includes(o.status)))}
         loading={<Loading rows={4} grid="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" className="h-48" />}
         empty={<EmptyState icon={<Store className="h-7 w-7" />} title={t('shop.queueEmpty')} hint={t('shop.queueEmptyHint')} action={<LinkButton to="/shop/listings">{t('nav.listings')}</LinkButton>} />}>

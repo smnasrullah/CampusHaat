@@ -1,8 +1,6 @@
-import { Briefcase, Heart, MessageSquare, Package, PlusCircle, ShoppingCart } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { Alert, Badge, Button, Field, Input, PageHeader, Textarea } from '@/components/ui';
 import { AccountTypeBadge } from '@/layouts/shell/account';
 import { api, errorMessage } from '@/lib/api';
@@ -12,24 +10,7 @@ import { toast } from '@/lib/toast';
 import { useAuth } from '@/store/auth';
 import { OrdersList } from './OrderPages';
 
-// ------------------------------------------------------------- Dashboard
-export function UserDashboard() {
-  const { t } = useTranslation();
-  const me = useAuth((s) => s.me)!;
-  const cards = [
-    { to: '/app/orders', icon: Package, label: t('nav.orders') }, { to: '/app/sell', icon: PlusCircle, label: t('nav.sell') },
-    { to: '/app/cart', icon: ShoppingCart, label: t('nav.cart') }, { to: '/app/wishlist', icon: Heart, label: t('nav.wishlist') },
-    { to: '/app/posts', icon: Briefcase, label: t('nav.myPosts') }, { to: '/app/messages', icon: MessageSquare, label: t('nav.messages') },
-  ];
-  return (
-    <div>
-      <PageHeader title={t('user.hello', { name: me.full_name.split(' ')[0] })} sub={t('role.user')} />
-      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        {cards.map((c) => <Link key={c.to} to={c.to} className="card card-hover flex min-h-20 items-center gap-3 p-4"><c.icon className="h-6 w-6 shrink-0 text-primary" aria-hidden /><span className="font-semibold">{c.label}</span></Link>)}
-      </div>
-    </div>
-  );
-}
+export { UserDashboard } from './UserDashboard';
 
 export const UserOrders = () => <OrdersList />;
 
