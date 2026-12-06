@@ -1,6 +1,6 @@
 /** What people without a full account see where an account is needed: the prompt, the gate card and the banner. */
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { withNext } from '@/lib/safeNext';
@@ -79,16 +79,28 @@ const wasDismissed = () => {
   }
 };
 
+// shared, so the footer can leave room for the floating card while it is on screen
+let dismissed = wasDismissed();
+const watchers = new Set<() => void>();
+const watch = (cb: () => void) => { watchers.add(cb); return () => { watchers.delete(cb); }; };
+
+/** True while the visitors' floating card is on screen (a guest who has not closed it). */
+export function useGuestBannerShown(): boolean {
+  const guest = useAuth((s) => s.ready && !s.me);
+  const closed = useSyncExternalStore(watch, () => dismissed);
+  return guest && !closed;
+}
+
 /** One line of invitation for visitors; closing it is remembered. */
 export function GuestBanner() {
   const { t } = useTranslation();
-  const show = useAuth((s) => s.ready && !s.me);
+  const show = useGuestBannerShown();
   const here = useHere();
-  const [closed, setClosed] = useState(wasDismissed);
-  if (!show || closed) return null;
+  if (!show) return null;
   const close = () => {
     try { localStorage.setItem(DISMISSED, '1'); } catch { /* closed for this visit only */ }
-    setClosed(true);
+    dismissed = true;
+    watchers.forEach((cb) => cb());
   };
   // a floating card, not a strip above the page: it arrives after the session check, and a strip would push the content
   // down under the reader (layout shift). Above the tab bar on phones, at the bottom left on wide screens.

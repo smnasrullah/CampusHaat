@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Every layout ends with the one footer (feedback link, Report to admin, the credit), and the console footers sit above the phone's bottom bar. */
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -53,5 +54,18 @@ describe.each<[string, string, React.ReactElement, AccountType | null, boolean]>
     expect(!!screen.queryByRole('button', { name: 'Report to admin' })).toBe(type !== 'admin');
     // consoles have a fixed bottom bar on phones: the footer keeps clear of it
     expect(footers[0].classList.contains('pb-tabbar')).toBe(hasBar);
+  });
+});
+
+describe('the floating join card for visitors', () => {
+  it('has room under the footer while it is on screen, and gives it back when it is closed (it must not cover Report to admin)', async () => {
+    const user = userEvent.setup();
+    at('/', <PublicLayout />);
+    const credit = await screen.findByText(/Made by S\. M\. Nasrullah Hamim/);
+    const wrapper = () => credit.closest('footer')!.parentElement!;
+    expect(wrapper().className).toContain('pb-44');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(wrapper().className).toContain('pb-20');
+    expect(wrapper().className).not.toContain('pb-44');
   });
 });

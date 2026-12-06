@@ -1,14 +1,17 @@
+import { clsx } from 'clsx';
 import { GraduationCap, ShieldCheck, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Logo } from '@/components/brand/Logo';
 import { AppFooter } from '@/components/AppFooter';
+import { useGuestBannerShown } from '@/components/guest';
 import { LangToggle, ThemeToggle } from '@/components/shared';
 import { num } from '@/i18n';
 
 /** Three things that are true of every trade here, the links, and the language and theme. */
 export function Footer() {
   const { t } = useTranslation();
+  const banner = useGuestBannerShown(); // the visitors' card floats over the bottom of the page: leave room under the last row
   const trust = [
     { icon: ShieldCheck, title: t('footer.trustNid'), text: t('footer.trustNidText') },
     { icon: Truck, title: t('footer.trustCourier'), text: t('footer.trustCourierText') },
@@ -19,7 +22,7 @@ export function Footer() {
     { to: '/app/sell', label: t('nav.sell') }, { to: '/terms', label: t('legal.terms') }, { to: '/privacy', label: t('legal.privacy') },
   ];
   return (
-    <div className="mt-12 border-t border-border bg-surface-2/60 pb-20 lg:pb-0">
+    <div className={clsx('mt-12 border-t border-border bg-surface-2/60', banner ? 'pb-44 lg:pb-24' : 'pb-20 lg:pb-0')}>
       <div className="mx-auto max-w-7xl px-4">
         <ul className="grid gap-6 border-b border-border py-8 md:grid-cols-3">
           {trust.map((x) => (
