@@ -630,7 +630,8 @@
       "recovery_pending": "Recoveries to review",
       "refunds_pending": "Refunds to handle",
       "contract_disputes": "Contract disputes",
-      "email_claims_pending": "Gmail claims to review"
+      "email_claims_pending": "Gmail claims to review",
+      "applications_pending": "Applications to approve"
     },
     "nidNumber": "NID",
     "viewDocs": "Documents",

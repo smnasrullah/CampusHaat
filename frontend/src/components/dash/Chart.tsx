@@ -31,11 +31,11 @@ export function Chart(props: ChartProps) {
           {near ? <Suspense fallback={<Skeleton className="h-56 w-full" />}><ChartImpl {...props} /></Suspense> : <div style={{ height }} />}
         </div>
         {/* the same numbers for a screen reader */}
-        <table className="sr-only">
+        <div className="sr-only"><table>
           <caption>{summary}</caption>
           <thead><tr><th>{t('dash.chart.when')}</th>{series.map((s) => <th key={s.key}>{s.label}</th>)}</tr></thead>
           <tbody>{data.map((row) => <tr key={String(row[xKey])}><th scope="row">{xFormat(String(row[xKey]))}</th>{series.map((s) => <td key={s.key}>{format(Number(row[s.key]))}</td>)}</tr>)}</tbody>
-        </table>
+        </table></div>
       </figure>
     </div>
   );

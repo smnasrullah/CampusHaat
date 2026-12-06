@@ -630,7 +630,8 @@
       "recovery_pending": "পর্যালোচনার অপেক্ষায় পুনরুদ্ধার",
       "refunds_pending": "নিষ্পত্তির অপেক্ষায় রিফান্ড",
       "contract_disputes": "চুক্তি বিরোধ",
-      "email_claims_pending": "পর্যালোচনার অপেক্ষায় জিমেইল দাবি"
+      "email_claims_pending": "পর্যালোচনার অপেক্ষায় জিমেইল দাবি",
+      "applications_pending": "অনুমোদনের অপেক্ষায় আবেদন"
     },
     "nidNumber": "এনআইডি",
     "viewDocs": "নথি",

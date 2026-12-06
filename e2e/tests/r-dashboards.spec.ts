@@ -126,7 +126,9 @@ test('screenshots of the four consoles, no console errors, nothing scrolls sidew
           await page.goto(url);
           await page.waitForLoadState('networkidle');
           await expect(ready().first(), name).toBeVisible();
-          await page.waitForTimeout(400); // charts settle
+          // charts load when they near the screen: walk down the page so every one is drawn before the picture
+          await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 400) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } window.scrollTo(0, 0); });
+          await page.waitForTimeout(600);
           expect(await sideways(page), `${name} ${width}`).toBeLessThanOrEqual(0);
           await page.screenshot({ path: `${folder}/${name}-${width}-${lang}-${scheme}.png`, fullPage: true });
         };
