@@ -9,6 +9,10 @@
 | Browser flows (Playwright) | each pipeline in real browsers against the real API and PostgreSQL; project `flows` as shipped (authenticator only), project `email-otp` with Gmail codes on | `make e2e` |
 | Visual regression | the four consoles, light / dark, 1280 px / 360 px, Bangla; the verification screens, light / dark, 1280 px / 390 px, Bangla / English | `make e2e-visual` |
 | Compose stack | the browser flows against the images as shipped (nginx, 2 API workers, Redis, notifier, scheduler) | `make e2e-stack` |
+| Chat across workers | two API workers + Redis: messages, typing, presence, tickets, rate limits cross workers | `make chat-test` |
+| Chat load | 100 sockets: k6 against two workers + PostgreSQL + Redis (`docs/11-LOAD-TEST.md`); a quick in-process version on SQLite (marker `load`, not in the normal run) | `make load-test`, `make load-ws` |
+
+Chat encryption has its own unit tests (`tests/test_msgcrypto.py`: round trip, tampered ciphertext / nonce / tag, wrong associated data, rotation, production key checks) and migration test (`tests/test_migration_0013.py`); messenger permissions, requests, IDOR and audits are in `tests/test_messenger.py`.
 
 `make install` installs the browser suite's packages and Chromium.
 

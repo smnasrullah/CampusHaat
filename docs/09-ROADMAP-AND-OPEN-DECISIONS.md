@@ -66,8 +66,18 @@
 32. **One signed-in account per browser** (approved): signing in to another account in the same browser ends the session the browser's refresh cookie belonged to; the answer carries `replaced_account_type` and the app says which account was signed out. Parallel sessions of several types in one browser were not built (more cookies, more ways to act as the wrong account).
 33. **Recovery of a `user` account** (approved): it has no NID, so a lost authenticator with no backup code left is recovered with the password (+ the mailed link once Gmail codes are on), an admin's approval and the usual cool-off. Delivery and shop accounts keep the NID factor. Admins: reset by another admin. The admin "reset a user's methods" tool no longer requires an approved NID for `user` accounts (the admin checks them another way).
 34. **Data migration 0012** (there is no production data): each account becomes its highest **approved** role (admin > delivery > shop > user). Accounts that held several approved roles, delivery/shop applications left on accounts that become `user` accounts, and CLOSED `user` accounts are **reported, never merged** (`python -m app.scripts.report_account_types`, also logged by the migration; ids only). `user` accounts in PENDING_KYC become ACTIVE.
-35. **Messaging encryption (open, decided default)**: server-side encryption at rest + TLS in transit (built in 19-2). End-to-end encryption is not built: it would stop admins from reading reported messages and order / contract disputes and makes multi-device history hard. The 19-2 schema keeps room for it (a per-message key id / algorithm column).
+35. **Messaging encryption (open, decided default)**: server-side encryption at rest + TLS in transit (built in 19-2: AES-256-GCM per message, one data key per conversation wrapped by `MESSAGE_MASTER_KEYS`, see `06-SECURITY.md` "Chat encryption"). End-to-end encryption is not built: it would stop admins from reading reported messages and support chats, removes the chat as evidence in order / contract disputes, makes multi-device history hard and loses history with a lost device. The schema keeps room for it (`messages.cipher`, `messages.key_version`, `conversation_keys.version`).
 36. **Feedback link**: `FEEDBACK_FORM_URL` (default the owner's Google Form) in config, exposed by `/public/config`, shown as the words "Google Form". Built in 19-3.
+38. **Messenger rules (Phase 19-2, approved 2026-12-06)**:
+    - **Message requests** only for `direct` chats between strangers: 3 messages (no links, no photos) until accepted or answered, decline invisible to the requester, ask again after 30 days, 20 new requests a day. **Listing and posting chats are never requests** (the seller / poster invited contact by publishing); order, contract, support and admin-started chats neither.
+    - **Edits keep the earlier text** (encrypted, `message_revisions`), shown to admins only on a report, so an edit cannot erase evidence of a scam.
+    - **No admin view of order chats during disputes**: admins read only support chats and reported messages. Dispute parties report the relevant messages. (Supersedes the Phase 6 gap "dispute handling has no admin view of the order chat".)
+    - **Fernet wraps the data keys** (AES-128-CBC + HMAC; fine for wrapping random keys). The `KeyWrapper` seam allows AES key wrap or a KMS later without touching messages.
+    - **Messages are sent over HTTP, not the socket** (idempotent with `client_msg_id`): one auth, validation and rate-limit path; the socket carries events, typing and delivery receipts.
+    - **Couriers** are findable and reachable only inside a running order they share, or by admins. Nobody starts a direct chat with an admin: the `support` chat (one per account) is the way in; admins answer as "CampusHaat Admin".
+    - **Read receipts and online status** can be hidden; both are reciprocal (who hides theirs sees nobody else's).
+    - **No server-side message search** (no blind word index: it leaks equality and frequency); the app searches loaded history.
+    - **Deleted messages** are purged after 30 days (`CHAT_DELETED_RETENTION_DAYS`) unless an open report covers them. System messages are never purged.
 37. **Trade-off of no NID for users (accepted)**: student / teacher accounts are no longer identity-checked. Rate limits, reports, blocking and admin suspension carry the weight; no new user rules were added (`06-SECURITY.md`). Per-account new-seller limits only if you ask.
 
 ## Known gaps / risks
@@ -132,8 +142,17 @@
 - Chat, search and notification follow-ups from Phase 6:
   - Try Web Push on real browsers (Chrome/Android, Firefox, Safari incl. installed-to-home-screen on iOS) with production VAPID keys; send one notification email of each kind through Brevo.
   - Native review of the new Bangla strings and notification texts; the Bangla search folding (`services/search_text.py`) too.
-  - Dispute handling has no admin view of the order chat yet (workflow 8 says the admin reads it); add an audited one.
-  - Chat attachments are photos only (no PDF); no orphan-file sweep; no retention period for messages (legal, decision 12).
+  - Dispute handling: admins read only reported messages (decision 38), not the whole order chat; workflow 8 relies on the parties reporting.
+  - Chat attachments are photos only (no PDF); no orphan-file sweep; deleted messages are purged after 30 days, but kept messages have no retention period (legal, decision 12).
+- Messenger follow-ups from Phase 19-2:
+  - Operators: after migration 0013 run `VACUUM FULL messages;` once; photos sent before 0013 stay plaintext `.webp` files (development data only).
+  - Back up `MESSAGE_MASTER_KEYS` apart from the database dumps (`06-SECURITY.md`); there is no KMS integration yet (the `KeyWrapper` seam is ready).
+  - Live events pass through Redis in plain text for the moment of fan-out: use `rediss://` when Redis is on another host.
+  - The app's offline queue lives in memory (unsent messages are lost when the tab closes): on purpose, so plaintext never lands in browser storage.
+  - No server-side search in message text (decision 38); search covers history loaded on the device.
+  - Account deletion on request: what happens to the other person's copy of a chat is undecided (chats become read-only today).
+  - The in-process load check (`make load-ws`, SQLite) shows end-to-end p95 bound by the single SQLite writer when 50 chats send at the same instant; run `make load-test` (two workers, PostgreSQL, Redis) for the real number.
+  - End-to-end encryption stays open (decision 35).
   - A "message" button on job posts / proposals (the API supports posting chats; there is no screen for it).
   - Redis fan-out uses one channel for all workers; switch to per-user channels when the worker count grows. Load-tested only to 100 sockets.
   - Search: no Bangla stemming (বই / বইগুলো match by substring or similarity only), no English ↔ Bangla transliteration; the typo threshold (`SEARCH_SIMILARITY_THRESHOLD`) needs tuning on real listings. Meilisearch if this stops being enough.

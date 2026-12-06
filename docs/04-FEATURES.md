@@ -51,15 +51,23 @@ mindmap
       Payment record and confirmation
       Disputes
       Close and mutual reviews
-    Chat
+    Messenger (every account type)
+      Direct chat with anyone, by people search (name + type + university)
+      Message requests from strangers: accept, decline, block
+      Support chat with the admin team
       Order chat
       Contract chat
       System messages
+      Replies (quote), emoji, photos
+      Edit and delete own messages
+      Sent, delivered and seen ticks
+      Typing, presence, unread counts
+      Mute, privacy settings (read receipts, online)
+      Conversation search, in-thread search of loaded history
+      Optimistic send, offline queue, reconnect catch-up
+      Encrypted at rest (AES-256-GCM), WebSocket tickets
       WebSocket over Redis
-      Presence and typing
-      Unread counts
-      Photos
-      Block and report
+      Block and report (several messages at once)
     Notifications
       In app
       Email

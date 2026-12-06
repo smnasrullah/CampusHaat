@@ -423,29 +423,49 @@ sequenceDiagram
   participant R as Redis
   participant W2 as API worker 2
   actor B as Bob (worker 2)
-  B->>W2: WebSocket /ws, first frame {auth, token}
+  B->>W2: POST /ws/ticket
+  W2-->>B: {ticket} (single use, 30 s, kept hashed in Redis)
+  B->>W2: WebSocket /ws, first frame {auth, ticket}
   W2-->>B: ready {online}
-  A->>W1: POST /conversations/{id}/messages
-  W1->>DB: store message (+ one unread notification)
-  W1-->>A: 201
+  A->>W1: POST /conversations/{id}/messages {body, client_msg_id, reply_to_id?}
+  W1->>DB: next seq (UPDATE ... RETURNING), encrypt body (AES-256-GCM), store (+ one unread notification)
   W1->>R: publish (only after the commit)
+  W1-->>A: 201 (a retry with the same client_msg_id returns the same message)
   R-->>W2: event
   W2-->>B: message
-  B->>W2: typing
-  W2->>R: publish
-  R-->>W1: event
-  W1-->>A: typing
+  B->>W2: delivered {conversation_id, seq} (membership checked)
+  W2->>R: receipt
+  R-->>W1: receipt
+  W1-->>A: receipt (refetch ticks)
 ```
-| Chat | Created by | Members |
-|---|---|---|
-| direct, listing, posting | a user | the two people; a listing / posting chat must include its seller / poster |
-| order | the server when the order is placed | buyer and seller; the courier from `courier_assigned` on, **seeing nothing older** |
-| contract | the server when a proposal is accepted | client and freelancer |
+| Chat | Created by | Members | Request? |
+|---|---|---|---|
+| direct | any account (not to an admin; a courier only with someone it shares a running order with) | the two people | **yes between strangers**; no once they share any accepted chat, nor when an admin starts it |
+| listing, posting | a user | the two people; must include the seller / poster | no (the seller / poster invited contact) |
+| order | the server when the order is placed | buyer and seller; the courier from `courier_assigned` on, **seeing nothing older** | no |
+| contract | the server when a proposal is accepted | client and freelancer | no |
+| support | the account, `POST /support/conversation` (one per account) | the account only; **admins answer as "CampusHaat Admin"** and are never members | no |
 
+**Message requests** (`conversations.request_state`):
+```mermaid
+stateDiagram-v2
+  [*] --> none: known people / listing / order / contract / support / admin
+  [*] --> pending: direct chat between strangers
+  pending --> accepted: recipient accepts, or answers
+  pending --> declined: recipient declines, or blocks
+  declined --> pending: requester writes again after 30 days
+  note right of pending: requester may send 3 messages, no links, no photos\nno typing, presence or read receipts\nrecipient sees it under "Requests"
+  note right of declined: the requester still sees "pending"
+```
+
+- **Ordering:** every message takes the next `seq` of its conversation; history pages with `before_seq` (or `before=<message id>`), a reconnecting app catches up with `after_seq`. Unread counts compare `seq` with the member's `last_read_seq`.
+- **Ticks:** `last_delivered_seq` / `last_read_seq` per member. Sent = the 201; delivered = every other member's `last_delivered_seq` ≥ seq; seen = every other member's `last_read_seq` ≥ seq, shown only if nobody involved hid read receipts.
+- **Replies** quote a message of the same chat that the writer can see (the courier cannot quote what was written before it joined).
+- **Edit / delete:** own messages; edit within 15 minutes (the old text is kept for reports); delete shows "message removed" at once and is purged after 30 days unless reported.
+- **Mute:** no notifications for that chat until the time chosen; unread still counts.
 - Order events post a **system message** (a code the UI translates). System messages cannot be edited or deleted (ORM guard + PostgreSQL trigger).
-- History pages backwards with `?before=<message id>`; unread counts come from `last_read_at`.
-- **Block:** the pair cannot start or continue a chat and sees no presence or typing. In an order or contract chat they can still write **while it is running**, so a block cannot strand a delivery.
-- **Report:** a member reports a message or person; an admin sees only the reported message (audited).
+- **Block:** the pair cannot start or continue a chat and sees no presence or typing; blocking someone who sent a request declines it. In an order or contract chat they can still write **while it is running**, so a block cannot strand a delivery. A chat with a blocked, suspended or closed account is read-only.
+- **Report:** a member reports a person, or ticks up to 20 messages of one chat; an admin types a reason and sees only those messages (with the text before any edit), each decrypt audited. `support` chats are the admin team's inbox (`/admin/support`).
 
 ## 10. Notifications (`services/notifications.py`)
 ```mermaid

@@ -1,4 +1,4 @@
-# Data model (56 tables)
+# Data model (59 tables)
 ```mermaid
 erDiagram
   users ||--|| profiles : has
@@ -46,6 +46,11 @@ erDiagram
   users ||--o{ saved_searches : saves
   conversations ||--o{ messages : has
   conversations ||--o{ conversation_members : has
+  conversations ||--o{ conversation_keys : "wrapped data keys"
+  messages ||--o{ message_revisions : "text before edits"
+  messages ||--o| messages : "reply_to"
+  reports ||--o{ report_messages : covers
+  messages ||--o{ report_messages : "reported in"
   users ||--o{ reviews : writes
   users ||--o{ reports : files
   users ||--o{ notifications : gets
@@ -96,6 +101,16 @@ Chat, search and notifications (Phase 6, migration 0008):
 - `messages`: `system_code` + `system_params` (translated by the UI; `body` is the English fallback), `attachments` = private storage keys, index (`conversation_id`, `created_at`, `id`). Rows with `is_system` are final (trigger `messages_system_final`).
 - `conversation_members.last_read_at` drives unread counts; `visible_from` hides older messages from a member added later.
 - `user_blocks`: unique (`blocker_id`, `blocked_id`).
+
+Messenger (Phase 19-2, migration 0013; encryption in `06-SECURITY.md` "Chat encryption"):
+- `messages.body` is gone. `body_ct` (AES-256-GCM ciphertext + tag, NULL once purged), `nonce` (12 bytes), `cipher` (`aes256gcm-v1`; room for an E2EE scheme), `key_version` (which conversation key). `seq` (unique per conversation, from `conversations.last_seq`), `client_msg_id` (unique per sender: retries return the first message), `reply_to_id` (same conversation), `sent_as_admin` (an admin's answer in a support chat), `edited_at`, `deleted_at` (soft delete, indexed), `purged_at`.
+- `conversation_keys`: `conversation_id`, `version` (unique together), `wrapped_dek` (Fernet), `kek_id` (fingerprint of the master key).
+- `conversations`: `kind` adds `support` (`context_id` = the account), `created_by`, `request_state` (`none` / `pending` / `accepted` / `declined`), `requested_by`, `request_decided_at`, `last_seq`.
+- `conversation_members`: `last_delivered_seq`, `last_read_seq` (ticks and unread), `muted_until`.
+- `message_revisions`: `message_id`, `revision`, `body_ct`, `nonce`, `key_version` (the text before each edit; admins see it only on a report; purged with the message).
+- `report_messages`: (`report_id`, `message_id`) unique: the messages a report covers (copied from old message reports by the migration).
+- `users.chat_read_receipts`, `users.chat_show_online` (both default true).
+- Short-lived: WebSocket tickets (hash → user + session, 30 s) and the repeated-text counter (HMAC, 10 min) are in Redis.
 - `listings` / `postings`: `search_title`, `search_doc`, `search_body` (normalised copies, kept by an ORM event; `python -m app.scripts.reindex_search` rebuilds them). GIN: `pg_trgm` on the first two, `to_tsvector('simple', …)` on the third. The database needs a UTF-8 locale or trigrams ignore Bangla (the migration checks).
 - `notification_deliveries`: outbox, one row per channel; `pending → sent | skipped | failed`; finished rows are purged after 30 days. `push_subscriptions`: endpoint and keys Fernet-encrypted, unique keyed hash of the endpoint, tied to a login session. `notification_preferences`: JSON switches (missing = on) + digest watermarks.
 - Presence and the live fan-out are in Redis only.
