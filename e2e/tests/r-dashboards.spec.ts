@@ -42,7 +42,7 @@ test('a student overview: real counts, a next step, and the palette takes keys',
   await seller.page.goto('/app');
   await expect(seller.page.getByRole('heading', { level: 1 })).toContainText(seller.fullName.split(' ')[0]);
   await expect(seller.page.getByText(t('dash.user.nextAccept', { n: 1 }))).toBeVisible();
-  await expect(seller.page.getByText(t('dash.user.kpiActive'))).toBeVisible();
+  await expect(seller.page.getByText(t('dash.user.kpiActive')).first()).toBeVisible();
   expect(await axe(seller.page), 'student overview').toEqual([]);
   // the buyer sees the same order as theirs, in progress
   await buyer.page.goto('/app');

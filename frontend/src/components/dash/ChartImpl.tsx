@@ -17,7 +17,8 @@ function Tip({ active, payload, label, format, xFormat }: { active?: boolean; pa
 
 export default function ChartImpl({ data, xKey, series, kind, stacked, format = String, xFormat = (s) => s, height = 220 }: ChartProps) {
   const animate = useEffectsEnabled();
-  const common = { data, margin: { top: 8, right: 8, bottom: 0, left: 0 } };
+  // the chart is hidden from screen readers (the table beside it says the same); its keyboard layer would be a focusable thing inside aria-hidden
+  const common = { data, margin: { top: 8, right: 8, bottom: 0, left: 0 }, accessibilityLayer: false };
   const axis = { stroke: 'hsl(var(--muted-fg))', fontSize: 11, tickLine: false, axisLine: false } as const;
   const parts = [
     <CartesianGrid key="g" stroke="hsl(var(--border))" strokeDasharray="3 4" vertical={false} />,

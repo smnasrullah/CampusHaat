@@ -121,12 +121,12 @@ export function AdminPayments() {
       <PageHeader title={t('nav.payments')} sub={t('admin.paymentsHelp')} actions={poll} />
       {act.err && !rej && <Alert tone="danger">{act.err}</Alert>}
       {polled && <Alert tone="primary">{t('admin.gatewayPolled', { checked: num(polled.checked ?? 0), verified: num(polled.verified ?? 0), failed: num(polled.failed ?? 0), errors: num(polled.errors ?? 0) })}</Alert>}
-      <AdminTable query={query} empty={t('admin.empty.payments')} label={t('nav.payments')} rowKey={(p) => p.id} find={(p) => `${p.trx_id ?? ''} ${p.method}`}
+      <AdminTable query={query} empty={t('admin.empty.payments')} label={t('nav.payments')} rowKey={(p) => p.id} viewsKey="payments" find={(p) => `${p.trx_id ?? ''} ${p.method}`}
         columns={[
           { header: t('order.trxId'), cell: (p) => <span className="break-all font-mono font-medium">{p.trx_id}</span> },
           { header: t('order.method'), cell: (p) => <><Badge tone="primary">{t(`pay.${p.method}`)}</Badge><span className="block pt-1 text-xs text-muted-fg">{t(`admin.purpose.${p.purpose}`)}</span></> },
-          { header: t('common.amount'), numeric: true, cell: (p) => <><b>{taka(p.amount)}</b>{Number(p.items_amount) > 0 && <span className="block text-xs text-muted-fg">{t('order.payBreakdown', { items: taka(p.items_amount), fee: taka(p.fee_amount) })}</span>}</> },
-          { header: t('common.date'), nowrap: true, cell: (p) => dateFmt(p.created_at) },
+          { header: t('common.amount'), numeric: true, sort: (p) => Number(p.amount), cell: (p) => <><b>{taka(p.amount)}</b>{Number(p.items_amount) > 0 && <span className="block text-xs text-muted-fg">{t('order.payBreakdown', { items: taka(p.items_amount), fee: taka(p.fee_amount) })}</span>}</> },
+          { header: t('common.date'), nowrap: true, sort: (p) => p.created_at, cell: (p) => dateFmt(p.created_at) },
         ]}
         actions={(p) => <><Button size="sm" loading={act.isPending && act.variables?.path.includes(p.id)} onClick={() => act.mutate({ path: `/admin/payments/${p.id}/verify`, money: true })}>{t('admin.verifyPayment')}</Button><Button size="sm" variant="danger" onClick={() => { act.reset(); setRej(p); }}>{t('common.reject')}</Button></>} />
       {rej && <ReasonModal title={t('admin.rejectPayment')} busy={act.isPending} error={act.err} onClose={() => setRej(null)}
@@ -332,13 +332,13 @@ export function AdminOrders() {
     <div>
       <PageHeader title={t('admin.orders')} actions={<Select className="!w-56" aria-label={t('common.status')} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('common.all')}</option>{statuses.map((s) => <option key={s} value={s}>{t(`order.status.${s}`)}</option>)}</Select>} />
       {act.err && <Alert tone="danger">{act.err}</Alert>}
-      <AdminTable query={query} empty={t('order.empty')} label={t('admin.orders')} rowKey={(o) => o.id} find={(o) => o.order_no}
+      <AdminTable query={query} empty={t('order.empty')} label={t('admin.orders')} rowKey={(o) => o.id} viewsKey="orders" find={(o) => o.order_no}
         emptyAction={status ? <Button variant="secondary" onClick={() => setStatus('')}>{t('admin.showAll')}</Button> : undefined}
         columns={[
-          { header: t('order.number'), nowrap: true, cell: (o) => <span className="font-mono">{o.order_no}</span> },
-          { header: t('common.amount'), numeric: true, cell: (o) => taka(Number(o.items_total) + Number(o.delivery_fee)) },
-          { header: t('common.status'), cell: (o) => <OrderStatusBadge status={o.status} /> },
-          { header: t('common.date'), nowrap: true, cell: (o) => dateFmt(o.created_at) },
+          { header: t('order.number'), nowrap: true, sort: (o) => o.order_no, cell: (o) => <span className="font-mono">{o.order_no}</span> },
+          { header: t('common.amount'), numeric: true, sort: (o) => Number(o.items_total) + Number(o.delivery_fee), cell: (o) => taka(Number(o.items_total) + Number(o.delivery_fee)) },
+          { header: t('common.status'), sort: (o) => o.status, cell: (o) => <OrderStatusBadge status={o.status} /> },
+          { header: t('common.date'), nowrap: true, sort: (o) => o.created_at, cell: (o) => dateFmt(o.created_at) },
         ]}
         actions={(o) => <>{o.status === 'disputed' && <Button size="sm" variant="secondary" onClick={() => act.mutate({ path: `/admin/orders/${o.id}/resolve-dispute`, money: true })}>{t('admin.completeOrder')}</Button>}{['disputed', 'cancelled'].includes(o.status) && !o.released_at && <Button size="sm" variant="danger" onClick={() => setRefundFor(o)}>{t('admin.proposeRefund')}</Button>}</>} />
       {refundFor && <RefundProposal o={refundFor} onClose={() => setRefundFor(null)} />}
@@ -362,10 +362,10 @@ export function AdminUsers() {
       <AdminTable query={query} empty={t('common.noResults')} label={t('admin.usersTitle')} rowKey={(u) => u.id}
         emptyAction={q ? <Button variant="secondary" onClick={() => setQ('')}>{t('listing.clear')}</Button> : undefined}
         columns={[
-          { header: t('common.name'), cell: (u) => <><span className="font-medium">{u.full_name}</span><span className="flex flex-wrap gap-1 pt-1"><Badge tone="primary">{t(`role.${u.account_type}`)}</Badge></span></> },
+          { header: t('common.name'), sort: (u) => u.full_name, cell: (u) => <><span className="font-medium">{u.full_name}</span><span className="flex flex-wrap gap-1 pt-1"><Badge tone="primary">{t(`role.${u.account_type}`)}</Badge></span></> },
           { header: t('auth.email'), cell: (u) => <span className="break-all">{u.email}</span> },
           { header: t('auth.phone'), nowrap: true, cell: (u) => u.phone },
-          { header: t('common.status'), cell: (u) => <Badge tone={u.status === 'active' ? 'success' : u.status === 'blocked' || u.status === 'closed' ? 'danger' : 'warn'}>{t(`account.${u.status}`)}</Badge> },
+          { header: t('common.status'), sort: (u) => u.status, cell: (u) => <Badge tone={u.status === 'active' ? 'success' : u.status === 'blocked' || u.status === 'closed' ? 'danger' : 'warn'}>{t(`account.${u.status}`)}</Badge> },
         ]}
         actions={(u) => <>
           <Button size="sm" variant="secondary" onClick={() => setVerifying(u)}>{t('admin.verification.open')}</Button>
