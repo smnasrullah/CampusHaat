@@ -13,92 +13,9 @@ import { useDebounced } from '@/lib/hooks';
 import { useAuth } from '@/store/auth';
 import { AdminTable, ReasonModal, useAct, useAdminList } from './shared';
 
-// -------------------------------------------------------------- Dashboard
-const STAT_PAGE: Record<string, string> = {
-  users: '/admin/users', kyc_pending: '/admin/kyc', applications_pending: '/admin/applications', orders_total: '/admin/orders', orders_active: '/admin/orders', payments_to_verify: '/admin/payments',
-  payouts_pending: '/admin/payouts', reports_open: '/admin/reports', recovery_pending: '/admin/recovery', refunds_pending: '/admin/refunds', contract_disputes: '/admin/contracts', email_claims_pending: '/admin/email-claims',
-};
-export function AdminHome() {
-  const { t } = useTranslation();
-  const query = useQuery({ queryKey: ['admin', 'stats'], queryFn: async () => (await api.get<Record<string, number>>('/admin/stats')).data, refetchInterval: 15000 });
-  return (
-    <div>
-      <PageHeader title={t('admin.console')} />
-      <QueryState query={query} loading={<Loading rows={8} grid="grid grid-cols-2 gap-3 lg:grid-cols-4" className="h-24" />}>
-        {(data) => (
-          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {Object.entries(data).map(([k, v]) => (
-              <li key={k}><Link to={STAT_PAGE[k] ?? '/admin'} className="card card-hover block h-full p-4"><span className="block text-3xl font-bold tabular-nums">{num(v)}</span><span className="text-sm text-muted-fg">{t(`admin.stats.${k}`)}</span></Link></li>
-            ))}
-          </ul>
-        )}
-      </QueryState>
-    </div>
-  );
-}
+export { AdminHome } from './AdminOverview';
 
-// -------------------------------------------------------------------- KYC
-interface KycRow { id: string; user_id: string; full_name: string; name_on_nid: string; submitted_at: string; account_type: string }
-interface KycFull { name_on_nid: string; nid: string; dob: string; user: { full_name: string; email: string; phone: string }; files: Record<string, string | null> }
-
-function KycDetail({ id, onClose }: { id: string; onClose: () => void }) {
-  const { t } = useTranslation();
-  const [reason, setReason] = useState('');
-  const act = useAct();
-  const d = useQuery({ queryKey: ['admin', 'kyc', id], queryFn: async () => (await api.get<KycFull>(`/admin/kyc/${id}`)).data, refetchInterval: false });
-  const [imgs, setImgs] = useState<Record<string, string>>({});
-  useEffect(() => { // images need the auth header -> fetch as blob, never expose a public URL
-    if (!d.data) return;
-    let dead = false;
-    const urls: string[] = [];
-    Object.entries(d.data.files).forEach(async ([k, path]) => {
-      if (!path) return;
-      const r = await api.get(path, { responseType: 'blob' });
-      const u = URL.createObjectURL(r.data);
-      urls.push(u);
-      if (!dead) setImgs((p) => ({ ...p, [k]: u }));
-    });
-    return () => { dead = true; urls.forEach(URL.revokeObjectURL); };
-  }, [d.data]);
-  const side: Record<string, string> = { front: t('kyc.front'), back: t('kyc.back'), selfie: t('kyc.selfie') };
-  return (
-    <Modal open wide onClose={onClose} title={t('admin.kycReview')}>
-      {!d.data ? (d.isError ? <ErrorState error={d.error} onRetry={() => void d.refetch()} /> : <Skeleton className="h-40" />) : (
-        <div className="space-y-4">
-          {/* one column on phones: long email addresses and numbers never run into each other */}
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            {[[t('auth.fullName'), d.data.user.full_name], [t('kyc.nameOnNid'), d.data.name_on_nid], [t('admin.nidNumber'), d.data.nid], [t('kyc.dob'), d.data.dob], [t('auth.email'), d.data.user.email], [t('auth.phone'), d.data.user.phone]].map(([k, v]) => (
-              <div key={k} className="min-w-0"><dt className="text-muted-fg">{k}</dt><dd className="break-all font-medium">{v}</dd></div>
-            ))}
-          </dl>
-          <div className="grid grid-cols-2 gap-2">{['front', 'back', 'selfie'].map((k) => imgs[k] && <a key={k} href={imgs[k]} target="_blank" rel="noreferrer"><img src={imgs[k]} alt={side[k]} className="rounded-lg border border-border" /></a>)}</div>
-          {act.err && <Alert tone="danger">{act.err}</Alert>}
-          <Button loading={act.isPending} onClick={() => act.mutate({ path: `/admin/kyc/${id}/approve` }, { onSuccess: onClose })}>{t('common.approve')}</Button>
-          <div className="space-y-2 border-t border-border pt-4"><Field label={t('admin.rejectReason')} hint={t('admin.closedNote')}><Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field><Button variant="danger" disabled={reason.trim().length < 3} onClick={() => act.mutate({ path: `/admin/kyc/${id}/reject`, body: { reason } }, { onSuccess: onClose })}>{t('common.reject')}</Button></div>
-        </div>
-      )}
-    </Modal>
-  );
-}
-export function AdminKyc() {
-  const { t } = useTranslation();
-  const query = useAdminList<KycRow>('kyc', '/admin/kyc');
-  const [open, setOpen] = useState<string | null>(null);
-  return (
-    <div>
-      <PageHeader title={t('admin.kycQueue')} />
-      <AdminTable query={query} empty={t('admin.empty.kyc')} label={t('admin.kycQueue')} rowKey={(k) => k.id} onOpen={(k) => setOpen(k.id)} find={(k) => `${k.full_name} ${k.name_on_nid}`}
-        columns={[
-          { header: t('common.name'), cell: (k) => <span className="font-medium">{k.full_name}</span> },
-          { header: t('nav.accountType'), cell: (k) => <Badge tone="primary">{t(`role.${k.account_type}`)}</Badge> },
-          { header: t('kyc.nameOnNid'), cell: (k) => k.name_on_nid },
-          { header: t('common.date'), nowrap: true, cell: (k) => dateFmt(k.submitted_at) },
-        ]}
-        actions={(k) => <Button size="sm" onClick={() => setOpen(k.id)}>{t('common.view')}</Button>} />
-      {open && <KycDetail id={open} onClose={() => setOpen(null)} />}
-    </div>
-  );
-}
+export { AdminKyc } from './KycReview';
 
 // --------------------------------------------------------- Account recovery
 interface RecoveryRow { id: string; user_id: string; full_name: string; status: string; factors: Record<string, boolean>; account_status: string; account_created_at: string; last_login_at: string | null; ip: string | null; user_agent: string | null; created_at: string; usable_after: string | null }
@@ -722,24 +639,7 @@ export function AdminRules() {
   );
 }
 
-interface AuditRow { id: string; actor_id: string | null; action: string; target: string; ip: string | null; at: string }
-export function AdminAudit() {
-  const { t } = useTranslation();
-  const query = useAdminList<AuditRow>('audit', '/admin/audit-logs', { limit: 200 });
-  const action = (a: string) => t(`auditAction.${a}`, { defaultValue: a });
-  return (
-    <div>
-      <PageHeader title={t('nav.audit')} />
-      <AdminTable query={query} empty={t('admin.empty.audit')} label={t('nav.audit')} rowKey={(a) => a.id} find={(a) => `${action(a.action)} ${a.action} ${a.target} ${a.ip ?? ''}`} emptyAction={<LinkButton to="/admin" variant="secondary">{t('nav.dashboard')}</LinkButton>}
-        columns={[
-          { header: t('admin.action'), cell: (a) => <span title={a.action}>{action(a.action)}</span> },
-          { header: t('common.date'), nowrap: true, cell: (a) => dateFmt(a.at) },
-          { header: t('admin.target'), cell: (a) => <span className="break-all font-mono text-xs">{a.target}</span> },
-          { header: t('security.ip'), cell: (a) => <span className="text-xs">{a.ip ?? '—'}</span> },
-        ]} />
-    </div>
-  );
-}
+export { AdminAudit } from './AuditLog';
 
 export function AdminCreateAdmin() {
   const { t } = useTranslation();

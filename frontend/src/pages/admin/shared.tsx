@@ -5,7 +5,8 @@ import { Search } from 'lucide-react';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, EmptyState, Field, Input, Loading, Modal, QueryState, Textarea } from '@/components/ui';
-import { DataTable } from '@/components/ui/DataTable';
+import { SavedViews } from '@/components/dash/SavedViews';
+import { DataTable, type SortState } from '@/components/ui/DataTable';
 import { num } from '@/i18n';
 import { api, errorMessage, idem, newIdemKey } from '@/lib/api';
 import { toast } from '@/lib/toast';
@@ -39,11 +40,14 @@ type TableProps<T> = Omit<ComponentProps<typeof DataTable<T>>, 'rows' | 'actions
   find?: (row: T) => string;
   /** Next step offered when there is nothing to list. */
   emptyAction?: ReactNode;
+  /** Gives the table a "Views" menu: filter and sort saved by name in this browser. */
+  viewsKey?: string;
 };
 
-export function AdminTable<T>({ query, empty, find, emptyAction, ...table }: TableProps<T>) {
+export function AdminTable<T>({ query, empty, find, emptyAction, viewsKey, ...table }: TableProps<T>) {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
+  const [sort, setSort] = useState<SortState | null>(null);
   const refresh = <Button variant="secondary" loading={query.isFetching} onClick={() => void query.refetch()}>{t('common.refresh')}</Button>;
   return (
     <QueryState query={query} loading={<Loading rows={6} className="h-10" />} empty={<EmptyState title={empty} action={emptyAction ?? refresh} />}>
@@ -55,9 +59,10 @@ export function AdminTable<T>({ query, empty, find, emptyAction, ...table }: Tab
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative w-full max-w-xs"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-fg" aria-hidden /><Input type="search" data-shortcut="search" className="!pl-9" aria-label={t('admin.filterRows')} placeholder={t('admin.filterRows')} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur(); }} /></div>
                 <p className="text-sm text-muted-fg" role="status">{t('admin.rowCount', { n: num(rows.length) })}</p>
+                {viewsKey && <SavedViews storageKey={viewsKey} current={{ q, sort }} onApply={(v: { q: string; sort: SortState | null }) => { setQ(v.q); setSort(v.sort); }} />}
               </div>
             )}
-            {rows.length ? <DataTable {...table} rows={rows} actionsLabel={t('common.actions')} /> : <EmptyState title={t('common.noResults')} action={<Button variant="secondary" onClick={() => setQ('')}>{t('listing.clear')}</Button>} />}
+            {rows.length ? <DataTable pageSize={25} sticky {...table} sort={sort} onSort={setSort} rows={rows} actionsLabel={t('common.actions')} /> : <EmptyState title={t('common.noResults')} action={<Button variant="secondary" onClick={() => setQ('')}>{t('listing.clear')}</Button>} />}
           </div>
         );
       }}

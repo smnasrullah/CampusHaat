@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+/** NID split view: j / k move through the queue, a asks before approving, r goes to the reason, and typing never triggers a key. */
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { renderApp, setupDom } from '@/test/setup';
+import { useAuth, type Me } from '@/store/auth';
+import { AdminKyc } from './KycReview';
+
+const ADMIN: Me = {
+  id: 'a1', email: 'admin@gmail.com', phone: '017', full_name: 'Admin', username: null, status: 'active', account_type: 'admin', approval_status: null, must_change_password: false,
+  kyc_deadline: null, profile: null, rating_as_seller: 0, rating_as_buyer: 0, rating_count: 0, email_verified: true,
+};
+const ROWS = [
+  { id: 'k1', user_id: 'u1', full_name: 'Rahim Uddin', name_on_nid: 'Rahim Uddin', submitted_at: '2026-12-01T10:00:00Z', account_type: 'delivery' },
+  { id: 'k2', user_id: 'u2', full_name: 'Karim Shop', name_on_nid: 'Karim Hossain', submitted_at: '2026-12-02T10:00:00Z', account_type: 'shop' },
+];
+const posts: string[] = [];
+const server = setupServer(
+  http.get('*/api/v1/admin/kyc', () => HttpResponse.json(ROWS)),
+  http.get('*/api/v1/admin/kyc/:id', ({ params }) => {
+    const r = ROWS.find((x) => x.id === params.id)!;
+    return HttpResponse.json({ name_on_nid: r.name_on_nid, nid: '1999999999999', dob: '2001-05-17', user: { full_name: r.full_name, email: 'x@gmail.com', phone: '01700000000' }, files: {} });
+  }),
+  http.post('*/api/v1/admin/kyc/:id/:action', ({ params }) => { posts.push(`${params.action} ${params.id}`); return HttpResponse.json({}); }),
+);
+setupDom();
+beforeAll(() => { server.listen({ onUnhandledFrame: 'error' }); });
+beforeEach(() => {
+  window.matchMedia = ((q: string) => ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia; // a wide screen
+  useAuth.setState({ me: ADMIN, token: 'tok' });
+});
+afterEach(() => { server.resetHandlers(); posts.length = 0; });
+afterAll(() => server.close());
+
+const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent?.match(/Rahim Uddin|Karim Shop/)?.[0]);
+
+describe('the NID split view', () => {
+  it('opens the first in the queue and shows its form beside the list', async () => {
+    renderApp(<AdminKyc />);
+    const review = await screen.findByRole('region', { name: 'Review NID' });
+    expect(await within(review).findByText('1999999999999')).toBeTruthy();
+    expect(pressed()).toEqual(['Rahim Uddin']);
+  });
+
+  it('j and k move the selection and the form follows', async () => {
+    const user = userEvent.setup();
+    renderApp(<AdminKyc />);
+    await screen.findByText('1999999999999');
+    await user.keyboard('j');
+    await waitFor(() => expect(pressed()).toEqual(['Karim Shop']));
+    expect(await within(screen.getByRole('region', { name: 'Review NID' })).findByText('Karim Hossain')).toBeTruthy();
+    await user.keyboard('j'); // the end: stays
+    expect(pressed()).toEqual(['Karim Shop']);
+    await user.keyboard('k');
+    await waitFor(() => expect(pressed()).toEqual(['Rahim Uddin']));
+  });
+
+  it('a asks first, and only the answer approves', async () => {
+    const user = userEvent.setup();
+    renderApp(<AdminKyc />);
+    await screen.findByText('1999999999999');
+    await user.keyboard('a');
+    const ask = await screen.findByRole('dialog', { name: 'Approve Rahim Uddin?' });
+    expect(posts).toEqual([]);
+    await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(posts).toEqual([]);
+    await user.keyboard('a');
+    await user.click(within(await screen.findByRole('dialog', { name: 'Approve Rahim Uddin?' })).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(posts).toEqual(['approve k1']));
+  });
+
+  it('r puts the cursor in the reason box and nothing typed there moves the queue or approves', async () => {
+    const user = userEvent.setup();
+    renderApp(<AdminKyc />);
+    await screen.findByText('1999999999999');
+    await user.keyboard('r');
+    const reason = screen.getByRole('textbox', { name: /Reason for rejection/ });
+    await waitFor(() => expect(document.activeElement).toBe(reason));
+    expect((reason as HTMLTextAreaElement).value).toBe(''); // the key itself was not typed
+    await user.type(reason, 'jaka blurred');
+    expect(pressed()).toEqual(['Rahim Uddin']);
+    expect(posts).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    await waitFor(() => expect(posts).toEqual(['reject k1']));
+  });
+});

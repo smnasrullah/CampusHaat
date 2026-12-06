@@ -1,0 +1,149 @@
+/** The NID queue as a split view: the queue on the left, the person's form and photos on the right.
+ *  Keys (when no field has focus): j / k move through the queue, a asks to approve, r goes to the reason, Esc closes.
+ *  The photos come through the authenticated, no-store, audited endpoint as temporary object URLs: never a public URL. */
+import { useQuery } from '@tanstack/react-query';
+import { BadgeCheck, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Alert, Badge, Button, EmptyState, ErrorState, Field, Modal, PageHeader, QueryState, Skeleton, Textarea } from '@/components/ui';
+import { dateFmt } from '@/i18n';
+import { api } from '@/lib/api';
+import { useIsWide } from '@/lib/useIsWide';
+import { useAct, useAdminList } from './shared';
+import { clsx } from 'clsx';
+
+interface KycRow { id: string; user_id: string; full_name: string; name_on_nid: string; submitted_at: string; account_type: string }
+interface KycFull { name_on_nid: string; nid: string; dob: string; user: { full_name: string; email: string; phone: string }; files: Record<string, string | null> }
+
+const ZOOMS = [1, 1.5, 2, 3];
+
+/** A photo from the private endpoint, with zoom buttons; a zoomed photo scrolls inside its frame. */
+function ZoomPhoto({ path, alt }: { path: string; alt: string }) {
+  const { t } = useTranslation();
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [zoom, setZoom] = useState(0);
+  useEffect(() => {
+    let dead = false, made: string | null = null;
+    setUrl(null); setFailed(false); setZoom(0);
+    api.get(path, { responseType: 'blob' }).then((r) => { if (!dead) { made = URL.createObjectURL(r.data as Blob); setUrl(made); } }).catch(() => { if (!dead) setFailed(true); });
+    return () => { dead = true; if (made) URL.revokeObjectURL(made); };
+  }, [path]);
+  if (failed) return <p className="text-xs text-danger">{t('errors.file_not_found')}</p>;
+  if (!url) return <Skeleton className="h-40 w-full" />;
+  const btn = 'icon-btn !h-9 !w-9 bg-card/90 shadow-[var(--e1)]';
+  return (
+    <figure className="relative">
+      <div className="max-h-[55vh] overflow-auto rounded-ui-md border border-border bg-muted" tabIndex={0} role="group" aria-label={alt}>
+        <img src={url} alt={alt} style={{ width: `${ZOOMS[zoom] * 100}%`, maxWidth: 'none' }} className="block" />
+      </div>
+      <div className="absolute right-2 top-2 flex gap-1" role="group" aria-label={t('admin.zoom')}>
+        <button type="button" className={btn} disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom((z) => z + 1)} aria-label={t('admin.zoomIn')}><ZoomIn className="h-4 w-4" aria-hidden /></button>
+        <button type="button" className={btn} disabled={zoom === 0} onClick={() => setZoom((z) => z - 1)} aria-label={t('admin.zoomOut')}><ZoomOut className="h-4 w-4" aria-hidden /></button>
+        <button type="button" className={btn} disabled={zoom === 0} onClick={() => setZoom(0)} aria-label={t('admin.zoomFit')}><Maximize2 className="h-4 w-4" aria-hidden /></button>
+      </div>
+      <figcaption className="mt-1 text-xs text-muted-fg">{alt}</figcaption>
+    </figure>
+  );
+}
+
+function Review({ id, onDone, approveSignal }: { id: string; onDone: () => void; approveSignal: number }) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const act = useAct();
+  const d = useQuery({ queryKey: ['admin', 'kyc', id], queryFn: async () => (await api.get<KycFull>(`/admin/kyc/${id}`)).data, refetchInterval: false });
+  useEffect(() => { setReason(''); }, [id]);
+  const approve = () => act.mutate({ path: `/admin/kyc/${id}/approve` }, { onSuccess: onDone });
+  const first = useRef(approveSignal);
+  useEffect(() => { if (approveSignal !== first.current) { first.current = approveSignal; approve(); } }); // eslint-disable-line react-hooks/exhaustive-deps
+  const side: Record<string, string> = { front: t('kyc.front'), back: t('kyc.back'), selfie: t('kyc.selfie') };
+  if (!d.data) return d.isError ? <ErrorState error={d.error} onRetry={() => void d.refetch()} /> : <Skeleton className="h-64" />;
+  const x = d.data;
+  return (
+    <div data-kyc-review className="space-y-4">
+      {/* one column on phones: long email addresses and numbers never run into each other */}
+      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+        {[[t('auth.fullName'), x.user.full_name], [t('kyc.nameOnNid'), x.name_on_nid], [t('admin.nidNumber'), x.nid], [t('kyc.dob'), x.dob], [t('auth.email'), x.user.email], [t('auth.phone'), x.user.phone]].map(([k, v]) => (
+          <div key={k} className="min-w-0"><dt className="text-muted-fg">{k}</dt><dd className="break-all font-medium">{v}</dd></div>
+        ))}
+      </dl>
+      <div className="grid gap-3 xl:grid-cols-2">{['front', 'back', 'selfie'].map((k) => x.files[k] && <ZoomPhoto key={`${id}-${k}`} path={x.files[k]!} alt={side[k]} />)}</div>
+      {act.err && <Alert tone="danger">{act.err}</Alert>}
+      <Button loading={act.isPending} onClick={approve}>{t('common.approve')}</Button>
+      <div className="space-y-2 border-t border-border pt-4">
+        <Field label={t('admin.rejectReason')} hint={t('admin.closedNote')}><Textarea id="kyc-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+        <Button variant="danger" disabled={reason.trim().length < 3} loading={act.isPending} onClick={() => act.mutate({ path: `/admin/kyc/${id}/reject`, body: { reason: reason.trim() } }, { onSuccess: onDone })}>{t('common.reject')}</Button>
+      </div>
+    </div>
+  );
+}
+
+export function AdminKyc() {
+  const { t } = useTranslation();
+  const wide = useIsWide('(min-width: 1024px)');
+  const query = useAdminList<KycRow>('kyc', '/admin/kyc');
+  const rows = query.data ?? [];
+  const [sel, setSel] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [signal, setSignal] = useState(0);
+  const [modal, setModal] = useState(false);
+  const index = rows.findIndex((r) => r.id === sel);
+  // keep a valid selection on wide screens: the first in the queue, and the next one after a decision
+  useEffect(() => { if (wide && rows.length && index < 0) setSel(rows[0].id); if (!rows.length) setSel(null); }, [wide, rows, index]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.ctrlKey || e.metaKey || e.altKey || el.closest('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]') || !rows.length) return;
+      const move = (to: number) => { const r = rows[Math.min(rows.length - 1, Math.max(0, to))]; setSel(r.id); document.getElementById(`kyc-${r.id}`)?.scrollIntoView({ block: 'nearest' }); };
+      if (e.key === 'j') move(index + 1);
+      else if (e.key === 'k') move(index - 1);
+      else if (e.key === 'a' && sel) setConfirm(true);
+      else if (e.key === 'r' && sel) document.getElementById('kyc-reason')?.focus();
+      else return;
+      e.preventDefault();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [rows, index, sel]);
+
+  const done = () => { setModal(false); const next = rows[index + 1] ?? rows[index - 1]; setSel(next?.id ?? null); };
+  const current = rows[index];
+  return (
+    <div>
+      <PageHeader title={t('admin.kycQueue')} sub={wide && rows.length ? t('admin.kycKeys') : undefined} />
+      <QueryState query={query} isEmpty={(d) => !d.length} loading={<Skeleton className="h-64" />} empty={<EmptyState icon={<BadgeCheck className="h-7 w-7" />} title={t('admin.empty.kyc')} />}>
+        {(data) => (
+          <div className="grid gap-4 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
+            <ul aria-label={t('admin.kycQueue')} className="max-h-[75vh] space-y-1 overflow-y-auto">
+              {data.map((k) => (
+                <li key={k.id}>
+                  <button type="button" id={`kyc-${k.id}`} aria-pressed={wide ? k.id === sel : undefined}
+                    onClick={() => { setSel(k.id); if (!wide) setModal(true); }}
+                    className={clsx('card block w-full min-h-16 p-3 text-left', k.id === sel && wide ? 'border-primary ring-2 ring-primary' : 'card-hover')}>
+                    <span className="flex items-start justify-between gap-2"><span className="min-w-0 truncate font-semibold">{k.full_name}</span><Badge tone="primary">{t(`role.${k.account_type}`)}</Badge></span>
+                    <span className="block truncate text-sm text-muted-fg">{k.name_on_nid}</span>
+                    <span className="block text-xs text-muted-fg">{dateFmt(k.submitted_at)}</span>
+                    {!wide && <span className="mt-1 inline-block text-sm font-medium text-primary">{t('common.view')}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {wide && (
+              <section aria-label={t('admin.kycReview')} className="card min-w-0 p-4">
+                {sel ? <Review id={sel} onDone={done} approveSignal={signal} /> : <EmptyState title={t('admin.kycPick')} />}
+              </section>
+            )}
+          </div>
+        )}
+      </QueryState>
+      {!wide && modal && sel && <Modal open wide onClose={() => setModal(false)} title={t('admin.kycReview')}><Review id={sel} onDone={done} approveSignal={signal} /></Modal>}
+      <Modal open={confirm} onClose={() => setConfirm(false)} title={t('admin.kycApproveAsk', { name: current?.full_name ?? '' })}>
+        <div className="flex gap-2">
+          <Button autoFocus onClick={() => { setConfirm(false); setSignal((n) => n + 1); }}>{t('common.approve')}</Button>
+          <Button variant="secondary" onClick={() => setConfirm(false)}>{t('common.cancel')}</Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

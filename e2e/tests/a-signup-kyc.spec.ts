@@ -59,13 +59,16 @@ async function sendNid(page: Page, name: string) {
   await expect(page.getByText(t('onboarding.nidWaiting'))).toBeVisible();
 }
 
+/** The NID queue is a split view: the queue beside the review of the person picked. */
+const queueItem = (page: Page, name: string) => page.getByRole('list', { name: t('admin.kycQueue') }).getByRole('button', { name: new RegExp(name) });
 async function openSubmission(page: Page, name: string) {
   await page.goto('/admin/kyc');
-  await row(page, name).first().getByRole('button', { name: t('common.view'), exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  await queueItem(page, name).first().click();
+  const review = page.locator('[data-kyc-review]');
+  await expect(review.getByText(name).first()).toBeVisible();
   // the NID photos reach the admin through an authenticated request, never a public URL
-  await expect(dialog.getByRole('img', { name: t('kyc.front') })).toHaveAttribute('src', /^blob:/);
-  return dialog;
+  await expect(review.getByRole('img', { name: t('kyc.front') })).toHaveAttribute('src', /^blob:/);
+  return review;
 }
 
 test('a student signs up and is active at once; a backup code logs in', async ({ actors }) => {
@@ -96,7 +99,7 @@ test('a delivery man: NID, then the admin approves the NID and the account, then
   const admin = await actors.adminPage();
   const dialog = await openSubmission(admin.page, name);
   await button(dialog, 'common.approve').click();
-  await expect(dialog).toBeHidden();
+  await expect(queueItem(admin.page, name)).toHaveCount(0);
   await admin.page.goto('/admin/applications');
   await row(admin.page, name).getByRole('button', { name: t('common.approve'), exact: true }).click();
   await expect(row(admin.page, name)).toHaveCount(0);
@@ -117,7 +120,7 @@ test('a delivery man rejected: the account closes until an admin re-opens it', a
   const dialog = await openSubmission(admin.page, name);
   await field(dialog, 'admin.rejectReason').fill('The photo is unreadable');
   await button(dialog, 'common.reject').click();
-  await expect(dialog).toBeHidden();
+  await expect(queueItem(admin.page, name)).toHaveCount(0);
 
   // signed out everywhere, and a new login says why
   await page.reload();
