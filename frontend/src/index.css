@@ -66,6 +66,12 @@
   @media (max-width: 1023px) { html[data-role='user'] { --header-h: 7.3rem; } }
 }
 
+@layer utilities {
+  /* room under the last thing on a page for the fixed bottom bar of the phone layouts (the tallest is 4.5 rem) */
+  .pb-tabbar { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  @media (min-width: 1024px) { .pb-tabbar { padding-bottom: 0.5rem; } }
+}
+
 @layer components {
   .card { @apply rounded-[var(--radius)] border border-border bg-card; }
   .card-hover { @apply transition-colors hover:border-primary/60; }
@@ -159,6 +165,9 @@
 @keyframes bump { 50% { transform: scale(1.25); } }
 .anim-bump { animation: bump 200ms cubic-bezier(0.2, 0, 0, 1); }
 @keyframes fade-in { from { opacity: 0; } }
+/* the footer's heart; the reduced-motion rules below stop it after one beat */
+@keyframes heart-beat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 30% { transform: scale(1); } 45% { transform: scale(1.14); } }
+.heart-beat { animation: heart-beat 2.6s ease-in-out infinite; }
 @keyframes pop-in { from { opacity: 0; transform: scale(0.96); } }
 @keyframes in-right { from { transform: translateX(100%); } }
 @keyframes out-right { to { transform: translateX(100%); } }

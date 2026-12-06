@@ -109,7 +109,7 @@
     "console_delivery": "Delivery console",
     "console_shop": "Shop console",
     "console_admin": "Admin console",
-    "support": "Support"
+    "support": "Inbox"
   },
   "role": {
     "user": "Student / Teacher",
@@ -777,7 +777,40 @@
       "waitingCount": "{{n}} waiting for an answer",
       "empty": "No support chats yet",
       "pick": "Choose a chat to read and answer",
-      "waiting": "Waiting"
+      "waiting": "Waiting",
+      "tabChats": "Chats",
+      "tabReports": "Reports",
+      "reports": {
+        "sub": "Sent with “Report to admin”. The list shows no text: opening a report reads its chat, and that is written to the audit log.",
+        "waitingCount": "{{n}} open",
+        "empty": "No reports here",
+        "pick": "Choose a report to read and answer",
+        "all": "All",
+        "mine": "Mine",
+        "unassigned": "Unassigned",
+        "status": {
+          "open": "Open",
+          "in_progress": "In progress",
+          "resolved": "Resolved"
+        },
+        "statusLabel": "Status",
+        "assignee": "Assigned to",
+        "nobody": "Nobody yet",
+        "assignToMe": "Assign to me",
+        "unassign": "Remove",
+        "resolve": "Mark resolved",
+        "reopen": "Reopen",
+        "updated": "Report updated",
+        "assignTo": "Assign to"
+      },
+      "quick": {
+        "label": "Quick replies",
+        "received": "Thank you for telling us. We have your report and are looking into it.",
+        "moreInfo": "Could you send a screenshot, the order number and the time it happened?",
+        "payment": "We are checking your payment. Please do not pay again until we reply.",
+        "fixed": "This is fixed now. Please try again and tell us if it still happens.",
+        "closing": "We are closing this report. Write here any time if it happens again."
+      }
     },
     "reported": {
       "help": "These messages are encrypted. Give the reason you need to read them: it is written to the audit log with your name.",
@@ -1063,7 +1096,12 @@
     "request_pending": "Waiting for the other person to accept. Until then you can send up to 3 messages.",
     "spam_suspected": "This message looks like spam and was not sent.",
     "too_many_links": "Too many links in one message.",
-    "use_support": "To contact the team, use “Message CampusHaat Admin”."
+    "use_support": "To contact the team, use “Message CampusHaat Admin”.",
+    "report_too_short": "Please write at least 10 characters.",
+    "report_link_invalid": "The screenshot link must be a plain https:// address.",
+    "report_duplicate": "You already sent this report.",
+    "report_not_found": "That report does not exist.",
+    "assignee_not_admin": "Only an admin can be given a report."
   },
   "photos": {
     "title": "Photos",
@@ -1613,7 +1651,8 @@
       "reported_message_decrypt": "Reported messages decrypted",
       "support_attachment_view": "Support photo opened",
       "support_reply": "Admin answered a support chat",
-      "support_view": "Support chat opened"
+      "support_view": "Support chat opened",
+      "support_report_update": "Admin updated a report"
     },
     "auth": {
       "backup_codes_regenerated": "New backup codes made",
@@ -1732,6 +1771,9 @@
     },
     "webhook": {
       "refused": "Payment notice refused"
+    },
+    "support": {
+      "report": "Report to admin sent"
     }
   },
   "guest": {
@@ -1811,7 +1853,11 @@
     "trustCampusText": "For students and teachers of Bangladeshi universities and medical colleges.",
     "explore": "Explore",
     "company": "CampusHaat",
-    "settings": "Language and theme"
+    "settings": "Language and theme",
+    "label": "Feedback, report and credits",
+    "feedback": "Give feedback · Google Form",
+    "report": "Report to admin",
+    "madeBy": "Made by {{names}}"
   },
   "miniCart": {
     "title": "Your cart",
@@ -1897,5 +1943,30 @@
       "later": "later"
     },
     "nidWaiting": "Your NID is waiting for an admin. We will notify you when it is checked."
+  },
+  "report": {
+    "title": "Report to admin",
+    "intro": "Tell the CampusHaat team about a problem. Only the admins can read it, and their reply arrives in your messages.",
+    "category": "What is it about?",
+    "categories": {
+      "bug": "Bug",
+      "payment": "Payment",
+      "delivery": "Delivery",
+      "account": "Account",
+      "abuse": "Abuse",
+      "other": "Other"
+    },
+    "text": "Your message",
+    "placeholder": "What happened? What did you expect?",
+    "counter": "{{n}} / {{max}}",
+    "min": "Write at least {{n}} characters.",
+    "link": "Screenshot link",
+    "linkHint": "Optional. An https:// link to the picture.",
+    "send": "Send to admin",
+    "sent": "Sent. The admins' reply will arrive in your messages.",
+    "openChat": "Open messages",
+    "guestTitle": "Log in to report",
+    "guestText": "A report goes to the admins from your account, so they can answer you. Anonymous messages are not accepted.",
+    "adminNote": "Admins answer reports from the Inbox."
   }
 }
