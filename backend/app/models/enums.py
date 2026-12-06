@@ -307,6 +307,23 @@ class ReportStatus(S):
     DISMISSED = "dismissed"
 
 
+class SupportReportCategory(S):
+    """What a "Report to admin" is about (the chips in the footer dialog)."""
+
+    BUG = "bug"
+    PAYMENT = "payment"
+    DELIVERY = "delivery"
+    ACCOUNT = "account"
+    ABUSE = "abuse"
+    OTHER = "other"
+
+
+class SupportReportStatus(S):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    RESOLVED = "resolved"
+
+
 class NotifyEvent(S):
     """What a user can switch email / browser push on or off for. In-app notifications are always kept."""
 

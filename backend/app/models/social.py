@@ -5,7 +5,7 @@ from sqlalchemy import DDL, JSON, BigInteger, CheckConstraint, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import UTCDateTime, Base, IdMixin, TimestampMixin, enum_type, utcnow
-from app.models.enums import ConversationKind, ReportStatus, ReportTarget, RequestState, ReviewContext
+from app.models.enums import ConversationKind, ReportStatus, ReportTarget, RequestState, ReviewContext, SupportReportCategory, SupportReportStatus
 
 
 class Conversation(Base, IdMixin, TimestampMixin):
@@ -93,6 +93,24 @@ class Message(Base, IdMixin):
     @property
     def attachment_count(self) -> int:
         return 0 if self.deleted_at else len(self.attachments or [])
+
+
+class SupportReport(Base, IdMixin, TimestampMixin):
+    """One "Report to admin" (footer button): the queue row only. The text is a normal encrypted message in the account's
+    `support` conversation (`message_id` = the first one); this row never holds text, so the inbox list can show
+    category, status and assignee without anyone decrypting a thing."""
+
+    __tablename__ = "support_reports"
+    __table_args__ = (Index("ix_support_reports_status_created_at", "status", "created_at"),)
+
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
+    category: Mapped[SupportReportCategory] = mapped_column(enum_type(SupportReportCategory))
+    status: Mapped[SupportReportStatus] = mapped_column(enum_type(SupportReportStatus), default=SupportReportStatus.OPEN)
+    assignee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
 class MessageRevision(Base, IdMixin):

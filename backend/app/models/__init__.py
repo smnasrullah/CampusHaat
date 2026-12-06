@@ -43,6 +43,7 @@ from app.models.social import (  # noqa: F401
     Report,
     ReportMessage,
     Review,
+    SupportReport,
     UserBlock,
 )
 from app.models.user import (  # noqa: F401
