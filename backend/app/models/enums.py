@@ -272,6 +272,16 @@ class ConversationKind(S):
     ORDER = "order"
     POSTING = "posting"
     CONTRACT = "contract"
+    SUPPORT = "support"  # an account <-> the admin team (one per account)
+
+
+class RequestState(S):
+    """Message requests: a `direct` chat between strangers starts PENDING (services/chat.py)."""
+
+    NONE = "none"  # no request needed (order, contract, listing, posting, support, admin, people who know each other)
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
 
 
 class ReviewContext(S):

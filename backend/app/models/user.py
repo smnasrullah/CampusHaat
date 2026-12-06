@@ -59,6 +59,10 @@ class User(Base, IdMixin, TimestampMixin):
     locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
+    # --- chat privacy (reciprocal: who hides theirs does not see other people's either) ---
+    chat_read_receipts: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    chat_show_online: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+
     # --- reputation caches (recomputed on each review) ---
     rating_as_seller: Mapped[float] = mapped_column(Float, default=0)
     rating_as_buyer: Mapped[float] = mapped_column(Float, default=0)
