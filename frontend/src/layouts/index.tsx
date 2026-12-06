@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { AppFooter } from '@/components/AppFooter';
 import { COUNT, NotificationBell } from '@/components/NotificationBell';
 import { GuestBanner, useHere } from '@/components/guest';
 import { AccountTypeBadge, doLogout } from './shell/account';
@@ -190,9 +191,10 @@ function Sidebar({ role, items, title }: { role: RoleName; items: NavItem[]; tit
           </div>
         </header>
         <VerifyEmailBanner />
-        <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-28 outline-none lg:px-6 lg:pb-10">
+        <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-6 outline-none lg:px-6 lg:pb-10">
           <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
         </main>
+        <AppFooter compact clearBar />
         {/* thumb-friendly bottom bar on phones: couriers live on their phones */}
         <nav aria-label={t('nav.quick')} className="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden" style={{ gridTemplateColumns: `repeat(${bar.length + (items.length > bar.length ? 1 : 0)}, minmax(0, 1fr))` }}>
           {bar.map((i) => (
@@ -308,6 +310,7 @@ export function AuthLayout() {
         <main id="main" ref={main} tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8 outline-none">
           <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
         </main>
+        <AppFooter compact />
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { GraduationCap, ShieldCheck, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Logo } from '@/components/brand/Logo';
+import { AppFooter } from '@/components/AppFooter';
 import { LangToggle, ThemeToggle } from '@/components/shared';
 import { num } from '@/i18n';
 
@@ -18,7 +19,7 @@ export function Footer() {
     { to: '/app/sell', label: t('nav.sell') }, { to: '/terms', label: t('legal.terms') }, { to: '/privacy', label: t('legal.privacy') },
   ];
   return (
-    <footer className="mt-12 border-t border-border bg-surface-2/60 pb-20 lg:pb-0">
+    <div className="mt-12 border-t border-border bg-surface-2/60 pb-20 lg:pb-0">
       <div className="mx-auto max-w-7xl px-4">
         <ul className="grid gap-6 border-b border-border py-8 md:grid-cols-3">
           {trust.map((x) => (
@@ -46,6 +47,7 @@ export function Footer() {
         </div>
         <p className="border-t border-border py-4 text-center text-xs text-muted-fg">© {num(new Date().getFullYear(), { useGrouping: false })} {t('app.name')}</p>
       </div>
-    </footer>
+      <AppFooter />
+    </div>
   );
 }
