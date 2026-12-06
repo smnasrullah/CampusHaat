@@ -64,6 +64,15 @@ Rules: movement shows where something came from or went; nothing blocks input; o
 
 Reduced motion: `prefers-reduced-motion` or Profile → **Reduce effects** (`lib/effects.ts`, `html[data-effects=off]`) makes every CSS animation and transition instant (global rule in `index.css`) and every `useMotion()` variant an instant change without movement; a bottom sheet then has no drag, only its close button. `CursorFX` (a light, a dot and a ring) and `TiltCard` run only with a mouse, without reduced motion and with the setting on. Page changes fade in with CSS.
 
+## Messenger (Phase 19-2, `features/messenger/`)
+One page for every account type (`/app/messages`) plus the admin support inbox (`/admin/support`). Screenshots: `docs/phase-19-2-screenshots/` (390 / 768 / 1280 px, bn / en, light / dark).
+- **Layout:** below `md` the list or the thread fills the card (back button in the thread header); from `md` up they sit side by side (list 320 px). The card is sized to the viewport so the composer stays above the phone tab bar.
+- **List:** Chats / Requests tabs (arrow keys move between them, the Requests tab shows a count), a name / context search, avatar with online dot (only when both sides share "online"), unread badge, muted icon, last-message preview ("Message removed", "Photo", the request label), "Message CampusHaat Admin" button, "New chat" (people search: name + account type, shows type badge and university; couriers only for admins).
+- **Thread:** a `role="log"` live region, day separators, messages grouped by side; own messages on the primary colour with ticks (clock = sending, one tick = sent, two = delivered, two in the info colour = seen, never "seen" when receipts are hidden; screen-reader text for each); "edited", "Message removed" in italics; quoted replies jump to the original; infinite scroll upward keeps the position; a "New messages" button when scrolled up; typing line; request banner (accept / decline / block for the recipient, "waiting · up to 3 messages, no links" for the requester); read-only banner.
+- **Composer:** Enter sends, Shift+Enter new line, Esc cancels a reply or edit, ↑ in an empty box edits my last message; Ctrl/Cmd+K focuses the chat search, Alt+↑ / Alt+↓ move between chats; built-in emoji grid (keyboard navigable); one photo with a preview chip. Sends are optimistic; a failed one says "Not sent · Retry / Discard" and retries by itself on reconnect.
+- **Menus:** mute (1 h, 8 h, 1 week, until unmuted), report mode (tick up to 20 messages, then reason), people in the chat with block / report. Chat settings: read receipts and online status (both explained as working both ways), desktop alerts (asked for only from this button; sender's name only), blocked people.
+- **Admin:** support inbox with waiting chats first; the same thread in admin mode (no photos, edit or delete). A reported message opens only after a reason is typed and shows each earlier version ("edited from").
+
 ## Wishlist and cart
 Heart on every card and listing; cart grouped by seller (one order per seller, reusing checkout). Changes show at once and roll back with a message if the server refuses (`lib/saved.ts`).
 
