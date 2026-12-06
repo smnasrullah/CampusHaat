@@ -194,7 +194,7 @@ function Sidebar({ role, items, title }: { role: RoleName; items: NavItem[]; tit
         <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-6 outline-none lg:px-6 lg:pb-10">
           <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
         </main>
-        <AppFooter compact clearBar />
+        <AppFooter compact clearBar className={role === 'admin' ? 'lg:pr-40' : undefined} />
         {/* thumb-friendly bottom bar on phones: couriers live on their phones */}
         <nav aria-label={t('nav.quick')} className="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden" style={{ gridTemplateColumns: `repeat(${bar.length + (items.length > bar.length ? 1 : 0)}, minmax(0, 1fr))` }}>
           {bar.map((i) => (

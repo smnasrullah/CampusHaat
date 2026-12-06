@@ -122,12 +122,13 @@ test('screenshots of the footer, the report box and the Inbox, no console errors
   const shopper = await actors.shopkeeper('Rafi');
   const courier = await actors.courier('Tanvir');
   const seed = (who: Actor, category: string, text: string) => json<{ id: string; conversation_id: string }>(who.api.post('/support/reports', { category, text }));
-  const first = await seed(reporter, 'payment', 'I paid with bKash but the order still says unpaid.');
+  await seed(reporter, 'payment', 'I paid with bKash but the order still says unpaid.');
   await seed(reporter, 'bug', 'The checkout page froze on my phone and I had to start again.');
-  await seed(shopper, 'account', 'My shop name has a spelling mistake and I cannot change it.');
+  const answered = await seed(shopper, 'account', 'My shop name has a spelling mistake and I cannot change it.');
   await seed(courier, 'delivery', 'The pickup address of my last order was wrong.');
+  // an admin's answer takes that account's open reports (In progress); the reporter's two stay Open
   const adminApi = await admin.api();
-  await json(adminApi.post(`/admin/support/${first.conversation_id}/messages`, { body: 'Thank you. We are checking your payment now.' }));
+  await json(adminApi.post(`/admin/support/${answered.conversation_id}/messages`, { body: 'Thank you. We are looking into it now.' }));
 
   for (const width of [390, 768, 1280]) {
     for (const lang of ['bn', 'en'] as Lang[]) {
@@ -169,6 +170,7 @@ test('screenshots of the footer, the report box and the Inbox, no console errors
         await shot(a, 'admin-inbox-reports', '/admin/support?tab=reports', () => a.getByRole('list', { name: tr(lang, 'admin.support.reports.list') }).getByText(reporter.fullName), false);
         await a.getByRole('list', { name: tr(lang, 'admin.support.reports.list') }).getByRole('button', { name: new RegExp(reporter.fullName) }).first().click();
         await expect(a.getByRole('group', { name: tr(lang, 'admin.support.quick.label') })).toBeVisible();
+        await expect(a.getByRole('log').getByText(/^Report · /).first()).toBeVisible(); // the chat has loaded, not its placeholder
         await a.screenshot({ path: `${folder}/admin-inbox-report-open-${width}-${lang}-${scheme}.png` });
         expect(errors, `${width} ${lang} ${scheme}`).toEqual([]);
       }

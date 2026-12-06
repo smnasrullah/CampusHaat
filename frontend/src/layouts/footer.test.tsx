@@ -54,6 +54,8 @@ describe.each<[string, string, React.ReactElement, AccountType | null, boolean]>
     expect(!!screen.queryByRole('button', { name: 'Report to admin' })).toBe(type !== 'admin');
     // consoles have a fixed bottom bar on phones: the footer keeps clear of it
     expect(footers[0].classList.contains('pb-tabbar')).toBe(hasBar);
+    // the admin console's floating "Shortcuts" button sits at the bottom right: the credit keeps clear of it
+    expect(footers[0].classList.contains('lg:pr-40')).toBe(type === 'admin');
   });
 });
 
