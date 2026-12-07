@@ -1,4 +1,5 @@
 import { api, refreshSession } from './api';
+import { serverStatus } from './serverStatus';
 import { useAuth, type Me } from '@/store/auth';
 
 export async function loadMe(): Promise<Me | null> {
@@ -18,7 +19,9 @@ export async function bootstrapSession(): Promise<void> {
     const t = await refreshSession();
     if (t) await loadMe();
   } finally {
-    useAuth.getState().setReady();
+    // while the server is gone we do not know who this is: keep waiting, so no page jumps to the login screen
+    await serverStatus.settled();
+    if (!serverStatus.isDown()) useAuth.getState().setReady();
   }
 }
 

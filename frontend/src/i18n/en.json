@@ -1585,6 +1585,15 @@
     "privacyNid": "NID photos can be opened only by admins, and each time is recorded.",
     "privacyPassword": "Passwords are never stored as text, and signing in needs your authenticator app."
   },
+  "server": {
+    "title": "Cannot reach the server",
+    "body": "CampusHaat is not answering right now. What you have typed on this page is kept.",
+    "checkTitle": "What to check",
+    "checkInternet": "Your internet connection is working.",
+    "checkWait": "The server may be restarting. Wait a minute, then press Retry.",
+    "checkDev": "Developer: run {{doctor}} to see what is wrong, or {{dev}} to start everything.",
+    "stillDown": "Still no answer."
+  },
   "pwa": {
     "install": "Add CampusHaat to your home screen.",
     "installCta": "Install",

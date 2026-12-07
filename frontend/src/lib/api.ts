@@ -1,6 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type { TFunction } from 'i18next';
 import { useAuth } from '@/store/auth';
+import { isUnreachable, serverStatus } from './serverStatus';
 import type { ChatMessage } from './socket';
 
 export const api = axios.create({ baseURL: '/api/v1', withCredentials: true, timeout: 20000 });
@@ -32,8 +33,10 @@ export async function refreshSession(): Promise<string | null> {
       useAuth.getState().setToken(token);
       return token;
     })
-    .catch(() => {
-      useAuth.getState().clear();
+    .catch((err) => {
+      // nobody answered: the cookie may well still be good, so this is not a sign-out
+      if (isUnreachable(err)) serverStatus.note(err);
+      else useAuth.getState().clear();
       return null;
     })
     .finally(() => {
@@ -52,6 +55,7 @@ api.interceptors.response.use(
       const t = await refreshSession();
       if (t) return api(cfg);
     }
+    serverStatus.note(err);
     return Promise.reject(err);
   },
 );
