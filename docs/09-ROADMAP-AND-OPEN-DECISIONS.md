@@ -100,6 +100,14 @@
     - **Low stock = 3 or fewer** (a constant in `services/dashboards.py`, shown on the card), not a per-shop setting.
 41. **A seller who bears a refunded fee may leave the escrow short (Phase 19-5, decided 2026-12-06)**: when an admin refunds the buyer the delivery fee and charges it to the **seller**, the courier is still paid; the seller's payable goes negative (they owe the platform) and `platform_escrow` can sit below zero (smallest case: fee ৳0.01, no item value, refund paid, courier paid) until that debt is netted against the seller's next sale. This is the designed behaviour, not a leak. The property test `TestLedgerMachine` now says exactly that: escrow + what sellers owe must stay ≥ 0, and money paid out may exceed money in only by the platform's own expense plus what sellers owe. No money rule changed. Not built: a hard limit on how much a seller may owe, or chasing a seller who never sells again (say if you want either).
 
+42. **Phase 20 choices (taken in the plan, 2026-12-07; please confirm)**:
+    - **Imagery:** mostly original SVG; at most 4–6 licensed photos (Unsplash, Pexels, Pixabay), for the hero and banners only. **No photo is added yet**: the conversion script, `<Photo>`, the ledger (`docs/CREDITS.md`, `public/credits.json`) and the CI check exist, but picking and downloading photos needs your say (see below).
+    - **404 page:** an unknown address now shows a page with a way back (it used to redirect home silently).
+    - **`docs/BRAND.md`** was missing; it is written from the Phase 17 decision (logo concept B "Arcade"). Emails stay plain text (no logo): an HTML email with a hosted image is a later decision. The Google Form's own header image cannot be changed from the repository (instructions in `BRAND.md`).
+    - **Lighthouse:** mobile performance was 73–78 before this phase (see Phase 17 above), not 90; the new animation and tour are separate chunks, so the first load grows only by small pieces (art, `useInView`, `Photo`). The target for this phase is "no worse than the baseline", measured in the verification.
+    - **Admin console** keeps the system cursor only (`data-cursor="system"`).
+    - **Open:** which photos to use. Either hand over 4–6 files you are happy with (name the author and page), or approve a list of Unsplash / Pexels page addresses for the assistant to download.
+
 ## Known gaps / risks
 
 - Phase 19-5 (bug sweep), what is left (`docs/BUGFIX-LOG.md` has the 11 defects found and fixed, each with its test):

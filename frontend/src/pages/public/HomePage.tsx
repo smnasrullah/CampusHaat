@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { PackageSearch, Search } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CategoryArt, EmptyArt, type CategoryKind } from '@/components/art';
 import { CategoryChips } from '@/components/CategoryChips';
 import { DistrictSelect, InstitutionPicker, ListingCard } from '@/components/shared';
 import { Button, EmptyState, Input, LinkButton, QueryState, Skeleton } from '@/components/ui';
@@ -11,6 +12,7 @@ import { api, type Category, type CategorySection, type ListingBase, type Page }
 import { chipCategories, visibleSections } from '@/lib/homeSections';
 import { useCategories, useLocalName, useViewer } from '@/lib/hooks';
 import { usePageMeta } from '@/lib/meta';
+import { useInView } from '@/lib/useInView';
 
 /** The URL parameters the quick filters share with /browse. */
 const FILTERS = ['new_or_used', 'institution_id', 'area_id'] as const;
@@ -79,8 +81,8 @@ function Sections({ query, params, active, onClear }: { query: ReturnType<typeof
   const icon = <PackageSearch className="h-7 w-7" />;
   const filtered = Object.keys(params).length > 0;
   const nothing: ReactNode = filtered
-    ? <EmptyState icon={icon} title={t('listing.noMatch')} hint={t('listing.noMatchHint')} action={<Button variant="secondary" onClick={onClear}>{t('listing.clear')}</Button>} />
-    : <EmptyState icon={icon} title={t('home.emptyListings')} hint={t('home.emptyHint')} action={<LinkButton to="/app/sell">{t('home.sellCta')}</LinkButton>} />;
+    ? <EmptyState art={<EmptyArt kind="search" />} icon={icon} title={t('listing.noMatch')} hint={t('listing.noMatchHint')} action={<Button variant="secondary" onClick={onClear}>{t('listing.clear')}</Button>} />
+    : <EmptyState art={<EmptyArt kind="box" />} icon={icon} title={t('home.emptyListings')} hint={t('home.emptyHint')} action={<LinkButton to="/app/sell">{t('home.sellCta')}</LinkButton>} />;
 
   return (
     <QueryState query={query} loading={<SectionSkeletons />} isEmpty={() => false}>
@@ -96,7 +98,7 @@ function Sections({ query, params, active, onClear }: { query: ReturnType<typeof
         if (!shown.length && active) {
           return filtered
             ? nothing
-            : <EmptyState icon={icon} title={t('home.emptyCategory', { name: local(active) })} hint={t('home.emptyHint')} action={<LinkButton to="/app/sell">{t('home.sellCta')}</LinkButton>} />;
+            : <EmptyState art={<EmptyArt kind="box" />} icon={icon} title={t('home.emptyCategory', { name: local(active) })} hint={t('home.emptyHint')} action={<LinkButton to="/app/sell">{t('home.sellCta')}</LinkButton>} />;
         }
         return (
           <div className="space-y-10">
@@ -105,6 +107,38 @@ function Sections({ query, params, active, onClear }: { query: ReturnType<typeof
         );
       }}
     </QueryState>
+  );
+}
+
+/** Picture tiles: a category chip each (by slug of the reference data), and the job board. */
+const TILE_SLUG: Record<string, string> = { books: 'books', medical: 'medical-books', engineering: 'engineering-books', instruments: 'instruments' };
+const TILES: [CategoryKind, boolean][] = [['books', false], ['medical', false], ['engineering', false], ['instruments', false], ['jobs', true]];
+
+const HowStory = lazy(() => import('@/features/howItWorks'));
+
+/** A real sequence: verify, then trade, then choose a courier. The three cards are what loads first; the animated story
+ *  (its own chunk) replaces them when the section is near the screen, in a box of the same height. */
+function HowSection({ how }: { how: string[][] }) {
+  const { t } = useTranslation();
+  const { ref, seen } = useInView<HTMLElement>('400px');
+  const cards = (
+    <ol className="grid gap-4 md:grid-cols-3">
+      {how.map(([title, text], i) => (
+        <li key={title} className="flex gap-4">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-primary-fg" aria-hidden>{num(i + 1)}</span>
+          <div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm text-muted-fg">{text}</p></div>
+        </li>
+      ))}
+    </ol>
+  );
+  return (
+    <section ref={ref} aria-labelledby="how" className="min-h-[34rem] space-y-4 lg:min-h-[30rem]">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 id="how" className="text-2xl font-bold">{t('home.howTitle')}</h2>
+        <Link to="/how-it-works" className="link inline-flex min-h-11 items-center text-sm">{t('how.seeAll')}</Link>
+      </div>
+      {seen ? <Suspense fallback={cards}><HowStory mode="compact" /></Suspense> : cards}
+    </section>
   );
 }
 
@@ -157,6 +191,22 @@ export function HomePage() {
         </form>
       </section>
 
+      <section aria-labelledby="tiles">
+        <h2 id="tiles" className="sr-only">{t('home.tiles.title')}</h2>
+        <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
+          {TILES.map(([kind, slug]) => {
+            const body = <><CategoryArt kind={kind} /><span className="text-sm font-semibold">{t(`home.tiles.${kind}`)}</span></>;
+            const cls = 'card flex min-h-11 w-28 shrink-0 snap-start flex-col items-center gap-1.5 p-3 text-center hover:bg-primary-soft sm:w-auto aria-pressed:border-primary aria-pressed:bg-primary-soft';
+            return (
+              <li key={kind} className="contents">
+                {slug ? <Link to="/jobs" className={cls}>{body}</Link>
+                  : <button type="button" className={cls} aria-pressed={active?.slug === TILE_SLUG[kind]} onClick={() => set('cat', active?.slug === TILE_SLUG[kind] ? '' : TILE_SLUG[kind])}>{body}</button>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
       <div>
         {/* stays under the header while the sections scroll by */}
         <div className="sticky top-[var(--header-h)] z-20 -mx-4 mb-3 border-b border-border bg-bg px-4 py-1.5">
@@ -178,18 +228,7 @@ export function HomePage() {
         <LinkButton to="/jobs" size="lg">{t('nav.jobs')}</LinkButton>
       </section>
 
-      {/* a real sequence: verify, then trade, then choose a courier */}
-      <section aria-labelledby="how">
-        <h2 id="how" className="mb-4 text-2xl font-bold">{t('home.howTitle')}</h2>
-        <ol className="grid gap-4 md:grid-cols-3">
-          {how.map(([title, text], i) => (
-            <li key={title} className="flex gap-4">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-primary-fg" aria-hidden>{num(i + 1)}</span>
-              <div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm text-muted-fg">{text}</p></div>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <HowSection how={how} />
     </div>
   );
 }

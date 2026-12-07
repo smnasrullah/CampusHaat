@@ -33,6 +33,9 @@ const Auth = {
 const Recover = { Claim: pick(recoverM, 'ClaimEmailPage'), Start: pick(recoverM, 'RecoverStartPage'), Verify: pick(recoverM, 'RecoverVerifyPage'), Complete: pick(recoverM, 'RecoverCompletePage'), Cancel: pick(recoverM, 'RecoverCancelPage') };
 const Jobs = { Board: pick(jobsM, 'JobsBoard'), Detail: pick(jobsM, 'JobDetail'), Mine: pick(jobsM, 'MyPosts'), New: pick(jobsM, 'NewPost') };
 const Legal = { Terms: pick(legalM, 'TermsPage'), Privacy: pick(legalM, 'PrivacyPage') };
+const NotFound = pick(() => import('@/pages/public/NotFoundPage'), 'NotFoundPage');
+const How = pick(() => import('@/pages/public/HowItWorksPage'), 'HowItWorksPage');
+const Credits = pick(() => import('@/pages/public/CreditsPage'), 'CreditsPage');
 const User = { Home: pick(userM, 'UserDashboard'), Orders: pick(userM, 'UserOrders'), Profile: pick(userM, 'ProfilePage') };
 const Sell = pick(() => import('@/pages/user/SellForm'), 'SellForm');
 const Saved = { Wishlist: pick(savedM, 'WishlistPage'), Cart: pick(savedM, 'CartPage') };
@@ -97,6 +100,9 @@ export default function App() {
         <Route path="jobs/:id" element={<Jobs.Detail />} />
         <Route path="terms" element={<Legal.Terms />} />
         <Route path="privacy" element={<Legal.Privacy />} />
+        <Route path="how-it-works" element={<How />} />
+        <Route path="credits" element={<Credits />} />
+        <Route path="*" element={<NotFound />} />
         {UiGallery && <Route path="dev/ui" element={<UiGallery />} />}
 
         <Route element={<RequireAuth />}>
@@ -192,8 +198,6 @@ export default function App() {
           </Route>
         </Route>
       </Route>
-
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

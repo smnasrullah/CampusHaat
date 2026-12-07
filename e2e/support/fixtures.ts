@@ -48,7 +48,7 @@ export class Actors {
     if (MODE !== 'off') this.guard.watch(context);
     // only when nothing is saved yet: a spec may change the language and expect it to stay changed
     // try: Chrome's own error page ("connection refused") has no storage, and reading it throws a SecurityError
-    if (lang) await context.addInitScript((l) => { try { if (!localStorage.getItem('ch-lang')) localStorage.setItem('ch-lang', l); } catch { /* a page without storage */ } }, lang);
+    if (lang) await context.addInitScript((l) => { try { if (!localStorage.getItem('ch-lang')) localStorage.setItem('ch-lang', l); localStorage.setItem('ch-tour-seen', '1'); } catch { /* a page without storage */ } }, lang);
     const page = await context.newPage();
     return { context, page, api: new Api(context.request) };
   }

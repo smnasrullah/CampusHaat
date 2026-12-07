@@ -3,6 +3,7 @@ import { BadgeCheck, Home, LayoutDashboard, Package, Search, ShieldCheck, Store,
 import { Suspense, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { AuthPanelArt } from '@/components/art';
 import { AppFooter } from '@/components/AppFooter';
 import { GuestBanner } from '@/components/guest';
 import { Footer } from './shell/Footer';
@@ -158,7 +159,10 @@ export function AuthLayout() {
             {AUTH_POINTS[type].map(({ icon: Icon, key }) => <li key={key} className="flex gap-3"><Icon className="h-6 w-6 shrink-0" aria-hidden />{t(key)}</li>)}
           </ul>
         </div>
-        <p className="text-sm">{t('app.tagline')}</p>
+        <div className="space-y-4">
+          <AuthPanelArt className="w-full max-w-sm text-primary-fg" />
+          <p className="text-sm">{t('app.tagline')}</p>
+        </div>
       </aside>
       <div className="flex min-w-0 flex-col p-4 sm:p-6">
         <header className="flex items-center gap-1">

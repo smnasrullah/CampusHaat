@@ -1,0 +1,248 @@
+{
+  "roles": {
+    "user": {
+      "flows": {
+        "buy": [
+          {
+            "id": "signup",
+            "scene": "form"
+          },
+          {
+            "id": "verify",
+            "scene": "otp"
+          },
+          {
+            "id": "browse",
+            "scene": "browse"
+          },
+          {
+            "id": "order",
+            "scene": "order",
+            "statuses": [
+              "placed"
+            ]
+          },
+          {
+            "id": "offers",
+            "scene": "offers",
+            "statuses": [
+              "awaiting_courier_selection"
+            ]
+          },
+          {
+            "id": "choose",
+            "scene": "pick",
+            "statuses": [
+              "awaiting_fee_payment"
+            ]
+          },
+          {
+            "id": "pay",
+            "scene": "pay",
+            "statuses": [
+              "fee_verifying"
+            ]
+          },
+          {
+            "id": "assigned",
+            "scene": "check",
+            "statuses": [
+              "courier_assigned"
+            ]
+          },
+          {
+            "id": "onway",
+            "scene": "map",
+            "statuses": [
+              "picked_up_by_courier",
+              "out_for_delivery"
+            ]
+          },
+          {
+            "id": "receive",
+            "scene": "receive",
+            "statuses": [
+              "delivered"
+            ]
+          },
+          {
+            "id": "review",
+            "scene": "stars",
+            "statuses": [
+              "completed"
+            ]
+          }
+        ],
+        "sell": [
+          {
+            "id": "list",
+            "scene": "stock"
+          },
+          {
+            "id": "order",
+            "scene": "order",
+            "statuses": [
+              "placed"
+            ]
+          },
+          {
+            "id": "accept",
+            "scene": "accept",
+            "statuses": [
+              "awaiting_courier_selection"
+            ]
+          },
+          {
+            "id": "handover",
+            "scene": "receive",
+            "statuses": []
+          },
+          {
+            "id": "done",
+            "scene": "stars",
+            "statuses": []
+          }
+        ],
+        "jobs": [
+          {
+            "id": "post",
+            "scene": "post"
+          },
+          {
+            "id": "proposals",
+            "scene": "proposals"
+          },
+          {
+            "id": "hire",
+            "scene": "hire"
+          },
+          {
+            "id": "work",
+            "scene": "work"
+          },
+          {
+            "id": "done",
+            "scene": "stars"
+          }
+        ]
+      }
+    },
+    "delivery": {
+      "flows": {
+        "main": [
+          {
+            "id": "signup",
+            "scene": "form"
+          },
+          {
+            "id": "nid",
+            "scene": "id"
+          },
+          {
+            "id": "approval",
+            "scene": "check"
+          },
+          {
+            "id": "rules",
+            "scene": "rules"
+          },
+          {
+            "id": "requests",
+            "scene": "requests",
+            "statuses": [
+              "awaiting_courier_selection"
+            ]
+          },
+          {
+            "id": "offer",
+            "scene": "send",
+            "statuses": [
+              "awaiting_courier_selection"
+            ]
+          },
+          {
+            "id": "picked",
+            "scene": "pick",
+            "statuses": [
+              "awaiting_fee_payment"
+            ]
+          },
+          {
+            "id": "assigned",
+            "scene": "check",
+            "statuses": [
+              "fee_verifying",
+              "courier_assigned"
+            ]
+          },
+          {
+            "id": "deliver",
+            "scene": "map",
+            "statuses": [
+              "picked_up_by_courier",
+              "out_for_delivery",
+              "delivered"
+            ]
+          },
+          {
+            "id": "confirmed",
+            "scene": "receive",
+            "statuses": [
+              "completed"
+            ]
+          },
+          {
+            "id": "paid",
+            "scene": "payout"
+          }
+        ]
+      }
+    },
+    "shop": {
+      "flows": {
+        "main": [
+          {
+            "id": "signup",
+            "scene": "form"
+          },
+          {
+            "id": "approval",
+            "scene": "id"
+          },
+          {
+            "id": "stock",
+            "scene": "stock"
+          },
+          {
+            "id": "orders",
+            "scene": "order",
+            "statuses": [
+              "placed"
+            ]
+          },
+          {
+            "id": "accept",
+            "scene": "accept",
+            "statuses": [
+              "seller_accepted"
+            ]
+          },
+          {
+            "id": "ready",
+            "scene": "chat",
+            "statuses": [
+              "ready_for_pickup"
+            ]
+          },
+          {
+            "id": "handover",
+            "scene": "receive",
+            "statuses": [
+              "completed"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

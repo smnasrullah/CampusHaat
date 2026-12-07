@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Heart, PlusCircle, ShoppingCart } from 'lucide-react';
+import { Compass, Heart, PlusCircle, ShoppingCart } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
@@ -9,6 +9,7 @@ import { NotificationBell } from '@/components/NotificationBell';
 import { LangToggle, ThemeToggle } from '@/components/shared';
 import { IconButton, LinkButton } from '@/components/ui';
 import { useCart } from '@/lib/saved';
+import { startTour } from '@/lib/tour';
 import { withNext } from '@/lib/safeNext';
 import { useIsWide } from '@/lib/useIsWide';
 import { isMember, useAuth } from '@/store/auth';
@@ -71,24 +72,25 @@ export function Header() {
         scrolled ? 'border-transparent bg-bg/85 shadow-e2 backdrop-blur-md' : 'border-border bg-bg')}>
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
           <Logo className="max-[419px]:[&>span]:sr-only" />
-          {desktop && <SearchBar variant="header" withUniversity={wide} className="min-w-0 flex-1" />}
+          {desktop && <div data-tour="search" className="min-w-0 flex-1"><SearchBar variant="header" withUniversity={wide} className="w-full" /></div>}
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
             <LangToggle />
-            <ThemeToggle className="max-sm:hidden" />
+            <IconButton label={t('tour.start')} icon={Compass} onClick={startTour} className="max-sm:hidden" />
+            <span data-tour="theme" className="inline-flex max-sm:hidden"><ThemeToggle /></span>
             {(!me || isMember(me)) && <IconButton label={t('nav.wishlist')} icon={Heart} to={me ? '/app/wishlist' : withNext('/login', here)} className="max-sm:hidden" />}
-            <CartButton />
+            <span data-tour="cart" className="inline-flex"><CartButton /></span>
             {me && <NotificationBell />}
             {/* members reach their pages from the tab bar on phones; guests keep Log in at hand */}
             {me && <AccountTypeBadge className="max-md:hidden" />}
-            {(desktop || !me) && <AccountMenu />}
+            {(desktop || !me) && <span data-tour="messages" className="inline-flex"><AccountMenu /></span>}
           </div>
         </div>
-        {!desktop && <div className="px-3 pb-2"><SearchBar variant="mobile" /></div>}
+        {!desktop && <div className="px-3 pb-2" data-tour="search"><SearchBar variant="mobile" /></div>}
       </header>
       {desktop && (
       <nav aria-label={t('nav.main')} className="border-b border-border bg-bg">
         <div className="mx-auto flex h-12 max-w-7xl items-center gap-1 px-4">
-          <MegaMenu />
+          <span data-tour="categories" className="inline-flex"><MegaMenu /></span>
           <NavLink to="/browse" className={link}>{t('nav.browse')}</NavLink>
           <NavLink to="/jobs" className={link}>{t('nav.jobs')}</NavLink>
           <NavLink to="/universities" className={link}>{t('nav.universities')}</NavLink>

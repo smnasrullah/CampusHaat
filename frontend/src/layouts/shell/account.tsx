@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Briefcase, ChevronDown, GraduationCap, Heart, LayoutDashboard, LogOut, MessageSquare, MessageSquareText, Package, PlusCircle, ShieldCheck, Store, Truck, UserCog } from 'lucide-react';
+import { Briefcase, ChevronDown, GraduationCap, Heart, LayoutDashboard, Compass, LogOut, MessageSquare, MessageSquareText, Package, PlusCircle, ShieldCheck, Store, Truck, UserCog } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useHere } from '@/components/guest';
@@ -7,6 +7,7 @@ import { Avatar, LinkButton, Popover } from '@/components/ui';
 import { api } from '@/lib/api';
 import { usePublicConfig } from '@/lib/publicConfig';
 import { withNext } from '@/lib/safeNext';
+import { startTour } from '@/lib/tour';
 import { HOME, useAuth, type AccountType } from '@/store/auth';
 
 export async function doLogout() {
@@ -84,6 +85,7 @@ export function AccountMenu() {
             ))}
           </ul>
           {form && <a href={form} target="_blank" rel="noopener noreferrer" onClick={close} className={row}><MessageSquareText className="h-4 w-4 text-muted-fg" aria-hidden />{t('footer.feedback')}</a>}
+          <button type="button" onClick={() => { close(); startTour(); }} className={row}><Compass className="h-4 w-4 text-muted-fg" aria-hidden />{t('tour.start')}</button>
           <button type="button" onClick={doLogout} className={clsx(row, 'mt-1 border-t border-border text-danger')}><LogOut className="h-4 w-4" aria-hidden />{t('nav.logout')}</button>
         </nav>
       )}

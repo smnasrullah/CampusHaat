@@ -154,7 +154,14 @@
     "count_one": "{{n}} listing",
     "count_other": "{{n}} listings",
     "emptyHint": "It takes a minute: a photo, a price and where you are.",
-    "emptyCategory": "Nothing in {{name}} yet"
+    "emptyCategory": "Nothing in {{name}} yet",
+    "tiles": { "title": "Popular on campus", "books": "Books", "medical": "Medical", "engineering": "Engineering", "instruments": "Instruments", "jobs": "Jobs" }
+  },
+  "notFound": {
+    "title": "This page isn't here",
+    "hint": "The link may be old or mistyped. Let's get you back to the market.",
+    "home": "Go home",
+    "browse": "Browse listings"
   },
   "auth": {
     "email": "Email",
@@ -1884,6 +1891,223 @@
     "empty": "No categories yet",
     "title": "Categories"
   },
+  "how": {
+    "title": "How CampusHaat works",
+    "sub": "Choose who you are and watch the whole journey, step by step.",
+    "seeAll": "See the full story",
+    "who": "Who are you?",
+    "which": "Which story?",
+    "roles": {
+      "user": "User",
+      "delivery": "Delivery man",
+      "shop": "Shop"
+    },
+    "flows": {
+      "buy": "Buying",
+      "sell": "Selling",
+      "jobs": "Jobs",
+      "main": "Journey"
+    },
+    "stage": "Animated walkthrough. Use the arrow keys to change step.",
+    "steps": "Steps",
+    "stepOf": "Step {{n}} of {{total}}",
+    "goTo": "Go to step {{n}}",
+    "status": "Order status",
+    "prev": "Previous step",
+    "next": "Next step",
+    "play": "Play",
+    "pause": "Pause",
+    "replay": "Replay",
+    "user": {
+      "buy": {
+        "signup": {
+          "t": "Create your account",
+          "d": "Sign up with your Gmail and phone. One person can hold a user, a delivery and a shop account, each with its own login."
+        },
+        "verify": {
+          "t": "Verify with Google Authenticator",
+          "d": "Scan one QR code, and every login asks for a 6-digit code from the app. Your account is active right after."
+        },
+        "browse": {
+          "t": "Browse by university and category",
+          "d": "Find books and instruments from your own university or medical college, or search by title, author or ISBN."
+        },
+        "order": {
+          "t": "Place your order",
+          "d": "Add to cart and order. The seller sees it at once and can accept or decline."
+        },
+        "offers": {
+          "t": "Couriers send you offers",
+          "d": "Once the seller accepts, delivery partners in the area offer their own fee and time. You see every offer before you pay."
+        },
+        "choose": {
+          "t": "Choose your courier",
+          "d": "Pick the offer you like: fee, time and rating are on the card. Only the one you choose gets the job."
+        },
+        "pay": {
+          "t": "Pay the delivery fee to the admin",
+          "d": "Send the fee by bKash or Nagad to the platform number and enter the TrxID. An admin checks it against the payment."
+        },
+        "assigned": {
+          "t": "The admin confirms, your courier is set",
+          "d": "After the check the order moves on and your courier is assigned. You can message them in the app."
+        },
+        "onway": {
+          "t": "Picked up and on the way",
+          "d": "The courier collects it from the seller and brings it to you. The status changes at every step."
+        },
+        "receive": {
+          "t": "Receive and confirm",
+          "d": "Check what you got, then confirm. If something is wrong, open a dispute instead of confirming."
+        },
+        "review": {
+          "t": "Leave a review",
+          "d": "Your review helps the next student know who to trust."
+        }
+      },
+      "sell": {
+        "list": {
+          "t": "List what you want to sell",
+          "d": "Add photos, a price and where you are. It then appears in the marketplace for buyers to find."
+        },
+        "order": {
+          "t": "An order arrives",
+          "d": "You get a notification the moment someone orders."
+        },
+        "accept": {
+          "t": "Accept or decline",
+          "d": "Accept to go ahead. For delivery, couriers then send offers; for pickup, the buyer comes to you."
+        },
+        "handover": {
+          "t": "Hand it over",
+          "d": "Give the item to the courier, or to the buyer at pickup."
+        },
+        "done": {
+          "t": "The order is complete",
+          "d": "When the buyer confirms they received it, the order is complete."
+        }
+      },
+      "jobs": {
+        "post": {
+          "t": "Post a job or a task",
+          "d": "Describe the work, set a budget and choose who can see it: everyone, your university, or only people you invite."
+        },
+        "proposals": {
+          "t": "Proposals come in",
+          "d": "Students send a cover letter, a bid and the days they need. They can edit or withdraw before you decide."
+        },
+        "hire": {
+          "t": "Hire someone",
+          "d": "Accept one proposal. A contract and a chat open for the two of you."
+        },
+        "work": {
+          "t": "Work in milestones",
+          "d": "The freelancer submits, you approve or ask for changes. Payment is between the two of you, outside the platform."
+        },
+        "done": {
+          "t": "Close and review",
+          "d": "When every milestone is paid and confirmed, close the contract. Both of you may review each other once."
+        }
+      }
+    },
+    "delivery": {
+      "main": {
+        "signup": {
+          "t": "Create a delivery account",
+          "d": "Sign up with your own Gmail and phone, and the areas you serve. It is separate from any student account you have."
+        },
+        "nid": {
+          "t": "Verify your NID",
+          "d": "Upload your National ID. Only admins can see it, and every look is recorded."
+        },
+        "approval": {
+          "t": "An admin approves you",
+          "d": "After the NID check an admin approves your account. Until then you cannot bid."
+        },
+        "rules": {
+          "t": "Accept the rules",
+          "d": "Read and accept the admin's latest delivery rules. You must do this before your first offer."
+        },
+        "requests": {
+          "t": "See requests in your areas",
+          "d": "You see orders in your service areas: the items, their value and the two areas. Nothing more until a buyer picks you."
+        },
+        "offer": {
+          "t": "Offer your fee and time",
+          "d": "Send a delivery fee and the time you need. The buyer sees your first name, rating and past deliveries."
+        },
+        "picked": {
+          "t": "The buyer picks you",
+          "d": "If your offer is chosen, the job is yours alone. The buyer then pays the delivery fee to the admin."
+        },
+        "assigned": {
+          "t": "The admin confirms the payment",
+          "d": "When the admin has verified the buyer's payment, the order is assigned to you."
+        },
+        "deliver": {
+          "t": "Pick up and deliver",
+          "d": "Mark picked up, out for delivery and delivered as you go. The buyer sees each change."
+        },
+        "confirmed": {
+          "t": "The buyer confirms",
+          "d": "When the buyer confirms they received it, the order is complete and your earning is counted."
+        },
+        "paid": {
+          "t": "The admin pays you",
+          "d": "When your balance reaches the payout minimum, the admin sends it to the wallet you saved."
+        }
+      }
+    },
+    "shop": {
+      "main": {
+        "signup": {
+          "t": "Create a shop account",
+          "d": "Sign up with the shop's Gmail and phone. Your own student account stays separate."
+        },
+        "approval": {
+          "t": "NID check and approval",
+          "d": "Upload your NID. After an admin checks it and approves the shop, you can start selling."
+        },
+        "stock": {
+          "t": "List your stock",
+          "d": "Add books and instruments with photos, a price and how many you have."
+        },
+        "orders": {
+          "t": "Pickup orders arrive",
+          "d": "Buyers who will collect in person order from you. You see them in your orders list."
+        },
+        "accept": {
+          "t": "Accept the order",
+          "d": "Accept it, and the buyer is told right away."
+        },
+        "ready": {
+          "t": "Send the “ready” message",
+          "d": "When it is packed, mark it ready. The buyer gets a message to come and collect it."
+        },
+        "handover": {
+          "t": "Hand it over",
+          "d": "Give it to the buyer. When they confirm, the order is complete."
+        }
+      }
+    }
+  },
+  "tour": {
+    "offer": "New here? Take a short tour of the main buttons.",
+    "start": "Take a tour",
+    "label": "Site tour",
+    "skip": "Skip",
+    "next": "Next",
+    "back": "Back",
+    "done": "Done",
+    "of": "{{n}} of {{total}}",
+    "steps": {
+      "search": { "t": "Search", "d": "Type a title, author or ISBN. Suggestions appear as you type." },
+      "categories": { "t": "Categories", "d": "Open the list of categories to jump straight to books, instruments and more." },
+      "cart": { "t": "Your cart", "d": "Whatever you add waits here until you check out." },
+      "theme": { "t": "Light or dark", "d": "Choose a light or dark look, or follow your phone." },
+      "messages": { "t": "Messages and account", "d": "Chats with buyers, sellers and couriers, your orders and settings. Sign in to use them." }
+    }
+  },
   "footer": {
     "trustNid": "Checked couriers and shops",
     "trustNidText": "Every account signs in with an authenticator. Couriers and shops start only after an admin checks their NID.",
@@ -1897,7 +2121,18 @@
     "label": "Feedback, report and credits",
     "feedback": "Give feedback · Google Form",
     "report": "Report to admin",
-    "madeBy": "Made by {{names}}"
+    "madeBy": "Made by {{names}}",
+    "credits": "Image credits"
+  },
+  "credits": {
+    "title": "Image credits",
+    "intro": "Every picture on this site is either drawn by us or taken from Unsplash, Pexels or Pixabay, whose licences allow free use.",
+    "original": "The illustrations (category art, empty-page pictures, the \"How it works\" animation) are drawn by us.",
+    "none": "No stock photos are used yet.",
+    "by": "Photo by {{author}} · {{licence}}",
+    "source": "View source",
+    "edits": "Changes: {{edits}}",
+    "loadError": "The list could not be loaded."
   },
   "miniCart": {
     "title": "Your cart",

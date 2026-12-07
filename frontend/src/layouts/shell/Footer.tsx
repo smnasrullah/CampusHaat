@@ -3,6 +3,7 @@ import { GraduationCap, ShieldCheck, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Logo } from '@/components/brand/Logo';
+import { startTour } from '@/lib/tour';
 import { AppFooter } from '@/components/AppFooter';
 import { useGuestBannerShown } from '@/components/guest';
 import { LangToggle, ThemeToggle } from '@/components/shared';
@@ -19,7 +20,7 @@ export function Footer() {
   ];
   const links = [
     { to: '/browse', label: t('nav.browse') }, { to: '/jobs', label: t('nav.jobs') }, { to: '/universities', label: t('nav.universities') },
-    { to: '/app/sell', label: t('nav.sell') }, { to: '/terms', label: t('legal.terms') }, { to: '/privacy', label: t('legal.privacy') },
+    { to: '/how-it-works', label: t('home.howTitle') }, { to: '/app/sell', label: t('nav.sell') }, { to: '/terms', label: t('legal.terms') }, { to: '/privacy', label: t('legal.privacy') },
   ];
   return (
     <footer aria-label={t('footer.label')} className={clsx('mt-12 border-t border-border bg-surface-2/60', banner ? 'pb-44 lg:pb-24' : 'pb-20 lg:pb-0')}>
@@ -41,6 +42,7 @@ export function Footer() {
             <p className="mb-2 text-sm font-semibold">{t('footer.explore')}</p>
             <ul className="grid grid-cols-2 gap-x-8 gap-y-1 text-sm">
               {links.map((l) => <li key={l.to}><Link to={l.to} className="inline-flex min-h-9 items-center text-muted-fg hover:text-fg hover:underline">{l.label}</Link></li>)}
+              <li><button type="button" onClick={startTour} className="inline-flex min-h-9 items-center text-muted-fg hover:text-fg hover:underline">{t('tour.start')}</button></li>
             </ul>
           </nav>
           <div>
