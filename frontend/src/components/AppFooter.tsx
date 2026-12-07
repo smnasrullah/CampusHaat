@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Flag, Heart } from 'lucide-react';
+import { Flag, Heart, MessageSquareText } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePublicConfig } from '@/lib/publicConfig';
@@ -27,7 +27,7 @@ export function AppFooter({ compact = false, clearBar = false, nested = false, c
     <Box {...(nested ? {} : { 'aria-label': t('footer.label') })} className={clsx('border-t border-border text-xs text-muted-fg', compact ? 'py-2' : 'py-4', clearBar && 'pb-tabbar', className)}>
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-1 px-4 sm:justify-between">
         <div className="flex flex-wrap items-center justify-center gap-x-3">
-          {form && <a href={form} target="_blank" rel="noopener noreferrer" className={clsx(item, 'text-fg underline-offset-2 hover:underline')}>{t('footer.feedback')}</a>}
+          {form && <a href={form} target="_blank" rel="noopener noreferrer" className={clsx(item, 'text-fg underline-offset-2 hover:underline')}><MessageSquareText className="h-3.5 w-3.5" aria-hidden />{t('footer.feedback')}</a>}
           {!isAdmin && (
             <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={clsx(item, 'text-fg hover:bg-muted')}>
               <Flag className="h-3.5 w-3.5" aria-hidden />{t('footer.report')}

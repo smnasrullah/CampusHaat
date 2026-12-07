@@ -1,10 +1,11 @@
 import { clsx } from 'clsx';
-import { Briefcase, ChevronDown, GraduationCap, Heart, LayoutDashboard, LogOut, MessageSquare, Package, PlusCircle, ShieldCheck, Store, Truck, UserCog } from 'lucide-react';
+import { Briefcase, ChevronDown, GraduationCap, Heart, LayoutDashboard, LogOut, MessageSquare, MessageSquareText, Package, PlusCircle, ShieldCheck, Store, Truck, UserCog } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useHere } from '@/components/guest';
 import { Avatar, LinkButton, Popover } from '@/components/ui';
 import { api } from '@/lib/api';
+import { usePublicConfig } from '@/lib/publicConfig';
 import { withNext } from '@/lib/safeNext';
 import { HOME, useAuth, type AccountType } from '@/store/auth';
 
@@ -37,6 +38,7 @@ export function AccountMenu() {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me);
   const here = useHere();
+  const form = usePublicConfig().data?.feedback_form_url;
   if (!me) {
     return (
       <div className="flex items-center gap-1.5">
@@ -81,6 +83,7 @@ export function AccountMenu() {
               <li key={i.to}><Link to={i.to} onClick={close} className={row}><i.icon className="h-4 w-4 text-muted-fg" aria-hidden />{i.label}</Link></li>
             ))}
           </ul>
+          {form && <a href={form} target="_blank" rel="noopener noreferrer" onClick={close} className={row}><MessageSquareText className="h-4 w-4 text-muted-fg" aria-hidden />{t('footer.feedback')}</a>}
           <button type="button" onClick={doLogout} className={clsx(row, 'mt-1 border-t border-border text-danger')}><LogOut className="h-4 w-4" aria-hidden />{t('nav.logout')}</button>
         </nav>
       )}
