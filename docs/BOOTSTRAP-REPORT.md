@@ -197,3 +197,21 @@ Hardening: Makefile uses the venv; `make api` binds `127.0.0.1`; `make dev`, `ma
 Found by the new browser tests and fixed: the Retry button submitted the sign-up form; the theme menu could not take keyboard focus; searching "dhaka" did not list the University of Dhaka within the first 30.
 
 Screenshots (390 and 1280 px, bn/en, light/dark): `home-theme-screenshots/`. T1 (institutions without a Bangla name) is still open; the picker falls back to English.
+
+## Sign-up always failed (5 December 2026, fixed)
+
+**Report:** "Create account" showed only *কিছু একটা ভুল হয়েছে* (`errors.generic`).
+
+**Cause:** the API ran the current branch against a database still at migration `0010`; the code needs `0011`. Every
+`INSERT INTO pending_registrations` failed (`column "totp_secret_enc" ... does not exist`, five times in the Postgres log,
+12:42-12:44), the API answered `500 internal_error`, and the UI had no words for that code. Nothing had said the database
+was old: `/health/ready` answered `ready` and startup was silent (`make doctor` would have said so).
+
+**Reproduced** on a throwaway database: current code at `0010` gives 500, the same request after `alembic upgrade head`
+gives 202. Not a validation problem (the request reached the INSERT) and not a stuck account (the database had no users).
+
+**Fix for a machine in this state:** `make migrate` (or `make dev`). A compose stack built from older code then needs
+`docker compose up -d --build`. Both were done on the owner's machine on 5 December 2026 (database dump taken first, in
+the git-ignored `backups/`); `make doctor` is all green afterwards. **Guards:** the API now warns at startup in
+development and refuses to start in production, `/health/ready` is 503, errors carry a reference id, and
+`backend/tests/test_signup_errors.py` covers it. Screenshots: `phase-16-screenshots/`.

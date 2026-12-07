@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>CampusHaat — logo concepts</title>
+<style>
+@font-face { font-family: Inter; font-weight: 400; src: url(../../frontend/node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2); }
+@font-face { font-family: Inter; font-weight: 600; src: url(../../frontend/node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2); }
+@font-face { font-family: Hind; font-weight: 600; src: url(../../frontend/node_modules/@fontsource/hind-siliguri/files/hind-siliguri-bengali-600-normal.woff2); }
+:root { --g: #076a55; --a: #ffb52e; --ink: #16212e; --paper: #f6f4ee; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px; background: #e4e1d9; font: 14px/1.5 Inter, sans-serif; color: #1b1b1b; width: 1400px; }
+h1 { font-size: 22px; margin: 0 0 4px; } p.sub { margin: 0 0 20px; color: #555; }
+.concept { display: grid; grid-template-columns: 300px 1fr 300px; gap: 20px; background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 18px; align-items: center; }
+.concept h2 { font-size: 18px; margin: 0 0 6px; } .concept p { margin: 0 0 8px; color: #444; font-size: 13px; }
+.tiles { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; }
+.tile { display: grid; place-items: center; border-radius: 14px; }
+.tile.light { background: var(--paper); } .tile.dark { background: #0f1719; } .tile.green { background: var(--g); }
+.lockups { display: grid; gap: 12px; }
+.lock { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; }
+.lock.light { background: var(--paper); color: var(--ink); } .lock.dark { background: #0f1719; color: #eef0ea; } .lock.green { background: var(--g); color: #fff; }
+.wm { font-weight: 600; font-size: 24px; letter-spacing: -0.03em; line-height: 1; }
+.wm small { display: block; font: 600 13px/1.2 Hind, sans-serif; letter-spacing: 0; opacity: .8; margin-top: 4px; }
+.wm.lower { text-transform: none; }
+.fav { display: flex; gap: 10px; align-items: center; font-size: 12px; color: #666; }
+.fav span { display: grid; place-items: center; background: #dee1e6; border-radius: 6px; padding: 6px 10px; gap: 6px; grid-auto-flow: column; }
+.dark-fg { --fg: #eef0ea; } .light-fg { --fg: var(--g); }
+</style>
+</head>
+<body>
+<h1>CampusHaat logo — three concepts</h1>
+<p class="sub">Hand-built SVG, two brand colours (haat green #076a55, tag amber #ffb52e). Each shown at 96 / 48 / 32 / 16 px, on paper, dark and green, with the wordmark.</p>
+
+<svg width="0" height="0" style="position:absolute">
+  <!-- A · হ-awning: the top stroke of হ is a stall awning; the letter's curl ends in a dot (the campus) -->
+  <symbol id="A" viewBox="0 0 64 64">
+    <rect x="7" y="9" width="50" height="8" rx="2.5" fill="var(--fg, #076a55)"/>
+    <path d="M7 17h50v1.5a6.25 6.25 0 0 1-12.5 0 6.25 6.25 0 0 1-12.5 0 6.25 6.25 0 0 1-12.5 0 6.25 6.25 0 0 1-12.5 0Z" fill="#ffb52e"/>
+    <path d="M26 26.5C35.5 24 42.5 27.5 41.5 33 40.5 38.5 31 40.5 16.5 40.5" fill="none" stroke="var(--fg, #076a55)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M19 40.6C29 42 38 47 45.5 55" fill="none" stroke="var(--fg, #076a55)" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="23.5" cy="29" r="5.2" fill="#ffb52e"/>
+  </symbol>
+  <!-- B · Arcade: three canopy arches overlap like a row of haat stalls (or a university arcade); the middle one is amber -->
+  <symbol id="B" viewBox="0 0 64 64">
+    <path d="M6 54V36a12 12 0 0 1 24 0v18Z" fill="var(--fg, #076a55)"/>
+    <path d="M34 54V36a12 12 0 0 1 24 0v18Z" fill="var(--fg, #076a55)"/>
+    <path d="M18 54V27a14 14 0 0 1 28 0v27Z" fill="#ffb52e" stroke="var(--bgk, #f6f4ee)" stroke-width="3"/>
+    <path d="M26 54V36a6 6 0 0 1 12 0v18Z" fill="var(--bgk, #f6f4ee)"/>
+  </symbol>
+  <!-- C · Kantha stitch: one running-stitch thread (nakshi kantha) draws a lowercase h whose shoulder is a stall roof; the knot is amber -->
+  <symbol id="C" viewBox="0 0 64 64">
+    <rect x="4" y="4" width="56" height="56" rx="16" fill="#076a55"/>
+    <path d="M22 14v38M22 33c0-7 5-11 10.5-11S43 26 43 33v19" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="6 5.2"/>
+    <path d="M14 30 32.5 17 51 30" fill="none" stroke="#ffb52e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="43" cy="52" r="3.6" fill="#ffb52e"/>
+  </symbol>
+</svg>
+
+<template id="row">
+  <section class="concept">
+    <div><h2></h2><p class="why"></p><p class="risk"></p></div>
+    <div>
+      <div class="tiles">
+        <div class="tile light" style="width:120px;height:120px"><svg width="96" height="96"><use/></svg></div>
+        <div class="tile dark dark-fg" style="width:120px;height:120px;--bgk:#0f1719"><svg width="96" height="96"><use/></svg></div>
+        <div class="tile green dark-fg" style="width:120px;height:120px;--bgk:#076a55"><svg width="96" height="96"><use/></svg></div>
+        <div class="tile light" style="width:64px;height:64px"><svg width="48" height="48"><use/></svg></div>
+        <div class="tile light" style="width:44px;height:44px"><svg width="32" height="32"><use/></svg></div>
+        <div class="fav"><span><svg width="16" height="16"><use/></svg>CampusHaat — tab</span></div>
+      </div>
+    </div>
+    <div class="lockups">
+      <div class="lock light"><svg width="44" height="44"><use/></svg><div class="wm">CampusHaat<small>ক্যাম্পাসহাট</small></div></div>
+      <div class="lock dark dark-fg" style="--bgk:#0f1719"><svg width="44" height="44"><use/></svg><div class="wm">CampusHaat<small>ক্যাম্পাসহাট</small></div></div>
+    </div>
+  </section>
+</template>
+<div id="out"></div>
+<script>
+const concepts = [
+  ['A', 'A · হ-awning', 'The Bangla হ of হাট, hand-drawn: its top stroke is a green stall bar with an amber scalloped awning, and the knot the letter starts from is an amber dot, the campus. Bangla-first and impossible to mistake for a Latin brand.', 'Risk: a bar over a curve with a diagonal leg can be read as the Indian rupee sign ₹ by people who do not read Bangla. At 16 px the letter blurs, so the favicon would need a simpler cut.'],
+  ['B', 'B · Arcade', 'Three canopy arches overlap: a row of haat stalls, and the arcade of an old university hall. The tall amber arch in the middle is "your" stall. Pure geometry, strong at every size.', 'Risk: arches are a common architectural motif; it says "market + campus" but not "Bangladesh" without the wordmark.'],
+  ['C', 'C · Kantha stitch', 'One running-stitch thread, like nakshi kantha embroidery, sews a lowercase h (haat); an amber stall roof sits on its shoulder and the thread ends in an amber knot. Handmade, local, student-to-student.', 'Risk: the dashed stitch fills in below 24 px; the favicon uses a solid line.'],
+];
+const out = document.getElementById('out'), tpl = document.getElementById('row');
+for (const [id, title, why, risk] of concepts) {
+  const n = tpl.content.cloneNode(true);
+  n.querySelector('h2').textContent = title; n.querySelector('.why').textContent = why; n.querySelector('.risk').textContent = risk;
+  n.querySelectorAll('use').forEach((u) => u.setAttribute('href', '#' + id));
+  out.append(n);
+}
+</script>
+</body>
+</html>

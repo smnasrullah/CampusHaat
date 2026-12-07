@@ -1,17 +1,36 @@
 # Workflows (mermaid — renders on GitHub / VS Code / mermaid.live)
 
-## 1. Sign-up: details, then ONE verification method, then NID
-Details and threat model: `10-IDENTITY-THREAT-MODEL.md`.
+## 1. Sign-up per account type: details, then ONE verification method, then (delivery / shop) NID and approval
+Details and threat model: `10-IDENTITY-THREAT-MODEL.md`. Since Phase 19 an account has exactly one **type**
+(`users.account_type`): `user` (student / teacher), `delivery`, `shop`, or `admin` (made by an admin only). Each type has
+its own sign-up and sign-in page; the same Gmail and phone may hold one account of each type (unique per
+`(account_type, blind index)`), each with its own password, authenticator, backup codes, sessions and lockout.
+
+```mermaid
+flowchart LR
+  J[/join: three cards/] --> RU[/register: student or teacher/]
+  J --> RD[/delivery/register/]
+  J --> RS[/shop/register/]
+  RU -->|verified| UA[ACTIVE: /app at once, no NID]
+  RD -->|verified| DK[PENDING_KYC: /delivery/onboarding]
+  RS -->|verified| SK[PENDING_KYC: /shop/onboarding]
+  DK -->|NID sent, admin approves NID| DA[ACTIVE, approval pending]
+  SK -->|NID sent, admin approves NID| SA[ACTIVE, approval pending]
+  DA -->|admin approves the account| DC[/delivery console: accept the rules before the first offer/]
+  SA -->|admin approves the account| SC[/shop console/]
+```
+
 ```mermaid
 sequenceDiagram
-  actor U as User
+  actor U as Person
   participant W as Web
   participant A as API
   actor Ad as Admin
   W->>A: GET /auth/methods  -> every method + enabled (VERIFICATION_METHODS, default totp)
-  U->>W: email, phone, password, profession, university (+ CAPTCHA)
-  W->>A: POST /auth/register
-  A->>A: canonicalise gmail + BD phone, pending_registrations row (reserves nothing, sends nothing)
+  U->>W: email, phone, password + the type's own details (+ CAPTCHA)
+  Note over U,W: user: profession, university, department, batch / delivery: vehicle, base district, served districts, address / shop: name, address, district, trade licence (optional)
+  W->>A: POST /auth/register {account_type: user | delivery | shop, ...}  ("admin" -> 422)
+  A->>A: canonicalise gmail + BD phone, pending_registrations row with account_type (+ delivery / shop details encrypted); reserves nothing, sends nothing
   A-->>W: 202 {registration_token, expires_at, methods}  (same answer for every valid input)
   U->>W: picks one enabled method
   W->>A: POST /auth/register/method {registration_token, method}
@@ -19,52 +38,88 @@ sequenceDiagram
     A-->>W: {totp_uri, totp_secret}  (secret kept encrypted on the pending row, same secret on repeat)
     U->>W: scan QR, enter 6-digit code
     W->>A: POST /auth/register/totp/confirm  (5 tries per sign-up)
-    A-->>W: access token + 8 backup codes (shown once)
+    A-->>W: access token + 8 backup codes (shown once) + replaced_account_type
   else email_otp (only when switched on)
-    A--)U: 6-digit code by email (or "you already have an account", same response)
+    A--)U: 6-digit code by email (or "you already have an account" of this type, same response)
     W->>A: POST /auth/register/email-otp/verify   (resend: POST /auth/email-otp/send purpose=signup)
     A-->>W: access token (email_verified_at set, no backup codes)
   end
-  Note over A: proven: re-check uniqueness, INSERT users (UNIQUE) as PENDING_KYC, deadline = now+7d, verified_via
-  U->>W: NID number, name, DOB, front/back (+selfie)
-  W->>A: POST /kyc  (magic-byte image check, private storage)
-  Ad->>A: GET /admin/kyc/{id}  (decrypt NID, audited)
-  alt approve
-    Ad->>A: POST approve --> ACTIVE
-  else reject / deadline missed
-    Ad->>A: POST reject --> CLOSED  (admin may reopen)
+  Note over A: proven: re-check uniqueness WITHIN the type, INSERT users (UNIQUE per type). user -> ACTIVE; delivery / shop -> PENDING_KYC (deadline now+7d) + delivery_profiles / shops row (approval pending)
+  opt delivery / shop only (a user account calling /kyc gets 403 kyc_not_required)
+    U->>W: NID number, name, DOB, front/back (+selfie) on the onboarding screen
+    W->>A: POST /kyc  (magic-byte image check, private storage; one live NID per (type, NID))
+    Ad->>A: GET /admin/kyc/{id}  (decrypt NID, audited; the queue lists delivery and shop accounts only)
+    alt approve
+      Ad->>A: POST approve --> ACTIVE
+      Ad->>A: POST /admin/applications/{account}/approve --> approval_status approved (needs the NID first)
+    else reject / deadline missed
+      Ad->>A: POST reject --> CLOSED  (admin may reopen)
+    end
   end
 ```
+
+One signed-in account per browser: a sign-in or sign-up of another account in the same browser ends the session the
+browser's refresh cookie belonged to (`replaced_by_sign_in`), and the answer's `replaced_account_type` lets the app say
+which account was signed out.
 
 ## 2. Account state machine
 ```mermaid
 stateDiagram-v2
   [*] --> pending_registration: register (not a users row)
   pending_registration --> [*]: 48 h without a proof (deleted)
-  pending_registration --> PENDING_KYC: one enabled method proven (TOTP or Gmail OTP)
+  pending_registration --> ACTIVE: user account, one method proven (TOTP or Gmail OTP)
+  pending_registration --> PENDING_KYC: delivery / shop account, one method proven
   PENDING_KYC --> ACTIVE: admin approves NID
-  PENDING_KYC --> CLOSED: rejected, or deadline passed with no NID submitted
-  CLOSED --> PENDING_KYC: admin reopen (new deadline)
+  PENDING_KYC --> CLOSED: rejected, or deadline passed with no NID submitted (delivery / shop only)
+  CLOSED --> PENDING_KYC: admin reopen of a delivery / shop account (new deadline)
+  CLOSED --> ACTIVE: admin reopen of a user account (no NID)
   ACTIVE --> SUSPENDED: admin
   ACTIVE --> BLOCKED: admin
   SUSPENDED --> ACTIVE: admin unblock
   BLOCKED --> ACTIVE: admin unblock
-  ACTIVE --> PENDING_VERIFY: admin resets the user's methods (NID approved)
-  PENDING_KYC --> PENDING_VERIFY: admin resets the user's methods (NID approved)
-  PENDING_VERIFY --> ACTIVE: user sets up a method at next login (status_after_verify, NID already approved)
-  PENDING_VERIFY --> PENDING_KYC: same, NID not approved yet (new deadline)
+  ACTIVE --> PENDING_VERIFY: admin resets the account's methods
+  PENDING_KYC --> PENDING_VERIFY: admin resets the account's methods (NID approved)
+  PENDING_VERIFY --> ACTIVE: method set up at next login (user account, or NID already approved)
+  PENDING_VERIFY --> PENDING_KYC: same, delivery / shop with no approved NID yet (new deadline)
   PENDING_KYC --> CLOSED: email claim approved (email_claimed)
   ACTIVE --> CLOSED: email claim approved (email_claimed)
 ```
+Delivery and shop accounts carry a second, admin-owned state on `delivery_profiles.approval_status` /
+`shops.approval_status`: `pending` -> `approved` (needs the account ACTIVE, i.e. the NID approved) -> `suspended` or
+`rejected` (and back to `approved`). Until approved, the console routes answer `403 application_pending` /
+`application_rejected` / `application_suspended` and the web app shows the onboarding screen.
+
 `PENDING_VERIFY` (formerly `PENDING_2FA`, renamed by migration 0011) means "no verification method yet": every signed-in route answers `403 verification_required`,
 and the password at login only leads to setting a method up. It is entered only by an admin method reset; a blocked, suspended or closed
 account keeps its status through a reset. An email claim closes the squatting account with `blocked_reason = email_claimed`;
 a later NID approval does not reopen it, and an admin "reopen" leaves it on a placeholder email (phone login only).
 
+### Unfinished accounts (resume instead of refuse)
+Leaving a sign-up half-way blocks nothing: a pending registration reserves nothing, so the same details simply start a new
+one (new registration token, new authenticator key). The first one proven makes the account; the older token can then
+create or change nothing (`identifier_in_use`).
+
+A `users` row that nobody ever verified can still exist (the sign-up before migration 0011 created the row first, status
+`pending_2fa`, now `pending_verify`). When a new sign-up is proven and its email or phone is on such a row, the row is
+**finished with the new details** (`services/registration.py::_unfinished_account`, audited `auth.register_resumed`)
+instead of answering `identifier_in_use`:
+
+| Condition | Rule |
+|---|---|
+| exactly one account of the sign-up's type holds the email or the phone | required; two different accounts are never merged |
+| it never got anywhere | `pending_verify`; no `verified_via`, confirmed authenticator, method row, NID submission, session, sign-in, username, blocked reason or temporary password |
+| it is the same account type | always: an unfinished account of another type is never touched (its row stays, the new sign-up makes a separate account) |
+| same email **and** phone | resumed at once |
+| only one of the two | only when the account is older than 1 hour |
+| its mailbox or phone was proven before (pre-0011) | only a Gmail-code sign-up proving that same address; an authenticator proves neither identifier |
+
+The password, profile and verification method are replaced; old authenticator setup tokens stop working. `/auth/register`
+answers the same either way. Active, NID-stage, reset, closed, blocked and admin accounts are never touched.
+
 ## 3. Login, sessions, forgot password
 ```mermaid
 flowchart TD
-  L[POST /auth/login password] -->|ok| M[mfa_token 5 min + enrolled AND enabled methods, last used first]
+  L[POST /auth/login identifier + password + account_type, from that type's own sign-in page] -->|ok| M[mfa_token 5 min + enrolled AND enabled methods, last used first]
   L -->|methods enrolled, none enabled| NM[403 no_method_available: contact support, never a new TOTP setup]
   L -->|no method enrolled yet| SU[setup payload: TOTP setup, or method_setup when TOTP is off]
   M -->|email_otp| EO[POST /auth/email-otp/send purpose=login + mfa_token: code to the STORED address]
@@ -82,6 +137,9 @@ flowchart TD
 ```
 
 `/auth/login/totp` is kept as an alias of `/auth/login/verify` (6 digits = totp, anything else = backup_code).
+Every sign-in, reset and recovery names its `account_type` (default `user`); an account of another type with the same
+identifier answers exactly like no account. Captcha counters and reset-code subjects carry the type, so one account's
+failures never slow down or lock the same person's account of another type.
 Reset email codes are keyed on the blind index of the identifier as typed (canonicalised), so cooldowns and limits never
 link a phone number to an email address; send and verify must use the same identifier. Sign-up, reset and email-claim
 codes (anyone can ask for them without signing in) are capped at `EMAIL_OTP_PER_ADDRESS_PER_DAY` (20) mails per
@@ -112,14 +170,14 @@ add / remove methods in the security settings. Recovery is for someone with **no
 ```mermaid
 flowchart TD
   B{backup code or other method left?} -->|yes| BC[log in with it -> /me/totp/reenrol password + code -> confirm new app]
-  B -->|no| RS[POST /auth/recovery/start identifier + CAPTCHA: always 202, same shape]
-  RS -->|account exists, not blocked, approved NID, under 3 failures in 7 days, none open| MODE{Gmail OTP enabled?}
+  B -->|no| RS[POST /auth/recovery/start identifier + account_type + CAPTCHA: always 202, same shape]
+  RS -->|account of that type exists, not blocked, approved NID if delivery / shop, under 3 failures in 7 days, none open| MODE{Gmail OTP enabled?}
   RS -->|anything else| DEC[same 202, with email off a decoy token that is never stored]
   MODE -->|yes: email mode| EM[link mailed to the STORED address]
   MODE -->|no: key mode| KEY[recovery_token in the response, shown once]
   EM --> V
   KEY --> V
-  V[POST /auth/recovery/verify token + NID + password, ONE try]
+  V[POST /auth/recovery/verify token + NID for delivery / shop + password, ONE try]
   V -->|any factor wrong| FL[failed, one generic recovery_failed]
   V -->|all pass| PA[pending_admin: owner mailed a token-free warning in key mode]
   PA -->|admin reject| RJ[rejected + mail]
@@ -128,8 +186,9 @@ flowchart TD
   AP -->|after 24 h: token + password| RE[new secret pending -> code from new app: POST /auth/totp/reenrol/confirm]
   RE --> DONE[completed: new app registered as the totp method, account active again, new backup codes, all old sessions revoked, mail]
 ```
-Factors: NID matches the account's approved NID, password, account open, plus the mailed link only in email mode. There is
-no SMS factor. In key mode the response token proves no inbox, which is why the owner's inbox gets the warning mails at
+Factors: NID matches the account's approved NID (delivery and shop accounts only: a student / teacher account has no
+NID, so its password and the admin's review carry the decision), password, account open, plus the mailed link only in
+email mode. There is no SMS factor. Admin accounts cannot start a recovery: another admin resets their methods. In key mode the response token proves no inbox, which is why the owner's inbox gets the warning mails at
 submit and at approval, and why the cool-off and the cancel button matter. A request started in one mode completes in that
 mode (flipping `VERIFICATION_METHODS` mid-request does not add the email factor). The in-app cancel keeps the session
 that cancelled and revokes the others; the mailed cancel link revokes every device.
@@ -166,7 +225,8 @@ with that account until an admin acts (`09-ROADMAP-AND-OPEN-DECISIONS.md`, open 
 
 ## 3d. Admin resets a user's methods
 `POST /admin/users/{id}/verification/reset {reason, totp_code}`: needs the admin's own fresh authenticator code, an
-approved NID on the target, and never targets oneself or another admin. All methods and backup codes are cleared, sessions
+approved NID on a delivery / shop target (a student / teacher account has none: the admin checks it another way), and
+never targets oneself or another admin. All methods and backup codes are cleared, sessions
 are revoked, open recovery requests are cancelled, the account becomes `PENDING_VERIFY` (unless blocked, suspended or
 closed) and the user sets a method up at the next login (always a NEW authenticator secret: a confirmed one is never shown
 on the password alone). `GET /admin/users/{id}/verification` shows `verified_via`, the methods and their dates, never a secret.
@@ -208,6 +268,7 @@ sequenceDiagram
   actor S as Seller
   actor Ad as Admin
   participant A as API + ledger
+  Note over C,A: a delivery account: NID approved + account approved by an admin (otherwise 403 kyc_required / application_pending)
   C->>A: acknowledge latest delivery rules (required)
   C->>A: POST offer {fee, eta} (only orders in my service areas)
   A-->>B: offers list (first name, rating, deliveries)
@@ -271,7 +332,7 @@ Escrow is offered for delivery orders only; pickup orders are cash (COD / cash a
 ```mermaid
 flowchart LR
   P[Poster: job / task / private / project] --> V{visibility}
-  V -->|PUBLIC| all[everyone verified]
+  V -->|PUBLIC| all[any member; guests see a teaser]
   V -->|UNIVERSITY| uni[same university]
   V -->|PRIVATE| inv[invited by username or email]
   all & uni & inv --> Q[Taker sends proposal: cover letter, bid, days - may edit, withdraw, send again]
@@ -362,29 +423,78 @@ sequenceDiagram
   participant R as Redis
   participant W2 as API worker 2
   actor B as Bob (worker 2)
-  B->>W2: WebSocket /ws, first frame {auth, token}
+  B->>W2: POST /ws/ticket
+  W2-->>B: {ticket} (single use, 30 s, kept hashed in Redis)
+  B->>W2: WebSocket /ws, first frame {auth, ticket}
   W2-->>B: ready {online}
-  A->>W1: POST /conversations/{id}/messages
-  W1->>DB: store message (+ one unread notification)
-  W1-->>A: 201
+  A->>W1: POST /conversations/{id}/messages {body, client_msg_id, reply_to_id?}
+  W1->>DB: next seq (UPDATE ... RETURNING), encrypt body (AES-256-GCM), store (+ one unread notification)
   W1->>R: publish (only after the commit)
+  W1-->>A: 201 (a retry with the same client_msg_id returns the same message)
   R-->>W2: event
   W2-->>B: message
-  B->>W2: typing
-  W2->>R: publish
-  R-->>W1: event
-  W1-->>A: typing
+  B->>W2: delivered {conversation_id, seq} (membership checked)
+  W2->>R: receipt
+  R-->>W1: receipt
+  W1-->>A: receipt (refetch ticks)
 ```
-| Chat | Created by | Members |
-|---|---|---|
-| direct, listing, posting | a user | the two people; a listing / posting chat must include its seller / poster |
-| order | the server when the order is placed | buyer and seller; the courier from `courier_assigned` on, **seeing nothing older** |
-| contract | the server when a proposal is accepted | client and freelancer |
+| Chat | Created by | Members | Request? |
+|---|---|---|---|
+| direct | any account (not to an admin; a courier only with someone it shares a running order with) | the two people | **yes between strangers**; no once they share any accepted chat, nor when an admin starts it |
+| listing, posting | a user | the two people; must include the seller / poster | no (the seller / poster invited contact) |
+| order | the server when the order is placed | buyer and seller; the courier from `courier_assigned` on, **seeing nothing older** | no |
+| contract | the server when a proposal is accepted | client and freelancer | no |
+| support | the account, `POST /support/conversation` (one per account) | the account only; **admins answer as "CampusHaat Admin"** and are never members | no |
 
+**Message requests** (`conversations.request_state`):
+```mermaid
+stateDiagram-v2
+  [*] --> none: known people / listing / order / contract / support / admin
+  [*] --> pending: direct chat between strangers
+  pending --> accepted: recipient accepts, or answers
+  pending --> declined: recipient declines, or blocks
+  declined --> pending: requester writes again after 30 days
+  note right of pending: requester may send 3 messages, no links, no photos\nno typing, presence or read receipts\nrecipient sees it under "Requests"
+  note right of declined: the requester still sees "pending"
+```
+
+- **Ordering:** every message takes the next `seq` of its conversation; history pages with `before_seq` (or `before=<message id>`), a reconnecting app catches up with `after_seq`. Unread counts compare `seq` with the member's `last_read_seq`.
+- **Ticks:** `last_delivered_seq` / `last_read_seq` per member. Sent = the 201; delivered = every other member's `last_delivered_seq` ≥ seq; seen = every other member's `last_read_seq` ≥ seq, shown only if nobody involved hid read receipts.
+- **Replies** quote a message of the same chat that the writer can see (the courier cannot quote what was written before it joined).
+- **Edit / delete:** own messages; edit within 15 minutes (the old text is kept for reports); delete shows "message removed" at once and is purged after 30 days unless reported.
+- **Mute:** no notifications for that chat until the time chosen; unread still counts.
 - Order events post a **system message** (a code the UI translates). System messages cannot be edited or deleted (ORM guard + PostgreSQL trigger).
-- History pages backwards with `?before=<message id>`; unread counts come from `last_read_at`.
-- **Block:** the pair cannot start or continue a chat and sees no presence or typing. In an order or contract chat they can still write **while it is running**, so a block cannot strand a delivery.
-- **Report:** a member reports a message or person; an admin sees only the reported message (audited).
+- **Block:** the pair cannot start or continue a chat and sees no presence or typing; blocking someone who sent a request declines it. In an order or contract chat they can still write **while it is running**, so a block cannot strand a delivery. A chat with a blocked, suspended or closed account is read-only.
+- **Report:** a member reports a person, or ticks up to 20 messages of one chat; an admin types a reason and sees only those messages (with the text before any edit), each decrypt audited. `support` chats are the admin team's inbox (`/admin/support`).
+
+### Report to admin (Phase 19-3, `services/support_reports.py`)
+The footer's **Report to admin** writes into the sender's one `support` chat (so it is sealed like every message) and adds a ticket row for the admins' queue.
+```mermaid
+sequenceDiagram
+  participant U as member (user / delivery / shop)
+  participant A as API
+  participant C as support chat (encrypted)
+  participant Q as support_reports (no text)
+  participant D as admin Inbox -> Reports
+  U->>A: POST /support/reports {category, text, screenshot_url?, client_msg_id}
+  A->>A: clean text, https-only link, 10..1500 chars, 5 per hour per account, same text once a day
+  A->>C: message "Report · Payment ..." (chat rules apply too)
+  A->>Q: ticket: category, status open, no assignee
+  A-->>D: live "support" event (no text)
+  D->>A: PATCH /admin/support/reports/{id}  (assign / resolve / reopen)
+  D->>C: admin reply (audited) -> sender gets the "new message" notification, the answer is from "CampusHaat Admin"
+```
+```mermaid
+stateDiagram-v2
+  [*] --> open: report sent
+  open --> in_progress: an admin assigns it, or sends the first reply (replier takes it if nobody has)
+  open --> resolved: admin
+  in_progress --> resolved: admin
+  resolved --> open: admin reopens
+  note right of resolved: a later reply does not reopen it;
+the Chats tab's "waiting" flag still shows it
+```
+Guests get a log-in prompt (nothing anonymous). Admins have no Report button (they have no support chat). The queue list shows category, account, status, assignee and age, never text; reading a report means opening its chat, which is audited (`admin.support_view`). A new report always opens a new ticket in the same chat.
 
 ## 10. Notifications (`services/notifications.py`)
 ```mermaid
@@ -428,3 +538,26 @@ sequenceDiagram
   S->>A: DELETE /listings/{id}  (archive)
   A->>St: delete the listing's files after the commit
 ```
+
+## 13. Guests: browse, gate, sign in, return
+```mermaid
+flowchart TD
+  G[Guest: no account] --> B[Browse and filter products, open one]
+  G --> J[Job board: PUBLIC open posts as teasers]
+  B -->|Buy / cart / save / message| M[Prompt: Sign up or Log in. The action is noted in this tab]
+  J -->|open a teaser| T[Teaser + gate card]
+  M --> A["/login?next=… or /register?next=…"]
+  T --> A
+  A -->|log in| R[Back on the same page]
+  A -->|sign up| V[Verification method] --> N["/app/kyc?next=…: send NID"] --> R
+  R --> S{account active?}
+  S -->|yes| D[Noted action done: checkout opens, item added or saved, chat opens]
+  S -->|"no (NID not approved)"| L[Limited: browse, chat, read PUBLIC posts; banner links to verification; the action stays noted]
+```
+| Who | Products | Job board | Full job | Buy, apply, post, sell, review |
+|---|---|---|---|---|
+| Guest | public fields only | PUBLIC + open, teaser | no | no |
+| Signed in, NID not approved | full | PUBLIC (+ own) | PUBLIC (+ own) | no |
+| Active | full | PUBLIC, own university, invitations | yes, by visibility | yes |
+
+`next` is accepted only as a path of this site (`lib/safeNext.ts`). The noted action lives in `sessionStorage` for at most an hour and is written only by a click on our own button, so a link cannot make someone add, save or message anything (`lib/intent.ts`).

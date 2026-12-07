@@ -2,13 +2,12 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routers import admin, auth, chat, contracts, jobs, kyc, listings, media, notifications, orders, realtime as live, reference, saved, social, webhooks
-from app.core import events, kv, realtime
+from app.api.routers import admin, auth, chat, contracts, dashboards, jobs, kyc, listings, media, notifications, orders, public, realtime as live, reference, saved, social, webhooks
+from app.core import diagnostics, events, kv, realtime
 from app.core.config import get_settings
 from app.services import readiness
 
@@ -33,6 +32,11 @@ log = logging.getLogger(__name__)
 
 def run_startup_checks() -> None:
     """Refuse to start on a half-configured deployment (called by the lifespan; tests call it directly)."""
+    if problems := settings.secret_problems():  # these would otherwise fail later, as a 500 in the middle of a sign-up
+        raise RuntimeError(
+            "Secrets are not usable: " + "; ".join(problems) + ". Generate new values with `make secrets` and paste them into .env "
+            "(changing HMAC_KEY or ENCRYPTION_KEY makes data already stored unreadable)."
+        )
     if settings.env == "production" and (problems := settings.production_problems()):
         raise RuntimeError("Not ready for production, set: " + "; ".join(problems))
     if problems := settings.payment_problems():  # a half-configured gateway must not start in any environment
@@ -48,7 +52,7 @@ def run_startup_checks() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     run_startup_checks()
-    await readiness.warn_if_unseeded()
+    await readiness.check_on_startup()
     yield
     await events.drain()
     await realtime.close()
@@ -64,12 +68,14 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.env != "production" else None,
 )
 
+app.add_middleware(diagnostics.CatchErrorsMiddleware)  # added first = innermost
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "X-Captcha-Token", "Idempotency-Key"],
+    expose_headers=[diagnostics.HEADER],
 )
 
 
@@ -85,17 +91,18 @@ async def security_headers(request: Request, call_next):
     return resp
 
 
+app.add_middleware(diagnostics.RequestIdMiddleware)  # added last = outermost
+
+
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, exc: RequestValidationError):
-    """Say what is wrong without echoing what was sent (passwords, codes, NID numbers)."""
-    errors = [{k: e[k] for k in ("type", "loc", "msg") if k in e} for e in exc.errors()]
-    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+    """Say what is wrong, field by field, without echoing what was sent (passwords, codes, NID numbers)."""
+    return diagnostics.validation_error(exc)
 
 
 @app.exception_handler(Exception)
-async def unhandled(request: Request, exc: Exception):  # never leak stack traces / SQL to clients
-    logging.getLogger("campushaat").exception("unhandled error on %s", request.url.path)
-    return JSONResponse(status_code=500, content={"detail": {"code": "internal_error", "message": "Something went wrong"}})
+async def unhandled(request: Request, exc: Exception):  # only for what fails outside CatchErrorsMiddleware
+    return diagnostics.server_error(request.scope, exc)
 
 
 @app.get("/health")
@@ -106,10 +113,10 @@ async def health():
 
 @app.get("/health/ready")
 async def ready():
-    """Readiness: the database answers and the reference data is seeded."""
+    """Readiness: the database answers, is migrated to this code's head and the reference data is seeded."""
     ok, checks = await readiness.check()
     return JSONResponse(status_code=200 if ok else 503, content={"status": "ready" if ok else "not_ready", "checks": checks})
 
 
-for r in (auth.router, auth.me_router, reference.router, kyc.router, listings.router, media.router, orders.router, jobs.router, contracts.router, social.router, chat.router, live.router, notifications.router, saved.router, admin.router, webhooks.router):
+for r in (auth.router, auth.me_router, reference.router, kyc.router, listings.router, media.router, orders.router, jobs.router, contracts.router, social.router, chat.router, live.router, notifications.router, saved.router, public.router, dashboards.router, admin.router, webhooks.router):
     app.include_router(r, prefix=settings.api_prefix)

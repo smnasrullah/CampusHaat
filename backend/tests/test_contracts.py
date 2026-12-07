@@ -305,11 +305,19 @@ async def test_dispute_freezes_work_until_withdrawn_or_resolved(client, totp_clo
 
 
 async def test_admin_cannot_resolve_their_own_dispute(client, totp_clock):
-    admin, u = await people(client, totp_clock, free=0)
-    u["client"] = admin
-    p = await post(client, admin)
+    """Defence in depth: since Phase 19 an admin account cannot post or take jobs, so a party becoming an admin is
+    simulated by changing the client's account type after the dispute."""
+    import uuid
+
+    from app.models.enums import AccountType
+
+    _, u = await people(client, totp_clock, client=0, free=1)
+    p = await post(client, u["client"])
     prop = (await apply(client, u["free"], p)).json()
-    cid = (await client.post(f"/proposals/{prop['id']}/accept", headers=admin["headers"])).json()["id"]
+    cid = (await client.post(f"/proposals/{prop['id']}/accept", headers=u["client"]["headers"])).json()["id"]
     await client.post(f"/contracts/{cid}/dispute", headers=u["free"]["headers"], json={"reason": "reason"})
-    r = await client.post(f"/admin/contracts/{cid}/resolve", headers=admin["headers"], json={"outcome": "cancel", "note": "my own"})
+    async with SessionLocal() as db:
+        (await db.get(User, uuid.UUID(u["client"]["id"]))).account_type = AccountType.ADMIN
+        await db.commit()
+    r = await client.post(f"/admin/contracts/{cid}/resolve", headers=u["client"]["headers"], json={"outcome": "cancel", "note": "my own"})
     assert code(r) == "cannot_resolve_own_dispute"

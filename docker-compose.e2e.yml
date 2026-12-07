@@ -6,7 +6,7 @@ x-e2e-env: &e2e-env
   DATABASE_URL: postgresql+asyncpg://campushaat:${POSTGRES_PASSWORD}@db:5432/campushaat
   REDIS_URL: redis://redis:6379/0
   SECRET_KEY: e2e-secret-key-e2e-secret-key-e2e-secret
-  HMAC_KEY: e2e-hmac-key
+  HMAC_KEY: e2e-hmac-key-e2e-hmac-key-e2e-hmac
   EMAIL_BACKEND: console
   CAPTCHA_BACKEND: disabled
   PUSH_BACKEND: disabled

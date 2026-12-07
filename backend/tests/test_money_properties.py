@@ -183,18 +183,25 @@ class LedgerMachine(RuleBasedStateMachine):
     def books_balance(self):
         assert sum((d for d, _ in self.bal.values()), mr.ZERO) == sum((c for _, c in self.bal.values()), mr.ZERO)
 
+    def sellers_owe(self) -> Decimal:
+        """What sellers who bore a delivery fee owe the platform (their payable went negative): it is recovered from their next sale."""
+        return sum((-b for b in (self.balance(K.SELLER_PAYABLE, w) for w in ("s0", "s1")) if b < 0), mr.ZERO)
+
     @invariant()
     def no_money_created(self):
         expense = self.balance(K.PLATFORM_EXPENSE)
         escrow = self.balance(K.PLATFORM_ESCROW)
         assert escrow == self.cash_in - self.payouts - self.refunds_paid  # the reconciliation identity
-        assert self.payouts + self.refunds_paid <= self.cash_in + expense  # out never exceeds in (+ what the platform chose to pay)
+        # out never exceeds in, plus what the platform chose to pay, plus what a seller who bore the fee still owes it
+        assert self.payouts + self.refunds_paid <= self.cash_in + expense + self.sellers_owe()
 
     @invariant()
     def accounts_stay_sane(self):
         for (kind, owner), (d, c) in self.bal.items():
-            if kind != K.SELLER_PAYABLE:  # a seller who bore a fee may owe the platform
+            if kind not in (K.SELLER_PAYABLE, K.PLATFORM_ESCROW):  # a seller who bore a fee may owe the platform ...
                 assert mr.signed_balance(kind, d, c) >= 0, (kind, owner)
+        # ... and until that is recovered the escrow holds that much less than it has promised out (decision 41, docs/09): never more
+        assert self.balance(K.PLATFORM_ESCROW) + self.sellers_owe() >= 0, "escrow short by more than sellers owe"
         for o in self.orders:
             held = self.balance(K.BUYER_FUNDS, o["buyer"])
             assert held >= 0

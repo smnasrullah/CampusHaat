@@ -8,14 +8,22 @@ class S(str, enum.Enum):
         return self.value
 
 
-class Role(S):
-    USER = "user"  # student / teacher: buyer + seller + job poster + job taker in ONE account
-    DELIVERY = "delivery"
-    SHOP = "shop"
-    ADMIN = "admin"
+class AccountType(S):
+    """One users row = one account of exactly one type. The same Gmail/phone may hold one account of each type."""
+
+    USER = "user"  # student / teacher: buyer + seller + job poster + job taker in ONE account; no NID
+    DELIVERY = "delivery"  # courier: NID + admin approval + rules acknowledgement before bidding
+    SHOP = "shop"  # sells in bulk, prepares pickup orders: NID + admin approval
+    ADMIN = "admin"  # created by an admin only
+
+    @property
+    def needs_nid(self) -> bool:
+        return self in (AccountType.DELIVERY, AccountType.SHOP)
 
 
-class RoleStatus(S):
+class ApprovalStatus(S):
+    """Admin decision on a delivery or shop account (kept on delivery_profiles / shops), after its NID was approved."""
+
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
@@ -264,6 +272,16 @@ class ConversationKind(S):
     ORDER = "order"
     POSTING = "posting"
     CONTRACT = "contract"
+    SUPPORT = "support"  # an account <-> the admin team (one per account)
+
+
+class RequestState(S):
+    """Message requests: a `direct` chat between strangers starts PENDING (services/chat.py)."""
+
+    NONE = "none"  # no request needed (order, contract, listing, posting, support, admin, people who know each other)
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
 
 
 class ReviewContext(S):
@@ -287,6 +305,23 @@ class ReportStatus(S):
     INVESTIGATING = "investigating"
     RESOLVED = "resolved"
     DISMISSED = "dismissed"
+
+
+class SupportReportCategory(S):
+    """What a "Report to admin" is about (the chips in the footer dialog)."""
+
+    BUG = "bug"
+    PAYMENT = "payment"
+    DELIVERY = "delivery"
+    ACCOUNT = "account"
+    ABUSE = "abuse"
+    OTHER = "other"
+
+
+class SupportReportStatus(S):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    RESOLVED = "resolved"
 
 
 class NotifyEvent(S):

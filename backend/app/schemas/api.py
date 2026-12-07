@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, fie
 
 from app.core.storage import media_url
 from app.models.enums import (
+    AccountType,
     BudgetType,
     Condition,
     ConversationKind,
@@ -22,7 +23,10 @@ from app.models.enums import (
     PostType,
     Profession,
     ReportTarget,
+    RequestState,
     ReviewContext,
+    SupportReportCategory,
+    SupportReportStatus,
     VehicleType,
     Visibility,
 )
@@ -33,18 +37,74 @@ class ORM(BaseModel):
 
 
 # ------------------------------------------------------------------ auth
+# Which account a sign-in, reset or recovery is about. One person may hold one account of each type.
+SignInType = Literal["user", "delivery", "shop", "admin"]
+
+
+class DeliveryDetailsIn(BaseModel):
+    """Sign-up of a delivery account. The address and the areas are visible to admins only."""
+
+    vehicle: VehicleType
+    base_area_id: uuid.UUID  # base district
+    service_area_ids: list[uuid.UUID] = Field(min_length=1, max_length=64)  # districts served
+    address: str = Field(min_length=8, max_length=500)
+
+
+class ShopDetailsIn(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    description: str | None = Field(default=None, max_length=2000)
+    address: str = Field(min_length=8, max_length=500)
+    area_id: uuid.UUID  # district
+    trade_license: str | None = Field(default=None, max_length=60)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+
+
 class RegisterIn(BaseModel):
+    """One sign-up form per account type (admin accounts are made by an admin only, so "admin" is refused here).
+    user: profession + institution (+ department, batch); delivery: `delivery`; shop: `shop`."""
+
+    account_type: Literal["user", "delivery", "shop"] = "user"
     email: EmailStr
     phone: str
     password: str = Field(min_length=10, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
-    profession: Profession
-    institution_id: uuid.UUID
+    profession: Profession | None = None
+    institution_id: uuid.UUID | None = None
     department: str | None = Field(default=None, max_length=120)
     batch_year: int | None = Field(default=None, ge=1990, le=2100)
     area_id: uuid.UUID | None = None
+    delivery: DeliveryDetailsIn | None = None
+    shop: ShopDetailsIn | None = None
     accept_terms: bool
     language: str = Field(default="bn", pattern="^(bn|en)$")  # language of the verification email
+
+    @model_validator(mode="after")
+    def _no_fields_of_another_type(self) -> "RegisterIn":
+        """Details of another account type are refused (the required ones of this type: missing_for_type)."""
+        student = (self.profession, self.institution_id, self.department, self.batch_year)
+        if self.account_type != "user" and any(v is not None for v in student):
+            raise ValueError(f"a {self.account_type} account has no student / teacher details")
+        if self.account_type != "delivery" and self.delivery is not None:
+            raise ValueError("only a delivery account has delivery details")
+        if self.account_type != "shop" and self.shop is not None:
+            raise ValueError("only a shop account has shop details")
+        return self
+
+    def missing_for_type(self) -> list[str]:
+        """The fields this account type needs and the body lacks (answered as 422 `required` on each field)."""
+        need = {"user": ("profession", "institution_id"), "delivery": ("delivery",), "shop": ("shop",)}[self.account_type]
+        return [f for f in need if getattr(self, f) is None]
+
+    @field_validator("department", "batch_year", "area_id", mode="before")
+    @classmethod
+    def _blank_is_not_given(cls, v: object) -> object:
+        return (v.strip() or None) if isinstance(v, str) else v
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def _trimmed(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
 
     @field_validator("accept_terms")
     @classmethod
@@ -57,6 +117,7 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     identifier: str = Field(min_length=3, max_length=254)  # email or phone
     password: str = Field(min_length=1, max_length=128)
+    account_type: SignInType = "user"
 
 
 class TotpSetupInfo(BaseModel):
@@ -109,10 +170,12 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
     must_change_password: bool = False
     backup_codes: list[str] | None = None  # only returned once, right after TOTP is confirmed
+    replaced_account_type: str | None = None  # this sign-in ended the browser's session of another account (that type)
 
 
 class PasswordResetIn(BaseModel):
     identifier: str = Field(max_length=254)
+    account_type: SignInType = "user"
     method: Literal["totp", "email_otp", "backup_code"] = "totp"
     code: str = Field(min_length=6, max_length=20)  # authenticator code, email code or backup code
     new_password: str = Field(min_length=10, max_length=128)
@@ -164,11 +227,13 @@ class MethodsOut(BaseModel):
 
 class EmailClaimStartIn(BaseModel):
     email: EmailStr
+    account_type: Literal["user", "delivery", "shop"] = "user"
 
 
 class EmailClaimVerifyIn(BaseModel):
     email: EmailStr
     code: str = Field(min_length=6, max_length=8)
+    account_type: Literal["user", "delivery", "shop"] = "user"
 
 
 class EmailOtpSendIn(BaseModel):
@@ -178,6 +243,7 @@ class EmailOtpSendIn(BaseModel):
     registration_token: str | None = Field(default=None, min_length=10, max_length=2048)
     mfa_token: str | None = Field(default=None, max_length=2048)
     identifier: str | None = Field(default=None, min_length=3, max_length=254)
+    account_type: SignInType = "user"  # password_reset: which account of that identifier
 
     @model_validator(mode="after")
     def _reset_needs_identifier(self) -> "EmailOtpSendIn":
@@ -249,11 +315,13 @@ class LinkTokenIn(BaseModel):
 # ----------------------------------------------------- recovery / 2FA reset
 class RecoveryStartIn(BaseModel):
     identifier: str = Field(min_length=3, max_length=254)
+    account_type: Literal["user", "delivery", "shop"] = "user"  # admins are reset by another admin
 
 
 class RecoveryVerifyIn(BaseModel):
     token: str = Field(min_length=20, max_length=128)  # the recovery token from /recovery/start, or from the email link
-    nid_number: str = Field(min_length=10, max_length=30)
+    # delivery / shop accounts: the approved NID. user accounts have none: password (+ email) and an admin decide.
+    nid_number: str | None = Field(default=None, min_length=10, max_length=30)
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -297,7 +365,7 @@ class RevokeAllIn(BaseModel):
 
 
 class ProfileOut(ORM):
-    profession: Profession
+    profession: Profession | None
     institution_id: uuid.UUID | None
     department: str | None
     batch_year: int | None
@@ -315,7 +383,8 @@ class MeOut(BaseModel):
     full_name: str
     username: str | None = None
     status: str
-    roles: list[str]
+    account_type: str
+    approval_status: str | None = None  # delivery / shop: the admin's decision on the account (pending/approved/...)
     must_change_password: bool
     kyc_deadline: datetime | None
     email_verified: bool = False
@@ -726,24 +795,7 @@ class OrderMoneyOut(BaseModel):
     release_after_hours: int  # DELIVERED + this with no dispute -> released
 
 
-# -------------------------------------------------------- roles / kyc
-class DeliveryApplyIn(BaseModel):
-    vehicle: VehicleType
-    base_area_id: uuid.UUID
-    address: str = Field(min_length=8, max_length=500)
-    service_area_ids: list[uuid.UUID] = Field(min_length=1, max_length=64)
-
-
-class ShopApplyIn(BaseModel):
-    name: str = Field(min_length=2, max_length=160)
-    description: str | None = None
-    address: str = Field(min_length=8, max_length=500)
-    area_id: uuid.UUID
-    trade_license: str | None = None
-    lat: float | None = Field(default=None, ge=-90, le=90)
-    lng: float | None = Field(default=None, ge=-180, le=180)
-
-
+# -------------------------------------------------------- kyc / applications
 class RejectIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
@@ -1034,52 +1086,92 @@ class ContractResolveIn(BaseModel):
 
 
 # ----------------------------------------------------- social / support
+CLIENT_MSG_ID = r"^[A-Za-z0-9_-]{8,64}$"
+
+
 class StartConversationIn(BaseModel):
     other_user_id: uuid.UUID
     kind: ConversationKind = ConversationKind.DIRECT
     context_id: uuid.UUID | None = None
     first_message: str | None = Field(default=None, max_length=2000)
+    client_msg_id: str | None = Field(default=None, pattern=CLIENT_MSG_ID)
 
 
 class MessageIn(BaseModel):
-    body: str = Field(min_length=1, max_length=4000)
+    body: str = Field(min_length=1, max_length=2000)
+    client_msg_id: str | None = Field(default=None, pattern=CLIENT_MSG_ID)  # a retry with the same id returns the first message
+    reply_to_id: uuid.UUID | None = None
 
 
-class MessageOut(ORM):
+class MessageEditIn(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class QuoteOut(BaseModel):
+    id: uuid.UUID
+    sender_id: uuid.UUID | None
+    from_admin: bool = False
+    body: str  # at most 200 characters; "" when removed
+    attachment_count: int = 0
+    deleted: bool = False
+
+
+class MessageOut(BaseModel):
+    """Built by services/chat.py after decrypting (never from the row directly: the row holds only ciphertext)."""
+
     id: uuid.UUID
     conversation_id: uuid.UUID
-    sender_id: uuid.UUID | None
-    body: str
+    seq: int
+    sender_id: uuid.UUID | None  # None for system messages and, for the account, for admin answers in support chats
+    from_admin: bool = False  # written by "CampusHaat Admin"
+    body: str  # "" when removed
     is_system: bool
     system_code: str | None = None  # translate in the UI; `body` is the English fallback
     system_params: dict[str, str] = Field(default_factory=dict)
     attachment_count: int = 0
+    reply_to: QuoteOut | None = None
+    client_msg_id: str | None = None
     created_at: datetime
+    edited_at: datetime | None = None
+    deleted: bool = False
 
 
 class ParticipantOut(BaseModel):
     id: uuid.UUID
     name: str
+    account_type: AccountType
     online: bool
     blocked_by_me: bool
 
 
-class ConversationOut(ORM):
+class ConversationOut(BaseModel):
     id: uuid.UUID
     kind: ConversationKind
     context_id: uuid.UUID | None
     last_message_at: datetime | None
-    title: str | None = None  # the other participants' names
+    title: str | None = None  # the other participants' names ("CampusHaat Admin" in support chats)
     context_label: str | None = None  # listing / posting title or order number
     unread: int = 0
     last_message: MessageOut | None = None
     participants: list[ParticipantOut] = Field(default_factory=list)
     can_send: bool = True
+    # message requests: "pending" + requested_by_me=False -> show accept / decline / block. A declined request looks
+    # pending to the person who sent it.
+    request_state: RequestState = RequestState.NONE
+    requested_by_me: bool = False
+    muted_until: datetime | None = None
+    last_seq: int = 0
+    my_read_seq: int = 0
+    # ticks: the lowest seq every other member's devices received / read. read is None when receipts are hidden
+    # (by the other side, or by me: it works both ways).
+    others_delivered_seq: int = 0
+    others_read_seq: int | None = None
 
 
 class UnreadOut(BaseModel):
     messages: int
     conversations: int
+    requests: int = 0
 
 
 class BlockUserIn(BaseModel):
@@ -1091,8 +1183,103 @@ class BlockedUserOut(BaseModel):
     name: str
 
 
+class ReceiptIn(BaseModel):
+    seq: int = Field(ge=0)
+
+
+class MuteIn(BaseModel):
+    hours: int | None = Field(default=None, ge=1, le=24 * 365)  # None = unmute
+
+
+class ChatSettingsIO(BaseModel):
+    read_receipts: bool
+    show_online: bool
+
+
+class PersonOut(BaseModel):
+    """People search: never email, phone, NID or address."""
+
+    id: uuid.UUID
+    name: str
+    account_type: AccountType
+    institution: str | None = None  # user accounts only
+
+
+class WsTicketOut(BaseModel):
+    ticket: str
+    expires_in: int
+
+
+class RevisionOut(BaseModel):
+    revision: int
+    body: str
+
+
 class ReportedMessageOut(MessageOut):
     sender_name: str | None = None
+    revisions: list[RevisionOut] = Field(default_factory=list)  # the text before each edit
+
+
+class SupportConversationOut(BaseModel):
+    id: uuid.UUID
+    account_id: uuid.UUID
+    account_name: str
+    account_type: AccountType
+    last_message_at: datetime | None
+    waiting: bool  # the last message is the account's: an admin should answer
+
+
+class SupportReportIn(BaseModel):
+    """"Report to admin" (footer). The length floor and the link rules are checked in services/support_reports.py."""
+
+    category: SupportReportCategory
+    text: str = Field(max_length=1500)
+    screenshot_url: str | None = Field(default=None, max_length=300)
+    client_msg_id: str | None = Field(default=None, pattern=CLIENT_MSG_ID)
+
+
+class SupportReportOut(BaseModel):
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    category: SupportReportCategory
+    status: SupportReportStatus
+    created_at: datetime
+
+
+class SupportReportRow(BaseModel):
+    """A line of the admin Inbox -> Reports queue. Never carries the report's text."""
+
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    account_id: uuid.UUID
+    account_name: str
+    account_type: AccountType
+    category: SupportReportCategory
+    status: SupportReportStatus
+    assignee_id: uuid.UUID | None
+    assignee_name: str | None
+    created_at: datetime
+    updated_at: datetime
+    resolved_at: datetime | None
+
+
+class SupportReportPatch(BaseModel):
+    """Send only what changes. `assignee_id: null` clears the assignee."""
+
+    status: SupportReportStatus | None = None
+    assignee_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _something_changes(self):
+        if not self.model_fields_set & {"status", "assignee_id"} or ("status" in self.model_fields_set and self.status is None):
+            raise ValueError("nothing to change")
+        return self
+
+
+class SupportReportCounts(BaseModel):
+    open: int
+    in_progress: int
+    resolved: int
 
 
 # ------------------------------------------------------------ notifications
@@ -1165,6 +1352,9 @@ class ReportIn(BaseModel):
     target_id: uuid.UUID
     reason: str = Field(min_length=3, max_length=60)
     details: str | None = Field(default=None, max_length=2000)
+    # target_type=message: every message the reporter chose, all from one conversation they can see (default: target_id).
+    # An admin can then decrypt exactly these.
+    message_ids: list[uuid.UUID] | None = Field(default=None, min_length=1, max_length=20)
 
 
 class ReportOut(ORM):

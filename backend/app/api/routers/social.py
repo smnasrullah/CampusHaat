@@ -1,4 +1,4 @@
-"""Reviews, public profiles, reports. (Chat: routers/chat.py; notifications: routers/notifications.py.)"""
+"""Reviews, member profiles (signed-in only: they name people), reports. (Chat: routers/chat.py; notifications: routers/notifications.py.)"""
 import uuid
 
 from fastapi import APIRouter, Query, Request
@@ -69,29 +69,34 @@ async def create_review(body: ReviewIn, db: DB, user: ActiveUser, request: Reque
 
 
 @router.get("/users/{user_id}", response_model=PublicUserOut)
-async def public_profile(user_id: uuid.UUID, db: DB):
+async def public_profile(user_id: uuid.UUID, db: DB, viewer: CurrentUser):
     u = (await db.execute(select(User).where(User.id == user_id, User.status == AccountStatus.ACTIVE))).scalar_one_or_none()
     if u is None:
         raise not_found("user_not_found")
     return PublicUserOut(
-        id=u.id, display_name=u.full_name, institution_id=u.profile.institution_id if u.profile else None, profession=u.profile.profession.value if u.profile else None,
+        id=u.id, display_name=u.full_name, institution_id=u.profile.institution_id if u.profile else None, profession=u.profile.profession.value if u.profile and u.profile.profession else None,
         rating_as_seller=u.rating_as_seller, rating_as_buyer=u.rating_as_buyer, rating_count=u.rating_count, member_since=u.created_at,
     )
 
 
 @router.get("/users/{user_id}/reviews", response_model=list[ReviewOut])
-async def user_reviews(user_id: uuid.UUID, db: DB, limit: int = Query(default=30, le=100)):
+async def user_reviews(user_id: uuid.UUID, db: DB, viewer: CurrentUser, limit: int = Query(default=30, le=100)):
     return (await db.execute(select(Review).where(Review.reviewee_id == user_id).order_by(Review.created_at.desc()).limit(limit))).scalars().all()
 
 
 # ----------------------------------------------------------------- reports
 @router.post("/reports", response_model=ReportOut, status_code=201)
 async def create_report(body: ReportIn, db: DB, user: CurrentUser, request: Request):
+    chosen: list[uuid.UUID] = []
     if body.target_type == ReportTarget.MESSAGE:
-        await chat.check_reportable_message(db, body.target_id, user)
-    r = Report(reporter_id=user.id, **body.model_dump())
+        chosen = await chat.reportable_messages(db, body.target_id, body.message_ids, user)
+    elif body.message_ids:
+        raise bad_request("invalid_report")
+    r = Report(reporter_id=user.id, **body.model_dump(exclude={"message_ids"}))
     db.add(r)
     await db.flush()
+    if chosen:
+        await chat.attach_report_messages(db, r, chosen)
     await audit(db, "report.create", user, "report", r.id, request)
     return r
 

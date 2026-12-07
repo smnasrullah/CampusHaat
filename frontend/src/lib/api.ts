@@ -3,22 +3,7 @@ import type { TFunction } from 'i18next';
 import { useAuth } from '@/store/auth';
 import type { ChatMessage } from './socket';
 
-/** Set VITE_API_BASE_URL to the deployed API prefix, e.g. https://api.example.com/api/v1.
- *  The relative default keeps the local Vite proxy workflow unchanged. */
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
-
-export function apiResourceUrl(path: string): string {
-  if (/^(https?:|data:|blob:)/i.test(path)) return path;
-  return API_BASE_URL.startsWith('http') ? new URL(path, `${API_BASE_URL}/`).toString() : path;
-}
-
-export function apiWebSocketUrl(path = '/ws'): string {
-  const url = new URL(import.meta.env.VITE_WS_URL || `${API_BASE_URL}${path}`, window.location.href);
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-  return url.toString();
-}
-
-export const api = axios.create({ baseURL: API_BASE_URL, withCredentials: true, timeout: 20000 });
+export const api = axios.create({ baseURL: '/api/v1', withCredentials: true, timeout: 20000 });
 
 api.interceptors.request.use((cfg) => {
   const t = useAuth.getState().token;
@@ -37,7 +22,7 @@ function oneTabAtATime<T>(run: () => Promise<T>): Promise<T> {
 
 /** Silent refresh using the httpOnly cookie. Shared promise => concurrent 401s trigger ONE refresh. */
 export async function refreshSession(): Promise<string | null> {
-  refreshing ??= oneTabAtATime(() => axios.post<{ access_token?: string } | ''>(`${API_BASE_URL}/auth/refresh`, null, { withCredentials: true }))
+  refreshing ??= oneTabAtATime(() => axios.post<{ access_token?: string } | ''>('/api/v1/auth/refresh', null, { withCredentials: true }))
     .then((r) => {
       const token = (r.data || undefined)?.access_token; // 204: nobody is signed in
       if (!token) {
@@ -76,9 +61,27 @@ export function errorCode(err: unknown): string {
   if (!e.response) return 'network';
   const d = e.response.data?.detail;
   if (d && typeof d === 'object' && !Array.isArray(d) && 'code' in d && d.code) return d.code;
-  if (e.response.status === 422) return 'validation';
+  if (e.response.status === 422) return 'validation_error';
   if ([502, 503, 504].includes(e.response.status)) return 'network'; // a proxy answered for a server that is not there
+  if (e.response.status >= 500) return 'server_error';
   return 'generic';
+}
+
+type ErrorDetail = { detail?: { request_id?: unknown; fields?: unknown } };
+const responseOf = (err: unknown) => (err as AxiosError<ErrorDetail> | undefined)?.response;
+
+/** The id the server gave this request (X-Request-ID): what to quote so the failure can be found in its log. */
+export function requestId(err: unknown): string | null {
+  const r = responseOf(err);
+  const id = r?.data?.detail?.request_id ?? r?.headers?.['x-request-id'];
+  return typeof id === 'string' && id ? id : null;
+}
+
+export interface FieldError { field: string; code: string }
+/** What a validation_error answer says about each field (backend core/diagnostics.py). */
+export function fieldErrors(err: unknown): FieldError[] {
+  const fields = responseOf(err)?.data?.detail?.fields;
+  return Array.isArray(fields) ? (fields as FieldError[]) : [];
 }
 
 /** Seconds to wait before trying again, from a 429's Retry-After header (null when there is none). */
@@ -96,11 +99,14 @@ export function technicalDetail(err: unknown): string {
   return `${e.config?.method?.toUpperCase() ?? ''} ${path} -> ${e.response?.status ?? 'no answer'} (${e.code}: ${e.message})`;
 }
 
-/** Human message in the current language; falls back to generic. */
+/** Human message in the current language; falls back to generic. A server problem quotes its reference id. */
 export function errorMessage(err: unknown, t: TFunction): string {
   const code = errorCode(err);
-  const key = `errors.${code}`;
-  const msg = t(key, { defaultValue: '' });
+  if (code === 'server_error' || code === 'internal_error') { // internal_error: an API older than request ids
+    const id = requestId(err);
+    return id ? t('errors.server_error_ref', { id }) : t('errors.server_error');
+  }
+  const msg = t(`errors.${code}`, { defaultValue: '' });
   return msg || t('errors.generic');
 }
 
@@ -112,20 +118,44 @@ export interface LocalName { name_en: string; name_bn: string | null }
 export interface Institution { id: string; name_en: string; name_bn: string | null; short_name: string | null; kind: string; city: string | null; area_id: string | null; slug: string; district?: LocalName | null }
 export interface Category { id: string; parent_id: string | null; kind: 'book' | 'instrument'; name_en: string; name_bn: string; slug: string }
 export interface ListingImage { id: string; position: number; url: string; thumb_url: string }
-export interface Listing {
-  id: string; seller_id: string; shop_id: string | null; kind: 'book' | 'instrument'; category_id: string | null; title: string; description: string;
+/** What every listing answer holds, for members and for guests (backend schemas/public.py). */
+export interface ListingBase {
+  id: string; kind: 'book' | 'instrument'; category_id: string | null; title: string; description: string;
   condition: 'new' | 'like_new' | 'good' | 'fair'; price: string; quantity: number; status: string; institution_id: string | null; department: string | null;
-  course_code: string | null; area_id: string | null; author: string | null; isbn: string | null; edition: string | null; publisher: string | null; brand: string | null;
-  attributes: Record<string, unknown>; images: ListingImage[]; rating: number; rating_count: number; created_at: string;
-  /** Named by the list endpoints (/listings, /listings/by-category). */
+  course_code: string | null; author: string | null; isbn: string | null; edition: string | null; publisher: string | null; brand: string | null;
+  images: ListingImage[]; rating: number; rating_count: number; created_at: string;
+  /** Named by the list endpoints (/listings, /listings/by-category) and by every guest answer. */
   institution?: LocalName | null; district?: LocalName | null;
+}
+export interface Listing extends ListingBase { seller_id: string; shop_id: string | null; area_id: string | null; attributes: Record<string, unknown> }
+/** GET /listings/{id} without an account: the seller is a first name and a rating, never an id. */
+export interface PublicListing extends ListingBase { seller: { first_name: string; rating: number; rating_count: number } }
+export const isMemberListing = (l: ListingBase): l is Listing => 'seller_id' in l;
+/** GET /public/postings: the teaser of a public job post. */
+export interface PublicPosting {
+  id: string; post_type: 'job' | 'task' | 'project'; title: string; description_excerpt: string; skills: string[]; budget_min: string | null;
+  budget_max: string | null; institution_name: LocalName | null; created_at: string; proposal_count: '0' | '1–5' | '5+';
 }
 export interface CategorySection { category: Category; total: number; items: Listing[] }
 export interface CartLine { quantity: number; listing: Listing }
-export interface Participant { id: string; name: string; online: boolean; blocked_by_me: boolean }
+export interface Participant { id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; online: boolean; blocked_by_me: boolean }
 export interface Conversation {
-  id: string; kind: 'direct' | 'listing' | 'order' | 'posting' | 'contract'; context_id: string | null; last_message_at: string | null;
+  id: string; kind: 'direct' | 'listing' | 'order' | 'posting' | 'contract' | 'support'; context_id: string | null; last_message_at: string | null;
   title: string | null; context_label: string | null; unread: number; last_message: ChatMessage | null; participants: Participant[]; can_send: boolean;
+  request_state: 'none' | 'pending' | 'accepted' | 'declined'; requested_by_me: boolean; muted_until: string | null;
+  last_seq: number; my_read_seq: number; others_delivered_seq: number;
+  /** null = the other side hides read receipts */
+  others_read_seq: number | null;
+}
+export interface Person { id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; institution: string | null }
+export interface ChatSettings { read_receipts: boolean; show_online: boolean }
+export interface SupportRow { id: string; account_id: string; account_name: string; account_type: Participant['account_type']; last_message_at: string | null; waiting: boolean }
+export type SupportReportStatus = 'open' | 'in_progress' | 'resolved';
+/** A line of the admin Inbox -> Reports queue (GET /admin/support/reports). Never carries the report's text. */
+export interface SupportReportRow {
+  id: string; conversation_id: string; account_id: string; account_name: string; account_type: Participant['account_type'];
+  category: 'bug' | 'payment' | 'delivery' | 'account' | 'abuse' | 'other'; status: SupportReportStatus; assignee_id: string | null; assignee_name: string | null;
+  created_at: string; updated_at: string; resolved_at: string | null;
 }
 export interface Page<T> { items: T[]; total: number; page: number; page_size: number }
 export interface OrderEvent { from_status: string | null; to_status: string; note: string | null; created_at: string; actor_id: string | null }

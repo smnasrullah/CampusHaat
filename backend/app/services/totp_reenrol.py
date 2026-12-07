@@ -32,6 +32,7 @@ from app.models import BackupCode, RecoveryRequest, User
 from app.models.base import utcnow
 from app.models.enums import RecoveryStatus
 from app.schemas.api import TokenOut, TotpSetupInfo
+from app.services.accounts import token_out
 from app.services.accounts import (
     check_account_open,
     is_locked,
@@ -109,4 +110,4 @@ async def confirm(db: AsyncSession, setup_token: str, code: str, request: Reques
     access = await issue_session(db, user, request, response, bg)
     mail_user(bg, user, "totp_reenrolled", when=when())
     await audit(db, "auth.totp_reenrolled", user, "user", user.id, request, via="recovery" if rid else "signed_in")
-    return TokenOut(access_token=access, must_change_password=user.must_change_password, backup_codes=codes)
+    return token_out(request, access, user, codes)

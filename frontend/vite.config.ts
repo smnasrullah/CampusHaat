@@ -29,9 +29,9 @@ export default defineConfig(({ mode }) => ({
         importScripts: ['push-sw.js'], // browser push (lib/push.ts)
         // the offline shell: the app and its everyday fonts. The role consoles are fetched when a role opens them.
         globPatterns: ['**/*.{html,js,css,svg}', 'assets/inter-latin-{400,600}-*.woff2', 'assets/hind-siliguri-{bengali,latin}-{400,600}-*.woff2'],
-        globIgnores: ['push-sw.js', 'assets/Admin*', 'assets/DeliveryPages*', 'assets/ShopPages*'],
+        globIgnores: ['push-sw.js', 'assets/Admin*', 'assets/DeliveryPages*', 'assets/ShopPages*', 'assets/ChartImpl*', 'assets/CommandPalette*'], // the chart library and the palette load when first wanted
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/(sitemap\.xml|robots\.txt)$/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
@@ -49,11 +49,14 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5173,
     proxy: {
+      // built by the API (routers/public.py), served at the root where search engines look
+      '^/(sitemap\\.xml|robots\\.txt)$': { target: loadEnv(mode, '.', 'VITE_').VITE_API_TARGET || 'http://127.0.0.1:8000', rewrite: (p) => `/api/v1/public${p}` },
       // 127.0.0.1, not localhost: Node may resolve localhost to ::1 while the API listens on IPv4 only.
       // VITE_API_TARGET points at another API (the browser tests, a second instance).
       '/api': { target: loadEnv(mode, '.', 'VITE_').VITE_API_TARGET || 'http://127.0.0.1:8000', changeOrigin: true, ws: true },
     },
   },
   build: { sourcemap: false, target: 'es2022' },
-  test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}'], css: { include: [/index\.css/] } },
+  // 15 s, not the 5 s default: ~500 jsdom tests run in parallel and the heavy ones (sign-up, palette, tables) timed out at random on a busy machine
+  test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}'], css: { include: [/index\.css/] }, testTimeout: 15_000, hookTimeout: 15_000 },
 }));

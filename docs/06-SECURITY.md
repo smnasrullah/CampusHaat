@@ -7,7 +7,7 @@
 | refresh token, backup codes, recovery tokens (emailed link or the one handed to the requester), device cookie | **HMAC-SHA256** (keyed with `HMAC_KEY`) of a high-entropy random value | DB leak ≠ session theft |
 | Gmail one-time codes (`email_otps.code_hash`) | HMAC of (purpose, row id, code), 10 min TTL | the code itself is never stored, never logged |
 | TOTP secret, NID number, DOB, phone, email | **Fernet (AES-128-CBC+HMAC) encrypted**, `MultiFernet` so keys can rotate | admin must *read* NID to verify; TOTP needs the secret |
-| email/phone/NID uniqueness + lookup | **HMAC-SHA256 blind index** | "1 Gmail + 1 phone = 1 account" without plaintext in an index |
+| email/phone/NID uniqueness + lookup | **HMAC-SHA256 blind index** of the canonical form (phone and NID digits in ASCII, whatever keyboard typed them), unique per account type | "1 Gmail + 1 phone = 1 account of each type" without plaintext in an index |
 | backup codes | HMAC-hashed, single-use (8 per user) | |
 | NID images | private storage dir, magic-byte validated, served only to admins through an authenticated endpoint, `no-store`, every view audited | |
 | listing photos (public) | decoded and re-encoded to WebP (EXIF/GPS and appended payloads dropped), random names, kept apart from NID files (`storage/public` or the S3 bucket) | meant to be seen by anyone |
@@ -18,7 +18,7 @@
 - No enumeration: register, login, password reset and recovery start answer the same for known and unknown accounts (a locked account looks like a wrong password); mail goes out after the response.
 - Access JWT 15 min, kept **in memory** (not localStorage), bound to a `user_sessions` row (`sid`) that is checked on every request, so logout / "log out that device" / password change take effect immediately. Refresh = httpOnly + SameSite=Strict cookie, rotated every use, **reuse of an old token revokes that session**.
 - Email to the owner on new-device sign-in (`ch_device` cookie), password change/reset, authenticator re-enrolment and every recovery step.
-- Lost authenticator: backup code → self-service re-enrolment; otherwise recovery = NID (admin-approved one) + password + account open (+ the mailed link only while Gmail OTP is on), one try, admin approval (not one's own), 24 h cool-off with a cancel option, then re-enrolment with new backup codes and every session revoked. No SMS factor. All steps audited without PII; the mode with email off is described under "Verification methods" below.
+- Lost authenticator: backup code → self-service re-enrolment; otherwise recovery = NID (admin-approved one; delivery and shop accounts only) + password + account open (+ the mailed link only while Gmail OTP is on), one try, admin approval (not one's own), 24 h cool-off with a cancel option, then re-enrolment with new backup codes and every session revoked. No SMS factor. All steps audited without PII; the mode with email off is described under "Verification methods" below.
 - TOTP replay protection (`totp_last_step`), ±1 step window, 5 failed logins → 15 min lock.
 - Login and forgot-password accept any ONE enrolled + enabled method (TOTP, Gmail OTP) or a backup code (`services/signin.py`). Wrong codes of every method feed the same lockout counter; a locked account answers `invalid_code` before any check, so a correct code is not consumed. Enrolled methods that are all switched off give `403 no_method_available`, never a new authenticator on the password alone.
 - Security settings (`services/verification/enrolment.py`, `/me/verification*`): the overview never contains a secret, code or hash. Adding Gmail OTP needs a code mailed to the stored address (purpose `enrol`) and marks the email verified. Removing a method needs a fresh code of a DIFFERENT enrolled method (a code of the same method or a backup code gives `proof_must_be_other_method`), never removes the last usable one (`last_method`, re-checked under the row lock), revokes every other session and mails the owner. Removing the authenticator wipes its secret, replay step, pending secret and the backup codes, so the zero-method setup path can never hand the old secret back.
@@ -27,7 +27,9 @@
 - Strict role dependencies on every route; admin creation needs the creator's fresh TOTP; admin actions + PII views written to `audit_logs`.
 - The service worker stores the app files and the PUBLIC reference data only (`/areas`, `/institutions`, `/categories`). Never add an authenticated or personal response to its cache (`frontend/vite.config.ts`).
 - A write is committed before the response is sent (`Depends(get_db, scope="function")`), so a failed commit is never reported as success.
-- Security headers, generic 500 handler (no stack traces), CORS allow-list, CI runs `pip-audit`, `npm audit`, gitleaks.
+- Errors (`core/diagnostics.py`): every response has an `X-Request-ID` chosen by the server. An unexpected error answers `500 {detail:{code:"server_error", request_id}}`; its traceback is logged under that id with e-mail addresses, long numbers and rejected input removed. A schema mismatch answers `422 {detail:{code:"validation_error", fields:[{field, code, message}]}}`, never echoing what was sent.
+- Startup (`main.run_startup_checks`, `services/readiness.py`): a `SECRET_KEY` / `HMAC_KEY` that is set but shorter than 32 characters, or an `ENCRYPTION_KEY(S)` that is not a Fernet key, stops the API in every environment. A database that is unreachable or not at the migration head stops it in production and is a warning in development; `/health/ready` is 503 until it is fixed. Missing reference data is logged. `make doctor` shows all of it.
+- Security headers, CORS allow-list, CI runs `pip-audit`, `npm audit`, gitleaks.
 - `.env` and `storage/` are gitignored and excluded from the zip.
 
 ## Verification methods (Phase 14)
@@ -47,7 +49,7 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 
 **Lockout and administration**
 - Every wrong code of any method (authenticator, Gmail, backup code) counts on the one `failed_logins` counter. A locked account is refused before any code is checked, so a correct code is not consumed.
-- Admins can see `verified_via`, the enrolled methods and their dates, never a secret, hash or code. An admin may reset a user's methods only after an approved NID, with their own fresh authenticator code, never for themselves or another admin; the user then sets a method up again at next login (`PENDING_VERIFY`). `verified_via` is kept as history. Admins cannot remove their own authenticator, and admin step-up is authenticator-only. A reset cancels the user's open recovery requests (audited `recovery.cancelled_by_reset`), so a recovery approved earlier cannot re-enrol behind it. Recovery re-enrolment registers the new authenticator as the `totp` method, and the zero-method setup at login never shows a confirmed secret again: it makes a new one.
+- Admins can see `verified_via`, the enrolled methods and their dates, never a secret, hash or code. An admin may reset an account's methods only after an approved NID (delivery / shop; a student / teacher account has none), with their own fresh authenticator code, never for themselves or another admin; the user then sets a method up again at next login (`PENDING_VERIFY`). `verified_via` is kept as history. Admins cannot remove their own authenticator, and admin step-up is authenticator-only. A reset cancels the user's open recovery requests (audited `recovery.cancelled_by_reset`), so a recovery approved earlier cannot re-enrol behind it. Recovery re-enrolment registers the new authenticator as the `totp` method, and the zero-method setup at login never shows a confirmed secret again: it makes a new one.
 - Email claims: filing a claim gives the account holding the address an in-app notification (never an email: the mailbox is the contested channel) to verify the address in Security settings, which blocks approval. Approving a claim needs the admin's authenticator code (step-up), like a method reset.
 - Production refuses `EMAIL_BACKEND=console` or `memory` (full mails with addresses and links on disk or unbounded in memory); use `smtp`, `auto` or `disabled`.
 
@@ -57,25 +59,100 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 3. *Recovery with Gmail OTP off.* The requester gets a recovery key in the response (a decoy for unknown accounts), so the mailbox is not a factor; the factors are NID match, password and an open account, then admin approval and the 24 h cool-off. The owner's inbox gets token-free warning mails at submit and at approval, and the in-app notice has a cancel button. Anyone who knows an identifier can burn the 7-day recovery failure limit (3 failed requests). A request started with email off completes without the email factor even if email is turned on later. The in-app cancel keeps the cancelling session and revokes the others; the cancel mail says so (devices logged out except the one used to cancel).
 4. *Email claims:* claimant mails are in Bangla (no stored language).
 
+## Account types (Phase 19)
+- One `users` row = one account of one type (`user`, `delivery`, `shop`, `admin`). Every lookup by email or phone is
+  scoped by `(identifier, account_type)`: credentials, authenticator (and its replay step), backup codes, refresh-token
+  families, lockout counter and password reset belong to the row; captcha failure counters and reset-code subjects carry
+  the type. A sign-in, reset, recovery or email claim for one type answers an account of another type exactly like no
+  account (same status, body and argon2 work; tests compare the bodies).
+- Guards: `require_account_type(*types, approved=)` (`core/deps.py`): `MemberUser` (buy, cart, wishlist, jobs, contracts),
+  `SellerUser` (user or approved shop), `CourierUser` (approved delivery), `ShopUser`, `AdminUser`. Wrong type ->
+  `403 account_type_forbidden`; not ACTIVE -> `kyc_required`; not approved -> `application_pending|rejected|suspended`.
+  Order pages keep their per-order participant checks; admins act on orders only through the admin API.
+- NID: only delivery and shop accounts (`/kyc` answers `403 kyc_not_required` to the others); one live NID per
+  (account type, NID). The admin KYC queue lists delivery and shop accounts only.
+- One browser, one signed-in account: a sign-in of another account revokes the session of the browser's refresh cookie.
+- **Trade-off (decision 37): student / teacher accounts are no longer identity-checked.** Anyone with an authenticator
+  can open one and buy, sell, post and apply at once. What carries the weight: CAPTCHA and per-IP limits on sign-up,
+  one account per Gmail / phone per type (canonicalised), reports, user blocking, admin suspend / block, the audit log,
+  and money held by the platform only on the escrow path. Side effect: UNIVERSITY posts open to whoever *declares* that
+  university, and PRIVATE posts to whoever signs up with an invited (unproven) email address; before Phase 19 both waited
+  for an approved NID. Delivery, shop and admin accounts read public posts only (`postings.sees_beyond_public`), so an
+  invited address held by such an account opens nothing. Per-account new-seller limits are not built (only if the owner asks).
+- Migration 0012 logs which accounts held several roles and which applications were left behind (ids only, never PII).
+
 ## Rules added by the security audit (Phase 10, `SECURITY-AUDIT.md`)
 - Every password or one-time-code check reads the account through `accounts.lock_user` (row lock). A signed-in step-up uses `accounts.require_step_up(db, user, method, code, ...)` with any enrolled + enabled method (purpose `sensitive_action`; lockout checked first, replay protection, audited failures, one strike on the shared counter). Admin step-up stays authenticator-only (`accounts.require_totp`). Backup codes are not step-up proof. Do not call `verify_totp` on a user row directly.
 - A refresh token rotates once (row lock); the web app serialises refreshes across tabs with a Web Lock. A refresh with no cookie answers `204` (nobody is signed in, nothing is issued); a bad, expired or reused token is still `401`.
 - On an order, taking part wins over being an admin. Role endpoints change delivery / shop applications only, never one's own.
 - Couriers get `CourierRequestOut` for open orders (items and areas). Transaction ids never go into order history or chat.
-- NID uploads are decoded before anything is stored; one live submission per NID and per account is a database index.
+- NID uploads are decoded before anything is stored; one live submission per NID per account type and one per account are database indexes.
 - `audit_logs` is append-only (ORM guard + PostgreSQL triggers). Admin screens that show personal data write an audit row.
 - Production refuses signing keys under 32 characters, insecure cookie or wildcard CORS settings.
 - The proxy overwrites `X-Forwarded-For`, sends a content security policy without inline scripts and logs no query strings. A load balancer or TLS terminator in front of it needs `set_real_ip_from` / `real_ip_header`.
 - 422 answers carry no submitted values; database errors are logged without parameters; the API access log drops query strings.
 
-## Chat, notifications and search (Phase 6)
-- **Membership is the authorisation** for every conversation route, attachment and typing event; message ids from other conversations are not found. Users cannot create `order` / `contract` chats, and listing / posting chats are validated against the listing / posting (before Phase 6 any kind and context could be sent).
-- **WebSocket** (`/api/v1/ws`): the access token is the first frame, never in the URL (proxies log URLs). Session and account are re-checked every `WS_REVALIDATE_SECONDS` (30), so logout or a block can take up to that long to close a socket. Limits: 10 s to authenticate, 5 sockets per user per worker, connects per IP, 40 frames per 10 s, 4 KB per frame (uvicorn `--ws-max-size 65536`), idle close, slow readers dropped. Events are published only after the database commit.
-- **Abuse:** 30 messages a minute and 30 photos an hour per user (shared across workers, fail closed if Redis is down); block and report; system messages are final in the ORM and in PostgreSQL.
-- **Attachments:** images only, re-encoded like listing photos (EXIF/GPS dropped), random names in private storage (`storage/private`, or the private bucket under `chat/`), streamed only after a membership check, `private, no-store`.
-- **Admin access to chats:** only a reported message and its photos, each view audited (`admin.reported_message_view`).
+## Chat, notifications and search (Phase 6, messenger rules Phase 19-2)
+- **Membership is the authorisation** for every conversation route, attachment, receipt and live event; message ids from other conversations are not found (also as a reply target). Users cannot create `order` / `contract` / `support` chats, and listing / posting chats are validated against the listing / posting.
+- **WebSocket** (`/api/v1/ws`): the first frame carries a **ticket** from `POST /ws/ticket` (32 random bytes, stored hashed in Redis, single use, `WS_TICKET_SECONDS` = 30, bound to the user and the login session). The access token never travels over the socket and nothing is accepted in the URL. A browser `Origin` that is not in `CORS_ORIGINS` is closed with 4403 (cross-site WebSocket hijacking). Session and account are re-checked every `WS_REVALIDATE_SECONDS` (30), so logout or a block can take up to that long to close a socket. **Membership is re-read from the database for every client event** (typing, delivered). Limits: 10 s to authenticate, 5 sockets per user per worker, connects per IP, 40 frames per 10 s, 4 KB per frame (uvicorn `--ws-max-size 65536`), idle close, slow readers dropped. Events are published only after the database commit.
+- **Who may talk to whom:** a `direct` chat between strangers is a **message request** (the requester may send `CHAT_REQUEST_MAX_MESSAGES` = 3, no links and no photos, until the other side accepts or answers; a decline is never shown to the requester, who may ask again after `CHAT_REQUEST_COOLDOWN_DAYS` = 30; at most `CHAT_REQUESTS_PER_DAY` = 20 new requests per account). No typing, presence or read receipts leave a request. Delivery accounts are reachable only inside a running order they share (or by admins); answering "no such user" otherwise, so area data and couriers stay admin-only. Nobody starts a direct chat with an admin (`use_support`): the `support` chat is the way to the admin team, who answer as "CampusHaat Admin" (the admin's id and name are not shown to the account).
+- **People search** (`GET /people`): display name (a shop's name for shops) + account type + institution for user accounts; never email, phone, NID, address or area. At least 2 characters, 20 results, `PEOPLE_SEARCH_PER_MINUTE`; active accounts only; blocked pairs, admins and (for non-admins) delivery accounts are left out.
+- **Abuse:** 30 messages a minute and 30 photos an hour per user (shared across workers, fail closed if Redis is down); 2000 characters; at most 3 links a message; the same long text (or any text with a link) more than 5 times in 10 minutes is refused as `spam_suspected` (only an HMAC of the normalised text is kept in Redis, for 10 minutes); block and report; system messages are final in the ORM and in PostgreSQL. A chat with a blocked, suspended or closed account is **read-only**.
+- **Attachments:** images only, re-encoded like listing photos (EXIF/GPS dropped), **encrypted** (below) under random names in private storage (`storage/private`, or the private bucket under `chat/`), served only after a membership check, `private, no-store`.
+- **Edits and deletes:** own messages; edits within `CHAT_EDIT_MINUTES` (15) and the earlier text is kept encrypted in `message_revisions`, so an edit cannot hide what was sent from a report. A delete shows "message removed" to everybody at once; the ciphertext is purged after `CHAT_DELETED_RETENTION_DAYS` (30) by the scheduler (`purge_deleted_messages`), except while an open report covers the message.
+- **Privacy settings:** read receipts and "online" can be turned off (`/me/chat-settings`). Both work both ways: who hides theirs sees nobody else's.
+- **Admin access to chats:** admins cannot list or open private chats. They see (1) `support` chats, which are addressed to them (every opening and answer audited: `admin.support_view`, `admin.support_reply`), and (2) **only the messages a reporter chose** (`report_messages`, up to 20 from one chat the reporter can see), decrypted on demand with a **required reason**, one audit row per message (`admin.reported_message_decrypt`, `admin.reported_attachment_decrypt`, reason in the audit meta). Reported messages show the text before any edit, and a removed message is still shown to the admin.
+
+## Report to admin and the footer (Phase 19-3)
+- **Who:** `POST /support/reports` needs a signed-in account (`CurrentUser`); guests get a log-in prompt in the dialog and the API answers 401: nothing anonymous is collected. Admins cannot send one (no support chat). The queue (`GET /admin/support/reports`, `/counts`, `PATCH /admin/support/reports/{id}`) is `AdminUser` only, tested for guest, user and shop; an unknown id is 404; an assignee must be an admin account (`assignee_not_admin`, the same answer for an unknown id).
+- **Text:** stored encrypted, only as a chat message through `chat._post` (never in `support_reports`, never in the audit log, never in a notification, mail or push). 10 to 1500 characters; control characters and the bidi overrides (U+202A to U+202E, U+2066 to U+2069) are dropped, zero-width joiners stay (Bangla needs them). **Not HTML-escaped on the way in:** escaping belongs where text is shown, and every screen shows it as a React text node (no `dangerouslySetInnerHTML`); a test sends `<script>` and gets it back unchanged and inert. Escaping on input would corrupt the data and double-escape on output.
+- **Screenshot link:** optional, plain `https://` with a host that has a dot, at most 300 characters, no credentials, spaces, quotes, angle brackets or backslashes (`report_link_invalid`). It travels inside the encrypted message. Admins see it as text and are not sent to it automatically (an attacker's link is an admin's risk); the chat's own link limit (3) still applies.
+- **Abuse:** `SUPPORT_REPORTS_PER_HOUR` (5) per account, shared across workers (honours `RATE_LIMIT_ENABLED`); the same text from the same account (case and spacing ignored) is refused for 24 h (`report_duplicate`, only a keyed hash is kept); the chat's per-minute and link limits apply as well. A retry with the same `client_msg_id` returns the same report.
+- **Audit:** `support.report` (category only) and `admin.support_report_update` (status / assignee ids). Reading the text is the existing audited `admin.support_view`. The queue list cannot leak text: its response model has no text field (exact key set tested).
+- **Footer:** the feedback link comes from `FEEDBACK_FORM_URL` through `GET /public/config` (no secrets there; the setting must be `https://` or empty, startup refuses anything else), opens with `rel="noopener noreferrer"`, and the address is never printed.
+
+## Console summaries (Phase 19-4)
+- `GET /dashboard/user` (`MemberUser`), `/dashboard/shop` (`ShopUser`), `/dashboard/delivery` (`CourierUser`), `/admin/dashboard` (`AdminUser`): read-only and **scoped to the caller** (rows are filtered by the caller's id; the admin summary is aggregate only). They return counts, money (Decimal text) and short series: **no names, emails, phones, NID data, order addresses or message text**. `tests/test_dashboards.py` checks the auth matrix (anonymous 401, every other account type 403 `account_type_forbidden`), that one account never sees another's numbers, that no contact or NID field appears in any payload, and a bounded query count.
+- The audit-log endpoint gained filters (account id, target type, dates, offset); it is still `AdminUser` only and read-only.
+- The admin's NID review still uses the existing audited, `no-store` image endpoint; the split view adds no new path to a photo.
+- The student summary tells a user how many orders wait for them: it is their own data. Nothing here adds a rule for users beyond Phase 19-1's.
+
+## Chat encryption (Phase 19-2)
+**Goal:** a copy of the database or of the object storage (a stolen backup, a leaked dump, a curious operator with SQL access) must not reveal what people wrote to each other. **Not** a goal: protecting chats from the running server itself (that would be end-to-end encryption, see below).
+
+**In transit:** TLS only (HTTPS and WSS via the proxy). The socket authenticates with a single-use ticket (above). Live events travel through Redis pub/sub **in plain text** for the moment they are fanned out (nothing is stored there): keep Redis on the private network, password-protected, and use TLS (`rediss://`) when it is on another host.
+
+**At rest** (`core/msgcrypto.py`, `services/chat_keys.py`; only the `cryptography` package's AES-GCM and Fernet, no own cipher):
+| Piece | How |
+|---|---|
+| Data key (DEK) | one random 256-bit key per conversation, `conversation_keys.wrapped_dek`, made when the chat is made |
+| Wrapping | `MultiFernet(MESSAGE_MASTER_KEYS)`; `kek_id` = 16-hex fingerprint of the master key that wrapped it (never the key). `KeyWrapper` is the seam for a KMS (wrap / unwrap / rewrap). |
+| Message body | AES-256-GCM, fresh random 96-bit nonce per message (and per edit), stored as `body_ct` + `nonce`, `cipher = aes256gcm-v1`, `key_version` = which DEK |
+| Associated data | `ch:msg:v1` ‖ conversation id ‖ message id ‖ sender id (zeros for system messages): a ciphertext copied into another chat, another message row or attributed to another sender fails to decrypt instead of showing |
+| Edit history | same DEK, AAD + revision number |
+| Photos | full image and thumbnail each sealed with the DEK (nonce ‖ ciphertext), AAD adds the image index and `full` / `thumb`; files end in `.enc` |
+| Cache | unwrapped DEKs only, in process memory, 5 minutes, 4096 entries; never plaintext |
+| Tampering | a failed tag raises an error; the API never shows garbage |
+
+**Keys:** `MESSAGE_MASTER_KEYS` (comma list, newest first) from the environment / secret store; `make secrets` prints one. The API **refuses to start in production** when it is missing, has an entry that is not a Fernet key, or reuses `ENCRYPTION_KEY(S)` (a leak of one must not open the other). Development without the variable uses a fixed development key (never in production).
+
+**Rotation** (no message is re-encrypted): put the new key first (`MESSAGE_MASTER_KEYS=<new>,<old>`), restart, run `python -m app.scripts.rotate_message_keys --dry-run`, then without `--dry-run` (re-wraps one row per conversation, batched, safe to re-run, ends with a check that every DEK opens with `<new>` alone), then remove `<old>`. Keep `<old>` in the offline key backup until every database backup made before the rotation has expired.
+
+**Backup:** the database backups contain only ciphertext and wrapped keys. Back up `MESSAGE_MASTER_KEYS` **separately** (password manager / sealed envelope, two people), never next to the dumps. Lose the keys and every chat is unreadable for good; keep them with the dumps and the encryption protects nothing.
+
+**After migration 0013** (it encrypts existing rows and drops the plaintext column): PostgreSQL keeps old row versions until vacuum, so run `VACUUM FULL messages;` once (SQLite: `VACUUM`). Photos sent before 0013 stay plaintext `.webp` files (development data only; there was no production data); delete them if a development database ever held real chats.
+
+**Search:** the server never searches message text: it cannot (ciphertext) and it should not keep a word index (a blind index of tokens leaks which messages share words and how often, and Bangla tokenisation would make it worse). The conversation list is filtered by names and context labels; the app searches the history already loaded on the device.
+
+**What this does not protect against:** the running API (it holds the keys to answer requests), an attacker with both a database copy and `MESSAGE_MASTER_KEYS`, live events in Redis, and the devices of the people chatting. Metadata stays readable: who talks to whom, when, how long a message is (GCM does not hide length), which chats are requests.
+
+**End-to-end encryption (open decision, `09` decision 35):** a Signal-style upgrade would give every device a key pair, encrypt each message to the recipients' devices and leave the server only ciphertext. The schema keeps room for it (`messages.cipher`, `messages.key_version`, `conversation_keys.version`): new chats could use a new `cipher` value while old ones stay readable. The cost: admins could no longer read reported messages or support chats (the reporter's device would have to forward plaintext, which can be forged unless "message franking" is added), order / contract disputes lose the chat as evidence, a new phone or browser sees no history without a key backup or device-to-device sync, a lost device loses its history, and server-side spam / link checks stop working. That is why it was not built.
+
+**Account closure:** closing, blocking or suspending an account makes its chats read-only for the others; history stays (it is the other person's too, and evidence in orders and contracts). Deleting an account's data on request needs a decision about the other side's copy (open, `09`).
+
+## Push, notifications and search (Phase 6)
 - **Web Push SSRF:** the browser hands the server a URL to POST to, so only `https` on port 443 of known push services (`PUSH_ALLOWED_HOSTS`) is accepted, redirects are not followed, and the endpoint and keys are encrypted at rest. A subscription belongs to one login session: logged-out or expired sessions get nothing and are deleted; a shared browser moves to whoever subscribes last.
-- **Nothing personal leaves the app:** emails and pushes carry an order number or a count, never message text, names, numbers, addresses or the admin's rejection reason.
+- **Nothing personal leaves the app:** emails and pushes carry an order number or a count, never message text, names, numbers, addresses or the admin's rejection reason. In-app desktop notifications (opt-in) show the sender's name only, never the text.
 - **Search:** queries are normalised to letters and digits (no SQL wildcards), bound as parameters; posting visibility is part of the SQL.
 
 ## Jobs, contracts and the scheduler (Phase 7)
@@ -106,6 +183,24 @@ Things the public docs leave open; confirm each in the sandbox and update `payme
 7. IPN: ask bKash support to subscribe `https://<domain>/api/v1/payments/webhooks/bkash`, set `BKASH_IPN_TOPIC_ARN` from the confirmation, check whether `Message` arrives as a JSON string (SNS standard, required by us) and the SignatureVersion.
 8. Browser end-to-end: pay a sandbox order with a sandbox wallet, land on `/app/orders/<id>/pay/bkash`, see COURIER_ASSIGNED; cancel one; close the tab on another and let `python -m app.scripts.poll_gateway_payments` settle it; refund one from the admin Refunds page.
 
+## What a guest can read (Phase 15)
+This is a privacy boundary: a guest answer is built field by field (`schemas/public.py`, `services/public_view.py`) and never from a members' model. `tests/test_guest_access.py` and `e2e/tests/k-guest-browsing.spec.ts` assert the exact key sets.
+
+| Route (no token) | Answer | Limit per IP / min |
+|---|---|---|
+| `GET /public/postings` | PUBLIC + open posts: `id`, `post_type`, `title`, `description_excerpt` (about 140 characters), `skills` (≤ 6), `budget_min`, `budget_max`, `institution_name`, `created_at`, `proposal_count` (`0` / `1–5` / `5+`) | 120 |
+| `GET /public/postings/{id}` | the same + `requires_login`; every other post is `404 posting_not_found`, exactly like an unknown id | 120 |
+| `GET /listings`, `/listings/by-category` | product fields, photos, university, district. No `seller_id`, `shop_id`, `area_id`, `attributes` | 240 (shared) |
+| `GET /listings/{id}` | the same + `seller` {`first_name`, `rating`, `rating_count`}; only active or sold listings | 240 |
+| `GET /public/sitemap.xml`, `/public/robots.txt` | public pages and products on sale; never a job post or a person | 30 / 60 |
+
+- Member profiles and reviews (`/users/{id}`, `/users/{id}/reviews`) need a login: they carry full names and user ids.
+- Phone numbers (Bangladeshi mobile, Latin or Bangla digits) and email addresses typed into titles, descriptions, skills and the other free-text fields are replaced with `[…]` for guests.
+- Guest job search matches titles and skills only, so hidden description text cannot be guessed through it. There is no area filter on the guest board.
+- Anti-scraping: pages of at most 24, at most 480 results deep (`guest_page_limit`), per-IP limits, ids are UUIDs. Guest lists carry `Cache-Control: public, max-age=30` + `Vary: Authorization`; every other answer stays `no-store`.
+- One address, two shapes: a listing route without a token gives the guest answer; with a bad token it gives 401 (the web app then refreshes), never silently the guest one.
+- **Until the account is ACTIVE** a signed-in account reads PUBLIC posts only (and its own). Since Phase 19 a student / teacher account is ACTIVE right after sign-up (no NID), see "Account types" below. Its university and email address are only what it typed (the authenticator method proves neither), so reading (list and detail) opens no UNIVERSITY or PRIVATE post. Chat is unchanged (known limit 16). Archived and draft listings are 404 for guests.
+
 ## Rotating ENCRYPTION_KEY
 1. `make secrets`, copy the new `ENCRYPTION_KEY` value.
 2. In `.env`: `ENCRYPTION_KEYS=<new>,<old>` (newest **first**). While set it replaces `ENCRYPTION_KEY`: new data is written with `<new>`, both keys can read.
@@ -117,7 +212,7 @@ Things the public docs leave open; confirm each in the sandbox and update `payme
 
 ## Known limits (be honest)
 1. With the authenticator (default) sign-up proves neither the Gmail address nor the phone, and the phone is never verified; see "Verification methods" below. Changing the email or phone later is not built yet (roadmap); when it is, it must repeat the proof.
-2. Recovery needs an admin-approved NID; an account still waiting for NID review has no self-service recovery (by decision). A user who lost the password too needs an in-person / video check outside the app.
+2. Recovery of a delivery / shop account needs an admin-approved NID; one still waiting for NID review has no self-service recovery (by decision). A student / teacher account recovers with its password (+ the mailed link while Gmail codes are on), an admin's approval and the cool-off: weaker, because there is no NID to match (decision 33). A user who lost the password too needs an in-person / video check outside the app.
 3. Keep `ENCRYPTION_KEY` / `HMAC_KEY` backed up outside the server. `HMAC_KEY` rotation is not built.
 4. NID images are on local disk (the S3 backend covers listing photos only): use an encrypted volume in production.
 5. Bangladesh NID data is personal data — follow the Personal Data Protection law/rules in force; get legal advice before launch.
@@ -129,3 +224,6 @@ Things the public docs leave open; confirm each in the sandbox and update `payme
 11. The bKash integration was built from the public docs and tested against a fake built from their samples, **not** against the real sandbox (no credentials yet). Work through the sandbox checklist above before turning `api` on. Calls to bKash happen inside the DB transaction that holds the payment/order row locks (≤ 30 s timeout); if the commit fails after bKash captured, the payment stays INITIATED and Query (return page, IPN or poll) settles it.
 12. Chat content is stored unencrypted in the database and is not moderated; photos are not scanned. There is no admin view of a whole order chat for disputes (roadmap).
 13. Browser push was tested up to the push service (real `pywebpush` encryption with the HTTP call faked, and the service worker with an injected push); delivery through Google / Mozilla / Apple has **not** been tried.
+14. Guest masking covers email addresses and Bangladeshi mobile numbers. It does not recognise street addresses, handles, spelled-out numbers or text inside photos, and the guest listing search still matches the unmasked description (a number someone already knows can be confirmed). Public posts and listings are public: say so to sellers.
+15. The per-IP guest limits count a whole campus behind one address together.
+16. A posting chat still uses the older rule (`postings.can_see`): an account whose NID is not approved, holding a post's id and its poster's id, can open a chat on a PRIVATE post that invites its (possibly unproven) email address, or a UNIVERSITY post of the university it declared, and sees the title. It cannot read the post.

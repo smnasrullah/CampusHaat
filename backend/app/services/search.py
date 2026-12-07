@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.models import Category, Listing, Posting, User
-from app.models.enums import Condition, ListingKind, ListingStatus, PostStatus, PostType
+from app.models.enums import Condition, ListingKind, ListingStatus, PostStatus, PostType, Visibility
 from app.services import postings
 from app.services.geo import area_with_descendants
 from app.services.search_text import normalize, tokens
@@ -58,14 +58,15 @@ class PostingFilters:
     sort: str | None = None  # relevance (default with q) | newest (default) | budget_high | budget_low | deadline
 
 
-async def _match(db: AsyncSession, model: Any, query: str) -> tuple[ColumnElement[bool], list]:
-    """(condition, best-first ordering) for a free-text query."""
+async def _match(db: AsyncSession, model: Any, query: str, *, body: bool = True) -> tuple[ColumnElement[bool], list]:
+    """(condition, best-first ordering) for a free-text query. body=False leaves descriptions out."""
     words = tokens(query)
     if not words:  # only punctuation: nothing can match
         return false(), []
     phrase = normalize(query)
     if db.bind is None or db.bind.dialect.name != "postgresql":
-        cond = and_(*(or_(model.search_doc.contains(w, autoescape=True), model.search_body.contains(w, autoescape=True)) for w in words))
+        fields = [model.search_doc, model.search_body] if body else [model.search_doc]
+        cond = and_(*(or_(*(f.contains(w, autoescape=True) for f in fields)) for w in words))
         return cond, [case((model.search_title.contains(phrase, autoescape=True), 0), else_=1)]
 
     # the `<%` operator uses this setting; local to the transaction
@@ -79,7 +80,7 @@ async def _match(db: AsyncSession, model: Any, query: str) -> tuple[ColumnElemen
     simple = literal_column("'simple'")
     full_text = func.to_tsvector(simple, model.search_body).op("@@", is_comparison=True, return_type=Boolean())(func.plainto_tsquery(simple, " ".join(words)))
     order = [func.word_similarity(phrase, model.search_title).desc(), func.word_similarity(phrase, model.search_doc).desc()]
-    return or_(and_(*per_word), full_text), order
+    return (or_(and_(*per_word), full_text) if body else and_(*per_word)), order
 
 
 async def _page(db: AsyncSession, stmt, order: list, page: int, page_size: int) -> tuple[list, int]:
@@ -183,9 +184,23 @@ async def search_postings(db: AsyncSession, user: User, f: PostingFilters, page:
         stmt = select(Posting).where(Posting.status == PostStatus.OPEN, postings.visible_to(user))
         if f.invited:
             stmt = stmt.where(postings.invited_sql(user))
+            if not postings.sees_beyond_public(user):
+                stmt = stmt.where(false())
+    return await _search_postings(db, stmt, f, page, page_size)
+
+
+async def search_public_postings(db: AsyncSession, f: PostingFilters, page: int, page_size: int) -> tuple[list[Posting], int]:
+    """The guest board: public open posts. Text is matched against titles and skills only; matching the description
+    would let a guest rebuild the hidden part of it one guess at a time. (area, remote, mine, invited are ignored.)"""
+    stmt = select(Posting).where(Posting.status == PostStatus.OPEN, Posting.visibility == Visibility.PUBLIC)
+    guest = PostingFilters(q=f.q, post_type=f.post_type, institution_id=f.institution_id, min_budget=f.min_budget, max_budget=f.max_budget, sort=f.sort)
+    return await _search_postings(db, stmt, guest, page, page_size, body=False)
+
+
+async def _search_postings(db: AsyncSession, stmt, f: PostingFilters, page: int, page_size: int, *, body: bool = True) -> tuple[list[Posting], int]:
     relevance: list = []
     if f.q and f.q.strip():
-        cond, relevance = await _match(db, Posting, f.q)
+        cond, relevance = await _match(db, Posting, f.q, body=body)
         stmt = stmt.where(cond)
     if f.post_type:
         stmt = stmt.where(Posting.post_type == f.post_type)

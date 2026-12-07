@@ -27,6 +27,7 @@ Phase 3 added sessions, recovery, shared rate limits and key rotation. Phase 14 
 | T12 | Rogue admin approves a recovery | Admin cannot approve their own request. Every view and decision is audited. The cooling-off notice reaches the real owner. A second admin approval is listed as an open decision (§9). |
 | T13 | Squatting on an email or phone because TOTP sign-up proves neither | **Email:** once Gmail codes are on, the real owner proves the mailbox by code and files an email claim; an admin approves (refused while the squatter's account has open orders, contracts, postings or ledger balances), the squatter's account is CLOSED (`email_claimed`), only the email is released and a reclaimed address must be proven by Gmail code at the next sign-up. **Phone: no mitigation**; the number stays with the squatter until an admin acts (open decision in `09`). |
 | T14 | Enumeration through `identifier_in_use` at sign-up completion | Previous text justified revealing it by "both identifiers proven". That no longer holds: it now needs only a TOTP proof. It is bounded by CAPTCHA and 10 an hour per IP on `/auth/register`, plus a valid authenticator code; the Gmail path also reveals phones. **Accepted risk**, the user is informed; keeping it long-term is an open decision. |
+| T16 | Taking over an account through "resume" (Phase 16) | Only a row nobody ever verified or signed in to (`03-WORKFLOWS.md`, "Unfinished accounts"); a row with a proven mailbox or phone needs that mailbox proven again; one shared identifier needs the row to be over 1 h old. Nothing is decided at `/auth/register`, so it reveals nothing. Residual: someone who knows both identifiers of a never-verified row can finish it as their own; it holds no data, and the TOTP squatting risk (T13) already allows the same for a free address. |
 | T15 | Exhausting one address's mail budget to block its owner | Only sign-up, password reset and email claim are capped (20 a day per address, silent). An anonymous party can therefore exhaust those three flows for an address for 24 h; login and step-up mails are exempt, so the owner can still sign in. Residual. |
 | T16 | Burning an account's recovery budget | Anyone who knows an identifier can cause 3 failed recovery requests in 7 days, which blocks the owner's recovery for 7 days. Residual. |
 
@@ -38,8 +39,8 @@ sequenceDiagram
   actor U as User
   participant W as Web
   participant A as API
-  U->>W: email, phone, password, profile, CAPTCHA
-  W->>A: POST /auth/register
+  U->>W: account type, email, phone, password, the type's details, CAPTCHA
+  W->>A: POST /auth/register {account_type: user | delivery | shop}
   A->>A: validate, canonicalise, create pending_registration (no uniqueness check, nothing sent)
   A-->>W: 202 {registration_token, expires_at, methods}  (identical for every input)
   W->>A: POST /auth/register/method {registration_token, method}
@@ -50,14 +51,15 @@ sequenceDiagram
     A--)U: email: 6-digit code (or, if the address already has an account, "you already have an account" with no code)
     W->>A: POST /auth/register/email-otp/verify {registration_token, code}
   end
-  Note over A: in ONE transaction re-check that neither identifier is on another account,<br/>INSERT users (UNIQUE email_idx/phone_idx) as PENDING_KYC, enrol the method
+  Note over A: in ONE transaction re-check that neither identifier is on another account OF THIS TYPE,<br/>INSERT users (UNIQUE (account_type, email_idx) / (account_type, phone_idx)), enrol the method<br/>user -> ACTIVE; delivery / shop -> PENDING_KYC + their profile / shop row
 ```
 - The `registration_token` (JWT, purpose `registration`, 48 h) is the only key to a pending sign-up. Every verification subject is built from the stored pending row (blind index + stored address), never from request input.
 - No SMS and no email link. With TOTP (the default) the email and phone are **not** proven: `email_verified_at` stays NULL and `verified_via = totp`. Once Gmail OTP is switched on, the real owner of an address can reclaim it (email claim, admin-reviewed).
 - With Gmail OTP, a sign-up for an address that already has an account gets the same limits, the same response and the same verify answers as a free address: a code row is stored but never mailed, and the owner gets "you already have an account".
 - If an identifier is on another account at completion, the response is `identifier_in_use` and the pending row is deleted. Several pending registrations may name the same identifiers; the first to complete wins.
 - Limits: `/auth/register/totp/confirm` 5 tries per sign-up + 10/10 min per IP; email codes 5 tries per code, resend cooldown, 5 sends/hour per address and per IP; `/auth/register/email-otp/verify` 10/10 min per IP.
-- **State machine:** the `users` row is created only after the proof, directly as `PENDING_KYC`. `create_admin.py` marks the bootstrap admin as verified by the operator and audits it as `auth.identifiers_vouched`.
+- **Account types (Phase 19):** every check above is per account type. The same person may hold one account of each type; an account of another type is invisible to sign-up, sign-in, reset, recovery and email claims (it answers like no account). Captcha counters and reset-code subjects carry the type; email-code send cooldowns stay per mailbox. See `06-SECURITY.md` "Account types".
+- **State machine:** the `users` row is created only after the proof: a `user` account directly as ACTIVE (no NID), a delivery / shop account as `PENDING_KYC`. `create_admin.py` marks the bootstrap admin as verified by the operator and audits it as `auth.identifiers_vouched`.
 
 ## 4. Lost authenticator (no SMS)
 1. **Backup code or another enrolled method** (exists): log in with it, then `POST /me/totp/reenrol` (password + code) → new secret, new backup codes, all other sessions revoked, notification email.
@@ -126,7 +128,7 @@ A sweep function `sweep_expired_registrations()` (like `sweep_expired_kyc`) dele
 ## 9. Decisions (Phase 3 questions; items 1 and the SMS parts were superseded 2026-11-30)
 1. ~~SMS gateway~~ **Superseded 2026-11-30: SMS removed.** Email: any SMTP relay (Gmail app password, Brevo, SES); optional unless Gmail codes are enabled.
 2. **Recovery also requires the password** (recommended: NID numbers are not secret in Bangladesh). If someone has lost the password as well, that becomes an in-person / video check by admin, outside this flow.
-3. **Accounts with no APPROVED NID** (still `PENDING_KYC`) have no NID to match. Recommended: no self-service recovery; they close and re-register after the pending account expires or is closed.
+3. **Accounts with no APPROVED NID** (delivery / shop still `PENDING_KYC`) have no NID to match: no self-service recovery; they close and re-register after the pending account expires or is closed. **Student / teacher accounts** (Phase 19, decision 33) never have an NID: their recovery is password (+ mailed link while Gmail codes are on) + admin approval + cool-off.
 4. **Cooling-off period** after admin approval: 24 h recommended. Should a **second admin** have to approve? Recommended later, once there is more than one admin.
 5. **No new Python dependencies** (`redis`, `httpx`, `smtplib` are present). Tests use the in-memory backends; a separate CI job runs the Redis backend tests against a real Redis service. Do you want `fakeredis` instead? I'd skip it.
 6. OK to add a `redis:7-alpine` service to `docker-compose.yml`?

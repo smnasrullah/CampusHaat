@@ -28,9 +28,11 @@ export async function fillOtp(scope: Page | Locator, key: string, code: string):
   await boxes.first().fill(code);
 }
 
-/** Identifier and password, up to the "Confirm it's you" step. */
-export async function passwordStep(page: Page, who: { email: string; password: string }): Promise<void> {
-  await page.goto('/login');
+const LOGIN: Record<string, string> = { user: '/login', delivery: '/delivery/login', shop: '/shop/login', admin: '/admin/login' };
+
+/** Identifier and password on the account type's own sign-in page, up to the "Confirm it's you" step. */
+export async function passwordStep(page: Page, who: { email: string; password: string; accountType?: string }): Promise<void> {
+  await page.goto(LOGIN[who.accountType ?? 'user']);
   await field(page, 'auth.identifier').fill(who.email);
   await field(page, 'auth.password').fill(who.password);
   await page.locator('form').getByRole('button', { name: t('nav.login'), exact: true }).click();
@@ -38,7 +40,7 @@ export async function passwordStep(page: Page, who: { email: string; password: s
 }
 
 /** Password, then the authenticator code (it verifies itself at six digits), or a backup code when one is given. */
-export async function loginThroughUi(page: Page, who: { email: string; password: string; secret: string }, backupCode?: string): Promise<void> {
+export async function loginThroughUi(page: Page, who: { email: string; password: string; secret: string; accountType?: string }, backupCode?: string): Promise<void> {
   await passwordStep(page, who);
   if (backupCode) {
     await button(page, 'auth.useBackupCode').click();

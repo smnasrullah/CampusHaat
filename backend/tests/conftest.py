@@ -13,7 +13,7 @@ os.environ.update(
     STORAGE_BACKEND="local",  # a developer's .env must never point tests at a real bucket
     RATE_LIMIT_ENABLED="false",
     SECRET_KEY="test-secret-key-test-secret-key-1234",
-    HMAC_KEY="test-hmac-key",
+    HMAC_KEY="test-hmac-key-test-hmac-key-12345",
     # never reach real Redis, mail or Cloudflare from tests, whatever a developer's .env says
     REDIS_URL="",
     ENCRYPTION_KEY="",  # dev key; a developer's real key must not be used (or needed) by tests
@@ -28,6 +28,7 @@ os.environ.update(
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
 from app.core import security  # noqa: E402
 from app.core.db import SessionLocal, engine  # noqa: E402
@@ -42,13 +43,34 @@ def _cleanup():
     shutil.rmtree(_TMP, ignore_errors=True)
 
 
-@pytest_asyncio.fixture(autouse=True)
-async def fresh_db(request):
+_SQLITE_FILE = f"{_TMP}/test.db"
+_TEMPLATE = f"{_TMP}/template.db"
+
+
+async def _empty_database() -> None:
+    """Tables created and the reference data (areas, universities, categories) in. The expensive part of a test's set-up."""
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+        await conn.execute(text("DROP TABLE IF EXISTS alembic_version"))  # not a model: a test that stamps it must not leak
         await conn.run_sync(Base.metadata.create_all)
     async with SessionLocal() as db:
         await seed_reference(db)
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def fresh_db(request):
+    if _DB_URL.startswith("sqlite"):
+        # Built and seeded once, then every test starts from a byte copy of that file (about 25 minutes -> a few for the suite).
+        # PostgreSQL keeps dropping and recreating: the row locks and constraints it checks must be the real ones.
+        await engine.dispose()  # no open connection may hold the file while it is replaced
+        if not os.path.exists(_TEMPLATE):
+            await _empty_database()
+            await engine.dispose()
+            shutil.copyfile(_SQLITE_FILE, _TEMPLATE)
+        else:
+            shutil.copyfile(_TEMPLATE, _SQLITE_FILE)
+    else:
+        await _empty_database()
     from app.core import events, kv, messaging, realtime, webpush
     from app.core.ratelimit import reset_rate_limits
 

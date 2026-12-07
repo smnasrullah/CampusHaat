@@ -6,11 +6,12 @@ import { Link } from 'react-router-dom';
 import { Badge, Button, EmptyState, ErrorState, Input, LinkButton, Loading, PageHeader, QueryState } from '@/components/ui';
 import { DataTable } from '@/components/ui/DataTable';
 import { dateFmt, num, taka } from '@/i18n';
-import { api, apiResourceUrl, errorMessage, type Listing, type Order, type Page } from '@/lib/api';
+import { api, errorMessage, type Listing, type Order, type Page } from '@/lib/api';
 import { toast } from '@/lib/toast';
 import { OrdersList } from '@/pages/user/OrderPages';
 import { SellForm } from '@/pages/user/SellForm';
 import { useAuth } from '@/store/auth';
+import { ShopOverview } from './ShopOverview';
 
 /** The shop's day as columns: what needs the counter first is on the left (on a phone, on top). */
 const QUEUE = [
@@ -53,6 +54,8 @@ export function ShopHome() {
   return (
     <div>
       <PageHeader title={t('shop.queue')} actions={<LinkButton to="/shop/sell"><PlusCircle className="h-4 w-4" aria-hidden />{t('shop.addListing')}</LinkButton>} />
+      <ShopOverview />
+      <h2 className="mb-2 text-base font-semibold">{t('dash.shop.board')}</h2>
       <QueryState query={orders} isEmpty={(d) => !d.some((o) => QUEUE.some((q) => (q.statuses as readonly string[]).includes(o.status)))}
         loading={<Loading rows={4} grid="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" className="h-48" />}
         empty={<EmptyState icon={<Store className="h-7 w-7" />} title={t('shop.queueEmpty')} hint={t('shop.queueEmptyHint')} action={<LinkButton to="/shop/listings">{t('nav.listings')}</LinkButton>} />}>
@@ -98,7 +101,7 @@ export function ShopListings() {
                     columns={[
                       { header: t('listing.title'), cell: (l) => {
                         const Icon = l.kind === 'book' ? BookOpen : Wrench;
-                        return <span className="flex items-center gap-3">{l.images[0] ? <img src={apiResourceUrl(l.images[0].thumb_url)} alt="" width={48} height={48} loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-muted"><Icon className="h-5 w-5 text-muted-fg" aria-hidden /></span>}<span className="min-w-0"><span className="block break-words font-semibold">{l.title}</span>{l.author && <span className="block text-xs font-normal text-muted-fg">{l.author}</span>}</span></span>;
+                        return <span className="flex items-center gap-3">{l.images[0] ? <img src={l.images[0].thumb_url} alt="" width={48} height={48} loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-muted"><Icon className="h-5 w-5 text-muted-fg" aria-hidden /></span>}<span className="min-w-0"><span className="block break-words font-semibold">{l.title}</span>{l.author && <span className="block text-xs font-normal text-muted-fg">{l.author}</span>}</span></span>;
                       } },
                       { header: t('listing.condition'), cell: (l) => t(`listing.conditions.${l.condition}`) },
                       { header: t('listing.price'), numeric: true, cell: (l) => taka(l.price) },

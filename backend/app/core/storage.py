@@ -1,5 +1,5 @@
 """File storage: local disk in development, S3 / MinIO in production. `get_storage` holds PUBLIC files (listing
-photos), `get_private_storage` holds member-only files (chat attachments), and `get_kyc_storage` holds NID images.
+photos), `get_private_storage` holds member-only files (chat attachments).
 
 NID images do not go through here. They are private, live in `storage_dir/kyc` and are only served by the admin router.
 `LocalStorage` is rooted at `storage_dir/public`, so no key can reach them.
@@ -128,13 +128,3 @@ def get_private_storage() -> Storage:
     if settings.storage_backend == "s3":
         return S3Storage(settings)
     return LocalStorage(Path(settings.storage_dir) / "private")
-
-
-@lru_cache
-def get_kyc_storage() -> Storage:
-    """Private KYC files. S3 objects remain private and are only streamed by the admin-only KYC route."""
-    settings = get_settings()
-    if settings.storage_backend == "s3":
-        return S3Storage(settings)
-    # Preserve the existing local layout for development and existing local submissions.
-    return LocalStorage(Path(settings.storage_dir))

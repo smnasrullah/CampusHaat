@@ -81,6 +81,7 @@ test.describe('authenticator only (default)', () => {
 // the tag picks the project (playwright.config.ts): only the email-otp project's API has Gmail codes on
 test.describe('Gmail codes on', { tag: '@email-otp' }, () => {
   test('sign up with a Gmail code (only the newest code works), log in with it, reset the password with it', async ({ actors }) => {
+    actors.allow(/^http 400 \S*\/auth\/register\/email-otp\/verify$/, 'an old code is refused on purpose');
     const { page, api } = await actors.guest();
     const email = newEmail();
     await signUpDetails(page, api, email);
@@ -103,8 +104,8 @@ test.describe('Gmail codes on', { tag: '@email-otp' }, () => {
     await fillOtp(page, 'verify.codeLabel', first);
     await expect(page.getByRole('alert').getByText(t('errors.invalid_code'))).toBeVisible();
     await fillOtp(page, 'verify.codeLabel', second);
-    // no backup codes without the authenticator: straight to the NID step
-    await expect(page).toHaveURL(/\/app\/kyc$/);
+    // no backup codes without the authenticator; a student account has no NID step
+    await expect(page).toHaveURL(/\/app$/);
 
     // another device: password, then a code to the same Gmail; one method, so no picker
     const other = await actors.guest();
@@ -147,6 +148,7 @@ test.describe('Gmail codes on', { tag: '@email-otp' }, () => {
   });
 
   test('add the authenticator in the security settings, then remove Gmail', async ({ actors }) => {
+    actors.allow(/^http 401 \S* \[session_revoked\]$/, 'removing a method signs every other session out on purpose; the second browser is still polling');
     const { page, api } = await actors.guest();
     const email = newEmail();
     // signed up by Gmail over the API: the refresh cookie signs this browser in too

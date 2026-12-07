@@ -44,15 +44,16 @@ async def _actions() -> list[str]:
         return list((await db.execute(select(AuditLog.action))).scalars())
 
 
-async def _squatter(client, totp_clock, email: str) -> dict:
+async def _squatter(client, totp_clock, email: str, account_type: str = "user") -> dict:
     """Someone signs up with an address that is not theirs, with the authenticator app (email stays unverified)."""
-    return await h.register(client, totp_clock, email=email)
+    return await h.register(client, totp_clock, email=email, account_type=account_type)
 
 
-async def _file_claim(client, typed: str, stored: str) -> None:
-    r = await client.post(START, json={"email": typed})
+async def _file_claim(client, typed: str, stored: str, account_type: str = "user") -> None:
+    """A claim is about the account of ONE type holding the address."""
+    r = await client.post(START, json={"email": typed, "account_type": account_type})
     assert r.status_code == 202 and r.json() == {"resend_after": 60}, r.text
-    r = await client.post(VERIFY, json={"email": typed, "code": h.email_code(stored)})
+    r = await client.post(VERIFY, json={"email": typed, "code": h.email_code(stored), "account_type": account_type})
     assert r.status_code == 200 and r.json() == {"status": "pending_admin"}, r.text
 
 
@@ -241,7 +242,7 @@ async def test_claim_reject_mails_the_claimant_and_changes_nothing(client, totp_
     [claim] = await _claims()
     assert claim.status == EmailClaimStatus.REJECTED and claim.reject_reason == "holder showed proof"
     user = await _user(sq["id"])
-    assert user.status == AccountStatus.PENDING_KYC and user.email_idx == claim.email_idx
+    assert user.status == AccountStatus.ACTIVE and user.email_idx == claim.email_idx
     assert "admin.email_claim_reject" in await _actions()
     for action in ("approve", "reject"):  # decided once
         r = await client.post(f"/admin/email-claims/{claim.id}/{action}", headers=admin["headers"], json={"reason": "again please", "totp_code": "123456"})
@@ -337,11 +338,11 @@ async def test_approve_refused_while_target_has_an_open_order(client, totp_clock
 async def test_nid_approval_does_not_reopen_a_reclaimed_account(client, totp_clock, claim_room):
     """I3: an NID approval after the release records the NID but leaves the account closed."""
     admin = await h.make_admin(client, totp_clock)
-    sq = await _squatter(client, totp_clock, "nid.later@gmail.com")
+    sq = await _squatter(client, totp_clock, "nid.later@gmail.com", "delivery")
     r = await h.submit_kyc(client, sq, "1990000000123")
     assert r.status_code == 201, r.text
     kyc_id = r.json()["id"]
-    await _file_claim(client, "nid.later@gmail.com", "nid.later@gmail.com")
+    await _file_claim(client, "nid.later@gmail.com", "nid.later@gmail.com", "delivery")
     [claim] = await _claims()
     assert (await _approve(client, totp_clock, admin, claim.id)).status_code == 200
     r = await client.post(f"/admin/kyc/{kyc_id}/approve", headers=admin["headers"])
@@ -377,11 +378,11 @@ async def test_nid_rejection_keeps_the_reclaimed_marker(client, totp_clock, clai
     """M-a: rejecting the NID of a reclaimed account must not overwrite `email_claimed`, or a later approval would
     reopen an account whose address was released."""
     admin = await h.make_admin(client, totp_clock)
-    sq = await _squatter(client, totp_clock, "nid.reject@gmail.com")
+    sq = await _squatter(client, totp_clock, "nid.reject@gmail.com", "delivery")
     r = await h.submit_kyc(client, sq, "1990000000456")
     assert r.status_code == 201, r.text
     kyc_id = uuid.UUID(r.json()["id"])
-    await _file_claim(client, "nid.reject@gmail.com", "nid.reject@gmail.com")
+    await _file_claim(client, "nid.reject@gmail.com", "nid.reject@gmail.com", "delivery")
     [claim] = await _claims()
     assert (await _approve(client, totp_clock, admin, claim.id)).status_code == 200
     r = await client.post(f"/admin/kyc/{kyc_id}/reject", headers=admin["headers"], json={"reason": "photo unreadable"})

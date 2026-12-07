@@ -19,7 +19,7 @@ from app.core.db import SessionLocal
 from app.core.deps import sweep_expired_kyc
 from app.models import IdempotencyKey, WebhookEvent
 from app.models.base import utcnow
-from app.services import backup, gateway_payments, notifications, order_service, recovery, registration
+from app.services import backup, chat, gateway_payments, notifications, order_service, recovery, registration
 
 log = logging.getLogger("campushaat.scheduler")
 
@@ -66,6 +66,11 @@ async def purge() -> dict[str, int]:
         return {"idempotency_keys": keys.rowcount or 0, "webhook_events": hooks.rowcount or 0}
 
 
+async def purge_deleted_messages() -> dict[str, int]:
+    async with SessionLocal() as db:
+        return {"messages": await chat.purge_deleted(db)}
+
+
 async def database_backup() -> dict[str, int]:
     return await backup.run_daily()
 
@@ -88,6 +93,7 @@ def jobs() -> list[Job]:
         Job("poll_gateway_payments", gateway_poll, s.gateway_poll_minutes * 60),
         Job("notification_digest", notification_digest, 60),
         Job("purge_old_records", purge, 86400),
+        Job("purge_deleted_messages", purge_deleted_messages, 3600),
         Job("database_backup", database_backup, None, s.backup_timeout_seconds + 60),
     ]
 

@@ -24,10 +24,10 @@ from app.core.security import (
     normalize_email,
     totp_uri,
 )
-from app.models import KnownDevice, KycSubmission, Notification, RefreshToken, User, UserRole, UserSession
+from app.models import KnownDevice, KycSubmission, Notification, RefreshToken, User, UserSession
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, KycStatus, Role, RoleStatus
-from app.schemas.api import TotpSetupInfo
+from app.models.enums import AccountStatus, AccountType, KycStatus
+from app.schemas.api import TokenOut, TotpSetupInfo
 from app.services import templates
 from app.services.common import user_email
 from app.services.verification import registry
@@ -38,15 +38,17 @@ DEVICE_COOKIE = "ch_device"
 
 
 # ------------------------------------------------------------------ lookup
-async def find_user(db: AsyncSession, identifier: str) -> User | None:
+async def find_user(db: AsyncSession, identifier: str, account_type: AccountType) -> User | None:
+    """The account of THAT type holding this email or phone. Accounts of other types are invisible here: every caller
+    answers "no such account" exactly like "wrong password", so a sign-in never reveals another type's account."""
     identifier = identifier.strip()
     if "@" in identifier:
-        q = select(User).where(User.email_idx == blind_index(normalize_email(identifier)))
+        q = select(User).where(User.account_type == account_type, User.email_idx == blind_index(normalize_email(identifier)))
     else:
         phone = normalize_bd_phone(identifier)
         if phone is None:
             return None
-        q = select(User).where(User.phone_idx == blind_index(phone))
+        q = select(User).where(User.account_type == account_type, User.phone_idx == blind_index(phone))
     return (await db.execute(q)).scalar_one_or_none()
 
 
@@ -132,9 +134,13 @@ async def register_failure(db: AsyncSession, user: User) -> None:
 
 
 async def status_after_verify(db: AsyncSession, user: User) -> None:
-    """The account proved its identity with its first method: PENDING_VERIFY -> ACTIVE when an NID is already
-    approved, else PENDING_KYC with a fresh deadline. Any other status is left alone."""
+    """The account proved its identity with its first method. A `user` (or admin) account -> ACTIVE: it never needs an
+    NID. Delivery / shop: ACTIVE when an NID is already approved, else PENDING_KYC with a fresh deadline.
+    Any other status is left alone."""
     if user.status != AccountStatus.PENDING_VERIFY:
+        return
+    if not user.needs_nid:
+        user.status, user.kyc_deadline = AccountStatus.ACTIVE, None
         return
     approved = (
         await db.execute(select(exists().where(KycSubmission.user_id == user.id, KycSubmission.status == KycStatus.APPROVED)))
@@ -167,7 +173,8 @@ def when() -> str:
 
 
 async def notify_admins(db: AsyncSession, type_: str, **payload: object) -> None:
-    admin_ids = (await db.execute(select(UserRole.user_id).where(UserRole.role == Role.ADMIN, UserRole.status == RoleStatus.APPROVED))).scalars().all()
+    stmt = select(User.id).where(User.account_type == AccountType.ADMIN, User.status == AccountStatus.ACTIVE)
+    admin_ids = (await db.execute(stmt)).scalars().all()
     for aid in admin_ids:
         db.add(Notification(user_id=aid, type=type_, payload={k: str(v) for k, v in payload.items()}))
 
@@ -207,6 +214,7 @@ async def issue_session(
     s = get_settings()
     ua, ip = request.headers.get("user-agent", "")[:255], client_ip(request)
     if session is None:
+        await _replace_browser_session(db, user, request)
         device_hash = await _device(db, user, request, response, bg)
         session = UserSession(user_id=user.id, device_hash=device_hash, ip=ip, user_agent=ua)
         db.add(session)
@@ -221,6 +229,36 @@ async def issue_session(
         samesite=s.cookie_samesite, path=f"{s.api_prefix}/auth",  # type: ignore[arg-type]
     )
     return create_jwt(str(user.id), "access", s.access_token_minutes, extra={"sid": str(session.id)})
+
+
+async def _replace_browser_session(db: AsyncSession, user: User, request: Request) -> None:
+    """One signed-in account per browser: a sign-in to ANOTHER account (e.g. the same person's delivery account)
+    ends the session this browser's refresh cookie belongs to. request.state.replaced_account_type tells the web app
+    which account was signed out (None when nothing was replaced)."""
+    request.state.replaced_account_type = None
+    raw = request.cookies.get(REFRESH_COOKIE)
+    if not raw:
+        return
+    row = (
+        await db.execute(
+            select(RefreshToken.family_id, User.id, User.account_type)
+            .join(User, User.id == RefreshToken.user_id)
+            .join(UserSession, UserSession.id == RefreshToken.family_id)
+            .where(RefreshToken.token_hash == hash_token(raw), UserSession.revoked_at.is_(None))
+        )
+    ).first()
+    if row is None or row[1] == user.id:
+        return
+    await revoke_session(db, row[0], "replaced_by_sign_in")
+    request.state.replaced_account_type = row[2].value
+
+
+def token_out(request: Request, access: str, user: User, backup_codes: list[str] | None = None) -> TokenOut:
+    """The answer to every sign-in that issued a new session."""
+    return TokenOut(
+        access_token=access, must_change_password=user.must_change_password, backup_codes=backup_codes,
+        replaced_account_type=getattr(request.state, "replaced_account_type", None),
+    )
 
 
 async def revoke_session(db: AsyncSession, session_id: uuid.UUID, reason: str) -> None:

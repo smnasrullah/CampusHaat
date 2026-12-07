@@ -203,9 +203,11 @@ async def test_listing_search_query_count_does_not_grow_with_results(client, tot
     params = {"q": "algebra", "area_id": dhaka, "page_size": 100}
     await add_listings(seller["id"], 2, dhaka)
     few = await statements_for(client, count_queries, "/listings", 2, **params)
+    few_member = await statements_for(client, count_queries, "/listings", 2, seller["headers"], **params)
     await add_listings(seller["id"], 23, dhaka)
-    many = await statements_for(client, count_queries, "/listings", 25, **params)
+    many = await statements_for(client, count_queries, "/listings", 24, **params)  # a guest's page is capped
     assert many == few and many <= 7, (few, many)  # area tree levels, count, rows, images (+ threshold on PostgreSQL)
+    assert await statements_for(client, count_queries, "/listings", 25, seller["headers"], **params) == few_member
 
 
 async def test_other_lists_have_fixed_query_counts_too(client, totp_clock, count_queries):
@@ -220,6 +222,7 @@ async def test_other_lists_have_fixed_query_counts_too(client, totp_clock, count
         return r.json()["id"]
 
     conv = await talk(friend["id"])
+    await client.post(f"/conversations/{conv}/request/accept", headers=friend["headers"])  # so `me` may send more than 3
     for i in range(2):
         await post(client, me, f"Posting number {i}")
     few_convs = await statements_for(client, count_queries, "/conversations", 1, me["headers"])

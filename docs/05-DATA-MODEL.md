@@ -1,11 +1,10 @@
-# Data model (57 tables)
+# Data model (59 tables)
 ```mermaid
 erDiagram
-  users ||--o{ user_roles : has
   users ||--|| profiles : has
-  users ||--o{ kyc_submissions : submits
-  users ||--o| delivery_profiles : "courier"
-  users ||--o{ shops : owns
+  users ||--o{ kyc_submissions : "submits (delivery / shop)"
+  users ||--o| delivery_profiles : "1:1 when account_type = delivery"
+  users ||--o| shops : "1:1 when account_type = shop"
   users ||--o{ user_sessions : "signed in on"
   user_sessions ||--o{ refresh_tokens : "rotates (family_id = session id)"
   users ||--o{ known_devices : "has used"
@@ -47,6 +46,11 @@ erDiagram
   users ||--o{ saved_searches : saves
   conversations ||--o{ messages : has
   conversations ||--o{ conversation_members : has
+  conversations ||--o{ conversation_keys : "wrapped data keys"
+  messages ||--o{ message_revisions : "text before edits"
+  messages ||--o| messages : "reply_to"
+  reports ||--o{ report_messages : covers
+  messages ||--o{ report_messages : "reported in"
   users ||--o{ reviews : writes
   users ||--o{ reports : files
   users ||--o{ notifications : gets
@@ -59,10 +63,20 @@ erDiagram
 
 Other tables: `areas` (division→district→upazila/thana tree), `cart_items`, `wishlists` (own rows only, addressed by listing id; the cart reserves no stock), `order_meta`, `delivery_rules`, `audit_logs` (append-only: ORM guard and PostgreSQL triggers, migration 0010).
 
-`kyc_submissions` has partial unique indexes on `nid_idx` and on `user_id` over rows that are not rejected: one live submission per NID and per account.
+Account types (Phase 19, migration 0012): `users.account_type` (`user` / `delivery` / `shop` / `admin`) replaces the dropped
+`user_roles` table. `users` has unique indexes `uq_users_type_email (account_type, email_idx)` and
+`uq_users_type_phone (account_type, phone_idx)` instead of global ones: the same Gmail / phone may hold one account per
+type. `delivery_profiles` and `shops` carry the admin's decision: `approval_status` (`pending` / `approved` / `rejected` /
+`suspended`), `approved_by`, `approved_at`, `reject_reason`. `pending_registrations.account_type` and `details_enc` (the
+delivery / shop sign-up details, Fernet JSON; the courier address is admin-only data) were added; `profession` and
+`institution_id` became nullable there and on `profiles` (only `user` accounts have them).
+
+`kyc_submissions` (delivery and shop accounts only) carries `account_type` and has partial unique indexes on
+`(account_type, nid_idx)` and on `user_id` over rows that are not rejected: one live submission per NID per account type
+(the same person may back a delivery AND a shop account) and one per account.
 `listing_images` holds `key`, `thumb_key` and `position` (0 = cover, at most 6 per listing); rows and files are removed when the seller deletes (archives) the listing.
 Identity (Phase 3, design in `10-IDENTITY-THREAT-MODEL.md`):
-- `pending_registrations`: a sign-up that has not been proven by ONE enabled method. Its `email_idx`/`phone_idx` are **not** unique (it reserves nothing); deleted 48 h after creation. A `users` row is created only when the method is proven, so `users.email_idx`/`phone_idx` stay UNIQUE. New columns (migration 0011): `totp_secret_enc` (the authenticator secret chosen at sign-up, Fernet) and `verify_method` (`totp` / `email_otp`). `email_token_*` and `phone_verified_at` are dead columns kept for the additive migration (drop: roadmap).
+- `pending_registrations`: a sign-up that has not been proven by ONE enabled method. Its `email_idx`/`phone_idx` are **not** unique (it reserves nothing); deleted 48 h after creation. A `users` row is created only when the method is proven, so `(account_type, email_idx)` / `(account_type, phone_idx)` stay UNIQUE. New columns (migration 0011): `totp_secret_enc` (the authenticator secret chosen at sign-up, Fernet) and `verify_method` (`totp` / `email_otp`). `email_token_*` and `phone_verified_at` are dead columns kept for the additive migration (drop: roadmap).
 - `users.verified_via` (`totp` / `email_otp` / NULL for admins vouched for by the operator, audited as `auth.identifiers_vouched`): how the account was first proven; kept as history after a method reset. `users.email_verified_at` is set only by a Gmail code (sign-up by Gmail code, enrolling Gmail OTP later) and stays NULL for authenticator sign-ups; `users.phone_verified_at` is never set (the phone is not verified). `users.status` has `pending_verify` (renamed from `pending_2fa`), see `03-WORKFLOWS.md` section 2.
 - `user_verification_methods`: one row per (`user_id`, `method`), unique; `enrolled_at`, `last_used_at`, `disabled_at` (set by removal or an admin reset; a switched-off method is not deleted). The authenticator's secret and replay step stay in `users.totp_*`.
 - `email_otps`: one mailed code. Exactly one subject, enforced by a CHECK: `user_id` (existing account) XOR `pending_registration_id` (sign-up, no users row yet). `subject_idx` = blind index of the address (limits and lookup), `purpose` (`signup`, `login`, `password_reset`, `sensitive_action`, `enrol`, `email_claim`), `code_hash` (HMAC of purpose + row id + code), `expires_at`, `attempts`, `consumed_at`, `ip`. A new code consumes every older live code of the same subject and purpose.
@@ -87,6 +101,20 @@ Chat, search and notifications (Phase 6, migration 0008):
 - `messages`: `system_code` + `system_params` (translated by the UI; `body` is the English fallback), `attachments` = private storage keys, index (`conversation_id`, `created_at`, `id`). Rows with `is_system` are final (trigger `messages_system_final`).
 - `conversation_members.last_read_at` drives unread counts; `visible_from` hides older messages from a member added later.
 - `user_blocks`: unique (`blocker_id`, `blocked_id`).
+
+Messenger (Phase 19-2, migration 0013; encryption in `06-SECURITY.md` "Chat encryption"):
+- `messages.body` is gone. `body_ct` (AES-256-GCM ciphertext + tag, NULL once purged), `nonce` (12 bytes), `cipher` (`aes256gcm-v1`; room for an E2EE scheme), `key_version` (which conversation key). `seq` (unique per conversation, from `conversations.last_seq`), `client_msg_id` (unique per sender: retries return the first message), `reply_to_id` (same conversation), `sent_as_admin` (an admin's answer in a support chat), `edited_at`, `deleted_at` (soft delete, indexed), `purged_at`.
+- `conversation_keys`: `conversation_id`, `version` (unique together), `wrapped_dek` (Fernet), `kek_id` (fingerprint of the master key).
+- `conversations`: `kind` adds `support` (`context_id` = the account), `created_by`, `request_state` (`none` / `pending` / `accepted` / `declined`), `requested_by`, `request_decided_at`, `last_seq`.
+- `conversation_members`: `last_delivered_seq`, `last_read_seq` (ticks and unread), `muted_until`.
+- `message_revisions`: `message_id`, `revision`, `body_ct`, `nonce`, `key_version` (the text before each edit; admins see it only on a report; purged with the message).
+- `report_messages`: (`report_id`, `message_id`) unique: the messages a report covers (copied from old message reports by the migration).
+- `users.chat_read_receipts`, `users.chat_show_online` (both default true).
+
+Report to admin (Phase 19-3, migration 0014):
+- `support_reports`: `account_id`, `conversation_id` (the account's `support` chat), `message_id` (the first message), `category` (`bug` / `payment` / `delivery` / `account` / `abuse` / `other`), `status` (`open` / `in_progress` / `resolved`), `assignee_id` (an admin), `resolved_at`, `resolved_by`. **No text column:** the text is an encrypted message. Indexes (`status`, `created_at`), `account_id`, `conversation_id`, `assignee_id`.
+- Short-lived: the "same report twice" guard is an HMAC counter in Redis (24 h); the 5-an-hour limit is a sliding window there too.
+- Short-lived: WebSocket tickets (hash → user + session, 30 s) and the repeated-text counter (HMAC, 10 min) are in Redis.
 - `listings` / `postings`: `search_title`, `search_doc`, `search_body` (normalised copies, kept by an ORM event; `python -m app.scripts.reindex_search` rebuilds them). GIN: `pg_trgm` on the first two, `to_tsvector('simple', …)` on the third. The database needs a UTF-8 locale or trigrams ignore Bangla (the migration checks).
 - `notification_deliveries`: outbox, one row per channel; `pending → sent | skipped | failed`; finished rows are purged after 30 days. `push_subscriptions`: endpoint and keys Fernet-encrypted, unique keyed hash of the endpoint, tied to a login session. `notification_preferences`: JSON switches (missing = on) + digest watermarks.
 - Presence and the live fan-out are in Redis only.

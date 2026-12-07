@@ -1,5 +1,6 @@
-"""Lost authenticator + no backup code: NID + password (+ email link only when Gmail OTP is on), admin approval,
-cool-off, re-enrolment. No SMS anywhere."""
+"""Lost authenticator + no backup code: NID (delivery / shop accounts) + password (+ email link only when Gmail OTP is
+on), admin approval, cool-off, re-enrolment. A student / teacher account has no NID: password (+ email) and the admin
+decide (tests at the end). No SMS anywhere."""
 import uuid
 from datetime import timedelta
 
@@ -17,14 +18,14 @@ FAILED = {"detail": {"code": "recovery_failed", "message": "Recovery could not b
 
 
 async def _verified_user(client, clock, admin, nid=NID) -> dict:
-    u = await h.register(client, clock)
+    u = await h.register(client, clock, account_type="delivery")
     await h.verify_user(client, clock, admin, u, nid=nid)
     return u
 
 
-async def _start(client, ident: str) -> str:
+async def _start(client, ident: str, account_type: str = "delivery") -> str:
     """Email OTP off: the token comes back in the response, for every identifier."""
-    r = await client.post("/auth/recovery/start", json={"identifier": ident})
+    r = await client.post("/auth/recovery/start", json={"identifier": ident, "account_type": account_type})
     assert r.status_code == 202, r.text
     assert set(r.json()) == {"status", "recovery_token"} and r.json()["status"] == "sent"
     return r.json()["recovery_token"]
@@ -32,7 +33,7 @@ async def _start(client, ident: str) -> str:
 
 async def _start_email(client, u) -> str:
     """Email OTP on: the token only goes to the stored address."""
-    r = await client.post("/auth/recovery/start", json={"identifier": u["email"]})
+    r = await client.post("/auth/recovery/start", json={"identifier": u["email"], "account_type": u["account_type"]})
     assert r.status_code == 202 and r.json() == {"status": "sent"}
     return h.email_token(u["email"], "recovery_verify")
 
@@ -100,9 +101,9 @@ async def test_full_recovery_replaces_the_authenticator(client, totp_clock):
     assert (await client.get("/me", headers=u["headers"])).json()["detail"]["code"] == "session_revoked"
     old_secret, u["secret"] = u["secret"], setup["totp_secret"]
     await h.login(client, totp_clock, u)
-    m = (await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD})).json()
+    m = (await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD, "account_type": u["account_type"]})).json()
     assert (await client.post("/auth/login/totp", json={"mfa_token": m["mfa_token"], "code": h.next_code(totp_clock, old_secret)})).status_code == 401
-    m = (await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD})).json()
+    m = (await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD, "account_type": u["account_type"]})).json()
     assert (await client.post("/auth/login/totp", json={"mfa_token": m["mfa_token"], "code": u["backup_codes"][1]})).status_code == 401
     # the recovery token is spent
     assert (await client.post("/auth/recovery/complete", json={"token": token, "password": h.PASSWORD})).status_code == 400
@@ -115,6 +116,15 @@ async def test_full_recovery_replaces_the_authenticator(client, totp_clock):
         assert a in actions, a
     assert not any(NID in m or u["phone"][1:] in m or token in m for m in metas)  # audited without PII or tokens
     assert rr.status == RecoveryStatus.COMPLETED and rr.requester_token_hash is None
+
+
+@pytest.mark.parametrize("stored,typed", [(NID, "১৯৯০১২৩৪৫৬৭৮৯"), ("১৯৯০১২৩৪৫৬৭৮৯", NID)])
+async def test_recovery_matches_the_nid_in_either_digits(client, totp_clock, stored, typed):
+    admin = await h.make_admin(client, totp_clock)
+    u = await _verified_user(client, totp_clock, admin, nid=stored)
+    assert (await _submit(client, await _start(client, u["email"]), nid=typed)).status_code == 202
+    detail = (await client.get(f"/admin/recovery/{await _pending_id(client, admin)}", headers=admin["headers"])).json()
+    assert detail["request"]["factors"]["nid"] is True
 
 
 async def test_full_recovery_with_email_link(client, totp_clock, email_otp_on):
@@ -142,7 +152,7 @@ async def test_start_same_body_shape_for_every_account_email_off(client, totp_cl
     good = await _verified_user(client, totp_clock, admin)
     open_req = await _verified_user(client, totp_clock, admin, nid="1990987654321")
     assert (await _submit(client, await _start(client, open_req["email"]), nid="1990987654321")).status_code == 202  # waits for admin
-    no_nid = await h.register(client, totp_clock)
+    no_nid = await h.register(client, totp_clock, account_type="delivery")
     blocked = await _verified_user(client, totp_clock, admin, nid="1990555555555")
     await client.post(f"/admin/users/{blocked['id']}/block", headers=admin["headers"], json={"reason": "test block"})
     too_many = await _verified_user(client, totp_clock, admin, nid="1990444444444")
@@ -150,7 +160,7 @@ async def test_start_same_body_shape_for_every_account_email_off(client, totp_cl
         await _submit(client, await _start(client, too_many["email"]), nid="1990000000000")
     bodies = []
     for ident in (good["email"], open_req["email"], no_nid["email"], blocked["email"], too_many["email"], "ghost@example.com", "01999999999"):
-        r = await client.post("/auth/recovery/start", json={"identifier": ident})
+        r = await client.post("/auth/recovery/start", json={"identifier": ident, "account_type": "delivery"})
         assert r.status_code == 202
         bodies.append(r.json())
     assert all(set(b) == {"status", "recovery_token"} and b["status"] == "sent" for b in bodies)
@@ -165,10 +175,10 @@ async def test_start_same_body_shape_for_every_account_email_off(client, totp_cl
 async def test_start_answers_the_same_for_every_account_email_on(client, totp_clock, email_otp_on):
     admin = await h.make_admin(client, totp_clock)
     good = await _verified_user(client, totp_clock, admin)
-    no_nid = await h.register(client, totp_clock)
+    no_nid = await h.register(client, totp_clock, account_type="delivery")
     answers = []
     for ident in (good["email"], no_nid["email"], "ghost@example.com", "01999999999"):
-        r = await client.post("/auth/recovery/start", json={"identifier": ident})
+        r = await client.post("/auth/recovery/start", json={"identifier": ident, "account_type": "delivery"})
         answers.append((r.status_code, r.json()))
     assert set(map(str, answers)) == {str((202, {"status": "sent"}))}
     # behind the scenes: the recoverable account got the link, the one without an approved NID an explanation
@@ -252,7 +262,7 @@ async def test_owner_cancels_in_app(client, totp_clock):
 async def test_cannot_cancel_someone_elses_recovery(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
     u, token, rid = await _approved(client, totp_clock, admin)
-    other = await h.register(client, totp_clock)
+    other = await h.register(client, totp_clock, account_type="delivery")
     r = await client.post(f"/me/recovery/{rid}/cancel", headers=other["headers"])
     missing = await client.post(f"/me/recovery/{uuid.uuid4()}/cancel", headers=other["headers"])
     assert r.status_code == missing.status_code == 404 and r.json() == missing.json()
@@ -313,7 +323,7 @@ async def test_admin_cannot_approve_own_recovery_and_users_cannot_reach_the_queu
         rid = rr.id
     r = await client.post(f"/admin/recovery/{rid}/approve", headers=admin["headers"])
     assert r.status_code == 403 and r.json()["detail"]["code"] == "cannot_review_own_recovery"
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     await h.verify_user(client, totp_clock, admin, u)
     assert (await client.get("/admin/recovery", headers=u["headers"])).status_code == 403
     assert (await client.post(f"/admin/recovery/{rid}/approve", headers=u["headers"])).status_code == 403
@@ -329,9 +339,9 @@ async def test_admin_reject_tells_the_owner(client, totp_clock):
 
 
 async def test_signed_in_reenrolment_with_a_backup_code(client, totp_clock):
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     # lost the phone: log in with a backup code, then re-enrol with password + another backup code
-    m = (await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD})).json()
+    m = (await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD, "account_type": u["account_type"]})).json()
     tok = (await client.post("/auth/login/totp", json={"mfa_token": m["mfa_token"], "code": u["backup_codes"][0]})).json()["access_token"]
     hdr = {"Authorization": f"Bearer {tok}"}
     bad = await client.post("/me/totp/reenrol", headers=hdr, json={"password": "Wrong-Pass-123", "code": u["backup_codes"][1]})
@@ -385,7 +395,7 @@ async def _admin_reset(client, totp_clock, admin, u):
 
 
 async def _password_login(client, u):
-    r = await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD})
+    r = await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD, "account_type": u["account_type"]})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -433,7 +443,7 @@ async def test_recovery_after_admin_reset_registers_the_new_authenticator(client
 
 async def test_login_never_hands_out_a_confirmed_secret(client, totp_clock):
     """Zero usable methods but a confirmed authenticator left behind (a disabled row): the setup is a NEW secret."""
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     async with SessionLocal() as db:
         await db.execute(update(UserVerificationMethod).where(UserVerificationMethod.user_id == uuid.UUID(u["id"])).values(disabled_at=utcnow()))
         await db.commit()
@@ -462,7 +472,7 @@ async def test_recovery_restores_an_email_only_user_after_the_flag_is_switched_o
     r = await client.post("/me/verification/totp/remove", headers=u["headers"], json={"proof_method": "email_otp", "code": h.email_code(u["email"])})
     assert r.status_code == 200, r.text
     settings(verification_methods="totp")  # Gmail OTP switched off: this account has nothing usable left
-    r = await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD})
+    r = await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD, "account_type": u["account_type"]})
     assert r.status_code == 403 and r.json()["detail"]["code"] == "no_method_available"
 
     token = await _start(client, u["email"])
@@ -479,9 +489,42 @@ async def test_recovery_restores_an_email_only_user_after_the_flag_is_switched_o
 
 async def test_disabled_totp_row_is_not_a_proof(client, totp_clock):
     """M2: a confirmed secret behind a disabled method row proves nothing (here: signed-in re-enrolment)."""
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     async with SessionLocal() as db:
         await db.execute(update(UserVerificationMethod).where(UserVerificationMethod.user_id == uuid.UUID(u["id"])).values(disabled_at=utcnow()))
         await db.commit()
     r = await client.post("/me/totp/reenrol", headers=u["headers"], json={"password": h.PASSWORD, "code": h.next_code(totp_clock, u["secret"])})
     assert r.status_code == 400 and r.json()["detail"]["code"] == "invalid_code"
+
+
+# ------------------------------------------------------- a user account: no NID
+async def test_user_account_recovers_with_password_and_admin_approval(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    u = await h.register(client, totp_clock)  # a student account: no NID, ever
+    token = await _start(client, u["email"], "user")
+    r = await client.post("/auth/recovery/verify", json={"token": token, "password": h.PASSWORD})
+    assert r.status_code == 202 and r.json() == {"status": "pending_admin"}
+    rid = await _pending_id(client, admin)
+    detail = (await client.get(f"/admin/recovery/{rid}", headers=admin["headers"])).json()
+    assert "nid" not in detail["request"]["factors"] and all(detail["request"]["factors"].values())
+    assert (await client.post(f"/admin/recovery/{rid}/approve", headers=admin["headers"])).status_code == 200
+    await _end_cooloff()
+    setup = (await client.post("/auth/recovery/complete", json={"token": token, "password": h.PASSWORD})).json()
+    await _reenrol(client, totp_clock, setup)
+
+
+async def test_user_account_recovery_still_needs_the_password(client, totp_clock):
+    await h.make_admin(client, totp_clock)
+    u = await h.register(client, totp_clock)
+    token = await _start(client, u["email"], "user")
+    r = await client.post("/auth/recovery/verify", json={"token": token, "password": "Wrong-Pass-123"})
+    assert r.status_code == 400 and r.json() == FAILED
+
+
+async def test_recovery_of_one_type_never_starts_for_another(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    u = await h.register(client, totp_clock)  # only a user account holds this address
+    token = await _start(client, u["email"], "delivery")  # same answer shape: a decoy
+    r = await client.post("/auth/recovery/verify", json={"token": token, "nid_number": NID, "password": h.PASSWORD})
+    assert r.status_code == 400 and r.json() == FAILED
+    assert (await client.get("/admin/recovery", headers=admin["headers"])).json() == []

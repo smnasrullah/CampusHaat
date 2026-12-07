@@ -343,14 +343,19 @@ async def test_status_after_verify(client, totp_clock):
     from app.models.enums import AccountStatus, KycStatus
     from app.services.accounts import status_after_verify
 
-    u = await h.register(client, totp_clock)
+    student = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     async with SessionLocal() as db:
+        srow = (await db.execute(select(User).where(User.id == uuid.UUID(student["id"])))).scalar_one()
+        srow.status = AccountStatus.PENDING_VERIFY
+        await status_after_verify(db, srow)
+        assert srow.status == AccountStatus.ACTIVE and srow.kyc_deadline is None  # a user account needs no NID
         row = (await db.execute(select(User).where(User.id == uuid.UUID(u["id"])))).scalar_one()
         row.status, row.kyc_deadline = AccountStatus.PENDING_VERIFY, None
         await status_after_verify(db, row)
         assert row.status == AccountStatus.PENDING_KYC and row.kyc_deadline > utcnow()
         row.status = AccountStatus.PENDING_VERIFY
-        db.add(KycSubmission(user_id=row.id, nid_enc="x", nid_idx="y", name_on_nid="n", dob_enc="d", front_key="f", back_key="b", status=KycStatus.APPROVED))
+        db.add(KycSubmission(user_id=row.id, account_type=row.account_type, nid_enc="x", nid_idx="y", name_on_nid="n", dob_enc="d", front_key="f", back_key="b", status=KycStatus.APPROVED))
         await db.flush()
         await status_after_verify(db, row)
         assert row.status == AccountStatus.ACTIVE

@@ -1,10 +1,14 @@
 """The live channel: one WebSocket per browser tab, at {api}/ws.
 
-Auth: the FIRST frame is {"type": "auth", "token": <access token>} (never in the URL: proxies log URLs).
-The session and account are re-checked every WS_REVALIDATE_SECONDS, so logout / block take effect on open sockets.
+Auth: the FIRST frame is {"type": "auth", "ticket": <ticket from POST /ws/ticket>}: single-use, WS_TICKET_SECONDS
+(core/wsticket.py). Never the access token, never in the URL (proxies log URLs). A browser Origin that is not one of
+CORS_ORIGINS is refused. The session and account are re-checked every WS_REVALIDATE_SECONDS, so logout / block take
+effect on open sockets. Membership is checked against the database on EVERY client event.
 
-Client -> server: auth, ping, typing {conversation_id}. Messages are SENT over HTTP.
-Server -> client: ready, pong, message, typing, presence, read, notification, resync.
+Client -> server: auth, ping, typing {conversation_id}, delivered {conversation_id, seq}. Messages are SENT over HTTP
+(idempotent with client_msg_id), so retries and the offline queue share one auth and rate-limit path.
+Server -> client: ready, pong, message, message_edited, message_deleted, receipt, conversation, support, typing,
+presence, read, notification, resync.
 Close codes: 4401 sign in again, 4403 not allowed, 4408 silent too long, 4429 too many, 1013 reading too slowly.
 """
 import asyncio
@@ -14,10 +18,10 @@ import uuid
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from app.core import realtime
+from app.core import realtime, wsticket
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.core.deps import load_session_user, session_still_valid
+from app.core.deps import session_still_valid
 from app.core.errors import AppError
 from app.core.ratelimit import check_limit
 from app.core.net import rate_key_ip
@@ -30,26 +34,31 @@ FRAMES_PER_10S = 40
 TYPING_EVERY = 2.0
 
 
+def origin_allowed(ws: WebSocket) -> bool:
+    """Browsers always send Origin: a foreign page must not open our socket. Non-browser clients send none."""
+    origin = ws.headers.get("origin")
+    return origin is None or origin.rstrip("/") in {o.rstrip("/") for o in get_settings().cors_origins}
+
+
 async def _authenticate(ws: WebSocket) -> tuple[uuid.UUID, uuid.UUID] | int:
     """(user id, session id), or the close code."""
     try:
         raw = await asyncio.wait_for(ws.receive_text(), get_settings().ws_auth_seconds)
         frame = json.loads(raw) if len(raw) <= MAX_FRAME else None
-        token = frame["token"] if frame.get("type") == "auth" else None
-        if not isinstance(token, str):
+        ticket = frame["ticket"] if frame.get("type") == "auth" else None
+        if not isinstance(ticket, str):
             return 4401
     except TimeoutError:
         return 4408
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return 4401
+    found = await wsticket.redeem(ticket)
+    if found is None:
+        return 4401
     async with SessionLocal() as db:
-        try:
-            user, sid = await load_session_user(db, token)
-        except AppError as e:
-            return 4401 if e.status_code == 401 else 4403
-        if user.must_change_password:
-            return 4403
-        return user.id, sid
+        if not await session_still_valid(db, *found):
+            return 4401
+    return found
 
 
 class _Socket:
@@ -91,6 +100,17 @@ class _Socket:
                 audience = await chat.typing_audience(db, conv_id, self.user_id)  # empty for non-members
             if audience:
                 await broker.publish(audience, {"type": "typing", "conversation_id": str(conv_id), "user_id": self.conn.user_id})
+        elif kind == "delivered":
+            try:
+                conv_id, seq = uuid.UUID(str(frame.get("conversation_id"))), int(frame.get("seq"))
+            except (ValueError, TypeError):
+                return None
+            async with SessionLocal() as db:
+                try:
+                    member = await chat.get_member(db, conv_id, self.user_id)  # membership, every time
+                except AppError:
+                    return None
+                await chat.mark_delivered(db, member, max(seq, 0))
         return None
 
     async def run(self) -> int | None:
@@ -149,6 +169,8 @@ async def _close(ws: WebSocket, code: int) -> None:
 async def live(ws: WebSocket):
     s = get_settings()
     await ws.accept()  # accept first: a browser only sees the close code of an accepted socket
+    if not origin_allowed(ws):
+        return await _close(ws, 4403)
     try:
         await check_limit("ws_connect", rate_key_ip(ws), s.ws_connects_per_ip_per_minute, 60)
         auth = await _authenticate(ws)

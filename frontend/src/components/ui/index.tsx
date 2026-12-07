@@ -1,10 +1,12 @@
 import { clsx } from 'clsx';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
-import { cloneElement, forwardRef, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type KeyboardEvent, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { cloneElement, forwardRef, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, type LinkProps } from 'react-router-dom';
 import { errorMessage, technicalDetail } from '@/lib/api';
 import { buttonClass, type Size, type Variant } from './buttonClass';
+import { trapTab } from './focusTrap';
+import { lockScroll } from './scrollLock';
 
 // ---------------------------------------------------------------- Button
 
@@ -142,8 +144,6 @@ export function Alert({ tone = 'warn', children, action }: { tone?: 'warn' | 'da
   );
 }
 
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
-
 /**
  * A native modal <dialog>: the rest of the page is inert, Esc closes it, Tab stays inside, and focus returns to
  * where it was. `variant="sheet"` slides in from the side (phone menus).
@@ -157,29 +157,22 @@ export function Modal({ open, onClose, title, children, variant = 'modal', wide 
     if (!open || !el) return;
     const opener = document.activeElement as HTMLElement | null;
     if (!el.open) el.showModal();
-    document.documentElement.classList.add('modal-open');
+    const release = lockScroll();
     return () => {
       if (el.open) el.close();
-      if (!document.querySelector('dialog[open]')) document.documentElement.classList.remove('modal-open');
+      release();
       if (opener?.isConnected) opener.focus();
     };
   }, [open]);
   if (!open) return null;
-  const trap = (e: KeyboardEvent<HTMLDialogElement>) => {
-    if (e.key !== 'Tab') return;
-    const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((x) => x.getClientRects().length);
-    if (!items.length) return;
-    const first = items[0], last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  };
   return (
     <dialog
       ref={ref}
       aria-labelledby={heading}
       className={clsx(variant === 'sheet' ? 'sheet' : 'modal', wide && 'modal-wide')}
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onKeyDown={trap}
+      // stopPropagation: React passes cancel up to a dialog this one was opened from, which would close it too
+      onCancel={(e) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
+      onKeyDown={trapTab}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} // the backdrop
     >
       <div className="p-5 sm:p-6">
@@ -204,3 +197,19 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
     </div>
   );
 }
+
+// ---------------------------------------------------------------- Phase 17 primitives (one file each)
+export { Avatar } from './Avatar';
+export { Breadcrumb } from './Breadcrumb';
+export { Chip } from './Chip';
+export { IconButton } from './IconButton';
+export { Pagination } from './Pagination';
+export { Price } from './Price';
+export { QuantityStepper } from './QuantityStepper';
+export { Rating } from './Rating';
+export { Stepper } from './Stepper';
+export { Accordion } from './Accordion';
+export { Popover } from './Popover';
+export { Sheet } from './Sheet';
+export { Tabs, type TabItem } from './Tabs';
+export { Tooltip } from './Tooltip';

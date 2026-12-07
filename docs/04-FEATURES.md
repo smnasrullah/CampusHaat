@@ -3,13 +3,24 @@
 mindmap
   root((CampusHaat))
     Accounts
-      Register: profession, university
+      One account per type: student or teacher, delivery man, shop, admin
+      Join chooser and a sign-up and sign-in page per type
+      Same Gmail and phone allowed once per type
+      One signed-in account per browser
+      Register: profession, university for students and teachers
       Verify with ONE method: Google Authenticator or Gmail code, Gmail off by default
       Backup codes
       Forgot password via any enabled method or a backup code
       Email claim, recovery without SMS
-      NID KYC
+      NID KYC for delivery and shop only
+      Onboarding tracker until a courier or shop is approved
       Lockout and rate limits
+    Guests
+      Browse, search, filter, product detail
+      Job board teasers of public posts
+      Gate card and login prompt
+      Return to the same page and action
+      Sitemap and link previews of products
     Marketplace
       Listings: book, instrument
       Condition, edition, ISBN, course code
@@ -40,15 +51,24 @@ mindmap
       Payment record and confirmation
       Disputes
       Close and mutual reviews
-    Chat
+    Messenger (every account type)
+      Direct chat with anyone, by people search (name + type + university)
+      Message requests from strangers: accept, decline, block
+      Support chat with the admin team
+      Report to admin (footer button): category, message, screenshot link; queue with status, assignee and quick replies
       Order chat
       Contract chat
       System messages
+      Replies (quote), emoji, photos
+      Edit and delete own messages
+      Sent, delivered and seen ticks
+      Typing, presence, unread counts
+      Mute, privacy settings (read receipts, online)
+      Conversation search, in-thread search of loaded history
+      Optimistic send, offline queue, reconnect catch-up
+      Encrypted at rest (AES-256-GCM), WebSocket tickets
       WebSocket over Redis
-      Presence and typing
-      Unread counts
-      Photos
-      Block and report
+      Block and report (several messages at once)
     Notifications
       In app
       Email
@@ -66,12 +86,14 @@ mindmap
       Earnings
       Admin rules acknowledgement
     Shop console
+      Sales, stock and order overview
       Incoming orders
       Listings
       Ready message
     Admin
-      KYC queue
-      Role approvals
+      Overview KPIs and charts
+      KYC split view
+      Delivery and shop account approvals
       Payment verify
       Payouts
       Orders and disputes
@@ -83,10 +105,11 @@ mindmap
     Platform
       bn / en
       dark / light
-      Role skins
+      Account type skins and badge
       Cursor effects
       Reduce effects switch
       Installable app, offline shell
       Admin keyboard shortcuts
+      Console dashboards, Ctrl K palette
 ```
 Sub-feature checklists live in `../prompts/` acceptance criteria per phase.

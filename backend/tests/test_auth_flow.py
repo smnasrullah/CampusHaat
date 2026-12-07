@@ -15,13 +15,13 @@ async def test_register_requires_authenticator_before_any_session(client, totp_c
     assert body["totp_uri"].startswith("otpauth://totp/") and body["totp_secret"]
     r = await client.post("/auth/login", json={"identifier": "a@example.com", "password": h.PASSWORD})
     assert r.status_code == 401 and r.json()["detail"]["code"] == "invalid_credentials"
-    # wrong code is rejected, right code creates the account -> PENDING_KYC
+    # wrong code is rejected, right code creates the account -> ACTIVE (a student account needs no NID)
     bad = await client.post("/auth/register/totp/confirm", json={"registration_token": reg_token, "code": "000000"})
     assert bad.status_code == 400
     ok = await client.post("/auth/register/totp/confirm", json={"registration_token": reg_token, "code": h.next_code(totp_clock, body["totp_secret"])})
     assert ok.status_code == 200 and len(ok.json()["backup_codes"]) == 8
     me = (await client.get("/me", headers={"Authorization": f"Bearer {ok.json()['access_token']}"})).json()
-    assert me["status"] == "pending_kyc" and me["roles"] == ["user"]
+    assert me["status"] == "active" and me["account_type"] == "user"
 
 
 async def test_pii_is_not_stored_in_plaintext(client, totp_clock):
@@ -123,40 +123,54 @@ async def test_forgot_password_uses_authenticator_and_logs_out_everywhere(client
         assert all(t.revoked_at for t in (await db.execute(select(RefreshToken))).scalars())
 
 
-async def test_unverified_user_cannot_trade_until_admin_approves_nid(client, totp_clock):
+async def test_student_trades_at_once_but_a_shop_waits_for_its_nid_and_approval(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    u = await h.register(client, totp_clock)
     inst = await h.first_institution_id()
-    r = await client.post("/listings", headers=u["headers"], json={"kind": "book", "title": "Some Book", "condition": "new", "price": "100", "institution_id": inst})
+    listing = {"kind": "book", "title": "Some Book", "condition": "new", "price": "100", "institution_id": inst}
+    student = await h.register(client, totp_clock)
+    assert (await client.post("/listings", headers=student["headers"], json=listing)).status_code == 201
+    shop = await h.register(client, totp_clock, account_type="shop")
+    r = await client.post("/listings", headers=shop["headers"], json=listing)
     assert r.status_code == 403 and r.json()["detail"]["code"] == "kyc_required"
-    await h.verify_user(client, totp_clock, admin, u)
-    r = await client.post("/listings", headers=u["headers"], json={"kind": "book", "title": "Some Book", "condition": "new", "price": "100", "institution_id": inst})
-    assert r.status_code == 201
+    await h.verify_user(client, totp_clock, admin, shop)
+    await h.approve_application(client, admin, shop["id"])
+    assert (await client.post("/listings", headers=shop["headers"], json=listing)).status_code == 201
 
 
 async def test_one_nid_cannot_back_two_accounts(client, totp_clock):
-    a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    a, b = await h.register(client, totp_clock, account_type="delivery"), await h.register(client, totp_clock, account_type="delivery")
     assert (await h.submit_kyc(client, a, "1990123456789")).status_code == 201
     r = await h.submit_kyc(client, b, "1990 1234 56789")
     assert r.status_code == 409 and r.json()["detail"]["code"] == "nid_already_used"
 
 
+@pytest.mark.parametrize(
+    "first,second",
+    [("1990123456789", "১৯৯০১২৩৪৫৬৭৮৯"), ("১৯৯০১২৩৪৫৬৭৮৯", "1990123456789"), ("1990123456789", "1990-১২৩৪-56789")],
+)
+async def test_one_nid_in_any_digits_cannot_back_two_accounts(client, totp_clock, first, second):
+    a, b = await h.register(client, totp_clock, account_type="delivery"), await h.register(client, totp_clock, account_type="delivery")
+    assert (await h.submit_kyc(client, a, first)).status_code == 201
+    r = await h.submit_kyc(client, b, second)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "nid_already_used", r.text
+
+
 async def test_kyc_rejection_closes_the_account(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     kid = (await h.submit_kyc(client, u, "1990123456789")).json()["id"]
     r = await client.post(f"/admin/kyc/{kid}/reject", headers=admin["headers"], json={"reason": "photo is blurry"})
     assert r.json()["account"] == "closed"
     # the rejected user's sessions end at once (not when the access token expires)
     assert (await client.get("/me", headers=u["headers"])).json()["detail"]["code"] == "session_revoked"
-    r = await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD})
+    r = await client.post("/auth/login", json={"identifier": u["email"], "password": h.PASSWORD, "account_type": "delivery"})
     assert r.status_code == 403
     # admin can re-open on appeal
     assert (await client.post(f"/admin/users/{u['id']}/reopen", headers=admin["headers"])).status_code == 200
 
 
 async def test_kyc_upload_rejects_non_images(client, totp_clock):
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     files = {"front": ("f.png", b"<?php evil ?>", "image/png"), "back": ("b.png", h.PNG, "image/png")}
     r = await client.post("/kyc", headers=u["headers"], data={"nid_number": "1990123456789", "name_on_nid": "X Y", "date_of_birth": "2001-05-17"}, files=files)
     assert r.status_code == 400 and r.json()["detail"]["code"] == "invalid_image"
@@ -175,7 +189,7 @@ async def test_only_admin_reaches_admin_api_and_admin_can_create_admin(client, t
     assert r.status_code == 201 and r.json()["temporary_password"]
     # new admin must change password before anything else works
     {"email": body["email"], "phone": body["phone"], "secret": None}
-    r2 = await client.post("/auth/login", json={"identifier": body["email"], "password": r.json()["temporary_password"]})
+    r2 = await client.post("/auth/login", json={"identifier": body["email"], "password": r.json()["temporary_password"], "account_type": "admin"})
     assert r2.json()["next"] == "totp_setup"
 
 
@@ -184,7 +198,7 @@ async def test_kyc_deadline_expiry_closes_account_but_not_if_nid_already_submitt
 
     from app.models.base import utcnow
 
-    late, waiting = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    late, waiting = await h.register(client, totp_clock, account_type="delivery"), await h.register(client, totp_clock, account_type="delivery")
     # `waiting` submits an NID, `late` does not; both pass the 7-day deadline
     files = {"front": ("f.png", h.PNG, "image/png"), "back": ("b.png", h.PNG, "image/png")}
     data = {"nid_number": "1234567890123", "name_on_nid": "Test User", "date_of_birth": "2000-01-01"}

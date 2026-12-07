@@ -50,7 +50,8 @@ async def twice(job, first: dict, again: dict) -> None:
 
 # ------------------------------------------------------------------ accounts
 async def test_kyc_sweep_closes_once_and_spares_the_waiting(client, totp_clock):
-    late, waiting, in_time = [await h.register(client, totp_clock) for _ in range(3)]
+    late, waiting, in_time = [await h.register(client, totp_clock, account_type="delivery") for _ in range(3)]
+    await h.register(client, totp_clock)  # a user account: never swept, it needs no NID
     assert (await h.submit_kyc(client, waiting, "1990000000001")).status_code == 201
     async with SessionLocal() as db:
         for u in (await db.execute(select(User))).scalars():
@@ -121,7 +122,8 @@ async def test_auto_complete_releases_money_once(client, totp_clock):
 # ------------------------------------------------------------------ the rest
 async def test_digest_and_purge_are_idempotent(client, totp_clock):
     a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
-    await client.post("/conversations", headers=a["headers"], json={"other_user_id": b["id"], "first_message": "Hello there"})
+    conv = (await client.post("/conversations", headers=a["headers"], json={"other_user_id": b["id"], "first_message": "Hello there"})).json()["id"]
+    await client.post(f"/conversations/{conv}/request/accept", headers=b["headers"])  # a pending request gets no digest
     async with SessionLocal() as db:
         from app.models import Message
 

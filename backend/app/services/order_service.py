@@ -51,7 +51,6 @@ def new_order_no() -> str:
 def actor_for(order: Order, user: User) -> str:
     """Resolve the user's role *on this order*. Taking part wins over being an admin: an admin who buys, sells or
     delivers acts only as that, and can never decide their own order with admin powers."""
-    from app.models.enums import Role
 
     if user.id == order.buyer_id:
         return order_state.BUYER
@@ -59,7 +58,7 @@ def actor_for(order: Order, user: User) -> str:
         return order_state.SELLER
     if order.courier_id and user.id == order.courier_id:
         return order_state.COURIER
-    if user.has_role(Role.ADMIN):
+    if user.is_admin:
         return order_state.ADMIN
     raise forbidden("not_order_participant")
 

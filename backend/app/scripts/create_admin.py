@@ -23,9 +23,9 @@ from app.core.security import (
     normalize_email,
     validate_password_strength,
 )
-from app.models import AuditLog, User, UserRole
+from app.models import AuditLog, User
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, Role, RoleStatus
+from app.models.enums import AccountStatus, AccountType
 
 
 async def create_admin(email: str, phone: str, password: str | None = None, name: str = "Platform Admin") -> tuple[User, str]:
@@ -39,9 +39,11 @@ async def create_admin(email: str, phone: str, password: str | None = None, name
         raise SystemExit("ADMIN_PASSWORD too weak: needs " + ", ".join(problems))
     async with SessionLocal() as db:
         e_idx, p_idx = blind_index(normalize_email(email)), blind_index(n_phone)
-        if (await db.execute(select(User.id).where((User.email_idx == e_idx) | (User.phone_idx == p_idx)))).first():
-            raise SystemExit("An account with this email or phone already exists")
+        same = (User.email_idx == e_idx) | (User.phone_idx == p_idx)
+        if (await db.execute(select(User.id).where(User.account_type == AccountType.ADMIN, same))).first():
+            raise SystemExit("An admin account with this email or phone already exists")
         user = User(
+            account_type=AccountType.ADMIN,
             email_enc=encrypt_str(email.strip().lower()),
             email_idx=e_idx,
             phone_enc=encrypt_str(n_phone),
@@ -55,7 +57,6 @@ async def create_admin(email: str, phone: str, password: str | None = None, name
             email_verified_at=utcnow(),
             phone_verified_at=utcnow(),
         )
-        user.roles.append(UserRole(role=Role.ADMIN, status=RoleStatus.APPROVED))
         db.add(user)
         await db.flush()
         db.add(AuditLog(actor_id=None, action="auth.identifiers_vouched", target_type="user", target_id=str(user.id), meta={"by": "bootstrap_script"}))

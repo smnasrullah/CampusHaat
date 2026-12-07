@@ -14,7 +14,7 @@ from app.core.errors import bad_request, forbidden, not_found
 from app.core.ratelimit import check_limit
 from app.core.security import blind_index, decrypt_str, encrypt_str, normalize_email
 from app.models import Contract, Posting, PostingInvite, Proposal, SavedSearch, User, UserBlock
-from app.models.enums import AccountStatus, ContractStatus, PostStatus, ProposalStatus, Visibility
+from app.models.enums import AccountStatus, AccountType, ContractStatus, PostStatus, ProposalStatus, Visibility
 from app.schemas.api import InviteIn, PostingIn, ProposalIn
 from app.services import chat, postings
 from app.services.common import notify
@@ -33,7 +33,7 @@ def _locked(db: AsyncSession, stmt):
 
 async def visible_posting(db: AsyncSession, posting_id: uuid.UUID, user: User) -> Posting:
     p = (await db.execute(select(Posting).where(Posting.id == posting_id))).scalar_one_or_none()
-    if p is None or not postings.can_see(p, user):
+    if p is None or not postings.may_read(p, user):
         raise not_found("posting_not_found")  # don't reveal that a private post exists
     return p
 
@@ -63,7 +63,11 @@ async def find_by_username(db: AsyncSession, viewer: User, username: str) -> Use
     """An active account by its public handle. Blocked pairs look the same as unknown names."""
     await check_limit("username_lookup", viewer.id.hex, 60, 60)
     u = (
-        await db.execute(select(User).where(User.username == username.strip().lstrip("@").lower(), User.status == AccountStatus.ACTIVE))
+        await db.execute(
+            select(User).where(
+                User.username == username.strip().lstrip("@").lower(), User.account_type == AccountType.USER, User.status == AccountStatus.ACTIVE
+            )
+        )
     ).scalar_one_or_none()
     if u is None or await _blocked_pair(db, viewer.id, u.id):
         raise not_found("user_not_found")
@@ -92,7 +96,9 @@ async def invite(db: AsyncSession, posting: Posting, poster: User, invites: list
             if idx == poster.email_idx or any(i.email_idx == idx for i in posting.invites):
                 continue
             row = PostingInvite(posting_id=posting.id, email_idx=idx, email_hint_enc=encrypt_str(mask_email(str(item.email).strip().lower())))
-            target = (await db.execute(select(User).where(User.email_idx == idx, User.status == AccountStatus.ACTIVE))).scalar_one_or_none()
+            # jobs are for user accounts: the same address may also hold a delivery / shop account, never invited
+            invitee = select(User).where(User.account_type == AccountType.USER, User.email_idx == idx, User.status == AccountStatus.ACTIVE)
+            target = (await db.execute(invitee)).scalar_one_or_none()
             if target is not None and await _blocked_pair(db, poster.id, target.id):
                 target = None
         if len(posting.invites) >= MAX_INVITES:

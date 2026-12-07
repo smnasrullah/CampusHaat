@@ -22,12 +22,12 @@ export async function bootstrapAdmin(api: Api): Promise<Account> {
   const generated = /password \(shown once\): (\S+)/.exec(output)?.[1];
   if (!generated) throw new Error('create_admin printed no password');
   // first login: set up the authenticator, replace the generated password, log in again
-  const setup = await json(api.post('/auth/login', { identifier: email, password: generated }));
+  const setup = await json(api.post('/auth/login', { identifier: email, password: generated, account_type: 'admin' }));
   const secret: string = setup.totp_secret;
   const first = await json(api.post('/auth/totp/confirm', { setup_token: setup.setup_token, code: await totp(secret) }));
   api.token = first.access_token;
   await json(api.post('/auth/password/change', { current_password: generated, new_password: PASSWORD }));
-  const account = { email, phone, password: PASSWORD, secret, fullName, backupCodes: [] as string[] };
+  const account = { email, phone, password: PASSWORD, secret, fullName, backupCodes: [] as string[], accountType: 'admin' as const };
   await api.login(account);
   const me = await json(api.get('/me'));
   return { ...account, id: me.id };

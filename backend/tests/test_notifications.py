@@ -93,7 +93,7 @@ async def test_order_events_reach_email_and_push_in_the_users_language(client, t
 
 async def test_nid_result_is_sent_also_when_the_account_gets_closed(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    good, bad = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    good, bad = await h.register(client, totp_clock, account_type="delivery"), await h.register(client, totp_clock, account_type="delivery")
     await h.verify_user(client, totp_clock, admin, good)
     kid = (await h.submit_kyc(client, bad, "1998000000123")).json()["id"]
     r = await client.post(f"/admin/kyc/{kid}/reject", headers=admin["headers"], json={"reason": "photo unreadable PRIVATE-NOTE"})
@@ -122,7 +122,7 @@ async def test_preferences_default_on_and_are_per_user_and_per_channel(client, t
 
 async def test_switched_off_channels_are_skipped(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     url = await subscribe(client, u, "pref")
     await client.patch("/notifications/preferences", headers=u["headers"], json={"preferences": {"kyc": {"email": False}}})
     await h.verify_user(client, totp_clock, admin, u)
@@ -161,6 +161,7 @@ async def test_unread_messages_become_one_digest_not_one_mail_each(client, totp_
     a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
     url = await subscribe(client, b, "digest")
     conv = (await client.post("/conversations", headers=a["headers"], json={"other_user_id": b["id"]})).json()["id"]
+    await client.post(f"/conversations/{conv}/request/accept", headers=b["headers"])  # strangers: a message request first
     say = lambda text: client.post(f"/conversations/{conv}/messages", headers=a["headers"], json={"body": text})  # noqa: E731
     for i in range(3):
         await say(f"secret number {i}")
@@ -195,6 +196,7 @@ async def test_unread_messages_become_one_digest_not_one_mail_each(client, totp_
 async def test_digest_ignores_read_system_and_blocked_messages(client, totp_clock):
     a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
     conv = (await client.post("/conversations", headers=a["headers"], json={"other_user_id": b["id"], "first_message": "hi"})).json()["id"]
+    await client.post(f"/conversations/{conv}/request/accept", headers=b["headers"])
     await age_messages(60)
     assert await plan() == 2  # push and email for b
     await client.get(f"/conversations/{conv}/messages", headers=b["headers"])  # read before it was sent
@@ -211,6 +213,21 @@ async def test_digest_ignores_read_system_and_blocked_messages(client, totp_cloc
     await place(client, buyer, listing, dhaka)  # order chat with only a system message
     await age_messages(60)
     assert await plan() == 0
+
+
+async def test_no_digest_for_message_requests_muted_or_removed_messages(client, totp_clock):
+    """A stranger must not be able to make us mail or push someone; mute and delete are respected too."""
+    a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    conv = (await client.post("/conversations", headers=a["headers"], json={"other_user_id": b["id"], "first_message": "buy my course"})).json()["id"]
+    await age_messages(60)
+    assert await plan() == 0  # a pending request: in-app only
+    await client.post(f"/conversations/{conv}/request/accept", headers=b["headers"])
+    await client.put(f"/conversations/{conv}/mute", headers=b["headers"], json={"hours": 24})
+    assert await plan() == 0  # muted
+    await client.put(f"/conversations/{conv}/mute", headers=b["headers"], json={})
+    msg = (await client.get(f"/conversations/{conv}/messages", headers=a["headers"])).json()[0]
+    await client.delete(f"/conversations/{conv}/messages/{msg['id']}", headers=a["headers"])
+    assert await plan() == 0  # removed before anyone was told
 
 
 # ---------------------------------------------------------------- retries

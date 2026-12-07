@@ -193,7 +193,8 @@ async def test_deleting_listing_removes_files(client, world):
     assert (await client.delete(f"/listings/{lid}", headers=owner["headers"])).status_code == 204
     assert stored_files() == []
     assert (await client.get(media_path(img["url"]))).status_code == 404
-    assert (await client.get(f"/listings/{lid}")).json()["images"] == []
+    assert (await client.get(f"/listings/{lid}")).status_code == 404  # gone for visitors
+    assert (await client.get(f"/listings/{lid}", headers=owner["headers"])).json()["images"] == []
     r = await upload(client, owner, lid, picture())
     assert r.status_code == 400 and r.json()["detail"]["code"] == "listing_unavailable"
 
@@ -208,7 +209,7 @@ async def test_client_cannot_inject_image_keys(client, world):
 
 
 async def test_nid_images_are_not_reachable_through_media(client, totp_clock):
-    u = await h.register(client, totp_clock)
+    u = await h.register(client, totp_clock, account_type="delivery")
     assert (await h.submit_kyc(client, u, "1234567890")).status_code == 201
     nid_file = next((Path(get_settings().storage_dir) / "kyc").rglob("*.png"))
     assert stored_files() == []  # NID images are not written to public storage

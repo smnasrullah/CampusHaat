@@ -6,10 +6,10 @@ import CheckoutModal from '@/components/CheckoutModal';
 import { ListingCard, LISTING_GRID } from '@/components/shared';
 import { Alert, Badge, Button, EmptyState, LinkButton, Loading, PageHeader, QueryState } from '@/components/ui';
 import { num, taka } from '@/i18n';
-import { apiResourceUrl, type CartLine } from '@/lib/api';
+import type { CartLine } from '@/lib/api';
 import { useCart, useSetCart, useWishlist } from '@/lib/saved';
 import { bySeller, lineTotal } from '@/lib/savedCache';
-import { useAuth } from '@/store/auth';
+import { isMember, useAuth } from '@/store/auth';
 
 export function WishlistPage() {
   const { t } = useTranslation();
@@ -34,7 +34,7 @@ function Line({ line }: { line: CartLine }) {
   const change = (q: number) => set.mutate({ listing: l, quantity: q, announce: q === 0 });
   return (
     <li className="flex flex-wrap items-center gap-3 py-3">
-      {l.images[0] ? <img src={apiResourceUrl(l.images[0].thumb_url)} alt="" width={64} height={64} loading="lazy" className="h-16 w-16 rounded-lg object-cover" /> : <div className="h-16 w-16 rounded-lg bg-muted" />}
+      {l.images[0] ? <img src={l.images[0].thumb_url} alt="" width={64} height={64} loading="lazy" className="h-16 w-16 rounded-lg object-cover" /> : <div className="h-16 w-16 rounded-lg bg-muted" />}
       <div className="min-w-0 flex-1 basis-40">
         <Link to={`/listing/${l.id}`} className="link break-words">{l.title}</Link>
         <p className="text-sm tabular-nums">{taka(l.price)}</p>
@@ -52,10 +52,10 @@ function Line({ line }: { line: CartLine }) {
 
 export function CartPage() {
   const { t } = useTranslation();
-  const active = useAuth((s) => s.me?.status === 'active');
+  const active = useAuth((s) => isMember(s.me));
   const query = useCart();
   const [checkout, setCheckout] = useState<CartLine[] | null>(null);
-  if (!active) return <EmptyState icon={<ShoppingCart className="h-7 w-7" />} title={t('errors.kyc_required')} action={<LinkButton to="/app/kyc">{t('kyc.bannerCta')}</LinkButton>} />;
+  if (!active) return <EmptyState icon={<ShoppingCart className="h-7 w-7" />} title={t('guest.otherTypeText')} action={<LinkButton to="/login">{t('guest.userAccountCta')}</LinkButton>} />;
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={t('nav.cart')} sub={t('cart.sub')} />

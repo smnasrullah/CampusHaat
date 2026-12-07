@@ -18,10 +18,14 @@ async def pair(client, clock):
     return await h.register(client, clock), await h.register(client, clock)
 
 
-async def open_chat(client, a, b, **extra) -> str:
+async def open_chat(client, a, b, *, accept: bool = True, **extra) -> str:
+    """a starts a chat with b; strangers' direct chats are message requests, which b accepts unless accept=False."""
     r = await client.post("/conversations", headers=a["headers"], json={"other_user_id": b["id"], **extra})
     assert r.status_code == 201, r.text
-    return r.json()["id"]
+    conv = r.json()
+    if accept and conv["request_state"] == "pending":
+        assert (await client.post(f"/conversations/{conv['id']}/request/accept", headers=b["headers"])).status_code == 204
+    return conv["id"]
 
 
 async def say(client, user, conv, body="hello"):
@@ -120,7 +124,7 @@ async def test_unread_counts_and_one_notification_per_conversation(client, totp_
     conv = await open_chat(client, a, b)
     for _ in range(3):
         await say(client, a, conv)
-    assert (await client.get("/conversations/unread", headers=b["headers"])).json() == {"messages": 3, "conversations": 1}
+    assert (await client.get("/conversations/unread", headers=b["headers"])).json() == {"messages": 3, "conversations": 1, "requests": 0}
     assert (await client.get("/conversations/unread", headers=a["headers"])).json()["messages"] == 0  # never my own
     row = await conversation(client, b, conv)
     assert row["unread"] == 3 and row["last_message"]["body"] == "hello" and row["can_send"] is True
@@ -164,11 +168,14 @@ async def test_attachment_is_reencoded_private_and_member_only(client, totp_cloc
     assert (await client.get(f"/conversations/{conv}/messages/{m['id']}/attachments/1", headers=b["headers"])).status_code == 404
 
     root = Path(get_settings().storage_dir)
-    stored = list((root / "private" / "chat" / conv.replace("-", "")).glob("*.webp"))
-    assert len(stored) == 2 and all("evil" not in p.name for p in stored)
+    stored = list((root / "private" / "chat" / conv.replace("-", "")).glob("*"))
+    assert len(stored) == 2 and all(p.suffix == ".enc" and "evil" not in p.name for p in stored)
+    for p in stored:  # encrypted at rest: not an image on disk
+        with pytest.raises(Exception):  # noqa: B017, PT011 - any decoder error
+            Image.open(io.BytesIO(p.read_bytes()))
     name = stored[0].name
     for url in (f"/media/chat/{stored[0].parent.name}/{name}", f"/media/listings/{stored[0].parent.name}/{name}"):
-        assert (await client.get(url)).status_code == 404  # the public route cannot reach them
+        assert (await client.get(url)).status_code in (404, 422)  # the public route cannot reach them
 
     bad = await client.post(f"/conversations/{conv}/attachments", headers=a["headers"], files={"file": ("x.png", b"%PDF-1.4 not an image", "image/png")})
     assert bad.status_code == 400 and code(bad) == "invalid_image"
@@ -299,12 +306,13 @@ async def test_system_messages_cannot_be_forged_changed_or_deleted(client, totp_
     assert r.json()["is_system"] is False and r.json()["system_code"] is None and r.json()["sender_id"] == buyer["id"]
     mid = (await messages(client, buyer, conv)).json()[0]["id"]
     for method in ("PATCH", "DELETE", "PUT"):
-        assert (await client.request(method, f"/conversations/{conv}/messages/{mid}", headers=buyer["headers"])).status_code in (404, 405)
+        r = await client.request(method, f"/conversations/{conv}/messages/{mid}", headers=buyer["headers"], json={"body": "rewritten"})
+        assert r.status_code in (403, 405), (method, r.text)
     for change in ("edit", "delete"):
         async with SessionLocal() as db:
             msg = (await db.execute(select(Message).where(Message.is_system))).scalars().first()
             if change == "edit":
-                msg.body = "rewritten"
+                msg.body_ct = b"rewritten"
             else:
                 await db.delete(msg)
             with pytest.raises(RuntimeError, match="system messages"):
@@ -316,7 +324,7 @@ async def test_system_messages_cannot_be_forged_changed_or_deleted(client, totp_
 async def test_database_refuses_to_change_system_messages(client, totp_clock):
     admin, inst, dhaka, seller, buyer, courier, listing = await world(client, totp_clock)
     await place(client, buyer, listing, dhaka)
-    for sql in ("UPDATE messages SET body = 'x' WHERE is_system", "DELETE FROM messages WHERE is_system"):
+    for sql in ("UPDATE messages SET deleted_at = now() WHERE is_system", "DELETE FROM messages WHERE is_system"):
         async with SessionLocal() as db:
             with pytest.raises(Exception, match="system messages are final"):
                 await db.execute(text(sql))
@@ -336,18 +344,23 @@ async def test_report_from_chat_and_audited_admin_view_of_that_message_only(clie
     r = await client.post("/reports", headers=a["headers"], json=report)
     assert r.status_code == 201
     rid = r.json()["id"]
-    assert (await client.get(f"/admin/reports/{rid}/message", headers=a["headers"])).status_code == 403
-    assert (await client.get(f"/admin/reports/{rid}/message/attachments/0", headers=a["headers"])).status_code == 403
-    seen = (await client.get(f"/admin/reports/{rid}/message", headers=admin["headers"])).json()
+    why = {"reason": "abuse report check"}
+    url = f"/admin/reports/{rid}/messages"
+    assert (await client.get(url, headers=a["headers"], params=why)).status_code == 403
+    assert (await client.get(f"{url}/{bad['id']}/attachments/0", headers=a["headers"], params=why)).status_code == 403
+    assert (await client.get(url, headers=admin["headers"])).status_code == 422  # a reason is required
+    (seen,) = (await client.get(url, headers=admin["headers"], params=why)).json()
     assert seen["body"] == "abusive" and seen["sender_id"] == b["id"] and seen["sender_name"].startswith("Test User")
-    pic = await client.get(f"/admin/reports/{rid}/message/attachments/0", headers=admin["headers"])
+    pic = await client.get(f"{url}/{bad['id']}/attachments/0", headers=admin["headers"], params=why)
     assert pic.status_code == 200 and pic.headers["cache-control"] == "no-store"
+    assert Image.open(io.BytesIO(pic.content)).format == "WEBP"
     # the admin still cannot read the conversation itself
     assert (await client.get(f"/conversations/{conv}/messages", headers=admin["headers"])).status_code == 403
     # a report about a user does not open any message
     u = (await client.post("/reports", headers=a["headers"], json={"target_type": "user", "target_id": b["id"], "reason": "spam"})).json()
-    assert (await client.get(f"/admin/reports/{u['id']}/message", headers=admin["headers"])).status_code == 404
+    assert (await client.get(f"/admin/reports/{u['id']}/messages", headers=admin["headers"], params=why)).status_code == 404
     async with SessionLocal() as db:
-        actions = set((await db.execute(select(AuditLog.action))).scalars())
-        assert {"admin.reported_message_view", "admin.reported_attachment_view"} <= actions
+        rows = (await db.execute(select(AuditLog).where(AuditLog.action.like("admin.reported_%")))).scalars().all()
+        assert {r.action for r in rows} == {"admin.reported_message_decrypt", "admin.reported_attachment_decrypt"}
+        assert all(r.meta["reason"] == "abuse report check" for r in rows)
         assert (await db.execute(select(Notification).where(Notification.type == "message"))).scalars().first() is not None

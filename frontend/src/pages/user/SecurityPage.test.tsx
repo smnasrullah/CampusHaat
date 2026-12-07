@@ -32,7 +32,7 @@ const lines = () => seen.map((s) => s.line);
 const bodyOf = (line: string) => seen.find((s) => s.line === line)?.body as Record<string, unknown> | undefined;
 
 const ME: Me = {
-  id: 'u1', email: 'p***@gmail.com', phone: '017***', full_name: 'Test Person', username: null, status: 'active', roles: ['user'], must_change_password: false,
+  id: 'u1', email: 'p***@gmail.com', phone: '017***', full_name: 'Test Person', username: null, status: 'active', account_type: 'user', approval_status: null, must_change_password: false,
   kyc_deadline: null, profile: null, rating_as_seller: 0, rating_as_buyer: 0, rating_count: 0, email_verified: false,
 };
 
@@ -94,7 +94,7 @@ describe('SecurityPage', () => {
   });
 
   it('admin cannot remove TOTP and is told why', async () => {
-    useAuth.setState({ me: { ...ME, roles: ['user', 'admin'] } });
+    useAuth.setState({ me: { ...ME, account_type: 'admin' } });
     server.use(overview([row('totp', true, true), row('email_otp', true, true)]));
     renderApp(<SecurityPage />);
     const totp = await card('Authenticator app');

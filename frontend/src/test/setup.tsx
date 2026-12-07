@@ -1,10 +1,13 @@
 /** Shared by component tests (files that start with `// @vitest-environment jsdom`). */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, configure, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll } from 'vitest';
 import { setLanguage } from '@/i18n';
+
+// findBy / waitFor give up after 1 s by default; ~500 tests in parallel on a busy machine need longer (they failed at random in the full run)
+configure({ asyncUtilTimeout: 5000 });
 
 export function setupDom() {
   beforeAll(async () => {
@@ -12,6 +15,9 @@ export function setupDom() {
     window.matchMedia ??= (query: string) => ({ matches: false, media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false });
     window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
     Element.prototype.scrollIntoView ??= function () {};
+    // jsdom has no <dialog> behaviour (Modal, Sheet)
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute('open'); };
     await setLanguage('en');
   });
   afterEach(cleanup);

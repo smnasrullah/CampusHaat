@@ -13,97 +13,16 @@ import { useDebounced } from '@/lib/hooks';
 import { useAuth } from '@/store/auth';
 import { AdminTable, ReasonModal, useAct, useAdminList } from './shared';
 
-// -------------------------------------------------------------- Dashboard
-const STAT_PAGE: Record<string, string> = {
-  users: '/admin/users', kyc_pending: '/admin/kyc', role_applications_pending: '/admin/applications', orders_total: '/admin/orders', orders_active: '/admin/orders', payments_to_verify: '/admin/payments',
-  payouts_pending: '/admin/payouts', reports_open: '/admin/reports', recovery_pending: '/admin/recovery', refunds_pending: '/admin/refunds', contract_disputes: '/admin/contracts', email_claims_pending: '/admin/email-claims',
-};
-export function AdminHome() {
-  const { t } = useTranslation();
-  const query = useQuery({ queryKey: ['admin', 'stats'], queryFn: async () => (await api.get<Record<string, number>>('/admin/stats')).data, refetchInterval: 15000 });
-  return (
-    <div>
-      <PageHeader title={t('admin.console')} />
-      <QueryState query={query} loading={<Loading rows={8} grid="grid grid-cols-2 gap-3 lg:grid-cols-4" className="h-24" />}>
-        {(data) => (
-          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {Object.entries(data).map(([k, v]) => (
-              <li key={k}><Link to={STAT_PAGE[k] ?? '/admin'} className="card card-hover block h-full p-4"><span className="block text-3xl font-bold tabular-nums">{num(v)}</span><span className="text-sm text-muted-fg">{t(`admin.stats.${k}`)}</span></Link></li>
-            ))}
-          </ul>
-        )}
-      </QueryState>
-    </div>
-  );
-}
+export { AdminHome } from './AdminOverview';
 
-// -------------------------------------------------------------------- KYC
-interface KycRow { id: string; user_id: string; full_name: string; name_on_nid: string; submitted_at: string }
-interface KycFull { name_on_nid: string; nid: string; dob: string; user: { full_name: string; email: string; phone: string }; files: Record<string, string | null> }
-
-function KycDetail({ id, onClose }: { id: string; onClose: () => void }) {
-  const { t } = useTranslation();
-  const [reason, setReason] = useState('');
-  const act = useAct();
-  const d = useQuery({ queryKey: ['admin', 'kyc', id], queryFn: async () => (await api.get<KycFull>(`/admin/kyc/${id}`)).data, refetchInterval: false });
-  const [imgs, setImgs] = useState<Record<string, string>>({});
-  useEffect(() => { // images need the auth header -> fetch as blob, never expose a public URL
-    if (!d.data) return;
-    let dead = false;
-    const urls: string[] = [];
-    Object.entries(d.data.files).forEach(async ([k, path]) => {
-      if (!path) return;
-      const r = await api.get(path, { responseType: 'blob' });
-      const u = URL.createObjectURL(r.data);
-      urls.push(u);
-      if (!dead) setImgs((p) => ({ ...p, [k]: u }));
-    });
-    return () => { dead = true; urls.forEach(URL.revokeObjectURL); };
-  }, [d.data]);
-  const side: Record<string, string> = { front: t('kyc.front'), back: t('kyc.back'), selfie: t('kyc.selfie') };
-  return (
-    <Modal open wide onClose={onClose} title={t('admin.kycReview')}>
-      {!d.data ? (d.isError ? <ErrorState error={d.error} onRetry={() => void d.refetch()} /> : <Skeleton className="h-40" />) : (
-        <div className="space-y-4">
-          {/* one column on phones: long email addresses and numbers never run into each other */}
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            {[[t('auth.fullName'), d.data.user.full_name], [t('kyc.nameOnNid'), d.data.name_on_nid], [t('admin.nidNumber'), d.data.nid], [t('kyc.dob'), d.data.dob], [t('auth.email'), d.data.user.email], [t('auth.phone'), d.data.user.phone]].map(([k, v]) => (
-              <div key={k} className="min-w-0"><dt className="text-muted-fg">{k}</dt><dd className="break-all font-medium">{v}</dd></div>
-            ))}
-          </dl>
-          <div className="grid grid-cols-2 gap-2">{['front', 'back', 'selfie'].map((k) => imgs[k] && <a key={k} href={imgs[k]} target="_blank" rel="noreferrer"><img src={imgs[k]} alt={side[k]} className="rounded-lg border border-border" /></a>)}</div>
-          {act.err && <Alert tone="danger">{act.err}</Alert>}
-          <Button loading={act.isPending} onClick={() => act.mutate({ path: `/admin/kyc/${id}/approve` }, { onSuccess: onClose })}>{t('common.approve')}</Button>
-          <div className="space-y-2 border-t border-border pt-4"><Field label={t('admin.rejectReason')} hint={t('admin.closedNote')}><Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field><Button variant="danger" disabled={reason.trim().length < 3} onClick={() => act.mutate({ path: `/admin/kyc/${id}/reject`, body: { reason } }, { onSuccess: onClose })}>{t('common.reject')}</Button></div>
-        </div>
-      )}
-    </Modal>
-  );
-}
-export function AdminKyc() {
-  const { t } = useTranslation();
-  const query = useAdminList<KycRow>('kyc', '/admin/kyc');
-  const [open, setOpen] = useState<string | null>(null);
-  return (
-    <div>
-      <PageHeader title={t('admin.kycQueue')} />
-      <AdminTable query={query} empty={t('admin.empty.kyc')} label={t('admin.kycQueue')} rowKey={(k) => k.id} onOpen={(k) => setOpen(k.id)} find={(k) => `${k.full_name} ${k.name_on_nid}`}
-        columns={[
-          { header: t('common.name'), cell: (k) => <span className="font-medium">{k.full_name}</span> },
-          { header: t('kyc.nameOnNid'), cell: (k) => k.name_on_nid },
-          { header: t('common.date'), nowrap: true, cell: (k) => dateFmt(k.submitted_at) },
-        ]}
-        actions={(k) => <Button size="sm" onClick={() => setOpen(k.id)}>{t('common.view')}</Button>} />
-      {open && <KycDetail id={open} onClose={() => setOpen(null)} />}
-    </div>
-  );
-}
+export { AdminKyc } from './KycReview';
 
 // --------------------------------------------------------- Account recovery
 interface RecoveryRow { id: string; user_id: string; full_name: string; status: string; factors: Record<string, boolean>; account_status: string; account_created_at: string; last_login_at: string | null; ip: string | null; user_agent: string | null; created_at: string; usable_after: string | null }
-// every request is checked for nid, password and account_open; `email` only exists when the start came by mail link
+// every request is checked for password and account_open; `nid` only for delivery / shop accounts (a user account has
+// none), `email` only when the start came by mail link
 const FACTORS = ['email', 'nid', 'password', 'account_open'] as const;
-const CORE_FACTORS = ['nid', 'password', 'account_open'] as const;
+const CORE_FACTORS = ['password', 'account_open'] as const;
 const checked = (factors: Record<string, boolean>) => FACTORS.filter((f) => f in factors);
 const allPassed = (factors: Record<string, boolean>) => CORE_FACTORS.every((f) => factors[f]) && checked(factors).every((f) => factors[f]);
 
@@ -151,27 +70,37 @@ export function AdminRecovery() {
 }
 
 // ------------------------------------------------------------ Applications
-interface RoleRow { id: string; role: string; full_name: string; user_status: string; address?: string; vehicle?: string }
+interface AppRow {
+  account_id: string; account_type: 'delivery' | 'shop'; full_name: string; account_status: string; approval_status: string;
+  address: string; vehicle?: string; shop_name?: string; has_trade_license?: boolean;
+}
+/** Delivery and shop accounts waiting for the admin (approval needs the account's NID approved first). */
 export function AdminApplications() {
   const { t } = useTranslation();
-  const query = useAdminList<RoleRow>('roles', '/admin/roles/pending');
+  const query = useAdminList<AppRow>('applications', '/admin/applications');
   const act = useAct();
-  const [rejecting, setRejecting] = useState<RoleRow | null>(null);
+  const [rejecting, setRejecting] = useState<AppRow | null>(null);
   const vehicle = (v?: string) => (v ? t(`delivery.vehicles.${v}`) : '');
+  const approve = (r: AppRow) => `/admin/applications/${r.account_id}/approve`;
   return (
     <div>
-      <PageHeader title={t('nav.applications')} />
+      <PageHeader title={t('nav.applications')} sub={t('admin.applicationsSub')} />
       {act.err && !rejecting && <Alert tone="danger">{act.err}</Alert>}
-      <AdminTable query={query} empty={t('admin.empty.applications')} label={t('nav.applications')} rowKey={(r) => r.id} find={(r) => `${r.full_name} ${r.address ?? ''}`}
+      <AdminTable query={query} empty={t('admin.empty.applications')} label={t('nav.applications')} rowKey={(r) => r.account_id} find={(r) => `${r.full_name} ${r.shop_name ?? ''} ${r.address}`}
         columns={[
-          { header: t('common.name'), cell: (r) => <span className="font-medium">{r.full_name}</span> },
-          { header: t('admin.requestedRole'), cell: (r) => <Badge tone="primary">{t(`role.${r.role}`)}</Badge> },
-          { header: t('admin.address'), cell: (r) => r.address ?? '—' },
+          { header: t('common.name'), cell: (r) => <><span className="font-medium">{r.full_name}</span>{r.shop_name && <span className="block text-xs text-muted-fg">{r.shop_name}</span>}</> },
+          { header: t('nav.accountType'), cell: (r) => <Badge tone="primary">{t(`role.${r.account_type}`)}</Badge> },
+          { header: t('admin.nidStep'), cell: (r) => <Badge tone={r.account_status === 'active' ? 'success' : 'warn'}>{t(`account.${r.account_status}`)}</Badge> },
+          { header: t('admin.address'), cell: (r) => r.address },
           { header: t('delivery.vehicle'), cell: (r) => vehicle(r.vehicle) || '—' },
         ]}
-        actions={(r) => <><Button size="sm" loading={act.isPending && act.variables?.path === `/admin/roles/${r.id}/approve`} onClick={() => act.mutate({ path: `/admin/roles/${r.id}/approve` })}>{t('common.approve')}</Button><Button size="sm" variant="danger" onClick={() => { act.reset(); setRejecting(r); }}>{t('common.reject')}</Button></>} />
+        actions={(r) => <>
+          <Button size="sm" disabled={r.account_status !== 'active'} title={r.account_status !== 'active' ? t('errors.kyc_required') : undefined}
+            loading={act.isPending && act.variables?.path === approve(r)} onClick={() => act.mutate({ path: approve(r) })}>{t('common.approve')}</Button>
+          <Button size="sm" variant="danger" onClick={() => { act.reset(); setRejecting(r); }}>{t('common.reject')}</Button>
+        </>} />
       {rejecting && <ReasonModal title={t('admin.rejectApplication')} busy={act.isPending} error={act.err} onClose={() => setRejecting(null)}
-        onSubmit={(reason) => act.mutate({ path: `/admin/roles/${rejecting.id}/reject`, body: { reason } }, { onSuccess: () => setRejecting(null) })}><p className="font-medium">{rejecting.full_name}</p></ReasonModal>}
+        onSubmit={(reason) => act.mutate({ path: `/admin/applications/${rejecting.account_id}/reject`, body: { reason } }, { onSuccess: () => setRejecting(null) })}><p className="font-medium">{rejecting.full_name}</p></ReasonModal>}
     </div>
   );
 }
@@ -192,12 +121,12 @@ export function AdminPayments() {
       <PageHeader title={t('nav.payments')} sub={t('admin.paymentsHelp')} actions={poll} />
       {act.err && !rej && <Alert tone="danger">{act.err}</Alert>}
       {polled && <Alert tone="primary">{t('admin.gatewayPolled', { checked: num(polled.checked ?? 0), verified: num(polled.verified ?? 0), failed: num(polled.failed ?? 0), errors: num(polled.errors ?? 0) })}</Alert>}
-      <AdminTable query={query} empty={t('admin.empty.payments')} label={t('nav.payments')} rowKey={(p) => p.id} find={(p) => `${p.trx_id ?? ''} ${p.method}`}
+      <AdminTable query={query} empty={t('admin.empty.payments')} label={t('nav.payments')} rowKey={(p) => p.id} viewsKey="payments" find={(p) => `${p.trx_id ?? ''} ${p.method}`}
         columns={[
           { header: t('order.trxId'), cell: (p) => <span className="break-all font-mono font-medium">{p.trx_id}</span> },
           { header: t('order.method'), cell: (p) => <><Badge tone="primary">{t(`pay.${p.method}`)}</Badge><span className="block pt-1 text-xs text-muted-fg">{t(`admin.purpose.${p.purpose}`)}</span></> },
-          { header: t('common.amount'), numeric: true, cell: (p) => <><b>{taka(p.amount)}</b>{Number(p.items_amount) > 0 && <span className="block text-xs text-muted-fg">{t('order.payBreakdown', { items: taka(p.items_amount), fee: taka(p.fee_amount) })}</span>}</> },
-          { header: t('common.date'), nowrap: true, cell: (p) => dateFmt(p.created_at) },
+          { header: t('common.amount'), numeric: true, sort: (p) => Number(p.amount), cell: (p) => <><b>{taka(p.amount)}</b>{Number(p.items_amount) > 0 && <span className="block text-xs text-muted-fg">{t('order.payBreakdown', { items: taka(p.items_amount), fee: taka(p.fee_amount) })}</span>}</> },
+          { header: t('common.date'), nowrap: true, sort: (p) => p.created_at, cell: (p) => dateFmt(p.created_at) },
         ]}
         actions={(p) => <><Button size="sm" loading={act.isPending && act.variables?.path.includes(p.id)} onClick={() => act.mutate({ path: `/admin/payments/${p.id}/verify`, money: true })}>{t('admin.verifyPayment')}</Button><Button size="sm" variant="danger" onClick={() => { act.reset(); setRej(p); }}>{t('common.reject')}</Button></>} />
       {rej && <ReasonModal title={t('admin.rejectPayment')} busy={act.isPending} error={act.err} onClose={() => setRej(null)}
@@ -294,7 +223,8 @@ function RefundPay({ r, onClose }: { r: Refund; onClose: () => void }) {
   const { t } = useTranslation();
   const act = useAct();
   const [trx, setTrx] = useState('');
-  const recv = useQuery({ queryKey: ['admin', 'refund-receiver', r.id], queryFn: async () => (await api.get<{ method: string; number: string | null }>(`/admin/refunds/${r.id}/receiver`)).data });
+  // outside the ['admin'] key on purpose: paying the refund invalidates every admin query, and asking again once it is paid is a 400 (and one more audited view of a phone number)
+  const recv = useQuery({ queryKey: ['refund-receiver', r.id], staleTime: Infinity, gcTime: 0, queryFn: async () => (await api.get<{ method: string; number: string | null }>(`/admin/refunds/${r.id}/receiver`)).data });
   return (
     <Modal open onClose={onClose} title={t('admin.sendRefund')}>
       <div className="space-y-3">
@@ -403,13 +333,13 @@ export function AdminOrders() {
     <div>
       <PageHeader title={t('admin.orders')} actions={<Select className="!w-56" aria-label={t('common.status')} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('common.all')}</option>{statuses.map((s) => <option key={s} value={s}>{t(`order.status.${s}`)}</option>)}</Select>} />
       {act.err && <Alert tone="danger">{act.err}</Alert>}
-      <AdminTable query={query} empty={t('order.empty')} label={t('admin.orders')} rowKey={(o) => o.id} find={(o) => o.order_no}
+      <AdminTable query={query} empty={t('order.empty')} label={t('admin.orders')} rowKey={(o) => o.id} viewsKey="orders" find={(o) => o.order_no}
         emptyAction={status ? <Button variant="secondary" onClick={() => setStatus('')}>{t('admin.showAll')}</Button> : undefined}
         columns={[
-          { header: t('order.number'), nowrap: true, cell: (o) => <span className="font-mono">{o.order_no}</span> },
-          { header: t('common.amount'), numeric: true, cell: (o) => taka(Number(o.items_total) + Number(o.delivery_fee)) },
-          { header: t('common.status'), cell: (o) => <OrderStatusBadge status={o.status} /> },
-          { header: t('common.date'), nowrap: true, cell: (o) => dateFmt(o.created_at) },
+          { header: t('order.number'), nowrap: true, sort: (o) => o.order_no, cell: (o) => <span className="font-mono">{o.order_no}</span> },
+          { header: t('common.amount'), numeric: true, sort: (o) => Number(o.items_total) + Number(o.delivery_fee), cell: (o) => taka(Number(o.items_total) + Number(o.delivery_fee)) },
+          { header: t('common.status'), sort: (o) => o.status, cell: (o) => <OrderStatusBadge status={o.status} /> },
+          { header: t('common.date'), nowrap: true, sort: (o) => o.created_at, cell: (o) => dateFmt(o.created_at) },
         ]}
         actions={(o) => <>{o.status === 'disputed' && <Button size="sm" variant="secondary" onClick={() => act.mutate({ path: `/admin/orders/${o.id}/resolve-dispute`, money: true })}>{t('admin.completeOrder')}</Button>}{['disputed', 'cancelled'].includes(o.status) && !o.released_at && <Button size="sm" variant="danger" onClick={() => setRefundFor(o)}>{t('admin.proposeRefund')}</Button>}</>} />
       {refundFor && <RefundProposal o={refundFor} onClose={() => setRefundFor(null)} />}
@@ -417,7 +347,7 @@ export function AdminOrders() {
   );
 }
 
-interface UserRow { id: string; full_name: string; email: string; phone: string; status: string; roles: { role: string; status: string }[] }
+interface UserRow { id: string; full_name: string; email: string; phone: string; status: string; account_type: string }
 export function AdminUsers() {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
@@ -433,10 +363,10 @@ export function AdminUsers() {
       <AdminTable query={query} empty={t('common.noResults')} label={t('admin.usersTitle')} rowKey={(u) => u.id}
         emptyAction={q ? <Button variant="secondary" onClick={() => setQ('')}>{t('listing.clear')}</Button> : undefined}
         columns={[
-          { header: t('common.name'), cell: (u) => <><span className="font-medium">{u.full_name}</span><span className="flex flex-wrap gap-1 pt-1">{u.roles.map((r) => <Badge key={r.role} tone={r.status === 'approved' ? 'primary' : 'muted'}>{t(`role.${r.role}`)}</Badge>)}</span></> },
+          { header: t('common.name'), sort: (u) => u.full_name, cell: (u) => <><span className="font-medium">{u.full_name}</span><span className="flex flex-wrap gap-1 pt-1"><Badge tone="primary">{t(`role.${u.account_type}`)}</Badge></span></> },
           { header: t('auth.email'), cell: (u) => <span className="break-all">{u.email}</span> },
           { header: t('auth.phone'), nowrap: true, cell: (u) => u.phone },
-          { header: t('common.status'), cell: (u) => <Badge tone={u.status === 'active' ? 'success' : u.status === 'blocked' || u.status === 'closed' ? 'danger' : 'warn'}>{t(`account.${u.status}`)}</Badge> },
+          { header: t('common.status'), sort: (u) => u.status, cell: (u) => <Badge tone={u.status === 'active' ? 'success' : u.status === 'blocked' || u.status === 'closed' ? 'danger' : 'warn'}>{t(`account.${u.status}`)}</Badge> },
         ]}
         actions={(u) => <>
           <Button size="sm" variant="secondary" onClick={() => setVerifying(u)}>{t('admin.verification.open')}</Button>
@@ -467,7 +397,7 @@ function UserVerification({ u, onClose }: { u: UserRow; onClose: () => void }) {
   const [doneStatus, setDoneStatus] = useState('');
   const method = (key: string) => t(`verify.methods.${key}.title`, { defaultValue: key });
   // the server refuses both too (cannot_reset_self / cannot_reset_admin): say so before anyone types a code
-  const refusal = u.id === myId ? t('errors.cannot_reset_self') : u.roles.some((r) => r.role === 'admin' && r.status === 'approved') ? t('errors.cannot_reset_admin') : '';
+  const refusal = u.id === myId ? t('errors.cannot_reset_self') : u.account_type === 'admin' ? t('errors.cannot_reset_admin') : '';
   const ready = reason.trim().length >= 3 && code.length === 6;
   const reset = () => act.mutate({ path: `/admin/users/${u.id}/verification/reset`, body: { reason: reason.trim(), totp_code: code } }, {
     onSuccess: (r: { status: string }) => { setDoneStatus(r.status); setAsking(false); setReason(''); setCode(''); },
@@ -575,24 +505,49 @@ export function AdminEmailClaims() {
 }
 
 // ------------------------------------------------------ Reports / rules / audit / admins
-/** Only the reported message; every view is written to the audit log. */
-function ReportedMessage({ reportId, onClose }: { reportId: string; onClose: () => void }) {
+/** The messages a report points at. They are encrypted: the admin gives a reason first, and the opening is audited. */
+interface ReportedMessage {
+  id: string; seq: number; sender_name: string | null; from_admin: boolean; body: string; deleted: boolean; attachment_count: number; created_at: string; edited_at: string | null;
+  is_system: boolean; revisions: { revision: number; body: string }[];
+}
+function ReportedMessages({ reportId, onClose }: { reportId: string; onClose: () => void }) {
   const { t } = useTranslation();
-  const q = useQuery({ queryKey: ['admin', 'reported-message', reportId], queryFn: async () => (await api.get<{ body: string; sender_name: string | null; created_at: string; attachment_count: number }>(`/admin/reports/${reportId}/message`)).data });
+  const [reason, setReason] = useState('');
+  const [opened, setOpened] = useState<string | null>(null);
+  const ok = reason.trim().length >= 3;
+  const q = useQuery({
+    queryKey: ['admin', 'reported-messages', reportId, opened],
+    enabled: !!opened,
+    gcTime: 0, // decrypted text is not kept around
+    queryFn: async () => (await api.get<ReportedMessage[]>(`/admin/reports/${reportId}/messages`, { params: { reason: opened } })).data,
+  });
   return (
-    <Modal open onClose={onClose} title={t('chat.viewMessage')}>
-      {!q.data ? (q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <Skeleton className="h-24" />) : (
-        <div className="space-y-3">
-          <p className="text-sm text-muted-fg">{q.data.sender_name ?? '—'} · {dateFmt(q.data.created_at)}</p>
-          {q.data.body && <p className="whitespace-pre-wrap break-words rounded-xl bg-muted p-3 text-sm">{q.data.body}</p>}
-          {Array.from({ length: q.data.attachment_count }, (_, i) => <PrivateImage key={i} path={`/admin/reports/${reportId}/message/attachments/${i}`} alt={t('chat.photo')} className="max-h-96 rounded-lg" />)}
-        </div>
+    <Modal open onClose={onClose} title={t('chat.viewMessage')} wide>
+      {!opened ? (
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (ok) setOpened(reason.trim()); }}>
+          <p className="text-sm text-muted-fg">{t('admin.reported.help')}</p>
+          <Field label={t('admin.reported.reason')} hint={t('admin.reported.reasonHint')}><Input autoFocus value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Button type="submit" className="w-full" disabled={!ok}>{t('admin.reported.open')}</Button>
+        </form>
+      ) : !q.data ? (q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <Skeleton className="h-24" />) : (
+        <ul className="space-y-3">
+          {q.data.map((m) => (
+            <li key={m.id} className="space-y-2">
+              <p className="text-sm text-muted-fg">{m.from_admin ? t('chat.adminName') : m.sender_name ?? '—'} · {dateFmt(m.created_at)}{m.edited_at && ` · ${t('chat.edited')}`}</p>
+              {m.deleted ? <p className="rounded-xl bg-muted p-3 text-sm italic">{t('chat.removed')}</p> : m.body && <p className="whitespace-pre-wrap break-words rounded-xl bg-muted p-3 text-sm">{m.body}</p>}
+              {m.revisions.map((r) => <p key={r.revision} className="whitespace-pre-wrap break-words border-l-2 border-border pl-3 text-xs text-muted-fg">{t('admin.reported.editedFrom', { text: r.body })}</p>)}
+              {Array.from({ length: m.attachment_count }, (_, i) => <PrivateImage key={i} path={`/admin/reports/${reportId}/messages/${m.id}/attachments/${i}?reason=${encodeURIComponent(opened)}`} alt={t('chat.photo')} className="max-h-96 rounded-lg" />)}
+            </li>
+          ))}
+        </ul>
       )}
     </Modal>
   );
 }
 
 interface ReportRow { id: string; target_type: string; target_id: string; reason: string; details: string | null; created_at: string }
+export { AdminSupport } from '@/features/messenger/AdminSupport';
+
 export function AdminReports() {
   const { t } = useTranslation();
   const query = useAdminList<ReportRow>('reports', '/admin/reports');
@@ -602,7 +557,7 @@ export function AdminReports() {
   return (
     <div>
       <PageHeader title={t('nav.reports')} />
-      {viewing && <ReportedMessage reportId={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <ReportedMessages reportId={viewing} onClose={() => setViewing(null)} />}
       {act.err && <Alert tone="danger">{act.err}</Alert>}
       <AdminTable query={query} empty={t('admin.empty.reports')} label={t('nav.reports')} rowKey={(r) => r.id} onOpen={(r) => r.target_type === 'message' && setViewing(r.id)} find={(r) => `${r.reason} ${r.details ?? ''} ${r.target_type}`}
         columns={[
@@ -685,24 +640,7 @@ export function AdminRules() {
   );
 }
 
-interface AuditRow { id: string; actor_id: string | null; action: string; target: string; ip: string | null; at: string }
-export function AdminAudit() {
-  const { t } = useTranslation();
-  const query = useAdminList<AuditRow>('audit', '/admin/audit-logs', { limit: 200 });
-  const action = (a: string) => t(`auditAction.${a}`, { defaultValue: a });
-  return (
-    <div>
-      <PageHeader title={t('nav.audit')} />
-      <AdminTable query={query} empty={t('admin.empty.audit')} label={t('nav.audit')} rowKey={(a) => a.id} find={(a) => `${action(a.action)} ${a.action} ${a.target} ${a.ip ?? ''}`} emptyAction={<LinkButton to="/admin" variant="secondary">{t('nav.dashboard')}</LinkButton>}
-        columns={[
-          { header: t('admin.action'), cell: (a) => <span title={a.action}>{action(a.action)}</span> },
-          { header: t('common.date'), nowrap: true, cell: (a) => dateFmt(a.at) },
-          { header: t('admin.target'), cell: (a) => <span className="break-all font-mono text-xs">{a.target}</span> },
-          { header: t('security.ip'), cell: (a) => <span className="text-xs">{a.ip ?? '—'}</span> },
-        ]} />
-    </div>
-  );
-}
+export { AdminAudit } from './AuditLog';
 
 export function AdminCreateAdmin() {
   const { t } = useTranslation();

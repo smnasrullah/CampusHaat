@@ -29,9 +29,13 @@ def auth(user: dict) -> dict:
     return {"Authorization": f"Bearer {user['token']}"}
 
 
-async def socket(which: str, user: dict):
+async def socket(which: str, user: dict, ticket_from: str | None = None):
+    """Tickets live in Redis: one asked from either worker opens a socket on the other."""
+    async with api(ticket_from or ("API2" if which == "API1" else "API1")) as c:
+        r = await c.post("/ws/ticket", headers=auth(user))
+        assert r.status_code == 200, r.text
     ws = await connect(os.environ[f"CLUSTER_{which}"].replace("http", "ws", 1) + "/api/v1/ws")
-    await ws.send(json.dumps({"type": "auth", "token": user["token"]}))
+    await ws.send(json.dumps({"type": "auth", "ticket": r.json()["ticket"]}))
     return ws, await receive(ws, "ready")
 
 
@@ -49,10 +53,12 @@ async def nothing(ws, kind: str, seconds: float = 1.0) -> None:
 
 
 async def pair() -> tuple[dict, dict, str]:
+    """An accepted chat (between strangers a direct chat starts as a message request)."""
     alice, bob = await make_users(2)
-    async with api("API1") as c:
+    async with api("API1") as c, api("API2") as other:
         r = await c.post("/conversations", headers=auth(alice), json={"other_user_id": bob["id"]})
         assert r.status_code == 201, r.text
+        assert (await other.post(f"/conversations/{r.json()['id']}/request/accept", headers=auth(bob))).status_code == 204
     return alice, bob, r.json()["id"]
 
 
@@ -139,6 +145,7 @@ async def test_through_the_load_balancer():
         for other in users[1:]:
             r = await lb.post("/conversations", headers=auth(other), json={"other_user_id": listener["id"]})
             convs.append(r.json()["id"])
+            assert (await lb.post(f"/conversations/{convs[-1]}/request/accept", headers=auth(listener))).status_code == 204
         sockets = [(await socket("LB", listener))[0] for _ in range(4)]  # spread over both workers
         for other, conv in zip(users[1:], convs, strict=True):
             assert (await lb.post(f"/conversations/{conv}/messages", headers=auth(other), json={"body": conv})).status_code == 201

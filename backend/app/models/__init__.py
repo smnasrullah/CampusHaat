@@ -35,11 +35,15 @@ from app.models.order import (  # noqa: F401
 from app.models.social import (  # noqa: F401
     AuditLog,
     Conversation,
+    ConversationKey,
     ConversationMember,
     Message,
+    MessageRevision,
     Notification,
     Report,
+    ReportMessage,
     Review,
+    SupportReport,
     UserBlock,
 )
 from app.models.user import (  # noqa: F401
@@ -51,6 +55,5 @@ from app.models.user import (  # noqa: F401
     RefreshToken,
     Shop,
     User,
-    UserRole,
 )
 from app.models.verification import EmailClaim, EmailOtp, UserVerificationMethod  # noqa: F401

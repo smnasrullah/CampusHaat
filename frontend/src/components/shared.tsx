@@ -5,28 +5,18 @@ import { useId, useState, type InputHTMLAttributes, type KeyboardEvent, type Rea
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { setLanguage, taka } from '@/i18n';
-import { apiResourceUrl, type Listing } from '@/lib/api';
+import { isMemberListing, type Listing, type ListingBase } from '@/lib/api';
 import { useDebounced, useDistricts, useInstitution, useInstitutionSearch, useLocalName } from '@/lib/hooks';
 import { preconnect } from '@/lib/preconnect';
 import { useCart, useSetCart, useSetWish, useWishlist } from '@/lib/saved';
 import { useTheme } from '@/theme/ThemeProvider';
-import { useAuth } from '@/store/auth';
+import { isMember, useAuth } from '@/store/auth';
 import { TiltCard } from './fx/Motion';
 import { Badge, Button, Loading, QueryState, Select } from './ui';
 import { Dropdown } from './ui/Dropdown';
 
-export function Logo({ to = '/' }: { to?: string }) {
-  const { t } = useTranslation();
-  return (
-    <Link to={to} className="flex min-h-11 shrink-0 items-center gap-2 font-bold tracking-tight">
-      <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-fg">
-        <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" aria-hidden><path d="M5 20V12l11-6 11 6v8l-11 6z" /><path d="M16 6v20M5 12l11 6 11-6" /></svg>
-      </span>
-      {/* on narrow phones the header needs the room: the mark stays, the name is still read out */}
-      <span className="text-lg max-[419px]:sr-only">{t('app.name')}</span>
-    </Link>
-  );
-}
+/** The brand mark and name (components/brand/Logo.tsx). */
+export { Logo } from '@/components/brand/Logo';
 
 export function LangToggle() {
   const { i18n } = useTranslation();
@@ -192,12 +182,12 @@ export function DistrictSelect({ value, onChange, allLabel, ...rest }: { value?:
 }
 
 /** Heart: save for later. Filled at once; the server confirms afterwards. */
-export function SaveButton({ listing, withLabel, className }: { listing: Listing; withLabel?: boolean; className?: string }) {
+export function SaveButton({ listing, withLabel, className }: { listing: ListingBase; withLabel?: boolean; className?: string }) {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me);
   const wishlist = useWishlist();
   const set = useSetWish();
-  if (!me || me.id === listing.seller_id) return null;
+  if (!me || !isMemberListing(listing) || me.id === listing.seller_id) return null;
   const saved = !!wishlist.data?.some((x) => x.id === listing.id);
   const label = t(saved ? 'wishlist.remove' : 'wishlist.add');
   const heart = <Heart className={clsx('h-5 w-5', saved && 'fill-danger text-danger')} aria-hidden />;
@@ -210,7 +200,7 @@ export function SaveButton({ listing, withLabel, className }: { listing: Listing
 
 export function AddToCartButton({ listing }: { listing: Listing }) {
   const { t } = useTranslation();
-  const active = useAuth((s) => s.me?.status === 'active' && s.me.id !== listing.seller_id);
+  const active = useAuth((s) => isMember(s.me) && s.me.id !== listing.seller_id);
   const cart = useCart();
   const set = useSetCart();
   if (!active) return null;
@@ -223,12 +213,12 @@ export function AddToCartButton({ listing }: { listing: Listing }) {
 }
 
 /** `eager` for the cards visible without scrolling: their photo is the largest thing on screen. */
-export function ListingCard({ l, eager, heading: Heading = 'h3' }: { l: Listing; eager?: boolean; heading?: 'h2' | 'h3' }) {
+export function ListingCard({ l, eager, heading: Heading = 'h3' }: { l: ListingBase; eager?: boolean; heading?: 'h2' | 'h3' }) {
   const { t } = useTranslation();
   const isNew = l.condition === 'new';
   const Icon = l.kind === 'book' ? BookOpen : Wrench;
   const cover = l.images[0];
-  if (cover) preconnect(apiResourceUrl(cover.thumb_url));
+  if (cover) preconnect(cover.thumb_url);
   const local = useLocalName();
   const university = local(l.institution), district = local(l.district);
   return (
@@ -237,7 +227,7 @@ export function ListingCard({ l, eager, heading: Heading = 'h3' }: { l: Listing;
       <TiltCard className="relative h-full overflow-hidden">
         <div className="grid aspect-[4/3] place-items-center overflow-hidden rounded-t-[var(--radius)] bg-muted">
           {cover
-            ? <img src={apiResourceUrl(cover.thumb_url)} alt="" width={480} height={360} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
+            ? <img src={cover.thumb_url} alt="" width={480} height={360} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover" />
             : <Icon className="h-12 w-12 text-muted-fg" aria-hidden />}
         </div>
         <div className="space-y-2 p-3 sm:p-4">

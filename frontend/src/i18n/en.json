@@ -2,7 +2,8 @@
   "app": {
     "name": "CampusHaat",
     "tagline": "Books, instruments & work — by students, for students",
-    "documentTitle": "CampusHaat — books, instruments and work on campus"
+    "documentTitle": "CampusHaat — books, instruments and work on campus",
+    "wordmark": "CampusHaat"
   },
   "common": {
     "search": "Search",
@@ -52,7 +53,8 @@
     "pagination": "Pages",
     "refresh": "Check again",
     "sendApplication": "Send application",
-    "showingFirst": "Showing {{n}} of {{total}}"
+    "showingFirst": "Showing {{n}} of {{total}}",
+    "reference": "Reference"
   },
   "nav": {
     "home": "Home",
@@ -100,7 +102,26 @@
     "quick": "Quick links",
     "queue": "Order queue",
     "shopOrders": "All orders",
-    "emailClaims": "Gmail claims"
+    "emailClaims": "Gmail claims",
+    "accountShort": "Account",
+    "signedInAs": "Signed in as {{name}}",
+    "accountType": "Account type",
+    "console_delivery": "Delivery console",
+    "console_shop": "Shop console",
+    "console_admin": "Admin console",
+    "support": "Inbox",
+    "details": "Details",
+    "waiting": "{{n}} waiting",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu",
+    "group": {
+      "review": "Review",
+      "people": "People",
+      "platform": "Platform",
+      "shopping": "Shopping",
+      "work": "Work",
+      "account": "Account"
+    }
   },
   "role": {
     "user": "Student / Teacher",
@@ -121,7 +142,7 @@
     "jobsSub": "Post a job, a quick task or a project. Classmates and verified people bid for it.",
     "howTitle": "How it works",
     "how1": "Verify once",
-    "how1d": "Google Authenticator + NID check keeps everyone real.",
+    "how1d": "Google Authenticator protects every account; couriers and shops are NID-checked by an admin.",
     "how2": "Buy, sell or hire",
     "how2d": "One account does it all — buyer and seller, client and freelancer.",
     "how3": "Pick your courier",
@@ -176,11 +197,11 @@
     "captchaHint": "Please complete the security check.",
     "lostAuthenticator": "Lost your authenticator app?",
     "recoverTitle": "Recover your account",
-    "recoverSub": "Lost every way of verifying and every backup code? You need your NID number and your password, and an admin must approve the request.",
+    "recoverSub": "Lost every way of verifying and every backup code? You need your password (and, for a delivery or shop account, your NID number), and an admin must approve the request.",
     "recoverBackupFirst": "Still have a backup code? Log in with it instead — it is much faster.",
     "recoverSent": "If this account can be recovered, we sent an email. Open the link in it.",
     "recoverVerifyTitle": "Confirm it's you",
-    "recoverVerifySub": "Enter your NID number and your password. Each recovery key or link allows one try only.",
+    "recoverVerifySub": "Enter your password, and your NID number if this is a delivery or shop account. Each recovery key or link allows one try only.",
     "nidNumber": "NID number",
     "recoverSubmitted": "Request submitted. An admin will review it and we will email you the result.",
     "recoverCompleteTitle": "Set up a new authenticator",
@@ -210,7 +231,23 @@
     "claimSub": "If someone signed up with your Gmail address and never confirmed it, prove the mailbox is yours with a code. An admin then frees the address so you can sign up.",
     "claimPending": "Thank you. An admin will review your request and email you the result.",
     "claimUnavailable": "Claiming a Gmail address is not available yet, because codes by email are switched off. Please contact support.",
-    "claimLink": "Someone else signed up with your Gmail?"
+    "claimLink": "Someone else signed up with your Gmail?",
+    "passwordRules": {
+      "length": "10 characters or more",
+      "upper": "An uppercase letter (A–Z)",
+      "lower": "A lowercase letter (a–z)",
+      "digit": "A number (0–9)"
+    },
+    "ruleMet": "met",
+    "ruleNotMet": "not yet",
+    "strength": "Strength: {{level}}",
+    "strengthLevel": {
+      "weak": "weak",
+      "fair": "fair",
+      "good": "good",
+      "strong": "strong"
+    },
+    "nidOnlyCourierShop": "Delivery and shop accounts only. Leave it empty for a student / teacher account."
   },
   "kyc": {
     "title": "Verify your NID",
@@ -224,11 +261,11 @@
     "submitted": "Submitted — waiting for admin review",
     "approved": "Your account is verified",
     "rejected": "Rejected",
-    "banner": "Your NID is not verified yet. You can browse and chat, but not buy, sell or post.",
+    "banner": "Your account is limited: you can browse, chat and read public jobs, but not buy, sell, post or apply until your NID is verified.",
     "bannerCta": "Verify now",
     "deadline": "Complete before {{date}}",
     "privacy": "Your NID is encrypted and visible only to admins.",
-    "bannerWaiting": "Your NID is waiting for review. Meanwhile you can browse and chat.",
+    "bannerWaiting": "Your NID is waiting for review. Until then you can browse, chat and read public jobs, but not buy, sell, post or apply.",
     "send": "Send for verification"
   },
   "listing": {
@@ -548,7 +585,7 @@
     },
     "noProposals": "No proposals yet.",
     "noneMine": "You have not posted anything yet",
-    "signInTitle": "Log in to see jobs"
+    "proposalCount": "Proposals: {{n}}"
   },
   "msg": {
     "title": "Messages",
@@ -556,7 +593,15 @@
     "send": "Send",
     "empty": "No conversations yet",
     "pick": "Select a conversation",
-    "emptyHint": "Open a listing and tap “Chat with seller”."
+    "emptyHint": "Open a listing and tap “Chat with seller”.",
+    "newChat": "New chat",
+    "search": "Search chats",
+    "noResults": "No chats match your search",
+    "tabChats": "Chats",
+    "tabRequests": "Requests",
+    "noRequests": "No message requests",
+    "noRequestsHint": "When someone you do not know writes to you, the chat appears here first.",
+    "support": "Message CampusHaat Admin"
   },
   "admin": {
     "console": "Admin console",
@@ -585,7 +630,8 @@
       "recovery_pending": "Recoveries to review",
       "refunds_pending": "Refunds to handle",
       "contract_disputes": "Contract disputes",
-      "email_claims_pending": "Gmail claims to review"
+      "email_claims_pending": "Gmail claims to review",
+      "applications_pending": "Applications to approve"
     },
     "nidNumber": "NID",
     "viewDocs": "Documents",
@@ -715,7 +761,7 @@
       "emailNo": "Not verified",
       "removedOn": "Removed {{date}}",
       "none": "No way of verifying is set up.",
-      "resetHelp": "Only for a person whose NID is approved and who lost every way of verifying. They set up a new one at their next sign-in.",
+      "resetHelp": "Only for a person who lost every way of verifying: a delivery or shop account needs its NID approved first; check a student or teacher another way. They set up a new method at their next sign-in.",
       "reset": "Reset ways of verifying",
       "resetWarn": "This removes every way of verifying and all backup codes, and logs the person out everywhere.",
       "resetConfirm": "Reset now",
@@ -736,7 +782,80 @@
       "approveWarn": "This releases the address and closes the account holding it. That account is logged out everywhere.",
       "approveConfirm": "Approve and close the account",
       "reject": "Reject claim"
-    }
+    },
+    "applicationsSub": "Delivery and shop accounts. Approve the NID first, then the account.",
+    "nidStep": "NID",
+    "support": {
+      "sub": "Chats people started with “Message CampusHaat Admin”. Opening a chat is written to the audit log.",
+      "waitingCount": "{{n}} waiting for an answer",
+      "empty": "No support chats yet",
+      "pick": "Choose a chat to read and answer",
+      "waiting": "Waiting",
+      "tabChats": "Chats",
+      "tabReports": "Reports",
+      "reports": {
+        "sub": "Sent with “Report to admin”. The list shows no text: opening a report reads its chat, and that is written to the audit log.",
+        "waitingCount": "{{n}} open",
+        "empty": "No reports here",
+        "pick": "Choose a report to read and answer",
+        "all": "All",
+        "mine": "Mine",
+        "unassigned": "Unassigned",
+        "status": {
+          "open": "Open",
+          "in_progress": "In progress",
+          "resolved": "Resolved"
+        },
+        "statusLabel": "Status",
+        "assignee": "Assigned to",
+        "nobody": "Nobody yet",
+        "assignToMe": "Assign to me",
+        "unassign": "Remove",
+        "resolve": "Mark resolved",
+        "reopen": "Reopen",
+        "updated": "Report updated",
+        "list": "Reports"
+      },
+      "quick": {
+        "label": "Quick replies",
+        "items": {
+          "received": {
+            "title": "Received",
+            "text": "Thank you for telling us. We have your report and are looking into it."
+          },
+          "moreInfo": {
+            "title": "Need details",
+            "text": "Could you send a screenshot, the order number and the time it happened?"
+          },
+          "payment": {
+            "title": "Payment check",
+            "text": "We are checking your payment. Please do not pay again until we reply."
+          },
+          "fixed": {
+            "title": "Fixed",
+            "text": "This is fixed now. Please try again and tell us if it still happens."
+          },
+          "closing": {
+            "title": "Closing",
+            "text": "We are closing this report. Write here any time if it happens again."
+          }
+        }
+      }
+    },
+    "reported": {
+      "help": "These messages are encrypted. Give the reason you need to read them: it is written to the audit log with your name.",
+      "reason": "Reason",
+      "reasonHint": "3 to 200 characters",
+      "open": "Open messages",
+      "editedFrom": "edited from: {{text}}"
+    },
+    "kycApproveAsk": "Approve {{name}}?",
+    "kycKeys": "j / k: next or previous · a: approve · r: reason to reject",
+    "kycPick": "Pick someone from the queue to review.",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomFit": "Fit to the frame"
   },
   "institution": {
     "division": "Division",
@@ -986,7 +1105,40 @@
     "not_your_dispute": "Only the person who opened the dispute can withdraw it.",
     "cannot_resolve_own_dispute": "Another admin must decide a dispute you are part of.",
     "wishlist_full": "Your saved list is full (200). Remove some first.",
-    "cart_full": "Your cart is full (50). Order or remove some first."
+    "cart_full": "Your cart is full (50). Order or remove some first.",
+    "guest_page_limit": "Log in to see more results.",
+    "validation_error": "Some details are missing or not valid. Check what you entered and try again.",
+    "server_error": "Server problem — please try again.",
+    "server_error_ref": "Server problem — please try again. Reference: {{id}}",
+    "kyc_not_required": "This account type does not verify with an NID.",
+    "account_type_forbidden": "This account type cannot do that. Use the right account for it.",
+    "application_pending": "An admin has not approved this account yet.",
+    "application_rejected": "This account was not approved by an admin.",
+    "application_suspended": "This account is suspended by an admin.",
+    "application_not_found": "No delivery or shop account with that id.",
+    "application_not_pending": "This account is not waiting for a decision.",
+    "cannot_review_own_application": "You cannot decide on your own account.",
+    "unknown_area": "Choose a district from the list.",
+    "chat_read_only": "This chat is read-only.",
+    "client_msg_id_reused": "This message id was already used for a different message.",
+    "conversation_not_found": "Conversation not found.",
+    "edit_window_passed": "A message can only be edited within 15 minutes.",
+    "invalid_report": "This report is not valid. Choose messages from one chat you are in.",
+    "links_after_accept": "Links can be sent once the other person accepts your request.",
+    "message_deleted": "This message was removed.",
+    "message_too_long": "The message is too long (2000 characters at most).",
+    "no_request": "There is no message request to answer.",
+    "not_your_message": "You can only change your own messages.",
+    "query_too_short": "Type at least 2 letters.",
+    "request_pending": "Waiting for the other person to accept. Until then you can send up to 3 messages.",
+    "spam_suspected": "This message looks like spam and was not sent.",
+    "too_many_links": "Too many links in one message.",
+    "use_support": "To contact the team, use “Message CampusHaat Admin”.",
+    "report_too_short": "Please write at least 10 characters.",
+    "report_link_invalid": "The screenshot link must be a plain https:// address.",
+    "report_duplicate": "You already sent this report.",
+    "report_not_found": "That report does not exist.",
+    "assignee_not_admin": "Only an admin can be given a report."
   },
   "photos": {
     "title": "Photos",
@@ -1098,7 +1250,8 @@
       "listing": "Listing",
       "order": "Order",
       "posting": "Job post",
-      "contract": "Contract"
+      "contract": "Contract",
+      "support": "Support"
     },
     "system": {
       "order": {
@@ -1133,7 +1286,87 @@
         "resolved_complete": "Admin completed the contract: {{title}}",
         "resolved_cancel": "Admin cancelled the contract: {{title}}"
       }
-    }
+    },
+    "adminName": "CampusHaat Admin",
+    "removed": "Message removed",
+    "you": "You",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "toast": "New message from {{name}}",
+    "toastAnon": "New message",
+    "open": "Open",
+    "desktopText": "You have a new message",
+    "reply": "Reply",
+    "replyingTo": "Replying to {{name}}",
+    "cancelReply": "Cancel reply",
+    "edit": "Edit",
+    "editing": "Editing message",
+    "cancelEdit": "Cancel edit",
+    "delete": "Delete",
+    "deleteTitle": "Delete this message?",
+    "deleteBody": "It will show as “Message removed” for everyone in this chat.",
+    "edited": "edited",
+    "notSent": "Not sent",
+    "retry": "Retry",
+    "discard": "Discard",
+    "jumpTo": "Go to the message from {{name}}",
+    "newMessages": "New messages",
+    "readOnly": "You cannot reply in this chat.",
+    "emoji": "Emoji",
+    "removePhoto": "Remove photo",
+    "supportSub": "CampusHaat team",
+    "tick": {
+      "sending": "Sending",
+      "failed": "Not sent",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "seen": "Seen"
+    },
+    "mute": "Mute",
+    "muted": "Muted",
+    "muteTitle": "Mute notifications",
+    "mute1h": "For 1 hour",
+    "mute8h": "For 8 hours",
+    "mute1w": "For 1 week",
+    "muteForever": "Until I unmute",
+    "unmute": "Unmute",
+    "requestTitle": "Message request",
+    "requestFrom": "{{name}} wants to message you",
+    "requestHelp": "You can reply only after you accept. Declining or blocking stops the messages.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "waiting": "Waiting for {{name}} to accept · you can send up to 3 messages, no links",
+    "requestPreview": "Message request",
+    "requestsCount": "Requests: {{n}}",
+    "findPeople": "Find people",
+    "searchName": "Name",
+    "searchNamePlaceholder": "Search by name",
+    "accountType": "Account type",
+    "typeAll": "Everyone",
+    "minChars": "Type at least 2 letters.",
+    "noPeople": "Nobody found.",
+    "requestExplain": "A chat with someone you do not know starts as a message request. They choose whether to accept.",
+    "selectToReport": "Select messages to report",
+    "selectHint": "Tick the messages to report (up to 20).",
+    "selectedCount": "{{n}} selected",
+    "reportSelected": "Report",
+    "maxSelected": "You can choose up to {{n}} messages.",
+    "selectMessage": "Select the message from {{name}}",
+    "reportingCount": "Reporting {{n}} message(s).",
+    "reportPrivacy": "Only the messages you ticked can be opened by an admin, and every opening is logged.",
+    "settingsTitle": "Chat settings",
+    "readReceipts": "Read receipts",
+    "readReceiptsHelp": "When this is off, others cannot see when you read their messages, and you cannot see when they read yours. It works both ways.",
+    "showOnline": "Online status",
+    "showOnlineHelp": "When this is off, others cannot see when you are online, and you cannot see when they are. It works both ways.",
+    "desktop": "Desktop alerts",
+    "desktopHelp": "Shows the sender’s name when CampusHaat is in the background. The message itself is never shown.",
+    "desktopTurnOn": "Turn on desktop alerts",
+    "desktopTurnOff": "Turn off desktop alerts",
+    "desktopDenied": "Notifications are blocked for this site. Allow them in your browser settings.",
+    "desktopUnsupported": "This browser does not support desktop alerts.",
+    "blockedList": "Blocked people",
+    "noBlocked": "You have not blocked anyone."
   },
   "notify": {
     "language": "Language of emails and notifications",
@@ -1447,7 +1680,16 @@
       "user_block": "User blocked",
       "user_unblock": "User unblocked",
       "verification_reset": "Verification methods reset",
-      "verification_viewed": "Verification methods viewed"
+      "verification_viewed": "Verification methods viewed",
+      "application_approve": "Delivery / shop account approved",
+      "application_reject": "Delivery / shop account rejected",
+      "application_suspend": "Delivery / shop account suspended",
+      "reported_attachment_decrypt": "Reported photo decrypted",
+      "reported_message_decrypt": "Reported messages decrypted",
+      "support_attachment_view": "Support photo opened",
+      "support_reply": "Admin answered a support chat",
+      "support_view": "Support chat opened",
+      "support_report_update": "Admin updated a report"
     },
     "auth": {
       "backup_codes_regenerated": "New backup codes made",
@@ -1470,7 +1712,8 @@
       "totp_confirmed": "Authenticator set up",
       "totp_enrol_started": "Authenticator setup started",
       "totp_reenrol_started": "Authenticator change started",
-      "totp_reenrolled": "Authenticator changed"
+      "totp_reenrolled": "Authenticator changed",
+      "register_resumed": "Unfinished sign-up completed"
     },
     "contract": {
       "cancel": "Contract cancelled",
@@ -1565,6 +1808,366 @@
     },
     "webhook": {
       "refused": "Payment notice refused"
+    },
+    "support": {
+      "report": "Report to admin sent"
+    }
+  },
+  "guest": {
+    "bannerTitle": "Join to buy, sell and take jobs.",
+    "bannerCta": "Create a free account",
+    "promptTitle": "You need an account for this",
+    "promptBuy": "Sign up or log in to buy, save items and message the seller. You will come back to this page.",
+    "verifyTitle": "Verify your account first",
+    "verifyText": "You can browse and read jobs. Buying and applying open once an admin has verified your NID.",
+    "jobTitle": "Create a free account to read the full job and apply",
+    "jobText": "It takes a few minutes. You will come back to this post.",
+    "applyTitle": "Verify your NID to apply",
+    "jobGone": "This post isn't open to visitors",
+    "jobGoneText": "It may be finished or limited to certain people. If someone shared it with you, log in.",
+    "goBack": "Go back to where you were",
+    "otherTypeTitle": "This needs a student / teacher account",
+    "otherTypeText": "Buying, the cart and jobs belong to a student / teacher account. It is a separate account with its own sign-in.",
+    "userAccountCta": "Sign in to my student / teacher account"
+  },
+  "fieldErrors": {
+    "required": "This field is required.",
+    "too_short": "Too short.",
+    "too_long": "Too long.",
+    "invalid": "This value is not valid.",
+    "invalid_email": "Enter a valid email address, e.g. name@gmail.com.",
+    "invalid_phone": "Enter a Bangladeshi mobile number: 11 digits starting 013–019.",
+    "weak_password": "The password does not meet all the rules below.",
+    "invalid_number": "Enter a number.",
+    "out_of_range": "This number is out of the allowed range.",
+    "batch_year": "Enter a year from 1990 to 2100.",
+    "invalid_choice": "Choose one of the options.",
+    "terms": "Tick the box to accept the terms."
+  },
+  "ui": {
+    "ratingAria_one": "{{value}} out of 5 stars, {{n}} review",
+    "ratingAria_other": "{{value}} out of 5 stars, {{n}} reviews",
+    "increase": "Increase",
+    "decrease": "Decrease",
+    "pages": "Pages",
+    "prev": "Previous page",
+    "next": "Next page",
+    "page": "Page {{n}}",
+    "breadcrumb": "Breadcrumb",
+    "stepOf": "Step {{n}} of {{total}}",
+    "done": "done",
+    "current": "current",
+    "remove": "Remove {{name}}",
+    "withCount": "{{label}} ({{n}})",
+    "sortBy": "Sort by",
+    "ascending": "A → Z",
+    "descending": "Z → A"
+  },
+  "search": {
+    "label": "Search CampusHaat",
+    "placeholder": "Search books, instruments, course codes…",
+    "category": "In category",
+    "allCategories": "All categories",
+    "anyUniversity": "Any university",
+    "submit": "Start search",
+    "listings": "Listings",
+    "courseCodes": "Course codes",
+    "categories": "Categories",
+    "universities": "Universities",
+    "searching": "Searching…",
+    "nothing": "No suggestions. Press Enter to search everything.",
+    "courseCode": "Course {{code}}"
+  },
+  "megaMenu": {
+    "button": "All categories",
+    "allIn": "All in {{name}}",
+    "empty": "No categories yet",
+    "title": "Categories"
+  },
+  "footer": {
+    "trustNid": "Checked couriers and shops",
+    "trustNidText": "Every account signs in with an authenticator. Couriers and shops start only after an admin checks their NID.",
+    "trustCourier": "You choose the courier",
+    "trustCourierText": "Couriers offer a fee and a time. You see each offer before you pay.",
+    "trustCampus": "Built for campuses",
+    "trustCampusText": "For students and teachers of Bangladeshi universities and medical colleges.",
+    "explore": "Explore",
+    "company": "CampusHaat",
+    "settings": "Language and theme",
+    "label": "Feedback, report and credits",
+    "feedback": "Give feedback · Google Form",
+    "report": "Report to admin",
+    "madeBy": "Made by {{names}}"
+  },
+  "miniCart": {
+    "title": "Your cart",
+    "subtotal": "Subtotal",
+    "checkout": "Go to checkout",
+    "order": "Order {{n}} (one seller)",
+    "removed": "Removed: {{title}}",
+    "undo": "Undo",
+    "onePerSeller": "Each seller is a separate order."
+  },
+  "join": {
+    "title": "Join CampusHaat",
+    "sub": "Choose the account you need. Each one has its own sign-up, sign-in and pages.",
+    "signedInNote": "You are signed in to your {{type}} account. Opening another account signs you out of this one in this browser.",
+    "haveOne": "I already have one: sign in",
+    "separate": "You can open one account of each kind with the same Gmail and phone. Each has its own password and authenticator.",
+    "otherTypes": "Sign up as a delivery man or a shop instead",
+    "signedOutOther": "You were signed out of your {{type}} account in this browser.",
+    "user": {
+      "title": "Student or teacher",
+      "text": "Buy and sell books and instruments, post jobs and take on work.",
+      "needs": "Your university and department. No NID needed.",
+      "cta": "Sign up as a student or teacher",
+      "loginHere": "Student or teacher? Log in here"
+    },
+    "delivery": {
+      "title": "Delivery man",
+      "text": "Pick up orders near you, offer your fee and earn after each delivery.",
+      "needs": "Your vehicle, districts and address, then your NID and an admin’s approval.",
+      "cta": "Sign up as a delivery man",
+      "loginHere": "Are you a delivery man? Log in here",
+      "registerTitle": "Become a delivery man",
+      "loginTitle": "Delivery man sign-in",
+      "hero": "Deliver books and instruments between campuses.",
+      "point1": "See requests from the districts you serve and offer your fee and time.",
+      "point2": "Your NID is checked once by an admin. Your address stays with the admins.",
+      "point3": "The fee is paid to CampusHaat first; you are paid after delivery.",
+      "servedHint": "Your base district is always included. Tap more districts you also cover."
+    },
+    "shop": {
+      "title": "Shop",
+      "text": "Sell in bulk to students and teachers and prepare orders for pickup.",
+      "needs": "Shop name, address and district, then the owner’s NID and an admin’s approval. Trade licence optional.",
+      "cta": "Sign up as a shop",
+      "loginHere": "Running a shop? Log in here",
+      "registerTitle": "Open your shop",
+      "loginTitle": "Shop sign-in",
+      "hero": "Bring your shop to every campus near you.",
+      "point1": "List your stock once and sell to students and teachers nearby.",
+      "point2": "The owner’s NID is checked once by an admin.",
+      "point3": "Prepare orders for pickup or hand them to a delivery man.",
+      "district": "District"
+    },
+    "admin": {
+      "loginTitle": "Admin sign-in",
+      "hero": "CampusHaat administration",
+      "point1": "Admin accounts are created by another admin."
+    }
+  },
+  "onboarding": {
+    "delivery": {
+      "title": "Almost ready to deliver",
+      "sub": "Your delivery account opens once these steps are done."
+    },
+    "shop": {
+      "title": "Almost ready to sell",
+      "sub": "Your shop opens once these steps are done."
+    },
+    "verified": "Account verified",
+    "nid": "NID checked by an admin",
+    "approval": "Account approved by an admin",
+    "approvalWaiting": "An admin is looking at your details. We will notify you.",
+    "approval_rejected": "Your account was not approved. Contact support to ask why.",
+    "approval_suspended": "Your account is suspended. Contact support.",
+    "approval_pending": "Waiting for an admin.",
+    "rules": "Read and accept the delivery rules",
+    "rulesText": "Before your first offer, the delivery console asks you to accept the rules.",
+    "state": {
+      "done": "done",
+      "now": "to do now",
+      "waiting": "waiting",
+      "blocked": "stopped",
+      "later": "later"
+    },
+    "nidWaiting": "Your NID is waiting for an admin. We will notify you when it is checked."
+  },
+  "report": {
+    "title": "Report to admin",
+    "intro": "Tell the CampusHaat team about a problem. Only the admins can read it, and their reply arrives in your messages.",
+    "category": "What is it about?",
+    "categories": {
+      "bug": "Bug",
+      "payment": "Payment",
+      "delivery": "Delivery",
+      "account": "Account",
+      "abuse": "Abuse",
+      "other": "Other"
+    },
+    "text": "Your message",
+    "placeholder": "What happened? What did you expect?",
+    "counter": "{{n}} / {{max}}",
+    "min": "Write at least {{n}} characters.",
+    "link": "Screenshot link",
+    "linkHint": "Optional. An https:// link to the picture.",
+    "send": "Send to admin",
+    "sent": "Sent. The admins' reply will arrive in your messages.",
+    "openChat": "Open messages",
+    "guestTitle": "Log in to report",
+    "guestText": "A report goes to the admins from your account, so they can answer you. Anonymous messages are not accepted.",
+    "adminNote": "Admins answer reports from the Inbox."
+  },
+  "palette": {
+    "title": "Search and jump",
+    "placeholder": "Search pages and actions…",
+    "none": "Nothing matches.",
+    "do": "Do",
+    "go": "Go to",
+    "hint": "↑ ↓ to move, Enter to open, Esc to close.",
+    "seeRequests": "See delivery requests",
+    "reviewKyc": "Review NID checks",
+    "verifyPayments": "Verify payments"
+  },
+  "dash": {
+    "viewAll": "View all",
+    "chart": {
+      "when": "When"
+    },
+    "user": {
+      "kpiActive": "Orders in progress",
+      "kpiSelling": "Items on sale",
+      "kpiJobs": "Open posts",
+      "kpiMessages": "Unread messages",
+      "contracts": "{{n}} running contracts",
+      "next": "What to do next",
+      "nextAccept": "Orders waiting for your answer: {{n}}",
+      "nextPay": "Delivery fee to pay: {{n}}",
+      "nextChoose": "Courier offers to compare: {{n}}",
+      "nextMessages": "Unread messages: {{n}}",
+      "nothing": "You are all caught up.",
+      "nothingHint": "Look at the newest books and instruments, or post a task.",
+      "money": "Bought and sold",
+      "moneySub": "Last 6 months, finished orders",
+      "bought": "Bought",
+      "sold": "Sold",
+      "moneyEmpty": "Nothing finished yet",
+      "moneyEmptyHint": "Finished orders show here, month by month.",
+      "moneySummary": "In the last 6 months you bought for {{bought}} and sold for {{sold}}.",
+      "active": "Orders in progress",
+      "activeEmpty": "No orders in progress",
+      "activeEmptyHint": "When you buy or sell something it shows here with its progress.",
+      "buying": "You are buying",
+      "selling": "You are selling",
+      "step": {
+        "placed": "Placed",
+        "accepted": "Accepted",
+        "moving": "On its way",
+        "done": "Done"
+      },
+      "recent": "Recent activity",
+      "recentEmpty": "Nothing yet",
+      "postJob": "Post a job"
+    },
+    "shop": {
+      "kpiNew": "New orders",
+      "inProgress": "{{n}} in progress",
+      "kpiSales": "Sales, 30 days",
+      "orders30": "{{n}} finished orders",
+      "salesTrend": "Sales per day for the last 30 days",
+      "kpiLow": "Running low",
+      "lowHint": "{{n}} or fewer left",
+      "kpiMessages": "Customer messages",
+      "sales": "Sales",
+      "salesSub": "Finished orders, per day",
+      "salesEmpty": "No sales in 30 days",
+      "salesEmptyHint": "Finished orders appear here.",
+      "salesSummary": "{{total}} from {{n}} finished orders in the last 30 days.",
+      "low": "Running low",
+      "lowEmpty": "Every listing has enough stock",
+      "left": "{{n}} left",
+      "top": "Best sellers, 30 days",
+      "topEmpty": "Nothing sold yet.",
+      "units": "{{n}} sold",
+      "board": "Order board"
+    },
+    "delivery": {
+      "activeJob": "Your delivery now",
+      "openJob": "Open the delivery",
+      "step": {
+        "assigned": "Assigned",
+        "pickedUp": "Picked up",
+        "onTheWay": "On the way",
+        "delivered": "Delivered"
+      },
+      "pending": "To be paid to you",
+      "paid": "Paid so far {{v}}",
+      "rating": "Rating",
+      "earnings": "Earnings",
+      "earningsSub": "Delivery fees from finished jobs, per week",
+      "earned": "Earned",
+      "earningsEmpty": "No earnings yet",
+      "earningsEmptyHint": "Fees from finished deliveries show here.",
+      "earningsSummary": "Earned {{earned}} in all, paid out {{paid}}, still to be paid {{pending}}.",
+      "account": "Your account",
+      "trackNid": "NID check",
+      "trackApproval": "Admin approval",
+      "trackRules": "Delivery rules",
+      "nid": {
+        "none": "Not sent",
+        "submitted": "Waiting for the admin",
+        "approved": "Verified",
+        "rejected": "Not accepted"
+      },
+      "approval": {
+        "pending": "Waiting for the admin",
+        "approved": "Approved",
+        "rejected": "Not approved",
+        "suspended": "Suspended"
+      },
+      "rulesDone": "You have read the latest rules",
+      "rulesTodo": "Read and accept them before you offer",
+      "nearby": "Requests near you"
+    },
+    "admin": {
+      "sub": "What needs attention, and how the platform is doing",
+      "last30": "Last 30 days",
+      "hours": "{{n}} h",
+      "days": "{{n}} days",
+      "kpiSignups": "New accounts",
+      "signupsTrend": "New accounts per day",
+      "kpiKyc": "NID checks waiting",
+      "oldest": "oldest {{v}}",
+      "noWait": "nobody is waiting",
+      "kpiOrders": "Orders in progress",
+      "ordersTotal": "{{n}} in all",
+      "kpiGmv": "Sales value",
+      "gmvTotal": "{{v}} in all",
+      "gmvTrend": "Sales value per day",
+      "kpiFees": "Delivery fees collected",
+      "feesPaid": "paid to couriers {{v}}",
+      "kpiReports": "Open reports",
+      "supportOpen": "{{n}} support chats open",
+      "signups": "New accounts",
+      "signupsEmpty": "No new accounts",
+      "signupsEmptyHint": "Sign-ups show here, by account type.",
+      "signupsSummary": "{{n}} new accounts in the last 30 days.",
+      "gmv": "Sales value",
+      "gmvEmpty": "No finished orders yet",
+      "gmvEmptyHint": "The value of finished orders shows here, per day.",
+      "gmvSummary": "{{v}} of finished orders in the last 30 days.",
+      "byStatus": "Orders by status",
+      "byStatusEmpty": "No orders yet",
+      "byStatusSummary": "Orders in {{n}} different statuses.",
+      "orders": "Orders",
+      "queues": "Queues"
+    },
+    "views": {
+      "title": "Views",
+      "name": "Name this view",
+      "none": "No saved views yet. Set a filter or an order, then save it here.",
+      "remove": "Remove the view {{name}}"
+    },
+    "audit": {
+      "filters": "Filter the audit log",
+      "actor": "Done by (account id)",
+      "actorBad": "An account id looks like 8-4-4-4-12 letters and numbers.",
+      "from": "From",
+      "to": "To",
+      "apply": "Filter",
+      "newer": "Newer",
+      "older": "Older"
     }
   }
 }

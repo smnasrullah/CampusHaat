@@ -35,6 +35,8 @@ describe.each(themes)('%s', (_name, t) => {
     ['fg', 'bg'], ['fg', 'card'], ['fg', 'muted'], ['muted-fg', 'bg'], ['muted-fg', 'card'], ['muted-fg', 'muted'],
     ['primary', 'bg'], ['primary', 'card'], ['primary-fg', 'primary'], ['accent-fg', 'accent'],
     ['danger', 'card'], ['danger-fg', 'danger'], ['success', 'card'], ['success-fg', 'success'], ['warn', 'card'], ['warn', 'bg'],
+    // Phase 17 surfaces
+    ['fg', 'surface-2'], ['muted-fg', 'surface-2'], ['primary', 'primary-soft'], ['fg', 'primary-soft'], ['info-fg', 'info'], ['info', 'card'],
   ])('%s on %s is at least 4.5:1', (fg, bg) => expect(ratio(c(fg), c(bg))).toBeGreaterThanOrEqual(4.5));
 
   // badges: coloured text on a 12% tint of the same colour

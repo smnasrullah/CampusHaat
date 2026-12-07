@@ -3,12 +3,16 @@
 ## Layers
 | Layer | What it proves | Command |
 |---|---|---|
-| Backend tests (SQLite) | rules, API, security; fast | `make test` |
+| Backend tests (SQLite) | rules, API, security; about 8 minutes (each test starts from a copy of one seeded database) | `make test` |
 | Backend tests (PostgreSQL) | the same plus row locks, real concurrency, `pg_trgm` / full-text search | `make test-pg` |
 | Frontend unit, types, i18n | pure logic, strict TypeScript, `en.json` = `bn.json` | `cd frontend && npm test`, `make lint` |
 | Browser flows (Playwright) | each pipeline in real browsers against the real API and PostgreSQL; project `flows` as shipped (authenticator only), project `email-otp` with Gmail codes on | `make e2e` |
 | Visual regression | the four consoles, light / dark, 1280 px / 360 px, Bangla; the verification screens, light / dark, 1280 px / 390 px, Bangla / English | `make e2e-visual` |
 | Compose stack | the browser flows against the images as shipped (nginx, 2 API workers, Redis, notifier, scheduler) | `make e2e-stack` |
+| Chat across workers | two API workers + Redis: messages, typing, presence, tickets, rate limits cross workers | `make chat-test` |
+| Chat load | 100 sockets: k6 against two workers + PostgreSQL + Redis (`docs/11-LOAD-TEST.md`); a quick in-process version on SQLite (marker `load`, not in the normal run) | `make load-test`, `make load-ws` |
+
+Chat encryption has its own unit tests (`tests/test_msgcrypto.py`: round trip, tampered ciphertext / nonce / tag, wrong associated data, rotation, production key checks) and migration test (`tests/test_migration_0013.py`); messenger permissions, requests, IDOR and audits are in `tests/test_messenger.py`.
 
 `make install` installs the browser suite's packages and Chromium.
 
@@ -25,6 +29,16 @@
 | `h-role-guards` | consoles and APIs closed to other roles; a courier sees only their own areas and the orders inside them |
 | `i-home-theme` | university picker (list, search, required at sign-up); unreachable server + Retry; listings under their categories, chips and URL; theme menu by mouse, keyboard and on a 360 px phone |
 | `j-verification-methods` | `flows`: the Gmail card is "coming soon" and every Gmail route is off; authenticator login without a picker. `email-otp` (tag `@email-otp`): sign-up by Gmail code (a resend kills the old code), login and password reset by Gmail, a taken Gmail gets "you already have an account" and no code, add the authenticator in the security settings, then remove Gmail |
+| `k-guest-browsing` | a visitor browses by category and opens a product; job teasers and gate; private and university posts never appear; captured API answers hold only the whitelisted keys; Buy → log in → back with checkout open; sign up from a gate → NID → back, limited; `E2E_SHOTS=<folder>` saves the screenshots |
+| `l-signup-errors` | empty form marks every field and focuses the first; leave at the QR step, start again (new key) and finish; a 500 shows its reference id, a lost connection offers Retry; `E2E_SHOTS=<folder>` saves the screenshots |
+| `m-storefront-shell` | Phase 17 shell: axe (serious / critical) on Browse and the open mini-cart, en light 1280 and bn dark 390; no sideways scroll at 360 px in Bangla (member and guest, Home / Browse / product); reduced motion makes the mini-cart appear without its slide (animation 0 vs 320 ms); a guest's cart button asks to log in and comes back; `E2E_SHOTS=<folder>` saves Home, Browse, mini-cart and mega-menu or category sheet at 390 / 768 / 1280 / 1920, bn / en, light / dark |
+| `n-lighthouse` | only with `E2E_LIGHTHOUSE=<folder>`: Lighthouse (fetched by `npx`, run on Playwright's Chromium) on Home, Browse and a product made through the API, 5 runs each, median kept; soft-fails under 90 in any category, CLS ≥ 0.05 or LCP ≥ 2.5 s; `summary.json` and every report go to the folder |
+| `q-footer-report` | Phase 19-3: a guest sees "Google Form" as words (never the address) and the credit, and is asked to log in to report; a member reports from the footer, the admin finds it in Inbox → Reports (no text in the list), takes it, answers with a quick reply, resolves it, and the sender sees the answer from "CampusHaat Admin" plus a notification; at 390 px the footer ends above the bottom bar on the public, sign-in, member, delivery, shop and admin screens; `E2E_SHOTS=<folder>` saves the footer on each layout, the report box and the Inbox at 390 / 768 / 1280, bn / en, light / dark |
+| `s-sweep` | Phase 19-5: every screen of every account type (a visitor, student, delivery, shop, admin: ~85 paths) at 390 px Bangla / light and 1280 px English / dark, plus one order walked step by step (placed → completed) and a pickup order, each screen opened by the people it belongs to. Per screen: no sideways scroll (the probe names the element that sticks out), no raw i18n key or `undefined` / `NaN` in text, tooltips or labels, no dead link, no broken picture, no control without a name, axe serious / critical = 0; the guard (below) adds console and network. `E2E_SHOTS=<folder>` saves every screen |
+| `t-account-flows` | Phase 19-5: a shop signs up through the screens, sends its NID, the admin approves NID and account, the shop lists a first product; a session survives a reload and ends at sign-out; password reset with the authenticator resets only the account type asked for (same Gmail and phone as a student account); a university-only post is seen by that university and is "not found" for another |
+
+### The guard (every spec)
+`support/guard.ts` is attached to every browser context `actors` makes. It records what a person with the dev tools open would see: console errors, uncaught exceptions, failed requests and 4xx / 5xx answers to the **browser's own** requests (what a spec asks of the API through `actor.api` is not watched). The test fails at the end if anything is left after the allow-list; the message shows the API's error code (`[session_revoked]`). A spec that provokes a failure on purpose says so: `actors.allow(/^http 404 \S*\/postings\//, 'why')` (the reason is required). `E2E_GUARD=report` only writes `test-results/guard-report.jsonl` (everything in one run, to triage); `E2E_GUARD=off` disables it.
 
 How it works:
 - **No demo data.** Every spec creates its own people through the API (`support/fixtures.ts`), with unique values. Each worker's admin is made with `app.scripts.create_admin`, as on a real server.
@@ -35,7 +49,11 @@ How it works:
 - Rate limits are off. The Gmail-code limits are always on, so the run shortens the resend wait to 3 s and raises the per-hour send cap (every spec comes from 127.0.0.1); the per-address daily cap stays on.
 - Selectors use the strings in `en.json` / `bn.json`, so rewording does not break specs.
 
-Running part of it: `make e2e ARGS=c-delivery`. After a failure: `npx playwright show-report` in `e2e/`, or `npx playwright show-trace <trace.zip>`.
+Running part of it: `make e2e ARGS=c-delivery`. Do not run `npm run build` in `frontend/` while the suite runs: it serves `frontend/dist` and a rebuild swaps the files under it.
+
+Bundle budget: `cd frontend && npm run build && npm run budget` prints the gzipped first-load JavaScript and fails above 250 kB. Brand files: `cd e2e && node scripts/make-icons.mjs` redraws the favicon, app icons and `og.png` from the Arcade mark.
+
+After a failure: `npx playwright show-report` in `e2e/`, or `npx playwright show-trace <trace.zip>`.
 
 Against a stack you started yourself, set `E2E_BASE_URL`, `E2E_OUTBOX` (its dev outbox folder) and `E2E_ADMIN_CMD` (a command that runs `create_admin` there). `scripts/stack.mjs` does this for compose. Use it on throwaway stacks only: the specs create accounts and publish delivery rules.
 

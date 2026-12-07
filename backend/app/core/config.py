@@ -2,12 +2,21 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from cryptography.fernet import Fernet
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 MIN_SECRET = 32  # production: SECRET_KEY signs sessions, HMAC_KEY keys every blind index and token hash
 KNOWN_METHODS = ("totp", "email_otp")  # account verification methods VERIFICATION_METHODS may name
+
+
+def _is_fernet_key(key: str) -> bool:
+    try:
+        Fernet(key.encode())
+    except ValueError:  # wrong length, or not base64
+        return False
+    return True
 
 
 class Settings(BaseSettings):
@@ -26,6 +35,9 @@ class Settings(BaseSettings):
     # Key rotation: comma-separated Fernet keys, NEWEST FIRST. When set it replaces ENCRYPTION_KEY.
     encryption_keys: str = ""
     hmac_key: str = "dev-only-hmac-key-change-me"  # blind-index key (email/phone/NID uniqueness lookups)
+    # Chat encryption at rest (core/msgcrypto.py): Fernet keys, comma-separated, NEWEST FIRST. They wrap the
+    # per-conversation data keys. Must differ from ENCRYPTION_KEY(S). Rotation: python -m app.scripts.rotate_message_keys
+    message_master_keys: str = ""
 
     # --- client IP: peers allowed to set X-Forwarded-For (CIDRs). Empty = trust nobody. ---
     trusted_proxies: list[str] = Field(default_factory=list)
@@ -120,7 +132,21 @@ class Settings(BaseSettings):
     chat_attachments_per_hour: int = 30  # per user
     ws_connections_per_user: int = 5  # per API worker
     ws_connects_per_ip_per_minute: int = 300  # a whole campus can share one address
-    ws_auth_seconds: float = 10.0  # the first frame must carry the access token
+    chat_max_length: int = 2000  # characters per message
+    chat_max_links: int = 3  # links per message (none while a message request is pending)
+    chat_duplicate_per_10min: int = 5  # the same long text / text with a link, from one account -> spam_suspected
+    chat_requests_per_day: int = 20  # new message requests to strangers, per account
+    chat_request_max_messages: int = 3  # what a requester may send before the other side accepts
+    chat_request_cooldown_days: int = 30  # after a decline, before the same person may ask again
+    chat_edit_minutes: int = 15  # own messages can be edited this long after sending
+    chat_deleted_retention_days: int = Field(default=30, ge=1)  # deleted messages are purged after this (not while reported)
+    people_search_per_minute: int = 30
+
+    # --- footer (Phase 19-3): the feedback form link and "Report to admin" ---
+    feedback_form_url: str = "https://forms.gle/LjoZQFhrdVNw5hfCA"  # shown as the words "Google Form"; empty hides the link
+    support_reports_per_hour: int = Field(default=5, ge=1)  # "Report to admin" messages per account
+    ws_ticket_seconds: int = 30  # a WebSocket ticket is single-use and lives this long
+    ws_auth_seconds: float = 10.0  # the first frame must carry the ticket
     ws_idle_seconds: float = 75.0  # clients ping every 25 s; silent sockets are closed
     ws_revalidate_seconds: float = 30.0  # how often an open socket re-checks that session and account are still valid
     presence_ttl_seconds: int = 90
@@ -170,6 +196,43 @@ class Settings(BaseSettings):
     admin_password: str = ""
     admin_name: str = "Platform Admin"
 
+    @field_validator("feedback_form_url")
+    @classmethod
+    def _feedback_url_is_https(cls, v: str) -> str:
+        v = v.strip()
+        if v and not (v.startswith("https://") and len(v) > len("https://") and " " not in v):
+            raise ValueError("FEEDBACK_FORM_URL must be an https:// address (or empty to hide the link)")
+        return v
+
+    def secret_problems(self) -> list[str]:
+        """Secrets that are set but unusable (checked at startup in every environment). A secret that is not set at all
+        keeps its development default, which production_problems refuses. Values are never part of the message."""
+        p = []
+        for name in ("secret_key", "hmac_key"):
+            value = getattr(self, name)
+            if value != type(self).model_fields[name].default and len(value) < MIN_SECRET:
+                p.append(f"{name.upper()} is " + ("empty" if not value else f"shorter than {MIN_SECRET} characters"))
+        name = "encryption_keys" if self.encryption_keys.strip() else "encryption_key"
+        if not all(_is_fernet_key(k.strip()) for k in getattr(self, name).split(",") if k.strip()):
+            p.append(f"{name.upper()} is not a Fernet key (url-safe base64 of 32 bytes)")
+        if not all(_is_fernet_key(k) for k in self.message_keys):
+            p.append("MESSAGE_MASTER_KEYS has an entry that is not a Fernet key (url-safe base64 of 32 bytes)")
+        return p
+
+    @property
+    def message_keys(self) -> list[str]:
+        return [k.strip() for k in self.message_master_keys.split(",") if k.strip()]
+
+    def message_key_problems(self) -> list[str]:
+        keys = self.message_keys
+        if not keys:
+            return ["MESSAGE_MASTER_KEYS (chat encryption: make secrets)"]
+        if not all(_is_fernet_key(k) for k in keys):
+            return ["MESSAGE_MASTER_KEYS (an entry is not a Fernet key)"]
+        pii = {k.strip() for k in f"{self.encryption_keys},{self.encryption_key}".split(",") if k.strip()}
+        if pii & set(keys):
+            return ["MESSAGE_MASTER_KEYS must not reuse ENCRYPTION_KEY(S)"]
+        return []
 
     def production_problems(self) -> list[str]:
         """Settings that must be fixed before the API may start with ENV=production."""
@@ -188,6 +251,7 @@ class Settings(BaseSettings):
             p.append("TURNSTILE_SECRET")
         if not (self.encryption_key or self.encryption_keys):
             p.append("ENCRYPTION_KEY")
+        p.extend(self.message_key_problems())
         if not self.redis_url:
             p.append("REDIS_URL (rate limits and OTPs must be shared by all workers)")
         if self.captcha_backend != "turnstile":

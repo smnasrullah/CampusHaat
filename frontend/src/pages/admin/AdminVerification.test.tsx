@@ -19,7 +19,7 @@ const lines = () => seen.map((s) => s.line);
 const bodyOf = (line: string) => seen.find((s) => s.line === line)?.body as Record<string, unknown> | undefined;
 
 const ADMIN: Me = {
-  id: 'a1', email: 'admin@gmail.com', phone: '017', full_name: 'Admin', username: null, status: 'active', roles: ['user', 'admin'], must_change_password: false,
+  id: 'a1', email: 'admin@gmail.com', phone: '017', full_name: 'Admin', username: null, status: 'active', account_type: 'admin', approval_status: null, must_change_password: false,
   kyc_deadline: null, profile: null, rating_as_seller: 0, rating_as_buyer: 0, rating_count: 0, email_verified: true,
 };
 const UID = '99999999-8888-7777-6666-555555555555';
@@ -37,7 +37,7 @@ afterAll(() => server.close());
 describe('AdminUsers verification panel', () => {
   it('shows the methods without secrets and resets with a reason and the admin code', async () => {
     server.use(
-      http.get('*/api/v1/admin/users', () => HttpResponse.json([{ id: UID, full_name: 'Some User', email: 's***@gmail.com', phone: '017', status: 'active', roles: [{ role: 'user', status: 'approved' }] }])),
+      http.get('*/api/v1/admin/users', () => HttpResponse.json([{ id: UID, full_name: 'Some User', email: 's***@gmail.com', phone: '017', status: 'active', account_type: 'user' }])),
       http.get(`*/api/v1/admin/users/${UID}/verification`, () => HttpResponse.json({
         verified_via: 'totp', email_verified_at: null,
         methods: [{ key: 'totp', enrolled_at: '2026-11-01T10:00:00Z', last_used_at: '2026-11-20T10:00:00Z', disabled_at: null }],
@@ -63,7 +63,7 @@ describe('AdminUsers verification panel', () => {
 
   it('shows the reset error by its code', async () => {
     server.use(
-      http.get('*/api/v1/admin/users', () => HttpResponse.json([{ id: UID, full_name: 'Some User', email: 's', phone: '017', status: 'pending_kyc', roles: [] }])),
+      http.get('*/api/v1/admin/users', () => HttpResponse.json([{ id: UID, full_name: 'Some User', email: 's', phone: '017', status: 'pending_kyc', account_type: 'delivery' }])),
       http.get(`*/api/v1/admin/users/${UID}/verification`, () => HttpResponse.json({ verified_via: null, email_verified_at: null, methods: [] })),
       http.post(`*/api/v1/admin/users/${UID}/verification/reset`, () => HttpResponse.json({ detail: { code: 'nid_not_approved' } }, { status: 400 })),
     );

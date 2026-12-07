@@ -1,5 +1,5 @@
 /**
- * One Gmail + one phone = one account. Sign-up never says whether an address or number is taken before the proof
+ * One Gmail + one phone = one account of each type (here: the student type). Sign-up never says whether an address or number is taken before the proof
  * (docs/06): the details are accepted and the method set up like for anyone, and only the proof refuses to make a
  * second account. With the authenticator app (the shipped default) nothing is mailed at all.
  */
@@ -12,6 +12,7 @@ import { totp } from '../support/totp.ts';
 import { button, field, fillOtp, heading } from '../support/ui.ts';
 
 test('a dot / plus / googlemail alias of a taken Gmail cannot make a second account', async ({ actors }) => {
+  actors.allow(/^http 409 \S*\/auth\/register\/totp\/confirm$/, 'the second account is refused at the proof');
   const first = await actors.guest();
   const local = `ch.e2e.${tag()}`;
   await first.api.register('First Owner', `${local}@gmail.com`, newPhone());

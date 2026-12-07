@@ -63,7 +63,7 @@ export function Dropdown<V extends string>({ label, title, value, options, onCha
               ref={refs.setFloating}
               // unseen until placed, but not visibility: hidden, which could not take the focus
               style={{ ...floatingStyles, opacity: isPositioned ? 1 : 0 }}
-              className="card z-[70] min-w-44 max-w-[calc(100vw-1rem)] p-1 text-fg shadow-soft"
+              className="card anim-pop z-[70] min-w-44 max-w-[calc(100vw-1rem)] p-1 text-fg shadow-soft"
               {...getFloatingProps({ onKeyDown: keepDialog, 'aria-label': label })}
             >
               {options.map((o, i) => (

@@ -13,6 +13,7 @@ async function confirmed(page: Page, key: string) {
 }
 
 test('private job: visibility, hire, milestone, review', async ({ actors }) => {
+  actors.allow(/^http 404 \S*\/postings\/[0-9a-f-]{36}$/, 'an outsider is told a private post does not exist');
   const [client, freelancer, outsider] = await Promise.all([actors.verified('Client'), actors.verified('Invitee'), actors.verified('Outsider')]);
   const title = `Thesis typesetting ${tag()}`;
 
