@@ -61,6 +61,10 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=f"{settings.app_name} API",
+    description=(
+        "Marketplace and freelance platform for university and medical-college students and teachers in Bangladesh. "
+        "Every route has an explicit auth dependency; errors carry a stable `code`."
+    ),
     version="0.1.0",
     lifespan=lifespan,
     docs_url="/docs" if settings.env != "production" else None,

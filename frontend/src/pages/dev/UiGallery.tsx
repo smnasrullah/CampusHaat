@@ -4,7 +4,7 @@
 import { Heart, Inbox, ShoppingCart } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { LangToggle, ThemeToggle } from '@/components/shared';
-import { ArcadeMark, Logo } from '@/components/brand/Logo';
+import { Logo } from '@/components/brand/Logo';
 import {
   Accordion, Alert, Avatar, Badge, Breadcrumb, Button, Chip, EmptyState, ErrorState, Field, IconButton, Input, Modal, Pagination, Popover, Price,
   QuantityStepper, Rating, Select, Sheet, Skeleton, Stepper, Tabs, Textarea, Tooltip,
@@ -45,7 +45,7 @@ export default function UiGallery() {
       </header>
 
       <Section title="Brand">
-        <Logo /><Logo compact /><ArcadeMark className="h-16 w-16" /><ArcadeMark className="h-6 w-6" /><ArcadeMark className="h-4 w-4" />
+        <Logo /><Logo variant="mark" size="xl" animated /><Logo variant="mark" size="md" /><Logo variant="mark" size="sm" /><Logo variant="wordmark" /><span className="rounded bg-primary p-2 text-primary-fg"><Logo inverse /></span>
       </Section>
 
       <Section title="Buttons">

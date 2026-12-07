@@ -6,7 +6,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'CampusHaat', {
       body: data.body || '',
       tag: data.tag || undefined,
-      icon: '/favicon.svg',
+      icon: '/pwa-192.png',
       data: { url: data.url || '/' },
     }),
   );

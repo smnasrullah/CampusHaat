@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { BadgeCheck, GraduationCap, Home, LayoutDashboard, Package, Search, ShieldCheck, Store, Truck, Wallet, Wrench } from 'lucide-react';
+import { BadgeCheck, Home, LayoutDashboard, Package, Search, ShieldCheck, Store, Truck, Wallet, Wrench } from 'lucide-react';
 import { Suspense, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
@@ -151,7 +151,7 @@ export function AuthLayout() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <SkipLink />
       <aside aria-label={t('app.name')} className="hidden bg-primary p-12 text-primary-fg lg:flex lg:flex-col lg:justify-between">
-        <Link to="/" className="flex items-center gap-2 text-xl font-bold"><GraduationCap className="h-7 w-7" aria-hidden />{t('app.name')}</Link>
+        <Logo inverse size="md" className="self-start" />
         <div className="max-w-lg space-y-8">
           <p className="text-4xl font-bold leading-snug">{t(type === 'user' ? 'home.heroTitle' : `join.${type}.hero`)}</p>
           <ul className="space-y-4 text-lg">
