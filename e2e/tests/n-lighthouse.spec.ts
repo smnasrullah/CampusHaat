@@ -27,7 +27,7 @@ test('lighthouse on home, browse and a product @lighthouse', async ({ actors, ba
   const seller = await actors.verified('Seller');
   let product = '';
   for (let i = 0; i < 6; i++) product = (await seller.api.createListing({ title: `Measured book ${tag()}` })).id;
-  const pages = { home: '/', browse: '/browse', product: `/listing/${product}` };
+  const pages = { home: '/', howitworks: '/how-it-works', browse: '/browse', product: `/listing/${product}` };
   const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
   const summary: Record<string, Record<string, number>> = {};
 

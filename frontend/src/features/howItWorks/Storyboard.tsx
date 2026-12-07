@@ -20,6 +20,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * the status chip all follow it.
  */
 export function Storyboard({ flow, mode }: { flow: Flow; mode: 'page' | 'compact' }) {
+  const Title = mode === 'page' ? 'h2' : 'h3'; // under the page's h1 or under the home section's h2
   const { t } = useTranslation();
   const steps = flow.steps;
   const n = steps.length;
@@ -86,7 +87,7 @@ export function Storyboard({ flow, mode }: { flow: Flow; mode: 'page' | 'compact
         <div key={step.id} className="anim-rise flex gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-xl font-bold text-primary-fg" aria-hidden>{num(idx + 1)}</span>
           <div className="min-w-0">
-            <h3 className="text-xl font-bold leading-snug sm:text-2xl">{t(`${key}.t`)}</h3>
+            <Title className="text-xl font-bold leading-snug sm:text-2xl">{t(`${key}.t`)}</Title>
             <p className="mt-1.5 text-muted-fg sm:text-lg">{t(`${key}.d`)}</p>
           </div>
         </div>
@@ -105,7 +106,7 @@ export function Storyboard({ flow, mode }: { flow: Flow; mode: 'page' | 'compact
           <ol className="flex items-center" aria-label={t('how.steps')}>
             {steps.map((s, i) => (
               <li key={s.id}>
-                <button type="button" onClick={() => { setPlaying(false); goTo(i); }} aria-label={t('how.goTo', { n: num(i + 1) })} aria-current={i === idx ? 'step' : undefined} className="grid h-11 w-5 place-items-center sm:w-6">
+                <button type="button" onClick={() => { setPlaying(false); goTo(i); }} aria-label={t('how.goTo', { n: num(i + 1) })} aria-current={i === idx ? 'step' : undefined} className="grid h-11 w-6 place-items-center">
                   <span className={`block rounded-full transition-[background-color,transform] duration-quick ${i === idx ? 'h-2.5 w-2.5 bg-primary' : i < idx ? 'h-2 w-2 bg-primary/50' : 'h-2 w-2 bg-border'}`} />
                 </button>
               </li>

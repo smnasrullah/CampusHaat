@@ -5,7 +5,8 @@ import { stepKey, type Flow } from './flows';
 import { Backdrop, Scene } from './Scenes';
 
 /** The same story as readable cards, with no motion: for reduced motion and the "Reduce effects" switch. */
-export function StaticSteps({ flow }: { flow: Flow }) {
+export function StaticSteps({ flow, mode }: { flow: Flow; mode: 'page' | 'compact' }) {
+  const Title = mode === 'page' ? 'h2' : 'h3';
   const { t } = useTranslation();
   return (
     <ol className="space-y-3">
@@ -14,7 +15,7 @@ export function StaticSteps({ flow }: { flow: Flow }) {
           <div className="flex gap-3">
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-base font-bold text-primary-fg" aria-hidden>{num(i + 1)}</span>
             <div className="min-w-0">
-              <h3 className="font-semibold">{t(`${stepKey(flow, s)}.t`)}</h3>
+              <Title className="font-semibold">{t(`${stepKey(flow, s)}.t`)}</Title>
               <p className="mt-1 text-sm text-muted-fg">{t(`${stepKey(flow, s)}.d`)}</p>
               {!!s.statuses?.length && <p className="mt-2 flex flex-wrap items-center gap-1.5">{s.statuses.map((x) => <OrderStatusBadge key={x} status={x} />)}</p>}
             </div>

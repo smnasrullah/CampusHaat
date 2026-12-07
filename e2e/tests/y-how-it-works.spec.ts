@@ -31,7 +31,7 @@ for (const [role, body] of Object.entries(FLOWS)) {
       const page = g.page;
       await page.goto(`/how-it-works?role=${role}&flow=${flow}`);
       await expect(page.getByRole('tab', { name: t(`how.roles.${role}`) })).toHaveAttribute('aria-selected', 'true');
-      await expect(page.getByRole('heading', { level: 3, name: title(role, flow, steps[0].id) })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: title(role, flow, steps[0].id) })).toBeVisible();
       expect(await stepNo(page)).toBe(1);
       await shot(page, `how-${role}-${flow}-1-start`);
 
@@ -40,7 +40,7 @@ for (const [role, body] of Object.entries(FLOWS)) {
       await page.mouse.wheel(0, Math.round(DESKTOP.height * 0.55 * Math.floor(steps.length / 2)));
       await expect.poll(() => stepNo(page), { timeout: 10_000 }).toBeGreaterThan(1);
       const mid = await stepNo(page);
-      await expect(page.getByRole('heading', { level: 3, name: title(role, flow, steps[mid - 1].id) })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: title(role, flow, steps[mid - 1].id) })).toBeVisible();
       await shot(page, `how-${role}-${flow}-2-middle`);
 
       // the status chip is the real one for that step
@@ -55,7 +55,7 @@ for (const [role, body] of Object.entries(FLOWS)) {
       await expect.poll(() => stepNo(page)).toBe(mid);
       await page.keyboard.press('End');
       await expect.poll(() => stepNo(page), { timeout: 10_000 }).toBe(steps.length);
-      await expect(page.getByRole('heading', { level: 3, name: title(role, flow, steps[steps.length - 1].id) })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: title(role, flow, steps[steps.length - 1].id) })).toBeVisible();
       await expect(page.getByRole('button', { name: t('how.replay') })).toBeVisible();
       await expect(page.getByRole('button', { name: t('how.next') })).toBeDisabled();
       await shot(page, `how-${role}-${flow}-3-end`);
@@ -70,14 +70,14 @@ test('who are you: the tabs switch the story and the address keeps it', async ({
   await g.page.goto('/how-it-works');
   await g.page.getByRole('tab', { name: t('how.roles.delivery') }).click();
   await expect(g.page).toHaveURL(/role=delivery/);
-  await expect(g.page.getByRole('heading', { level: 3, name: title('delivery', 'main', 'signup') })).toBeVisible();
+  await expect(g.page.getByRole('heading', { level: 2, name: title('delivery', 'main', 'signup') })).toBeVisible();
   await g.page.keyboard.press('ArrowRight');
   await expect(g.page.getByRole('tab', { name: t('how.roles.shop') })).toHaveAttribute('aria-selected', 'true');
   await g.page.reload();
-  await expect(g.page.getByRole('heading', { level: 3, name: title('shop', 'main', 'signup') })).toBeVisible();
+  await expect(g.page.getByRole('heading', { level: 2, name: title('shop', 'main', 'signup') })).toBeVisible();
   await g.page.getByRole('tab', { name: t('how.roles.user') }).click();
   await g.page.getByRole('button', { name: t('how.flows.sell') }).click();
-  await expect(g.page.getByRole('heading', { level: 3, name: title('user', 'sell', 'list') })).toBeVisible();
+  await expect(g.page.getByRole('heading', { level: 2, name: title('user', 'sell', 'list') })).toBeVisible();
 });
 
 test('the page does not jump while the story plays (layout shift stays tiny)', async ({ actors }) => {
@@ -97,12 +97,12 @@ test('reduced motion: the same story as readable cards, nothing animates', async
   await g.page.goto('/how-it-works?role=user&flow=buy');
   const steps = FLOWS.user.flows.buy;
   await expect(g.page.getByRole('group', { name: t('how.stage') })).toHaveCount(0);
-  for (const s of steps) await expect(g.page.getByRole('heading', { level: 3, name: title('user', 'buy', s.id) })).toBeVisible();
+  for (const s of steps) await expect(g.page.getByRole('heading', { level: 2, name: title('user', 'buy', s.id) })).toBeVisible();
   expect(await g.page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await shot(g.page, 'how-reduced-motion-phone');
   const bn = await actors.guest({ lang: 'bn', viewport: PHONE });
   await bn.page.goto('/how-it-works?role=delivery');
-  await expect(bn.page.getByRole('heading', { level: 3, name: tr('bn', 'how.delivery.main.signup.t') })).toBeVisible();
+  await expect(bn.page.getByRole('heading', { level: 2, name: tr('bn', 'how.delivery.main.signup.t') })).toBeVisible();
 });
 
 test('the home page tells the short story in place and links to the full one', async ({ actors }) => {

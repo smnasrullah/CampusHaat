@@ -65,7 +65,7 @@ export default function HowItWorks({ mode }: { mode: 'page' | 'compact' }) {
         </div>
       )}
       <div id={`${id}-story`} role="tabpanel" aria-label={t(`how.roles.${role}`)}>
-        {effects ? <Storyboard key={`${flow.role}-${flow.flow}`} flow={flow} mode={mode} /> : <StaticSteps flow={flow} />}
+        {effects ? <Storyboard key={`${flow.role}-${flow.flow}`} flow={flow} mode={mode} /> : <StaticSteps flow={flow} mode={mode} />}
       </div>
     </div>
   );
