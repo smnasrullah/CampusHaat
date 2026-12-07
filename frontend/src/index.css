@@ -155,10 +155,25 @@
 
 /* ---------- pointer effects (mounted only for a mouse, without reduced motion, with the setting on) ---------- */
 .fx-glow { position: fixed; left: 0; top: 0; width: 40rem; height: 40rem; margin: -20rem 0 0 -20rem; border-radius: 9999px; pointer-events: none; z-index: -1; will-change: transform; background: radial-gradient(closest-side, hsl(var(--primary) / 0.11), transparent); }
-.cursor-ring { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; z-index: 9999; will-change: transform; }
-.cursor-ring::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; border: 1.5px solid hsl(var(--primary) / .6); transition: transform .18s, background-color .18s; }
-.cursor-ring.is-active::after { transform: scale(1.6); background: hsl(var(--primary) / .12); }
-.cursor-dot { position: fixed; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 9999px; background: hsl(var(--primary)); pointer-events: none; z-index: 9999; will-change: transform; }
+/* The layer is a popover (browser top layer: above modal dialogs). Hidden until the first mouse move. */
+.cursor-layer[popover] { position: fixed; inset: 0; width: 100vw; height: 100vh; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; pointer-events: none; color: inherit; opacity: 0; transition: opacity .15s;
+  --cur-light: 0 0% 100%; --cur-dark: 214 32% 8%; --ring: hsl(var(--cur-light)); --halo: hsl(var(--cur-dark) / .85); }
+.cursor-layer[popover].is-ready { opacity: 1; }
+.cursor-layer[popover].is-away, .cursor-layer[popover].is-typing, .cursor-layer[popover][data-mode='system'] { opacity: 0; }
+.cursor-layer[data-tone='light'] { --ring: hsl(var(--cur-light)); --halo: hsl(var(--cur-dark) / .55); }
+.cursor-layer[data-tone='dark'] { --ring: hsl(var(--cur-dark)); --halo: hsl(var(--cur-light) / .9); }
+.cursor-ring { position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; will-change: transform; }
+.cursor-ring::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; border: 2px solid var(--ring); box-shadow: 0 0 0 1.5px var(--halo), inset 0 0 0 1.5px var(--halo); transition: transform .18s, background-color .18s, opacity .18s; }
+.cursor-layer[data-mode='hot'] .cursor-ring::after { transform: scale(1.6); background: hsl(var(--primary) / .14); }
+.cursor-layer.is-down .cursor-ring::after { transform: scale(.8); }
+.cursor-layer.is-down[data-mode='hot'] .cursor-ring::after { transform: scale(1.3); }
+.cursor-layer[data-mode='off'] .cursor-ring::after { border-style: dashed; opacity: .75; }
+/* over a text field the ring becomes an I-beam bar; the system I-beam stays too */
+.cursor-ring::before { content: ''; position: absolute; left: 50%; top: 50%; width: 2px; height: 22px; margin: -11px 0 0 -1px; border-radius: 1px; background: var(--ring); box-shadow: 0 0 0 1.5px var(--halo); opacity: 0; transition: opacity .18s; }
+.cursor-layer[data-mode='text'] .cursor-ring::before { opacity: 1; }
+.cursor-layer[data-mode='text'] .cursor-ring::after { opacity: 0; }
+.cursor-dot { position: fixed; left: 0; top: 0; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 9999px; background: #fff; box-shadow: 0 0 0 1.5px hsl(var(--cur-dark) / .85); mix-blend-mode: difference; pointer-events: none; will-change: transform; }
+.cursor-layer[data-mode='text'] .cursor-dot, .cursor-layer[data-mode='off'] .cursor-dot { display: none; }
 
 @keyframes page-enter { from { opacity: 0; transform: translateY(6px); } }
 /* CSS twins of src/lib/motion.ts for components on the first screen (they must not load framer-motion) */

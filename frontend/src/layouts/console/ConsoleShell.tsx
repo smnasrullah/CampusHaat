@@ -64,7 +64,7 @@ export function ConsoleShell({ role, title }: { role: Exclude<RoleName, 'user'>;
   const waiting = Object.values(counts).reduce((s, n) => s + (n > 0 ? n : 0), 0);
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)]" style={{ '--side': collapsed ? '4.5rem' : '16rem' } as React.CSSProperties}>
+    <div data-cursor={role === 'admin' ? 'system' : undefined} className="min-h-screen lg:grid lg:grid-cols-[var(--side)_minmax(0,1fr)]" style={{ '--side': collapsed ? '4.5rem' : '16rem' } as React.CSSProperties}>
       <SkipLink />
       <aside className="sticky top-0 hidden h-screen border-r border-border bg-card lg:flex lg:flex-col">
         <div className={clsx('flex h-16 shrink-0 items-center border-b border-border', collapsed ? 'justify-center' : 'px-5')}>{collapsed ? <Logo to={HOME[role]} compact /> : <Logo to={HOME[role]} />}</div>
