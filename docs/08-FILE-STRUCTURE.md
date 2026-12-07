@@ -224,6 +224,8 @@ e2e/visual/    (console screenshots and their baselines)
 | `frontend/src/lib/` | API client, sockets, push, wishlist/cart (`saved*.ts`), effects preference, toasts, admin shortcuts; tests sit beside the files |
 | `frontend/scripts/check-i18n.mjs` | fails on a missing or unused-but-referenced translation key, backend codes included (`npm run i18n`) |
 | `backend/app/seed/` | real reference data: areas, institutions, categories (+ builder script and sources) |
+| `scripts/dev.mjs`, `scripts/need-docker.mjs` | `make dev` (API + web together) and the "Docker is not running" check before it; symptoms and fixes: `docs/TROUBLESHOOTING.md` |
+| `frontend/src/lib/serverStatus.ts`, `components/ServerDown.tsx` | the "Cannot reach the server" screen: shown only after a separate ping also fails |
 | `backend/app/scripts/` | `create_admin`, `gen_secrets`, `rotate_encryption_key`, `poll_gateway_payments`, `deliver_notifications`, `reindex_search`, `scheduler` |
 | `backend/tests/` | tests: security, state machine, auth, identity abuse cases (OTP, squatting, enumeration, recovery, sessions, CAPTCHA, key rotation), orders, money, gateways, chat, realtime, notifications, search, catalog/jobs, contracts, scheduler |
 | `backend/cluster/` | two-worker chat test and load-test users, for `docker-compose.chattest.yml` only |

@@ -16,7 +16,7 @@ from app.models import Area, Category, Institution
 
 TIMEOUT = 5.0  # seconds: a check that hangs is a failed check
 SEED_HINT = "run `make migrate seed`"
-DATABASE_HINT = "start it with `make db-up` and check DATABASE_URL and POSTGRES_PASSWORD in .env"
+DATABASE_HINT = "start it with `make db-up` (Docker must be running) and check DATABASE_URL and POSTGRES_PASSWORD in .env"
 BACKEND = Path(__file__).resolve().parents[2]
 log = logging.getLogger("campushaat")
 
@@ -43,7 +43,7 @@ def schema_problem(current: str | None) -> str | None:
     if current == head:
         return None
     if current is not None and current not in {r.revision for r in _scripts().walk_revisions()}:
-        return f"the database is at migration {current}, which this code (head {head}) does not have: update or rebuild the API"
+        return f"the database is at migration {current}, which this code (head {head}) does not have: update the code and rebuild (docker compose up -d --build)"
     return f"the database is at migration {current or 'nothing'} but this code needs {head}: run `make migrate`"
 
 

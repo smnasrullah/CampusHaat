@@ -1,0 +1,54 @@
+# Troubleshooting
+
+Start here, from the repository root:
+
+```
+make doctor
+```
+
+It checks `.env`, the secrets, the database, the migrations, the reference data, the API and the web proxy, and says what
+to do for each failed line. It prints no secrets. For the Compose stack add the web address: `make doctor ARGS="--web http://localhost:8080"`.
+
+To start everything for local work (database, migrations, reference data, API, web): `make dev`.
+
+## "Cannot reach the server" / nothing loads
+
+| Symptom | Cause | Command |
+|---|---|---|
+| Pages open but have no data; every `/api` request is **502**; the "Cannot reach the server" screen | Only the web server is running (`make web`), no API. The web terminal says "The API does not answer at …" | `make dev` |
+| The same, after a reboot; `docker` says `failed to connect to the docker API` | Docker Desktop is not running, so there is no database | Start Docker Desktop, then `make dev` |
+| `localhost:8080` answers 502; `docker compose ps` shows `api … Restarting`; logs end with `Can't locate revision identified by '00NN'` | The API image is older than the database (the database was migrated from newer code) | `docker compose up -d --build` |
+| `make doctor`: `the database is at migration X but this code needs Y` | Migrations not applied after a pull | back up (below), then `make migrate` |
+| `make doctor`: `database reachable … ConnectionRefusedError` | PostgreSQL is not running | `make db-up` |
+| `database reachable … InvalidPasswordError` | `POSTGRES_PASSWORD` and the password inside `DATABASE_URL` differ, or `.env` changed after the volume was made (the volume keeps its first password) | make the two match the volume's password. Do **not** delete the volume |
+| API exits at start: `Secrets are not usable: …` | A key in `.env` is malformed; the message names it | fix the value. See the warning below before running `make secrets` |
+| API exits at start: `Not ready for production, set: …` | `ENV=production` with development settings | set what the message lists, or `ENV=development` on your own machine |
+| API exits at start: `SettingsError` / `error parsing value for field "cors_origins"` | List and dict settings are JSON | `CORS_ORIGINS=["http://localhost:5173"]` |
+| API exits: `address already in use` / `WinError 10013` | Port 8000 is taken | Windows: `netstat -ano \| findstr :8000`; Linux/macOS: `ss -ltnp \| grep 8000`. Stop that process |
+| Web opens on 5174 instead of 5173, or `localhost:5173` shows another site | Port 5173 is taken, often by another project's container that starts with Docker (`docker ps`) | use the address Vite prints, or stop that container |
+| API is on another host or port | The proxy target is `http://127.0.0.1:8000` | set `VITE_API_TARGET` |
+| University list empty, sign-up impossible | Reference data not seeded | `make seed` |
+| Signed out on every reload on `http://` | `COOKIE_SECURE=true` without HTTPS | `COOKIE_SECURE=false` for local work |
+| A message with a reference id | The API answered 500 | find `request_id=<id>` in the API terminal, or `docker compose logs api \| grep <id>` |
+| Import errors after a pull | New dependencies | `make install` |
+
+## Secrets: do not regenerate blindly
+
+Changing `ENCRYPTION_KEY`, `HMAC_KEY` or `MESSAGE_MASTER_KEYS` makes stored data (phone, email, NID, chats) unreadable.
+Use `make secrets` only for a database with nothing worth keeping; otherwise restore the old values, or rotate as
+described in [06-SECURITY.md](06-SECURITY.md).
+
+## Back up before touching the database
+
+```
+docker compose exec -T db pg_dump -U campushaat -d campushaat -Fc > backups/before-change.dump
+```
+
+Run it from Git Bash or a Linux / macOS shell: Windows PowerShell's `>` corrupts binary output.
+
+## Deployed server
+
+`curl -s http://<api>/health` (the process answers) and `/health/ready` (database, migrations, reference data; 503 with
+the failing check). Behind the Compose web server these are inside the network:
+`docker compose exec api python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/health/ready').read())"`.
+Then `docker compose ps`, `docker compose logs --tail=100 api db web`, and `df -h` for a full disk.

@@ -2,9 +2,29 @@ import react from '@vitejs/plugin-react';
 import { loadEnv } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
+
+/** `make web` alone serves pages whose every request fails: say so in this terminal. */
+const apiCheck = (target: string): Plugin => ({
+  name: 'ch-api-check',
+  apply: 'serve',
+  configureServer: ({ httpServer, config }) => {
+    httpServer?.once('listening', () => {
+      // patient: `make dev` starts the API alongside this server, and a cold start takes a while
+      const check = (left: number) => setTimeout(() => {
+        fetch(`${target}/health`, { signal: AbortSignal.timeout(3000) }).catch(() => {
+          if (left > 1) check(left - 1);
+          else config.logger.warn(`\nThe API does not answer at ${target}, so pages cannot load data. Start everything with \`make dev\`, or see what is wrong with \`make doctor\`.\n`);
+        });
+      }, 3000).unref();
+      check(10);
+    });
+  },
+});
 
 export default defineConfig(({ mode }) => ({
   plugins: [
+    apiCheck(loadEnv(mode, '.', 'VITE_').VITE_API_TARGET || 'http://127.0.0.1:8000'),
     react(),
     VitePWA({
       registerType: 'prompt',

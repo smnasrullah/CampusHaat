@@ -1,6 +1,7 @@
 import asyncio
 
 from alembic import context
+from alembic.util import CommandError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import get_settings
@@ -12,8 +13,17 @@ url = get_settings().database_url
 
 def do_run(connection):
     context.configure(connection=connection, target_metadata=target_metadata, compare_type=True, render_as_batch=url.startswith("sqlite"))
-    with context.begin_transaction():
-        context.run_migrations()
+    try:
+        with context.begin_transaction():
+            context.run_migrations()
+    except CommandError as exc:
+        if "Can't locate revision" not in str(exc):
+            raise
+        # typically a container built before the newest migration, restarting for ever against a newer database
+        raise CommandError(
+            f"{exc}. The database is newer than this code: update the code and rebuild (docker compose up -d --build). "
+            "Do not downgrade or delete the database."
+        ) from exc
 
 
 async def run_online():

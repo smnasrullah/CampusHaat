@@ -15,6 +15,7 @@ install:
 	cd frontend && npm install
 	cd e2e && npm ci && npx playwright install chromium
 db-up:          ## Postgres + Redis for host-run commands
+	node scripts/need-docker.mjs
 	docker compose up -d --wait db redis
 rotate-key:     ## re-encrypt PII with the newest key in ENCRYPTION_KEYS (see docs/06-SECURITY.md); add ARGS=--dry-run first
 	cd backend && $(PY) -m app.scripts.rotate_encryption_key $(ARGS)
