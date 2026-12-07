@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { BellOff, Headset, Search, Settings, SquarePen } from 'lucide-react';
 import { useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EmptyArt } from '@/components/art';
 import { Avatar, Button, EmptyState, ErrorState, Input, Loading } from '@/components/ui';
 import { num } from '@/i18n';
 import type { Conversation } from '@/lib/api';
@@ -112,7 +113,7 @@ export function ConversationList(p: ListProps) {
               <div className="p-3">
                 {p.q ? <p className="p-4 text-center text-sm text-muted-fg">{t('msg.noResults')}</p>
                   : p.box === 'requests' ? <EmptyState title={t('msg.noRequests')} hint={t('msg.noRequestsHint')} />
-                    : <EmptyState title={t('msg.empty')} hint={t('msg.emptyHint')} action={<Button size="sm" onClick={p.onNew}>{t('msg.newChat')}</Button>} />}
+                    : <EmptyState art={<EmptyArt kind="chat" />} title={t('msg.empty')} hint={t('msg.emptyHint')} action={<Button size="sm" onClick={p.onNew}>{t('msg.newChat')}</Button>} />}
               </div>
             ) : <ul>{p.items.map((c) => <Row key={c.id} c={c} active={p.active === c.id} onOpen={p.onOpen} />)}</ul>}
       </div>

@@ -70,6 +70,6 @@ test-pg:        ## whole suite + money concurrency tests on a THROWAWAY Postgres
 	until docker exec ch-test-pg pg_isready -U t >/dev/null 2>&1; do sleep 1; done
 	cd backend && TEST_DATABASE_URL=postgresql+asyncpg://t:t@localhost:55432/ttest $(PY) -m pytest -q; s=$$?; docker stop ch-test-pg >/dev/null; exit $$s
 lint:
-	cd backend && $(PY) -m ruff check . && cd ../frontend && npx tsc --noEmit && npm run i18n && cd ../e2e && npm run typecheck
+	cd backend && $(PY) -m ruff check . && cd ../frontend && npx tsc --noEmit && npm run i18n && npm run credits && cd ../e2e && npm run typecheck
 build:
 	cd frontend && npm run build

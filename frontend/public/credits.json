@@ -1,0 +1,4 @@
+{
+  "note": "Ledger of every photo in public/images (see docs/CREDITS.md). Checked by `npm run credits`. All illustrations drawn in code (src/components/art) are original work and need no credit.",
+  "photos": []
+}

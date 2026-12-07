@@ -1,7 +1,8 @@
 import { clsx } from 'clsx';
-import { Flag, Heart, MessageSquareText } from 'lucide-react';
+import { Flag, Heart, Images, MessageSquareText } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { usePublicConfig } from '@/lib/publicConfig';
 import { useAuth } from '@/store/auth';
 
@@ -28,6 +29,7 @@ export function AppFooter({ compact = false, clearBar = false, nested = false, c
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-5 gap-y-1 px-4 sm:justify-between">
         <div className="flex flex-wrap items-center justify-center gap-x-3">
           {form && <a href={form} target="_blank" rel="noopener noreferrer" className={clsx(item, 'text-fg underline-offset-2 hover:underline')}><MessageSquareText className="h-3.5 w-3.5" aria-hidden />{t('footer.feedback')}</a>}
+          <Link to="/credits" className={clsx(item, 'text-fg underline-offset-2 hover:underline')}><Images className="h-3.5 w-3.5" aria-hidden />{t('footer.credits')}</Link>
           {!isAdmin && (
             <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={clsx(item, 'text-fg hover:bg-muted')}>
               <Flag className="h-3.5 w-3.5" aria-hidden />{t('footer.report')}

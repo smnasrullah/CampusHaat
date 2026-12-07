@@ -48,6 +48,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "i18n": "node scripts/check-i18n.mjs",
-    "budget": "node scripts/check-bundle.mjs"
+    "budget": "node scripts/check-bundle.mjs",
+    "credits": "node scripts/check-credits.mjs"
   }
 }

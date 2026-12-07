@@ -91,10 +91,11 @@ export function Loading({ rows = 3, className = 'h-16', grid }: { rows?: number;
   );
 }
 
-export function EmptyState({ title, hint, action, icon }: { title: string; hint?: string; action?: ReactNode; icon?: ReactNode }) {
+export function EmptyState({ title, hint, action, icon, art }: { title: string; hint?: string; action?: ReactNode; icon?: ReactNode; /** An illustration from components/art; replaces the icon tile. */ art?: ReactNode }) {
   return (
     <div className="card flex flex-col items-center gap-3 border-dashed px-6 py-12 text-center">
-      {icon && <div className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/12 text-primary" aria-hidden>{icon}</div>}
+      {art && <div aria-hidden>{art}</div>}
+      {!art && icon && <div className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/12 text-primary" aria-hidden>{icon}</div>}
       <p className="text-lg font-semibold">{title}</p>
       {hint && <p className="max-w-md text-sm text-muted-fg">{hint}</p>}
       {action}

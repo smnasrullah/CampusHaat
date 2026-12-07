@@ -2,6 +2,7 @@ import { ShoppingCart, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { EmptyArt } from '@/components/art';
 import { EmptyState, ErrorState, LinkButton, Loading, Price, QuantityStepper, Sheet } from '@/components/ui';
 import { num } from '@/i18n';
 import type { CartLine } from '@/lib/api';
@@ -57,7 +58,7 @@ export function MiniCart({ open, onClose }: { open: boolean; onClose: () => void
   );
   let body;
   if (data === undefined) body = isError ? <ErrorState compact error={error} onRetry={() => void refetch()} retrying={isFetching} /> : <Loading rows={3} className="h-20" />;
-  else if (!data.length) body = <div className="space-y-4">{removedRows}<EmptyState icon={<ShoppingCart className="h-7 w-7" />} title={t('cart.empty')} action={<LinkButton to="/browse" onClick={onClose}>{t('nav.browse')}</LinkButton>} /></div>;
+  else if (!data.length) body = <div className="space-y-4">{removedRows}<EmptyState art={<EmptyArt kind="cart" />} icon={<ShoppingCart className="h-7 w-7" />} title={t('cart.empty')} action={<LinkButton to="/browse" onClick={onClose}>{t('nav.browse')}</LinkButton>} /></div>;
   else {
     body = (
       <div className="space-y-4">
