@@ -299,7 +299,10 @@ export function ListingDetailPage() {
               <p className="price-tag text-2xl sm:text-3xl">{taka(l.price)}</p>
               <div className="flex flex-wrap gap-2"><Badge tone={l.condition === 'new' ? 'success' : 'muted'}>{t(`listing.conditions.${l.condition}`)}</Badge><Badge>{t(`listing.${l.kind}`)}</Badge>{inst && <Badge tone="primary">{local(inst)}</Badge>}{!own && l.district && <Badge>{local(l.district)}</Badge>}</div>
               <p className="text-sm text-muted-fg">{l.quantity > 0 ? t('listing.inStock', { n: num(l.quantity) }) : t('listing.soldOut')}</p>
-              {mine && own && (
+              {mine && own?.status === 'archived' && (
+                <Alert tone="warn" action={<LinkButton size="sm" variant="secondary" to={`${me?.account_type === 'shop' ? '/shop' : '/app'}/listings?status=deleted`}>{t('listing.openDeleted')}</LinkButton>}>{t('listing.deletedBanner')}</Alert>
+              )}
+              {mine && own && own.status !== 'archived' && (
                 <Alert tone={own.status === 'paused' ? 'warn' : 'primary'} action={<LinkButton size="sm" variant="secondary" to={`${me?.account_type === 'shop' ? '/shop' : '/app'}/listings/${l.id}/edit`}>{t('mine.edit')}</LinkButton>}>
                   {t(own.status === 'paused' ? 'listing.pausedBanner' : 'listing.yours')}
                 </Alert>

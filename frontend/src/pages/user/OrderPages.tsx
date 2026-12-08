@@ -1,12 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, MessageSquare, Package, Star, Truck } from 'lucide-react';
+import { StarsGiven } from '@/components/StarsGiven';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CopyButton } from '@/components/shared';
-import { Alert, Badge, Button, EmptyState, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Select, Skeleton, Textarea } from '@/components/ui';
+import { Alert, Badge, Button, EmptyState, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Select, Skeleton, Stepper, Textarea } from '@/components/ui';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { api, errorMessage, idem, newIdemKey, type Offer, type Order, type OrderMoney, type Payment, type PaymentMethodInfo } from '@/lib/api';
 import { dateFmt, num, rating, taka } from '@/i18n';
+import { useMyReviews } from '@/lib/myReviews';
+import { isClosed, matchesFilter, ORDER_FILTERS, type OrderFilter } from '@/lib/orderFilters';
+import { noteText } from '@/lib/orderNotes';
+import { ORDER_STEPS, orderStep } from '@/lib/orderProgress';
 import { useAuth } from '@/store/auth';
 
 type As = 'buyer' | 'seller' | 'courier';
@@ -15,6 +21,10 @@ export function OrdersList({ as: initial = 'buyer', basePath = '/app/orders', al
   const { t } = useTranslation();
   const nav = useNavigate();
   const [as, setAs] = useState<As>(initial);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('show') as OrderFilter;
+  const show: OrderFilter = ORDER_FILTERS.includes(asked) ? asked : 'all';
+  const filter = (f: OrderFilter) => setParams((p) => { const next = new URLSearchParams(p); if (f === 'all') next.delete('show'); else next.set('show', f); return next; }, { replace: true });
   // a student's two lists have their own addresses; a shop only switches the view
   const choose = (a: As) => (basePath === '/app/orders' && allow.includes('buyer') ? nav(a === 'seller' ? '/app/sales' : '/app/orders') : setAs(a));
   const query = useQuery({ queryKey: ['orders', as], queryFn: async () => (await api.get<Order[]>('/orders', { params: { as } })).data, refetchInterval: 20000 });
@@ -28,18 +38,30 @@ export function OrdersList({ as: initial = 'buyer', basePath = '/app/orders', al
         </div>
       )}
       <QueryState query={query} loading={<Loading rows={4} className="h-24" />} empty={<EmptyState icon={<Package className="h-7 w-7" />} title={t('order.empty')} action={<LinkButton to={next.to}>{next.label}</LinkButton>} />}>
-        {(data) => (
-        <ul className="space-y-3">
-          {data.map((o) => (
-          <li key={o.id}>
-            <Link to={`${basePath}/${o.id}`} className="card card-hover flex flex-wrap items-center justify-between gap-3 p-4">
-              <div className="min-w-0 break-words"><p className="font-mono text-sm text-muted-fg">{o.order_no}</p><p className="font-semibold">{o.items.map((i) => i.title_snapshot).join(', ')}</p><p className="text-xs text-muted-fg">{dateFmt(o.created_at)}</p></div>
-              <div className="flex items-center gap-4"><span className="font-bold text-primary">{taka(Number(o.items_total) + Number(o.delivery_fee))}</span><OrderStatusBadge status={o.status} /></div>
-            </Link>
-          </li>
-          ))}
-        </ul>
-        )}
+        {(data) => {
+          const shown = data.filter((o) => matchesFilter(o.status, show, as));
+          return (
+            <>
+              <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('order.filter')}>
+                {ORDER_FILTERS.map((f) => <button type="button" key={f} aria-pressed={show === f} onClick={() => filter(f)} className="chip min-h-11">{t(`order.filters.${f}`)} <span className="tabular-nums text-muted-fg">{num(data.filter((o) => matchesFilter(o.status, f, as)).length)}</span></button>)}
+              </div>
+              {!shown.length && <EmptyState icon={<Package className="h-7 w-7" />} title={t('order.noneHere')} action={<Button variant="secondary" onClick={() => filter('all')}>{t('order.showAll')}</Button>} />}
+              <ul className="space-y-3">
+                {shown.map((o) => (
+                  <li key={o.id}>
+                    <Link to={`${basePath}/${o.id}`} className="card card-hover block space-y-3 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 break-words"><p className="font-mono text-sm text-muted-fg">{o.order_no}</p><p className="font-semibold">{o.items.map((i) => i.title_snapshot).join(', ')}</p><p className="text-xs text-muted-fg">{dateFmt(o.created_at)}</p></div>
+                        <div className="flex items-center gap-4"><span className="font-bold text-primary">{taka(Number(o.items_total) + Number(o.delivery_fee))}</span><OrderStatusBadge status={o.status} /></div>
+                      </div>
+                      {!isClosed(o.status) && <Stepper steps={ORDER_STEPS.map((s) => t(`dash.user.step.${s}`))} current={orderStep(o.status)} />}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          );
+        }}
       </QueryState>
     </div>
   );
@@ -54,7 +76,7 @@ function Timeline({ o }: { o: Order }) {
           <span className="absolute -left-[31px] top-1 h-4 w-4 rounded-full bg-primary ring-4 ring-card" aria-hidden />
           <p className="text-sm font-semibold">{t(`order.status.${e.to_status}`, { defaultValue: e.to_status })}</p>
           <p className="flex items-center gap-1 text-xs text-muted-fg"><Clock className="h-3 w-3" aria-hidden />{dateFmt(e.created_at)}</p>
-          {e.note && <p className="mt-0.5 text-xs text-muted-fg">{e.note}</p>}
+          {noteText(e.note, t) && <p className="mt-0.5 break-words text-xs text-muted-fg">{noteText(e.note, t)}</p>}
         </li>
       ))}
     </ol>
@@ -119,27 +141,42 @@ function FeePayment({ o }: { o: Order }) {
   const viaApi = info?.mode === 'api';
   const number = info?.number ?? undefined;
   const amount = money?.amount_due ?? o.delivery_fee;
+  const methodName = f.method === 'bkash' ? 'bKash' : 'Nagad';
+  const copyBox = 'flex min-h-[var(--control-h)] items-center justify-between rounded-lg border border-dashed border-primary bg-primary/10 pl-3 font-mono text-sm';
   return (
     <div className="card space-y-4 p-5">
       <h2 className="text-lg font-semibold">{t('order.payFeeTitle')}</h2>
       <p className="text-3xl font-extrabold tabular-nums text-primary">{taka(amount)}</p>
       {money && Number(money.items_via_platform) > 0 && <p className="text-sm text-muted-fg">{t('order.payBreakdown', { items: taka(money.items_via_platform), fee: taka(money.fee) })}</p>}
-      <p className="text-sm text-muted-fg">{t('order.payFeeHelp', { amount: taka(amount), hours: num(money?.release_after_hours ?? 72) })}</p>
+      <p className="text-sm text-muted-fg">{t('order.payHeld', { hours: num(money?.release_after_hours ?? 72) })}</p>
       {wasRejected && <Alert tone="danger">{t('order.paymentRejected')}</Alert>}
       {err && <Alert tone="danger">{err}</Alert>}
       <Field label={t('order.method')}><Select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })}><option value="bkash">bKash</option><option value="nagad">Nagad</option></Select></Field>
       {viaApi ? (
         <>
           <p className="text-sm text-muted-fg">{t('order.gatewayHelp')}</p>
-          <Button className="w-full sm:w-auto" loading={checkout.isPending} onClick={() => { setErr(''); checkout.mutate(); }}>{t('order.payWith', { method: f.method === 'bkash' ? 'bKash' : 'Nagad' })}</Button>
+          <Button className="w-full sm:w-auto" loading={checkout.isPending} onClick={() => { setErr(''); checkout.mutate(); }}>{t('order.payWith', { method: methodName })}</Button>
         </>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t('order.sendTo')}><output className="flex min-h-[var(--control-h)] items-center justify-between rounded-lg border border-dashed border-primary bg-primary/10 pl-3 font-mono text-sm">{number ?? '—'}{number && <CopyButton text={number} />}</output></Field>
-            <Field label={t('order.senderNumber')}><Input type="tel" inputMode="tel" autoComplete="tel" value={f.sender_number} onChange={(e) => setF({ ...f, sender_number: e.target.value })} placeholder="01XXXXXXXXX" /></Field>
-            <Field label={t('order.trxId')}><Input autoComplete="off" autoCapitalize="characters" value={f.trx_id} onChange={(e) => setF({ ...f, trx_id: e.target.value.trim() })} /></Field>
-          </div>
+          {/* a real sequence: the money leaves the buyer's wallet before there is anything to type */}
+          <ol className="list-decimal space-y-3 pl-5 text-sm marker:font-semibold">
+            <li className="space-y-2">
+              <p>{t('order.payStep.send', { method: methodName })}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t('order.sendTo')}><output className={copyBox}>{number ?? '—'}{number && <CopyButton text={number} />}</output></Field>
+                <Field label={t('order.sendAmount')}><output className={copyBox}>{taka(amount)}<CopyButton text={String(amount)} /></output></Field>
+              </div>
+            </li>
+            <li>{t('order.payStep.keep')}</li>
+            <li className="space-y-2">
+              <p>{t('order.payStep.enter')}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t('order.senderNumber')}><Input type="tel" inputMode="tel" autoComplete="tel" value={f.sender_number} onChange={(e) => setF({ ...f, sender_number: e.target.value })} placeholder="01XXXXXXXXX" /></Field>
+                <Field label={t('order.trxId')}><Input autoComplete="off" autoCapitalize="characters" value={f.trx_id} onChange={(e) => setF({ ...f, trx_id: e.target.value.trim() })} /></Field>
+              </div>
+            </li>
+          </ol>
           <Button loading={submit.isPending} disabled={!f.sender_number || f.trx_id.length < 6} onClick={() => { setErr(''); submit.mutate(); }}>{t('order.submitPayment')}</Button>
         </>
       )}
@@ -229,8 +266,18 @@ function ReviewBox({ o, context, label }: { o: Order; context: 'order' | 'delive
   const [comment, setComment] = useState('');
   const [done, setDone] = useState(false);
   const [err, setErr] = useState('');
-  const send = useMutation({ mutationFn: async () => api.post('/reviews', { context, context_id: o.id, rating: stars, comment: comment || null }), onSuccess: () => setDone(true), onError: (e) => setErr(errorMessage(e, t)) });
+  const qc = useQueryClient();
+  const mine = useMyReviews();
+  const send = useMutation({ mutationFn: async () => api.post('/reviews', { context, context_id: o.id, rating: stars, comment: comment || null }), onSuccess: () => { setDone(true); void qc.invalidateQueries({ queryKey: ['my-reviews'] }); }, onError: (e) => setErr(errorMessage(e, t)) });
+  const given = mine.data?.find((r) => r.context === context && r.context_id === o.id);
+  if (given) return (
+    <div className="card space-y-2 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-medium">{t('review.yours', { name: label })}</p><StarsGiven n={given.rating} /></div>
+      {given.comment && <p className="whitespace-pre-line break-words text-sm text-muted-fg">{given.comment}</p>}
+    </div>
+  );
   if (done) return <Alert tone="success">{t('order.reviewSent', { name: label, n: num(stars) })}</Alert>;
+  if (mine.isPending) return <Skeleton className="h-40" />; // never offer the form before knowing it is still wanted
   return (
     <div className="card space-y-3 p-4">
       <p className="font-medium">{label}</p>
@@ -242,6 +289,15 @@ function ReviewBox({ o, context, label }: { o: Order; context: 'order' | 'delive
   );
 }
 
+/** Delivered but not yet confirmed: until when a problem can still be reported. */
+function DisputeWindow({ o, since }: { o: Order; since: string }) {
+  const { t } = useTranslation();
+  const hours = useMoney(o).data?.release_after_hours;
+  if (!hours) return null;
+  const until = new Date(new Date(since).getTime() + hours * 3_600_000).toISOString();
+  return <Alert tone="warn">{t('order.disputeUntil', { date: dateFmt(until) })}</Alert>;
+}
+
 export function OrderDetailPage() {
   const { t } = useTranslation();
   const { id } = useParams();
@@ -250,6 +306,7 @@ export function OrderDetailPage() {
   const [err, setErr] = useState('');
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [ending, setEnding] = useState<'cancel' | 'reject' | null>(null);
   const query = useQuery({ queryKey: ['order', id], queryFn: async () => (await api.get<Order>(`/orders/${id}`)).data, refetchInterval: 10000 });
   const o = query.data;
   const act = useMutation({
@@ -260,6 +317,7 @@ export function OrderDetailPage() {
   if (!o) return <QueryState query={query} loading={<Loading rows={2} className="h-48" />}>{() => null}</QueryState>;
   const isBuyer = o.buyer_id === me.id, isSeller = o.seller_id === me.id, isCourier = o.courier_id === me.id;
   const courierHasStep = isCourier && ['courier_assigned', 'picked_up_by_courier', 'out_for_delivery'].includes(o.status);
+  const delivered = o.events.filter((e) => e.to_status === 'delivered').at(-1);
   const btn = (path: string, label: string, variant: 'primary' | 'secondary' | 'danger' = 'primary', body?: object) => <Button variant={variant} loading={act.isPending && act.variables?.path === path} onClick={() => act.mutate({ path, body })}>{label}</Button>;
 
   return (
@@ -281,7 +339,7 @@ export function OrderDetailPage() {
           {/* ---- seller actions ---- */}
           {isSeller && (
             <div className="flex flex-wrap gap-2">
-              {o.status === 'placed' && <>{btn('accept', t('order.accept'))}{btn('reject', t('order.reject'), 'danger', { reason: null })}</>}
+              {o.status === 'placed' && <>{btn('accept', t('order.accept'))}<Button variant="danger" loading={act.isPending && act.variables?.path === 'reject'} onClick={() => setEnding('reject')}>{t('order.reject')}</Button></>}
               {o.status === 'seller_accepted' && btn('ready', t('order.ready'))}
               {o.status === 'ready_for_pickup' && btn('handover', t('order.handover'))}
             </div>
@@ -293,12 +351,13 @@ export function OrderDetailPage() {
               {o.status === 'awaiting_fee_payment' && <><FeePayment o={o} /><Button variant="ghost" onClick={() => act.mutate({ path: 'change-courier' })}>{t('order.changeCourier')}</Button></>}
               {o.status === 'fee_verifying' && <PaymentWaiting o={o} />}
               {o.status === 'ready_for_pickup' && <div className="flex gap-2">{btn('handover', t('order.handover'))}</div>}
+              {o.status === 'delivered' && delivered && <DisputeWindow o={o} since={delivered.created_at} />}
               {o.status === 'delivered' && <div className="flex flex-wrap gap-2">{btn('confirm-received', t('order.confirmReceived'))}<Button variant="secondary" onClick={() => setDisputeOpen(true)}>{t('order.dispute')}</Button></div>}
-              {['placed', 'seller_accepted', 'awaiting_courier_selection', 'awaiting_fee_payment', 'ready_for_pickup'].includes(o.status) && <Button variant="ghost" className="text-danger" onClick={() => act.mutate({ path: 'cancel', body: { reason: null } })}>{t('order.cancel')}</Button>}
+              {['placed', 'seller_accepted', 'awaiting_courier_selection', 'awaiting_fee_payment', 'ready_for_pickup'].includes(o.status) && <Button variant="ghost" className="text-danger" onClick={() => setEnding('cancel')}>{t('order.cancel')}</Button>}
               {o.status === 'completed' && <><ReviewBox o={o} context="order" label={t('listing.sellerLabel')} />{o.courier_id && <ReviewBox o={o} context="delivery" label={t('role.delivery')} />}</>}
             </div>
           )}
-          {isSeller && o.status === 'completed' && <ReviewBox o={o} context="order" label={t('nav.orders')} />}
+          {isSeller && o.status === 'completed' && <ReviewBox o={o} context="order" label={t('order.buyerLabel')} />}
           {/* ---- courier actions ---- */}
           {isCourier && (
             <div className="flex flex-wrap gap-2 [&>button]:min-h-14 [&>button]:flex-1 [&>button]:text-lg max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[4.5rem] max-lg:z-30 max-lg:border-t max-lg:border-border max-lg:bg-card max-lg:p-3 max-lg:empty:hidden">
@@ -310,6 +369,9 @@ export function OrderDetailPage() {
         </div>
         <div className="h-fit space-y-6"><MoneyPanel o={o} /><div className="card p-5"><h2 className="mb-4 font-semibold">{t('order.timeline')}</h2><Timeline o={o} /></div></div>
       </div>
+      <ConfirmDialog open={ending !== null} onClose={() => setEnding(null)} danger
+        title={t(`order.confirm.${ending ?? 'cancel'}Title`)} body={t(`order.confirm.${ending ?? 'cancel'}Body`)} confirmLabel={t(`order.confirm.${ending ?? 'cancel'}Yes`)}
+        onConfirm={() => { if (ending) act.mutate({ path: ending, body: { reason: null } }); setEnding(null); }} />
       <Modal open={disputeOpen} onClose={() => setDisputeOpen(false)} title={t('order.dispute')}>
         <div className="space-y-3"><Field label={t('contract.disputeReason')}><Textarea value={reason} onChange={(e) => setReason(e.target.value)} /></Field><Button variant="danger" disabled={reason.trim().length < 3} onClick={() => { act.mutate({ path: 'dispute', body: { reason } }); setDisputeOpen(false); }}>{t('order.dispute')}</Button></div>
       </Modal>

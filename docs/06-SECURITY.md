@@ -172,7 +172,7 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 ## Own listings and view counts (Phase 23-1)
 - Every change goes through `services/listings.py`, which locks the row and checks `seller_id`; a bulk action checks each id.
 - An admin takedown (`removed`) cannot be undone, deleted around or copied by the seller; only an admin restores it. Takedown and restore are audited.
-- Paused listings are visible to their seller only; deleted and removed ones to nobody (the seller reads the takedown reason in their own list).
+- Paused and deleted listings are visible to their seller only; removed ones to nobody (the seller reads the takedown reason in their own list).
 - Views: one per visitor per day. Stored as an HMAC of day + listing + member id, or address + browser for guests; no id, address or browser name is kept, and rows are purged. At most 20 counted views per address, listing and day. The seller's and admins' visits do not count.
 - Photos of a deleted listing stay at their unguessable URL for 30 days (restore), then the files are removed.
 

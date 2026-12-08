@@ -44,6 +44,7 @@ const MyListings = lazy(() => import('@/pages/user/MyListings').then((m) => ({ d
 const Saved = { Wishlist: pick(savedM, 'WishlistPage'), Cart: pick(savedM, 'CartPage') };
 const Contracts = { List: pick(contractM, 'ContractsPage'), One: pick(contractM, 'ContractPage') };
 const Order = { One: pick(orderM, 'OrderDetailPage'), Return: pick(orderM, 'GatewayReturnPage') };
+const MyReviews = pick(() => import('@/pages/user/MyReviews'), 'MyReviewsPage');
 const Messages = pick(() => import('@/pages/user/MessagesPage'), 'MessagesPage');
 const Notifications = pick(() => import('@/pages/user/NotificationSettingsPage'), 'NotificationSettingsPage');
 const noticesM = () => import('@/pages/user/NotificationsPage');
@@ -128,6 +129,7 @@ export default function App() {
             <Route path="wishlist" element={<Saved.Wishlist />} />
             <Route path="sell" element={<Sell />} />
             <Route path="sales" element={<User.Sales />} />
+            <Route path="reviews" element={<MyReviews />} />
             <Route path="listings" element={<MyListings />} />
             <Route path="listings/:id/edit" element={<EditListing />} />
             <Route path="posts" element={<Jobs.Mine />} />

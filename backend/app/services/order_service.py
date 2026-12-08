@@ -269,7 +269,7 @@ async def select_offer(db: AsyncSession, order: Order, buyer: User, offer_id: uu
     order.selected_offer_id = offer.id
     order.delivery_fee = offer.fee
     order.commission_percent = get_settings().delivery_commission_percent  # fixed for this order from now on
-    await apply_transition(db, order, S.AWAITING_FEE_PAYMENT, order_state.BUYER, buyer.id, note=f"offer {offer.id}")
+    await apply_transition(db, order, S.AWAITING_FEE_PAYMENT, order_state.BUYER, buyer.id)
     await notify(db, offer.courier_id, "offer_selected", order_id=order.id, order_no=order.order_no)
     return order
 

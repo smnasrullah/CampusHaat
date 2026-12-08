@@ -141,7 +141,8 @@
     "feedbackForm": "Feedback form (Google Form)",
     "reportAdmin": "Report to admin",
     "terms": "Terms",
-    "privacyPolicy": "Privacy policy"
+    "privacyPolicy": "Privacy policy",
+    "myReviews": "Reviews I wrote"
   },
   "role": {
     "user": "Student / Teacher",
@@ -354,7 +355,9 @@
     "saved": "Changes saved.",
     "stockZeroHint": "Zero means sold out.",
     "pausedBanner": "This item is paused: only you can see this page.",
-    "yours": "This is your item."
+    "yours": "This is your item.",
+    "deletedBanner": "You deleted this item: only you can see this page.",
+    "openDeleted": "Open deleted items"
   },
   "checkout": {
     "title": "Checkout",
@@ -420,7 +423,6 @@
     "courierRating": "Rating",
     "deliveries": "{{n}} deliveries",
     "payFeeTitle": "Pay CampusHaat",
-    "payFeeHelp": "Send {{amount}} to the number below with bKash or Nagad, then enter the transaction ID. The money is held safely and released only after you confirm receipt (or {{hours}} hours after delivery if you report no problem).",
     "sendTo": "Send to",
     "method": "Method",
     "senderNumber": "Your bKash/Nagad number",
@@ -465,7 +467,46 @@
       "seller": "I sold",
       "courier": "I deliver"
     },
-    "reviewSent": "Review sent for {{name}}: {{n}} stars"
+    "reviewSent": "Review sent for {{name}}: {{n}} stars",
+    "filter": "Filter by status",
+    "filters": {
+      "all": "All",
+      "action": "Needs you",
+      "progress": "In progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "noneHere": "No orders in this group",
+    "showAll": "Show all orders",
+    "buyerLabel": "Buyer",
+    "sendAmount": "Exact amount",
+    "payStep": {
+      "send": "Open {{method}} and send exactly this amount to this number.",
+      "keep": "Keep the transaction ID from the confirmation message.",
+      "enter": "Enter the number you paid from and the transaction ID."
+    },
+    "payHeld": "The money is held safely and released only after you confirm receipt (or {{hours}} hours after delivery if you report no problem).",
+    "disputeUntil": "You can report a problem until {{date}}. After that the order completes by itself and the money is released.",
+    "confirm": {
+      "cancelTitle": "Cancel this order?",
+      "cancelBody": "The order stops here and cannot be reopened. You can order the item again if it is still in stock.",
+      "cancelYes": "Yes, cancel the order",
+      "rejectTitle": "Decline this order?",
+      "rejectBody": "The buyer is told you will not sell it. The item goes back into your stock.",
+      "rejectYes": "Yes, decline"
+    },
+    "note": {
+      "courierChanged": "The buyer is choosing another courier",
+      "autoCompleted": "Completed automatically: no problem was reported",
+      "unpaid": "Not paid in time",
+      "paymentVerified": "Payment verified",
+      "disputeCompleted": "Problem reviewed: the order is completed",
+      "gatewayStarted": "{{method}} checkout started",
+      "gatewayFailed": "{{method}} payment was not completed",
+      "gatewayConfirmed": "{{method}} payment confirmed",
+      "paymentRejected": "Payment rejected: {{reason}}",
+      "refundApproved": "Refund of {{amount}} approved"
+    }
   },
   "delivery": {
     "console": "Delivery console",
@@ -2581,5 +2622,10 @@
     "oneOnly": "Showing the item from your notification.",
     "empty": "You have not posted anything for sale",
     "emptyHint": "Post a book or an instrument. It shows up here with its views and orders."
+  },
+  "review": {
+    "empty": "You have not reviewed anyone yet",
+    "emptyHint": "You can review after an order or a job is completed.",
+    "yours": "Your review: {{name}}"
   }
 }

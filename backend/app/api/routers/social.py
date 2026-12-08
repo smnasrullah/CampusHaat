@@ -1,15 +1,16 @@
 """Reviews, member profiles (signed-in only: they name people), reports. (Chat: routers/chat.py; notifications: routers/notifications.py.)"""
 import uuid
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 
 from app.core.deps import DB, ActiveUser, CurrentUser, audit
 from app.core.errors import bad_request, forbidden, not_found
+from app.core.ratelimit import RateLimit
 from app.models import Contract, Order, Report, Review, User
 from app.models.enums import AccountStatus, OrderStatus, ReportTarget, ReviewContext
-from app.schemas.api import PublicUserOut, ReportIn, ReportOut, ReviewIn, ReviewOut
-from app.services import chat
+from app.schemas.api import MyReviewOut, PublicUserOut, ReportIn, ReportOut, ReviewIn, ReviewOut
+from app.services import chat, reviews
 from app.services.common import notify
 
 router = APIRouter(tags=["social"])
@@ -66,6 +67,11 @@ async def create_review(body: ReviewIn, db: DB, user: ActiveUser, request: Reque
     await notify(db, reviewee_id, "review_new", rating=body.rating, **contract_ref)
     await audit(db, "review.create", user, "review", rev.id, request)
     return rev
+
+
+@router.get("/reviews/mine", response_model=list[MyReviewOut], dependencies=[Depends(RateLimit(120, 60, scope="my_reviews"))])
+async def my_reviews(db: DB, user: ActiveUser):
+    return await reviews.written_by(db, user)
 
 
 @router.get("/users/{user_id}", response_model=PublicUserOut)

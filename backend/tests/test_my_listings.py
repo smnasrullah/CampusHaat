@@ -169,7 +169,8 @@ async def test_deleted_listing_is_gone_for_everyone_but_can_be_restored(client, 
     assert (await client.put(f"/wishlist/{lid}", headers=buyer["headers"])).status_code == 204
     assert (await client.delete(f"/listings/{lid}", headers=seller["headers"])).status_code == 204
 
-    assert await detail(client, lid) == 404 and await detail(client, lid, buyer) == 404 and await detail(client, lid, seller) == 404
+    assert await detail(client, lid) == 404 and await detail(client, lid, buyer) == 404
+    assert await detail(client, lid, seller) == 200  # the seller can still look at what they may restore
     assert (await client.get("/wishlist", headers=buyer["headers"])).json() == []
     assert (await mine(client, seller))["total"] == 0
     assert [r["id"] for r in (await mine(client, seller, status="deleted"))["items"]] == [lid]

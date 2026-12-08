@@ -5,7 +5,7 @@
  */
 import {
   BadgeCheck, Bell, Briefcase, ClipboardList, Compass, CreditCard, FileClock, FileText, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
-  MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Receipt, Scale, ScrollText, ShieldCheck, ShoppingCart, Store, Truck, Undo2, Users, Wallet,
+  MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Receipt, Scale, ScrollText, ShieldCheck, ShoppingCart, Star, Store, Truck, Undo2, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { SETTINGS_TABS, settingsPath } from '@/pages/settings/tabs';
@@ -67,6 +67,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/app/cart', 'nav.cart', ShoppingCart),
         item('/app/wishlist', 'nav.wishlist', Heart),
         item('/app/orders', 'nav.myOrdersTracking', Package, { badge: 'orders', bar: true, short: 'nav.orders' }),
+        item('/app/reviews', 'nav.myReviews', Star),
       ] },
       { id: 'sell', title: 'nav.group.sell', items: [
         item('/app/listings', 'nav.myListings', Store, { bar: true }),

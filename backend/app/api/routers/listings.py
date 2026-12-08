@@ -143,8 +143,8 @@ async def get_listing(listing_id: uuid.UUID, db: DB, request: Request, viewer: O
         await guest.limit(request, "public-listing", GUEST_PER_MINUTE)
         return await public_view.listing_detail(db, listing_id)
     row = (await db.execute(select(Listing).where(Listing.id == listing_id))).scalar_one_or_none()
-    # deleted and taken-down listings are gone for everyone; a paused one is still its seller's to look at
-    if row is None or (row.status not in listings.ON_SHOW and not (row.status == ListingStatus.PAUSED and row.seller_id == viewer.id)):
+    # taken-down listings are gone for everyone; a paused or deleted one is still its seller's to look at
+    if row is None or (row.status not in listings.ON_SHOW and not (row.status in (ListingStatus.PAUSED, ListingStatus.ARCHIVED) and row.seller_id == viewer.id)):
         raise not_found("listing_not_found")
     return ListingOut.model_validate(row)
 

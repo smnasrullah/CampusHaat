@@ -26,6 +26,7 @@ mindmap
       Condition, edition, ISBN, course code
       Photos: upload, reorder, gallery
       Filter: university, district, price, category
+      My listings: pause, mark sold, duplicate, delete and restore, bulk, views
       Wishlist
       Cart grouped by seller
       Checkout: delivery or pickup
@@ -34,8 +35,9 @@ mindmap
       Courier offers
       Fee payment TrxID
       Pickup ready message
-      Reviews and ratings
-      Dispute
+      Status filters and progress on the list
+      Reviews and ratings, Reviews I wrote
+      Dispute with the time left shown
     Jobs
       Job / task / project
       Public / university / private

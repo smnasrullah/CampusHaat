@@ -1446,6 +1446,14 @@ class ReviewOut(ORM):
     created_at: datetime
 
 
+class MyReviewOut(ReviewOut):
+    """A review I wrote, with what it was about (an order number or a job's title)."""
+
+    context_id: uuid.UUID
+    reviewee_name: str
+    about: str
+
+
 class ReportIn(BaseModel):
     target_type: ReportTarget
     target_id: uuid.UUID
