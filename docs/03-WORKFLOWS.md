@@ -516,6 +516,32 @@ flowchart LR
 | Unread messages | digest only: push after 2 min (≤ 1 per 15 min), email after 30 min (≤ 1 per 6 h) | recipient |
 | NID result | `kyc_approved`, `kyc_rejected` (also to the closed account) | applicant |
 
+**Where a notification leads (Phase 23-0).** Each row stores `target_kind` + `target_id` (migration 0015 backfilled old
+rows from type + payload), never a URL. `services/notification_targets.py` is the registry: kind → route template and
+access check (`order` → `/app/orders/{id}` for its buyer, seller, courier or an admin; `contract`, `posting`,
+`conversation`, `wallet`, `kyc`, `console`, `security`, `add_email_method`, `admin_recovery`, `admin_email_claims`, `home`).
+```mermaid
+sequenceDiagram
+  actor U as Reader
+  participant W as Web
+  participant A as API
+  U->>W: click a notification
+  W->>W: mark read in the cache (optimistic)
+  W->>A: POST /notifications/{id}/open
+  A->>A: mark read; registry check (exists? still allowed?)
+  alt allowed
+    A-->>W: 200 {route}
+    W->>U: go to route, item highlighted
+  else gone / access lost
+    A-->>W: 410 notification_target_gone (read mark kept)
+    W->>U: "no longer available" page
+  end
+```
+List: `GET /notifications?unread&limit&before=<created_at|id>` (newest first, keyset pages); `GET /notifications/unread-count`;
+`PATCH /notifications/{id}/read`; `POST /notifications/read-all`; `DELETE /notifications/{id}`; `DELETE /notifications` (clear).
+Each change sends `{type: notification}` to the reader's other tabs and devices. Deleting a notification never cancels an
+email or push already queued for it.
+
 ## 11. Search (`services/search.py`)
 Listing and posting text is stored a second time, normalised (`services/search_text.py`: case and accents; Bangla spelling variants, joiners, digits). A query is normalised the same way; every word must match as a substring or, on PostgreSQL, by trigram word similarity (typos), or the query matches the description by full text. Filters: university, district (with everything below it), category (with children), condition, price / budget; postings are also filtered by visibility in SQL. Sort: best match (default with a query), newest, price / budget, rating / deadline.
 

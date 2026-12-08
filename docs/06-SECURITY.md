@@ -155,6 +155,16 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 - **Nothing personal leaves the app:** emails and pushes carry an order number or a count, never message text, names, numbers, addresses or the admin's rejection reason. In-app desktop notifications (opt-in) show the sender's name only, never the text.
 - **Search:** queries are normalised to letters and digits (no SQL wildcards), bound as parameters; posting visibility is part of the SQL.
 
+## Notification targets (Phase 23-0)
+- A notification stores a registry **kind** and an entity **UUID**, never a URL or path. `notify()` refuses an unknown kind or
+  a malformed id; routes are built by the server from fixed templates and are always same-origin paths (tested for every kind
+  and account type). The browser never builds a link from payload text.
+- Opening (`POST /notifications/{id}/open`) re-checks access with the same rules as the target's own endpoint (order
+  participants, contract parties, posting visibility, conversation membership, admin-only queues); a missing or forbidden
+  target answers 410 `notification_target_gone`, without saying which.
+- All notification routes are scoped to the signed-in user: another person's id answers 404 `notification_not_found`, exactly
+  like an unknown id (IDOR tests). Rate limited (`notifications_read` 240/min, `notifications_write` 120/min per IP).
+
 ## Jobs, contracts and the scheduler (Phase 7)
 - **Membership:** every contract route needs the caller to be its client or freelancer; anyone else gets the same 404 as an unknown id. Milestones, submissions and files are looked up *within* that contract. Changes lock the contract row and re-read it.
 - **Invitations without enumeration:** inviting an email answers the same whether or not it has an account; only a blind index and an encrypted masked address are stored. Username lookup is exact-match only (no people search), returns username and name, treats blocked pairs as unknown, and is rate limited (60 / minute). Invitations: `JOB_INVITES_PER_HOUR` per poster, 50 per post.

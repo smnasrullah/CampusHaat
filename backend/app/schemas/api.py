@@ -1287,6 +1287,32 @@ class PreferencesIn(BaseModel):
     preferences: dict[NotifyEvent, dict[DeliveryChannel, bool]]
 
 
+class NotificationTargetOut(BaseModel):
+    kind: str
+    id: uuid.UUID | None
+    route: str  # a path of this app, built by the server from the target registry
+
+
+class NotificationOut(BaseModel):
+    id: uuid.UUID
+    type: str
+    title_key: str  # i18n key; params are `payload`
+    body_key: str | None
+    payload: dict[str, str]
+    target: NotificationTargetOut
+    read: bool
+    read_at: datetime | None
+    created_at: datetime
+
+
+class NotificationCountOut(BaseModel):
+    count: int
+
+
+class NotificationOpenOut(BaseModel):
+    route: str
+
+
 class PreferencesOut(BaseModel):
     preferences: dict[NotifyEvent, dict[DeliveryChannel, bool]]
 

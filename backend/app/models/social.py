@@ -198,10 +198,14 @@ class Report(Base, IdMixin, TimestampMixin):
 
 class Notification(Base, IdMixin):
     __tablename__ = "notifications"
+    __table_args__ = (Index("ix_notifications_user_id_created_at", "user_id", "created_at"),)  # newest first, a page at a time
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     type: Mapped[str] = mapped_column(String(60))
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    # where it leads: a kind of services/notification_targets.REGISTRY and the entity's id; never a URL
+    target_kind: Mapped[str] = mapped_column(String(30), default="home", server_default="home")
+    target_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
 

@@ -24,11 +24,11 @@ from app.core.security import (
     normalize_email,
     totp_uri,
 )
-from app.models import KnownDevice, KycSubmission, Notification, RefreshToken, User, UserSession
+from app.models import KnownDevice, KycSubmission, RefreshToken, User, UserSession
 from app.models.base import utcnow
 from app.models.enums import AccountStatus, AccountType, KycStatus
 from app.schemas.api import TokenOut, TotpSetupInfo
-from app.services import templates
+from app.services import notification_targets, templates
 from app.services.common import user_email
 from app.services.verification import registry
 from app.services.verification.base import Purpose, Subject
@@ -176,7 +176,7 @@ async def notify_admins(db: AsyncSession, type_: str, **payload: object) -> None
     stmt = select(User.id).where(User.account_type == AccountType.ADMIN, User.status == AccountStatus.ACTIVE)
     admin_ids = (await db.execute(stmt)).scalars().all()
     for aid in admin_ids:
-        db.add(Notification(user_id=aid, type=type_, payload={k: str(v) for k, v in payload.items()}))
+        db.add(notification_targets.build(aid, type_, {k: str(v) for k, v in payload.items()}))
 
 
 # ---------------------------------------------------------------- sessions

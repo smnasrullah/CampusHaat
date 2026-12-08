@@ -16,12 +16,12 @@ import uuid
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from sqlalchemy import delete, distinct, exists, func, or_, select
+from sqlalchemy import delete, distinct, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import events, kv, messaging, webpush
 from app.core.config import get_settings
-from app.core.errors import bad_request
+from app.core.errors import AppError, bad_request, not_found
 from app.core.security import blind_index, decrypt_str, encrypt_str
 from app.models import (
     Conversation,
@@ -37,7 +37,7 @@ from app.models import (
 )
 from app.models.base import utcnow
 from app.models.enums import AccountStatus, DeliveryChannel, DeliveryStatus, NotifyEvent, RequestState
-from app.services import templates
+from app.services import notification_targets, templates
 
 log = logging.getLogger("campushaat.notifications")
 
@@ -61,7 +61,9 @@ _OFF_ACCOUNT = {AccountStatus.BLOCKED, AccountStatus.SUSPENDED, AccountStatus.CL
 
 
 # ------------------------------------------------------------------ in-app
-async def notify(db: AsyncSession, user_id: uuid.UUID, type_: str, **payload: object) -> None:
+async def notify(db: AsyncSession, user_id: uuid.UUID, type_: str, *, target: tuple[str, uuid.UUID | None] | None = None, **payload: object) -> None:
+    """In-app notification (+ email / push for the events in EVENT_OF). `target` overrides where it leads
+    (default: notification_targets.target_for); only kinds of the target registry are accepted."""
     data = {k: str(v) for k, v in payload.items()}
     external = {k: v for k, v in data.items() if k not in _IN_APP_ONLY}
     if type_ == "delivery_offer":  # a courier editing an offer, or five couriers bidding: one unread notice per order
@@ -71,7 +73,7 @@ async def notify(db: AsyncSession, user_id: uuid.UUID, type_: str, **payload: ob
             old.created_at = utcnow()
             events.queue(db, [user_id], {"type": "notification", "kind": type_})
             return
-    note = Notification(id=uuid.uuid4(), user_id=user_id, type=type_, payload=data)
+    note = notification_targets.build(user_id, type_, data, target)
     db.add(note)
     event = EVENT_OF.get(type_)
     if event:
@@ -84,6 +86,50 @@ async def notify(db: AsyncSession, user_id: uuid.UUID, type_: str, **payload: ob
 async def read_all(db: AsyncSession, user_id: uuid.UUID) -> None:
     for n in (await db.execute(select(Notification).where(Notification.user_id == user_id, Notification.read_at.is_(None)))).scalars():
         n.read_at = utcnow()
+    _changed(db, user_id)
+
+
+async def mine(db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.UUID) -> Notification:
+    """The person's own notification. Someone else's id answers exactly like an unknown one."""
+    n = (await db.execute(select(Notification).where(Notification.id == notification_id, Notification.user_id == user_id))).scalar_one_or_none()
+    if n is None:
+        raise not_found("notification_not_found")
+    return n
+
+
+def _changed(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """The person's other tabs and devices refresh their badge and list."""
+    events.queue(db, [user_id], {"type": "notification", "kind": "read"})
+
+
+async def mark_read(db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.UUID) -> Notification:
+    n = await mine(db, user_id, notification_id)
+    if n.read_at is None:
+        n.read_at = utcnow()
+        _changed(db, user_id)
+    return n
+
+
+async def open_target(db: AsyncSession, user: User, notification_id: uuid.UUID) -> str:
+    """Mark read and say where to go, after checking the reader may still see the target. Gone or no access:
+    410 `notification_target_gone`, and the read mark is kept (committed here: the request would roll back)."""
+    n = await mark_read(db, user.id, notification_id)
+    route = await notification_targets.resolve(db, n, user)
+    if route is None:
+        await db.commit()
+        raise AppError("notification_target_gone", http_status=410)
+    return route
+
+
+async def remove(db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.UUID | None = None) -> None:
+    """Delete one of the person's notifications, or all of them. An email / push still queued for it is sent anyway:
+    the delivery row is detached first instead of being deleted with it (ON DELETE CASCADE)."""
+    ids = select(Notification.id).where(Notification.user_id == user_id)
+    if notification_id is not None:
+        ids = ids.where(Notification.id == (await mine(db, user_id, notification_id)).id)
+    await db.execute(update(NotificationDelivery).where(NotificationDelivery.notification_id.in_(ids)).values(notification_id=None))
+    await db.execute(delete(Notification).where(Notification.id.in_(ids)))
+    _changed(db, user_id)
 
 
 # ------------------------------------------------------------- preferences

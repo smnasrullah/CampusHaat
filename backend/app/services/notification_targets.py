@@ -1,0 +1,163 @@
+"""Where a notification leads: the target registry.
+
+A notification stores a target KIND and an optional entity id, never a URL. Only the kinds in `REGISTRY` exist; each
+knows its route (always a path of this app, built here from a fixed template and a UUID) and who may open it. So a
+notification can never point outside the site or at a page its reader cannot see: `notify()` refuses an unknown kind or
+a malformed id, and opening one re-checks access (`resolve`), answering "no longer available" when the thing is gone
+or the reader lost access.
+"""
+from __future__ import annotations
+
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AppError
+from app.models import ConversationMember, Notification, User
+from app.models.enums import AccountType
+
+HOME = {AccountType.USER: "/app", AccountType.DELIVERY: "/delivery", AccountType.SHOP: "/shop", AccountType.ADMIN: "/admin"}
+
+Check = Callable[[AsyncSession, User, uuid.UUID | None], Awaitable[bool]]
+
+
+async def _anyone(db: AsyncSession, user: User, _id: uuid.UUID | None) -> bool:
+    return True
+
+
+async def _admin(db: AsyncSession, user: User, _id: uuid.UUID | None) -> bool:
+    return user.account_type == AccountType.ADMIN
+
+
+async def _console(db: AsyncSession, user: User, _id: uuid.UUID | None) -> bool:
+    return user.account_type in (AccountType.DELIVERY, AccountType.SHOP)
+
+
+async def _order(db: AsyncSession, user: User, oid: uuid.UUID | None) -> bool:
+    from app.models import Order
+    from app.services import order_service
+
+    order = (await db.execute(select(Order).where(Order.id == oid))).scalar_one_or_none()
+    if order is None:
+        return False
+    try:
+        order_service.actor_for(order, user)  # buyer, seller, assigned courier or admin
+    except AppError:
+        return False
+    return True
+
+
+async def _contract(db: AsyncSession, user: User, cid: uuid.UUID | None) -> bool:
+    from app.models import Contract
+
+    c = (await db.execute(select(Contract).where(Contract.id == cid))).scalar_one_or_none()
+    return c is not None and (user.id in (c.client_id, c.freelancer_id) or user.account_type == AccountType.ADMIN)
+
+
+async def _posting(db: AsyncSession, user: User, pid: uuid.UUID | None) -> bool:
+    from app.services import jobs
+
+    try:
+        await jobs.visible_posting(db, pid, user)  # type: ignore[arg-type]
+    except AppError:
+        return False
+    return True
+
+
+async def _conversation(db: AsyncSession, user: User, cid: uuid.UUID | None) -> bool:
+    m = (await db.execute(select(ConversationMember.id).where(ConversationMember.conversation_id == cid, ConversationMember.user_id == user.id))).first()
+    return m is not None
+
+
+@dataclass(frozen=True)
+class Target:
+    route: str  # "{id}" is replaced by the entity id; "{home}" by the reader's first page
+    check: Check
+    needs_id: bool = False
+
+
+REGISTRY: dict[str, Target] = {
+    "home": Target("{home}", _anyone),
+    "order": Target("/app/orders/{id}", _order, needs_id=True),
+    "contract": Target("/app/contracts/{id}", _contract, needs_id=True),
+    "posting": Target("/jobs/{id}", _posting, needs_id=True),
+    "conversation": Target("/app/messages?c={id}", _conversation, needs_id=True),
+    "wallet": Target("/app/wallet", _anyone),
+    "kyc": Target("/app/kyc", _anyone),
+    "console": Target("{home}", _console),
+    "security": Target("/app/settings/sessions", _anyone),
+    "add_email_method": Target("/app/settings/sessions?add=email_otp", _anyone),
+    "admin_recovery": Target("/admin/recovery", _admin),
+    "admin_email_claims": Target("/admin/email-claims", _admin),
+}
+
+_WALLET = {"payout_paid", "payout_account_changed", "earning_released"}
+_ADMIN = {"recovery_pending": "admin_recovery", "recovery_cancelled": "admin_recovery", "email_claim_pending": "admin_email_claims"}
+
+
+def _uuid(v: object) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(v))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def target_for(type_: str, payload: dict) -> tuple[str, uuid.UUID | None]:
+    """The default target of a notification type, from the ids in its payload. Unknown or missing ids lead home."""
+    if type_ in _WALLET:
+        return "wallet", None
+    if type_ in _ADMIN:
+        return _ADMIN[type_], None
+    if type_.startswith("kyc_"):
+        return "kyc", None
+    if type_ in ("role_approved", "role_rejected") and payload.get("role") in ("delivery", "shop"):
+        return "console", None
+    if type_ == "email_claim_filed":
+        return "add_email_method", None
+    if type_ == "recovery_approved":
+        return "security", None
+    if type_ in ("message", "message_request") and (cid := _uuid(payload.get("conversation_id"))):
+        return "conversation", cid
+    for key, kind in (("order_id", "order"), ("contract_id", "contract"), ("posting_id", "posting")):
+        if eid := _uuid(payload.get(key)):
+            return kind, eid
+    return "home", None
+
+
+def check_target(kind: str, target_id: uuid.UUID | None) -> None:
+    """Only registered kinds, with a UUID exactly when the kind needs one. A programming error otherwise."""
+    t = REGISTRY.get(kind)
+    if t is None:
+        raise ValueError(f"unknown notification target kind: {kind!r}")
+    if t.needs_id != (target_id is not None) or (target_id is not None and not isinstance(target_id, uuid.UUID)):
+        raise ValueError(f"notification target {kind!r} needs_id={t.needs_id}")
+
+
+def route_of(kind: str, target_id: uuid.UUID | None, account_type: AccountType) -> str:
+    """The path in this app. A row with a kind no longer registered (an old version) leads home."""
+    t = REGISTRY.get(kind)
+    if t is None or (t.needs_id and target_id is None):
+        return HOME[account_type]
+    path = t.route.replace("{home}", HOME[account_type]).replace("{id}", str(target_id) if target_id else "")
+    assert path.startswith("/") and not path.startswith("//")  # noqa: S101  same-origin, always
+    return path
+
+
+async def resolve(db: AsyncSession, note: Notification, user: User) -> str | None:
+    """The route if the reader may still open the target; None if it is gone or they lost access."""
+    t = REGISTRY.get(note.target_kind)
+    if t is None or (t.needs_id and note.target_id is None):
+        return None
+    if not await t.check(db, user, note.target_id):
+        return None
+    return route_of(note.target_kind, note.target_id, user.account_type)
+
+
+def build(user_id: uuid.UUID, type_: str, payload: dict[str, str], target: tuple[str, uuid.UUID | None] | None = None) -> Notification:
+    """A notification row with its target checked against the registry. Every writer goes through here."""
+    kind, tid = target if target is not None else target_for(type_, payload)
+    check_target(kind, tid)
+    return Notification(id=uuid.uuid4(), user_id=user_id, type=type_, payload=payload, target_kind=kind, target_id=tid)

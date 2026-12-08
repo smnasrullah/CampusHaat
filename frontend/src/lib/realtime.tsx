@@ -198,5 +198,5 @@ export const useUnreadMessages = (): number => useUnreadCounts().messages;
 export function useUnreadNotifications(): number {
   const token = useAuth((s) => !!s.token);
   const { connected } = useLive();
-  return useQuery({ queryKey: ['notif-unread'], enabled: token, refetchInterval: connected ? 120_000 : 30_000, queryFn: async () => (await api.get<unknown[]>('/notifications', { params: { unread: true } })).data.length }).data ?? 0;
+  return useQuery({ queryKey: ['notif-unread'], enabled: token, refetchInterval: connected ? 120_000 : 30_000, queryFn: async () => (await api.get<{ count: number }>('/notifications/unread-count')).data.count }).data ?? 0;
 }

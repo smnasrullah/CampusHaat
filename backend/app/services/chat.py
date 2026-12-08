@@ -70,7 +70,7 @@ from app.models import (
 from app.models.base import utcnow
 from app.models.enums import AccountStatus, AccountType, ContractStatus, ConversationKind, ListingStatus, OrderStatus, ReportStatus, RequestState
 from app.schemas.api import ConversationOut, MessageOut, ParticipantOut, PersonOut, QuoteOut, StartConversationIn, SupportConversationOut
-from app.services import chat_keys, order_state, postings
+from app.services import chat_keys, notification_targets, order_state, postings
 
 log = logging.getLogger("campushaat")
 
@@ -377,7 +377,7 @@ async def _notify_new_message(db: AsyncSession, conv: Conversation, sender_id: u
         if uid in existing:
             existing[uid].created_at = now
         else:
-            db.add(Notification(user_id=uid, type=kind, payload={"conversation_id": str(conv.id)}))
+            db.add(notification_targets.build(uid, kind, {"conversation_id": str(conv.id)}, ("conversation", conv.id)))
 
 
 async def system_message(db: AsyncSession, conv: Conversation, code: str, text: str, **params: object) -> Message:

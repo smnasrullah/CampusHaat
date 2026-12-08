@@ -914,6 +914,9 @@
     "codeSent": "We sent a 6-digit code to your Gmail address. Check spam too."
   },
   "errors": {
+    "invalid_cursor": "That list link is out of date. Reload the page.",
+    "notification_not_found": "This notification is no longer here.",
+    "notification_target_gone": "What this notification was about is no longer available.",
     "generic": "Something went wrong. Please try again.",
     "network": "Cannot reach the server. Check your internet and retry.",
     "not_authenticated": "Please log in.",

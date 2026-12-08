@@ -111,6 +111,9 @@ Messenger (Phase 19-2, migration 0013; encryption in `06-SECURITY.md` "Chat encr
 - `report_messages`: (`report_id`, `message_id`) unique: the messages a report covers (copied from old message reports by the migration).
 - `users.chat_read_receipts`, `users.chat_show_online` (both default true).
 
+Notification targets (Phase 23-0, migration 0015):
+- `notifications.target_kind` (a kind of `services/notification_targets.REGISTRY`, default `home`) and `target_id` (the entity's UUID or NULL): where the notification leads, never a URL. Old rows backfilled in batches from type + payload. Index (`user_id`, `created_at`) for newest-first pages.
+
 Report to admin (Phase 19-3, migration 0014):
 - `support_reports`: `account_id`, `conversation_id` (the account's `support` chat), `message_id` (the first message), `category` (`bug` / `payment` / `delivery` / `account` / `abuse` / `other`), `status` (`open` / `in_progress` / `resolved`), `assignee_id` (an admin), `resolved_at`, `resolved_by`. **No text column:** the text is an encrypted message. Indexes (`status`, `created_at`), `account_id`, `conversation_id`, `assignee_id`.
 - Short-lived: the "same report twice" guard is an HMAC counter in Redis (24 h); the 5-an-hour limit is a sliding window there too.
