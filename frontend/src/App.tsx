@@ -43,6 +43,9 @@ const Contracts = { List: pick(contractM, 'ContractsPage'), One: pick(contractM,
 const Order = { One: pick(orderM, 'OrderDetailPage'), Return: pick(orderM, 'GatewayReturnPage') };
 const Messages = pick(() => import('@/pages/user/MessagesPage'), 'MessagesPage');
 const Notifications = pick(() => import('@/pages/user/NotificationSettingsPage'), 'NotificationSettingsPage');
+const noticesM = () => import('@/pages/user/NotificationsPage');
+const NoticeList = pick(noticesM, 'NotificationsPage');
+const NoticeGone = pick(noticesM, 'NoticeGonePage');
 const Security = pick(() => import('@/pages/user/SecurityPage'), 'SecurityPage');
 const Wallet = pick(() => import('@/pages/user/WalletPage'), 'WalletPage');
 const Admin = {
@@ -124,6 +127,8 @@ export default function App() {
           {/* every account type: messages, its own settings, its order pages and wallet */}
           <Route path="orders/:id" element={<Order.One />} />
           <Route path="messages" element={<Messages />} />
+          <Route path="notifications" element={<NoticeList />} />
+          <Route path="notifications/gone" element={<NoticeGone />} />
           <Route path="profile" element={<User.Profile />} />
           <Route path="settings/sessions" element={<Security />} />
           <Route path="settings/notifications" element={<Notifications />} />

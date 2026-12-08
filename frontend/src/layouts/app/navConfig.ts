@@ -4,7 +4,7 @@
  * the sidebar, the phone bar, the "More" sheet and the palette never disagree. Phase 23 role prompts edit only this.
  */
 import {
-  BadgeCheck, BellRing, Briefcase, ClipboardList, Compass, CreditCard, FileClock, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
+  BadgeCheck, Bell, BellRing, Briefcase, ClipboardList, Compass, CreditCard, FileClock, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
   MessageSquare, Package, PlusCircle, Scale, ScrollText, ShieldCheck, ShoppingCart, Store, Truck, Undo2, UserCog, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react';
@@ -41,6 +41,7 @@ const item = (to: string, label: string, icon: LucideIcon, extra: Partial<NavIte
 /** Every account type: its messages and its own settings. */
 const account = (): NavGroup => ({ id: 'account', title: 'nav.group.account', items: [
   item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages' }),
+  item('/app/notifications', 'nav.notifications', Bell, { badge: 'notifications' }),
   item('/app/wallet', 'nav.wallet', Wallet),
   item('/app/profile', 'nav.profile', UserCog),
   item('/app/settings/notifications', 'nav.notificationSettings', BellRing),

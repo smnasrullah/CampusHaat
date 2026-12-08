@@ -78,7 +78,7 @@ async def mark_read(notification_id: uuid.UUID, db: DB, user: CurrentUser):
 
 @router.post("/{notification_id}/open", response_model=NotificationOpenOut, dependencies=[_WRITES])
 async def open_notification(notification_id: uuid.UUID, db: DB, user: CurrentUser):
-    """Marks it read and returns the route; 410 `notification_target_gone` if the target is gone or not visible any more."""
+    """Marks it read and returns the route; `route: null` if the target is gone or no longer visible to the reader."""
     return {"route": await notifications.open_target(db, user, notification_id)}
 
 

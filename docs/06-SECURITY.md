@@ -161,7 +161,7 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
   and account type). The browser never builds a link from payload text.
 - Opening (`POST /notifications/{id}/open`) re-checks access with the same rules as the target's own endpoint (order
   participants, contract parties, posting visibility, conversation membership, admin-only queues); a missing or forbidden
-  target answers 410 `notification_target_gone`, without saying which.
+  target answers `{route: null}` (a normal 200, so no console error), without saying which.
 - All notification routes are scoped to the signed-in user: another person's id answers 404 `notification_not_found`, exactly
   like an unknown id (IDOR tests). Rate limited (`notifications_read` 240/min, `notifications_write` 120/min per IP).
 

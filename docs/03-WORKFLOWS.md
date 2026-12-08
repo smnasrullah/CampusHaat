@@ -533,7 +533,7 @@ sequenceDiagram
     A-->>W: 200 {route}
     W->>U: go to route, item highlighted
   else gone / access lost
-    A-->>W: 410 notification_target_gone (read mark kept)
+    A-->>W: 200 {route: null} (read mark kept)
     W->>U: "no longer available" page
   end
 ```

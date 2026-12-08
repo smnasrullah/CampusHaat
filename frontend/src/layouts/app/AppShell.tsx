@@ -17,6 +17,7 @@ import { LangToggle, Logo, ThemeToggle } from '@/components/shared';
 import { PageTransition } from '@/components/fx/Motion';
 import { VerifyEmailBanner } from '@/components/VerifyEmailBanner';
 import { Modal } from '@/components/ui';
+import { useArrivalHighlight } from '@/lib/arrivalHighlight';
 import { useAuth, type AccountType } from '@/store/auth';
 import { AccountMenu, AccountTypeBadge, doLogout } from '../shell/account';
 import { MessagesLink, PageFallback, SkipLink, useRoleSkin, useRouteFocus } from '../console/parts';
@@ -44,6 +45,7 @@ export function AppShell({ type }: { type: AccountType }) {
   const [more, setMore] = useState(false);
   useRoleSkin(type);
   useRouteFocus(main);
+  useArrivalHighlight(main);
   useEffect(() => setMore(false), [loc.pathname]);
   const toggle = () => setCollapsed((v) => { try { localStorage.setItem(KEY, v ? 'open' : 'collapsed'); } catch { /* private mode */ } return !v; });
 

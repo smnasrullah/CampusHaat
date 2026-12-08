@@ -1310,7 +1310,7 @@ class NotificationCountOut(BaseModel):
 
 
 class NotificationOpenOut(BaseModel):
-    route: str
+    route: str | None  # None: gone, or the reader may no longer see it
 
 
 class PreferencesOut(BaseModel):

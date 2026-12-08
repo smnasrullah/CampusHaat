@@ -16,7 +16,7 @@ export const KNOWN_PATHS: RegExp[] = [
   '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel', '/change-password',
   '/delivery/onboarding', '/shop/onboarding',
   '/app', '/app/orders', '/app/orders/:id', '/app/orders/:id/pay/:method', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new',
-  '/app/contracts', '/app/contracts/:id', '/app/messages', '/app/profile', '/app/settings/sessions', '/app/settings/notifications', '/app/wallet',
+  '/app/contracts', '/app/contracts/:id', '/app/messages', '/app/notifications', '/app/notifications/gone', '/app/profile', '/app/settings/sessions', '/app/settings/notifications', '/app/wallet',
   '/app/kyc', '/app/apply-delivery', '/app/apply-shop',
   '/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/jobs/:id', '/delivery/earnings', '/delivery/rules',
   '/shop', '/shop/orders', '/shop/orders/:id', '/shop/listings', '/shop/sell',
@@ -27,10 +27,10 @@ export const KNOWN_PATHS: RegExp[] = [
 /** Pages to open without any id, per kind of visitor. */
 export const PAGES: Record<'guest' | 'user' | 'delivery' | 'shop' | 'admin', string[]> = {
   guest: ['/', '/browse', '/universities', '/jobs', '/terms', '/privacy', '/join', '/login', '/register', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login', '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel'],
-  user: ['/', '/browse', '/jobs', '/app', '/app/orders', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new', '/app/contracts', '/app/messages', '/app/profile', '/app/settings/sessions', '/app/settings/notifications', '/app/wallet', '/change-password'],
-  delivery: ['/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules', '/app/messages', '/app/wallet', '/app/settings/sessions', '/app/settings/notifications', '/app/profile'],
-  shop: ['/shop', '/shop/orders', '/shop/listings', '/shop/sell', '/app/messages', '/app/wallet', '/app/settings/sessions', '/app/settings/notifications', '/app/profile'],
-  admin: ['/admin', '/admin/kyc', '/admin/recovery', '/admin/email-claims', '/admin/applications', '/admin/payments', '/admin/payouts', '/admin/refunds', '/admin/reconciliation', '/admin/orders', '/admin/users', '/admin/reports', '/admin/support', '/admin/contracts', '/admin/rules', '/admin/audit', '/admin/admins', '/app/messages', '/app/settings/sessions', '/app/settings/notifications'],
+  user: ['/', '/browse', '/jobs', '/app', '/app/orders', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new', '/app/contracts', '/app/messages', '/app/notifications', '/app/profile', '/app/settings/sessions', '/app/settings/notifications', '/app/wallet', '/change-password'],
+  delivery: ['/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/sessions', '/app/settings/notifications', '/app/profile'],
+  shop: ['/shop', '/shop/orders', '/shop/listings', '/shop/sell', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/sessions', '/app/settings/notifications', '/app/profile'],
+  admin: ['/admin', '/admin/kyc', '/admin/recovery', '/admin/email-claims', '/admin/applications', '/admin/payments', '/admin/payouts', '/admin/refunds', '/admin/reconciliation', '/admin/orders', '/admin/users', '/admin/reports', '/admin/support', '/admin/contracts', '/admin/rules', '/admin/audit', '/admin/admins', '/app/messages', '/app/notifications', '/app/settings/sessions', '/app/settings/notifications'],
 };
 
 const namespaces = (): string[] => Object.keys(JSON.parse(readFileSync(path.join(ROOT, 'frontend', 'src', 'i18n', 'en.json'), 'utf-8')));

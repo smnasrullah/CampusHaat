@@ -4,7 +4,7 @@ import { MessageSquare, type Home } from 'lucide-react';
 import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { COUNT } from '@/components/NotificationBell';
+import { CountBadge } from '@/components/CountBadge';
 import { Loading } from '@/components/ui';
 import { num } from '@/i18n';
 import { useUnreadMessages } from '@/lib/realtime';
@@ -43,7 +43,7 @@ export function CountLink({ to, label, count, icon: Icon, className }: { to: str
       {/* the name is real text: an aria-label would not match the number shown on the badge */}
       <span className="sr-only">{count > 0 ? `${label} (${num(count)})` : label}</span>
       <Icon className="h-[18px] w-[18px]" aria-hidden />
-      {count > 0 && <span className={clsx('absolute right-1 top-1', COUNT)} aria-hidden>{num(count)}</span>}
+      <CountBadge n={count} size="sm" label="" className="absolute right-0.5 top-0.5" />
     </Link>
   );
 }

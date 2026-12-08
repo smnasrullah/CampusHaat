@@ -179,6 +179,8 @@
 /* CSS twins of src/lib/motion.ts for components on the first screen (they must not load framer-motion) */
 @keyframes bump { 50% { transform: scale(1.25); } }
 .anim-bump { animation: bump 200ms cubic-bezier(0.2, 0, 0, 1); }
+/* arriving from a notification (lib/arrivalHighlight.ts): static, so it shows with reduced motion too */
+.arrival-highlight { outline: 3px solid hsl(var(--primary)); outline-offset: 4px; border-radius: 0.5rem; }
 @keyframes fade-in { from { opacity: 0; } }
 /* the footer's heart; the reduced-motion rules below stop it after one beat */
 @keyframes heart-beat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 30% { transform: scale(1); } 45% { transform: scale(1.14); } }

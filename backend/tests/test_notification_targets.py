@@ -87,7 +87,7 @@ async def test_a_target_that_is_gone_or_not_mine_any_more_says_so_and_is_still_m
     u = await h.register(client, totp_clock)
     gone = await _note(u["id"], "order_status", order_id=uuid.uuid4(), status="placed")  # no such order
     r = await client.post(f"/notifications/{gone}/open", headers=u["headers"])
-    assert r.status_code == 410 and r.json()["detail"]["code"] == "notification_target_gone"
+    assert r.status_code == 200 and r.json() == {"route": None}
     rows = (await client.get("/notifications", headers=u["headers"])).json()
     assert next(n for n in rows if n["id"] == gone)["read"] is True
 
@@ -95,10 +95,10 @@ async def test_a_target_that_is_gone_or_not_mine_any_more_says_so_and_is_still_m
     oid = (await place(client, buyer, listing, dhaka)).json()["id"]
     foreign = await _note(u["id"], "order_status", order_id=oid, status="placed")  # an order u has no part in
     r = await client.post(f"/notifications/{foreign}/open", headers=u["headers"])
-    assert r.status_code == 410
+    assert r.json() == {"route": None}  # no hint whether it exists
 
     admin_only = await _note(u["id"], "recovery_pending", recovery_id=uuid.uuid4())
-    assert (await client.post(f"/notifications/{admin_only}/open", headers=u["headers"])).status_code == 410
+    assert (await client.post(f"/notifications/{admin_only}/open", headers=u["headers"])).json() == {"route": None}
 
 
 async def test_pages_newest_first_without_gaps_or_repeats(client, totp_clock):

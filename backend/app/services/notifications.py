@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import events, kv, messaging, webpush
 from app.core.config import get_settings
-from app.core.errors import AppError, bad_request, not_found
+from app.core.errors import bad_request, not_found
 from app.core.security import blind_index, decrypt_str, encrypt_str
 from app.models import (
     Conversation,
@@ -110,15 +110,11 @@ async def mark_read(db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.
     return n
 
 
-async def open_target(db: AsyncSession, user: User, notification_id: uuid.UUID) -> str:
-    """Mark read and say where to go, after checking the reader may still see the target. Gone or no access:
-    410 `notification_target_gone`, and the read mark is kept (committed here: the request would roll back)."""
+async def open_target(db: AsyncSession, user: User, notification_id: uuid.UUID) -> str | None:
+    """Mark read and say where to go, after checking the reader may still see the target. None: it is gone or the
+    reader lost access (an ordinary answer, not an error: the app shows "no longer available"; the read mark stays)."""
     n = await mark_read(db, user.id, notification_id)
-    route = await notification_targets.resolve(db, n, user)
-    if route is None:
-        await db.commit()
-        raise AppError("notification_target_gone", http_status=410)
-    return route
+    return await notification_targets.resolve(db, n, user)
 
 
 async def remove(db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.UUID | None = None) -> None:

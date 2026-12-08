@@ -11,6 +11,7 @@ import { retryOutbox } from './chatSend';
 import { showDesktop } from './desktopNotify';
 import { resyncPush } from './push';
 import { createLiveSocket, type ChatMessage, type LiveEvent } from './socket';
+import { listenToOtherTabs } from '@/features/notifications/api';
 import { toast } from './toast';
 
 const TYPING_SHOWN_MS = 4000;
@@ -155,6 +156,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       }
     };
 
+    const stopTabs = listenToOtherTabs(qc); // notifications read / deleted in another tab (also when the socket is down)
     const online = () => { void retryOutbox(qc); };
     window.addEventListener('online', online);
     socket.current = createLiveSocket({
@@ -168,6 +170,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     void resyncPush(userId).catch(() => {});
     return () => {
       window.removeEventListener('online', online);
+      stopTabs();
       socket.current?.close();
       socket.current = null;
       timers.forEach(clearTimeout);

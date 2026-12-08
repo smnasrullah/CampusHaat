@@ -34,7 +34,7 @@ describe('navConfig', () => {
 
   it.each(TYPES)('%s: messages, notifications and settings are reachable from the menu', (type) => {
     const paths = allItems(navConfig[type]).map((i) => i.to);
-    expect(paths).toEqual(expect.arrayContaining(['/app/messages', '/app/settings/notifications', '/app/settings/sessions', '/app/profile']));
+    expect(paths).toEqual(expect.arrayContaining(['/app/messages', '/app/notifications', '/app/settings/notifications', '/app/settings/sessions', '/app/profile']));
   });
 
   it('only the pages of an account type: no console page leaks into another', () => {
