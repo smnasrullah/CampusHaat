@@ -3,8 +3,7 @@
  * onboarding screen a delivery / shop account sees until its NID and the admin's approval are through.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { clsx } from 'clsx';
-import { BadgeCheck, Check, Clock, GraduationCap, LogOut, ShieldCheck, Store, Truck, X } from 'lucide-react';
+import { BadgeCheck, GraduationCap, LogOut, ShieldCheck, Store, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +16,7 @@ import { loadMe } from '@/lib/session';
 import { doLogout } from '@/layouts/shell/account';
 import { HOME, LOGIN_PATH, REGISTER_PATH, needsOnboarding, useAuth, type AccountType } from '@/store/auth';
 import { LoginPage, RegisterPage, type JoinType } from './AuthPages';
+import { Step, type StepState } from './Step';
 
 export const UserLogin = () => <LoginPage type="user" />;
 export const DeliveryLogin = () => <LoginPage type="delivery" />;
@@ -109,29 +109,6 @@ function NidUpload({ deadline }: { deadline: string | null }) {
       {err && <Alert tone="danger">{err}</Alert>}
       <Button size="lg" className="w-full" loading={send.isPending}>{t('kyc.send')}</Button>
     </form>
-  );
-}
-
-type StepState = 'done' | 'now' | 'waiting' | 'blocked' | 'later';
-const MARK: Record<StepState, typeof Check> = { done: Check, now: Clock, waiting: Clock, blocked: X, later: Clock };
-
-function Step({ n, state, title, children }: { n: number; state: StepState; title: string; children?: React.ReactNode }) {
-  const { t } = useTranslation();
-  const Mark = MARK[state];
-  return (
-    <li className="relative flex gap-4 pb-6 last:pb-0" aria-current={state === 'now' ? 'step' : undefined}>
-      <span aria-hidden className={clsx(
-        'z-10 grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 text-sm font-bold',
-        state === 'done' && 'border-success bg-success text-success-fg',
-        (state === 'now' || state === 'waiting') && 'border-primary bg-primary-soft text-primary',
-        state === 'blocked' && 'border-danger bg-danger text-danger-fg',
-        state === 'later' && 'border-border bg-card text-muted-fg',
-      )}>{state === 'later' ? n : <Mark className="h-4 w-4" />}</span>
-      <div className="min-w-0 flex-1 pt-1">
-        <h2 className="font-semibold">{title} <span className="sr-only">({t(`onboarding.state.${state}`)})</span></h2>
-        {children}
-      </div>
-    </li>
   );
 }
 

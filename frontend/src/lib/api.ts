@@ -133,7 +133,7 @@ export interface ListingBase {
 }
 export interface Listing extends ListingBase { seller_id: string; shop_id: string | null; area_id: string | null; attributes: Record<string, unknown> }
 /** GET /listings/{id} without an account: the seller is a first name and a rating, never an id. */
-export interface PublicListing extends ListingBase { seller: { first_name: string; rating: number; rating_count: number } }
+export interface PublicListing extends ListingBase { seller: { first_name: string; rating: number; rating_count: number }; shop_slug?: string | null }
 export const isMemberListing = (l: ListingBase): l is Listing => 'seller_id' in l;
 /** GET /public/postings: the teaser of a public job post. */
 export interface PublicPosting {

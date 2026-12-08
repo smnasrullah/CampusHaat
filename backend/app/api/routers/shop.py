@@ -38,14 +38,14 @@ async def history(db: DB, shop: ShopAccount, page: int = Query(default=1, ge=1),
 
 @router.get("/profile", response_model=ShopProfileOut, dependencies=[limit("profile", 60)])
 async def my_profile(db: DB, shop: ShopAccount):
-    return profile.out(await profile.mine(db, shop))
+    return profile.out(await profile.mine(db, shop), shop)
 
 
 @router.patch("/profile", response_model=ShopProfileOut, dependencies=[limit("profile_change", 20)])
 async def change_profile(body: ShopProfileIn, db: DB, shop: ShopUser, request: Request):
     changed = await profile.update(db, shop, body)
     await audit(db, "shop.profile_update", shop, "user", shop.id, request, fields=",".join(changed))
-    return profile.out(await profile.mine(db, shop))
+    return profile.out(await profile.mine(db, shop), shop)
 
 
 # ------------------------------------------------------------ inventory

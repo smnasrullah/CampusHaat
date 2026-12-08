@@ -188,6 +188,90 @@
       "privacy": "Only first names are shown. Message a customer from their order.",
       "customersEmpty": "No returning customers yet",
       "customersEmptyHint": "Customers with two or more completed orders appear here."
+    },
+    "prof": {
+      "title": "Shop profile",
+      "checkedTitle": "Checked with your application",
+      "name": "Shop name",
+      "address": "Address",
+      "district": "District",
+      "licence": "Trade licence",
+      "licenceYes": "On file",
+      "licenceNo": "Not given (optional)",
+      "locked": "The admin approved these. To change one, send a report to the admin.",
+      "publicPage": "View your public page",
+      "editTitle": "What buyers see and how you work",
+      "description": "About your shop",
+      "descriptionHint": "Shown on your public page. Phone numbers and email addresses are hidden there.",
+      "hours": "Opening hours",
+      "showHours": "Show opening hours",
+      "noDay": "Choose at least one day.",
+      "opens": "Opens",
+      "closes": "Closes",
+      "acceptWithin": "Accept new orders within (minutes)",
+      "acceptHint": "A new order older than this is marked late on your board. Nothing is cancelled.",
+      "acceptRange": "Choose between 5 and 1440 minutes.",
+      "saved": "Shop profile saved",
+      "statusTitle": "Approval status",
+      "step": {
+        "verified": "Account verified",
+        "nid": "NID checked",
+        "approval": "Shop approval"
+      },
+      "state": {
+        "pending": "Waiting for approval",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "suspended": "Suspended"
+      },
+      "stateText": {
+        "pending": "The admin is reviewing your shop. You are told when it is decided.",
+        "approved": "Your shop is approved and can sell.",
+        "rejected": "Your application was rejected. Your items are hidden.",
+        "suspended": "Your shop is suspended. Your items are hidden; you can finish the orders you had accepted."
+      }
+    },
+    "help": {
+      "orders": {
+        "q": "How do orders move?",
+        "a": "A new order waits for you to accept or reject it. Accepted orders are in Preparing. For pickup, press Ready: the buyer gets a message, a notification and a pickup code. For delivery, the order waits for a courier."
+      },
+      "accept": {
+        "q": "What if I cannot fill an order?",
+        "a": "Reject it and write why: the buyer reads your reason, and the stock goes back. You can also message the buyer first and offer something else."
+      },
+      "code": {
+        "q": "How does the pickup code work?",
+        "a": "The buyer sees a 4-digit code once the order is ready. Type it when you hand the order over. If the buyer cannot show it, write the reason instead; it stays on the order."
+      },
+      "delivery": {
+        "q": "Who delivers delivery orders?",
+        "a": "Delivery partners send offers and the buyer picks one. Keep the order packed and hand it to the courier who was chosen."
+      },
+      "stock": {
+        "q": "When does stock change?",
+        "a": "It goes down when a buyer places an order and comes back if the order is rejected or cancelled. Every change is in the item’s stock history. You are told when an item reaches its warn level."
+      },
+      "csv": {
+        "q": "How do I change many items at once?",
+        "a": "Download your items, edit the file in a spreadsheet and upload it. You see what will change before anything is saved. New items start paused until you add photos."
+      },
+      "money": {
+        "q": "How do I get paid?",
+        "a": "For pickup, the buyer pays you at your counter. Money a buyer paid through CampusHaat is added to your wallet after the order is completed and sent to your saved bKash or Nagad number."
+      },
+      "profile": {
+        "q": "How do I change my shop’s name or address?",
+        "a": "The admin checked them when approving you, so send a report to the admin. You can change your description, opening hours and accept time yourself."
+      },
+      "stopped": {
+        "q": "What if my shop is suspended?",
+        "a": "Your items are hidden and you cannot accept new orders. Finish the orders you had accepted. The reason is on the Approval status page."
+      },
+      "privacy": {
+        "q": "What do I see about buyers?",
+        "a": "Their first name and the order. Talk to them in the order chat; do not ask for their phone number or NID."
+      }
     }
   }
 }

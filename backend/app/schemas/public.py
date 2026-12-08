@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.models.enums import Condition, ListingKind, PostType
-from app.schemas.api import ListingImageOut, NameOut
+from app.schemas.api import ListingImageOut, NameOut, OpeningHours
 
 
 class PostingPublicOut(BaseModel):
@@ -69,3 +69,18 @@ class ListingPublicOut(BaseModel):
 
 class ListingPublicDetailOut(ListingPublicOut):
     seller: SellerPublicOut
+    shop_slug: str | None = None  # the shop's public page (/store/…), when a shop sells it
+
+
+class ShopPublicOut(BaseModel):
+    slug: str
+    name: str
+    district: NameOut | None
+    description: str | None
+    opening_hours: OpeningHours | None
+    rating: float
+    rating_count: int
+    items: list[ListingPublicOut]
+    total: int
+    page: int
+    page_size: int

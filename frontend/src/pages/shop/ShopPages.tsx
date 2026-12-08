@@ -40,3 +40,5 @@ export const ShopStockHistory = () => <StockHistory id={useParams().id!} />;
 export const ShopSales = () => <ShopInsights key="sales" view="sales" />;
 export const ShopTopItems = () => <ShopInsights key="items" view="items" />;
 export const ShopCustomers = () => <ShopInsights key="customers" view="customers" />;
+export { ShopHelp } from './Help';
+export { ShopProfile, ShopStatus } from './Profile';

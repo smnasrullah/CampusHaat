@@ -23,6 +23,7 @@ const orderM = () => import('@/pages/user/OrderPages');
 const adminM = () => import('@/pages/admin/AdminPages');
 const delivM = () => import('@/pages/delivery/DeliveryPages');
 const shopM = () => import('@/pages/shop/ShopPages');
+const Store = lazy(() => import('@/pages/public/StorePage').then((m) => ({ default: m.StoreRoute })));
 
 const typesM = () => import('@/pages/auth/AccountTypePages');
 const Auth = {
@@ -66,7 +67,7 @@ const Admin = {
   Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
 };
 const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules'), Offers: pick(delivM, 'DeliveryOffers'), Job: pick(delivM, 'DeliveryJob'), Pending: pick(delivM, 'DeliveryPendingPayouts'), Paid: pick(delivM, 'DeliveryPaidPayouts'), History: pick(delivM, 'DeliveryHistory'), Availability: pick(delivM, 'DeliveryAvailability'), Profile: pick(delivM, 'DeliveryProfile'), Status: pick(delivM, 'DeliveryStatus'), Help: pick(delivM, 'DeliveryHelp') };
-const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Incoming: pick(shopM, 'ShopIncoming'), Preparing: pick(shopM, 'ShopPreparing'), Ready: pick(shopM, 'ShopReady'), Delivery: pick(shopM, 'ShopDelivery'), History: pick(shopM, 'ShopHistory'), Sell: pick(shopM, 'ShopSell'), Listings: pick(shopM, 'ShopListings'), Stock: pick(shopM, 'ShopStock'), Low: pick(shopM, 'ShopLowStock'), StockHistory: pick(shopM, 'ShopStockHistory'), Import: pick(shopM, 'ShopImport'), Categories: pick(shopM, 'ShopCategories'), Sales: pick(shopM, 'ShopSales'), TopItems: pick(shopM, 'ShopTopItems'), Customers: pick(shopM, 'ShopCustomers') };
+const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Incoming: pick(shopM, 'ShopIncoming'), Preparing: pick(shopM, 'ShopPreparing'), Ready: pick(shopM, 'ShopReady'), Delivery: pick(shopM, 'ShopDelivery'), History: pick(shopM, 'ShopHistory'), Sell: pick(shopM, 'ShopSell'), Listings: pick(shopM, 'ShopListings'), Stock: pick(shopM, 'ShopStock'), Low: pick(shopM, 'ShopLowStock'), StockHistory: pick(shopM, 'ShopStockHistory'), Import: pick(shopM, 'ShopImport'), Categories: pick(shopM, 'ShopCategories'), Sales: pick(shopM, 'ShopSales'), TopItems: pick(shopM, 'ShopTopItems'), Customers: pick(shopM, 'ShopCustomers'), Profile: pick(shopM, 'ShopProfile'), Status: pick(shopM, 'ShopStatus'), Help: pick(shopM, 'ShopHelp') };
 
 // /dev/ui: development builds only. import.meta.env.DEV is false in production, so the route and its chunk are dropped.
 const UiGallery = import.meta.env.DEV ? lazy(() => import('@/pages/dev/UiGallery')) : null;
@@ -109,6 +110,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="browse" element={<BrowsePage />} />
         <Route path="listing/:id" element={<ListingDetailPage />} />
+        <Route path="store/:slug" element={<Store />} />
         <Route path="universities" element={<UniversitiesPage />} />
         <Route path="jobs" element={<Jobs.Board />} />
         <Route path="jobs/:id" element={<Jobs.Detail />} />
@@ -211,6 +213,9 @@ export default function App() {
         <Route element={<RequireType types={['shop']} />}>
           <Route path="shop" element={<ShopLayout />}>
             <Route path="orders/:id" element={<Order.One />} />
+            <Route path="profile" element={<Shop.Profile />} />
+            <Route path="status" element={<Shop.Status />} />
+            <Route path="help" element={<Shop.Help />} />
           </Route>
         </Route>
         <Route element={<RequireType types={['shop']} ready />}>

@@ -771,6 +771,7 @@ class ShopProfileOut(BaseModel):
     opening_hours: OpeningHours | None
     accept_within_minutes: int
     rating: float
+    rating_count: int
 
 
 class StockLevelOut(BaseModel):

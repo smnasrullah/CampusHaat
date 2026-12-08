@@ -284,6 +284,7 @@ export function ListingDetailPage() {
       {(l) => {
         const own = me && isMemberListing(l) ? l : null;
         const mine = !!own && me?.id === own.seller_id;
+        const shopKey = isMemberListing(l) ? l.shop_id : l.shop_slug;
         const Icon = l.kind === 'book' ? BookOpen : Wrench;
         const locked = (action: Action) => { rememberIntent(`/listing/${l.id}`, action); setPrompt(true); };
         const facts = [['listing.isbn', l.isbn], ['listing.publisher', l.publisher], ['listing.brand', l.brand], ['listing.course', l.course_code], ['auth.department', l.department]] as const;
@@ -327,6 +328,7 @@ export function ListingDetailPage() {
               {who && (
                 <p className="card flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
                   <span>{t('listing.sellerLabel')}: <b>{who.name}</b></span>
+                  {shopKey && <Link to={`/store/${shopKey}`} className="font-semibold text-primary underline">{t('listing.viewShop')}</Link>}
                   <span className="text-muted-fg">{who.count ? t('listing.sellerRating', { rating: rating(who.rating), n: num(who.count) }) : t('listing.noRating')}</span>
                 </p>
               )}

@@ -137,7 +137,8 @@
       "orders": "Orders",
       "catalogue": "Catalogue",
       "inventory": "Inventory",
-      "insights": "Insights"
+      "insights": "Insights",
+      "shopProfile": "Shop profile"
     },
     "sellItem": "Sell an item",
     "myListings": "My listings",
@@ -176,7 +177,10 @@
     "categories": "Categories",
     "sales": "Sales",
     "topItems": "Top items",
-    "customers": "Customers"
+    "customers": "Customers",
+    "shopProfile": "Shop profile",
+    "approval": "Approval status",
+    "shopHelp": "Help for shops"
   },
   "role": {
     "user": "Student / Teacher",
@@ -398,7 +402,8 @@
     "pausedBanner": "This item is paused: only you can see this page.",
     "yours": "This is your item.",
     "deletedBanner": "You deleted this item: only you can see this page.",
-    "openDeleted": "Open deleted items"
+    "openDeleted": "Open deleted items",
+    "viewShop": "See the shop"
   },
   "checkout": {
     "title": "Checkout",
@@ -1296,7 +1301,8 @@
     "csv_unknown_column": "A column name is not recognised. Download your items and keep the first row as it is.",
     "csv_too_many_rows": "The file has more than 500 items. Split it into smaller files.",
     "csv_too_large": "The file is larger than 1 MB.",
-    "csv_has_errors": "Nothing was imported. Fix the listed rows and try again."
+    "csv_has_errors": "Nothing was imported. Fix the listed rows and try again.",
+    "shop_not_found": "This shop page is not available."
   },
   "photos": {
     "title": "Photos",
@@ -2581,5 +2587,9 @@
   },
   "help": {
     "title": "Help centre"
+  },
+  "store": {
+    "items": "On sale ({{n}})",
+    "empty": "Nothing on sale right now"
   }
 }

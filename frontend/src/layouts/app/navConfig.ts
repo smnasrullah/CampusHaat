@@ -162,13 +162,17 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/shop/insights/items', 'nav.topItems', Trophy),
         item('/shop/insights/customers', 'nav.customers', Users),
       ] },
+      { id: 'shop', title: 'nav.group.shopProfile', items: [
+        item('/shop/profile', 'nav.shopProfile', Store),
+        item('/shop/status', 'nav.approval', BadgeCheck),
+      ] },
       { id: 'messages', title: 'nav.group.messages', items: [
         item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages', bar: true }),
         item('/app/notifications', 'nav.notifications', Bell, { badge: 'notifications' }),
       ] },
       { id: 'account', title: 'nav.group.account', items: [item('/app/wallet', 'nav.wallet', Wallet)] },
       settings(),
-      { id: 'help', title: 'nav.group.help', items: legal() },
+      { id: 'help', title: 'nav.group.help', items: [item('/shop/help', 'nav.shopHelp', LifeBuoy), ...legal()] },
     ],
     actions: [{ to: '/shop/sell', label: 'shop.addListing', icon: PlusCircle }],
   },

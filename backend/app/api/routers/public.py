@@ -3,15 +3,16 @@ dependency; the answers are the strict *PublicOut models (services/public_view.p
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 
 from app.api import guest
 from app.core.config import get_settings
 from app.core.deps import DB
 from app.core.ratelimit import RateLimit
 from app.models.enums import PostType
-from app.schemas.public import PostingPublicDetailOut, PostingPublicPage
+from app.schemas.public import PostingPublicDetailOut, PostingPublicPage, ShopPublicOut
 from app.services import public_view, search
+from app.services.shop import public_page
 
 router = APIRouter(prefix="/public", tags=["public"])
 
@@ -47,6 +48,13 @@ async def public_postings(
 @router.get("/postings/{posting_id}", response_model=PostingPublicDetailOut, dependencies=[Depends(RateLimit(120, 60, "public-posting"))])
 async def public_posting(posting_id: uuid.UUID, db: DB):
     return await public_view.posting(db, posting_id)
+
+
+@router.get("/shops/{key}", response_model=ShopPublicOut, dependencies=[Depends(RateLimit(120, 60, "public-shop"))])
+async def public_shop(db: DB, response: Response, key: str = Path(max_length=200), page: int = Query(default=1, ge=1, le=100)):
+    found = await public_page.page(db, key, page)
+    guest.cache_briefly(response)
+    return found
 
 
 @router.get("/sitemap.xml", dependencies=[Depends(RateLimit(30, 60, "sitemap"))])

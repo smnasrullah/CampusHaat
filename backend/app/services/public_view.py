@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import bad_request, not_found
-from app.models import Listing, Posting, Proposal, User
+from app.models import Listing, Posting, Proposal, Shop, User
 from app.models.enums import ListingStatus, PostStatus, ProposalStatus, Visibility
 from app.schemas.api import ListingImageOut, NameOut
 from app.schemas.public import ListingPublicDetailOut, ListingPublicOut, PostingPublicDetailOut, PostingPublicOut, SellerPublicOut
@@ -141,6 +141,7 @@ async def listing_detail(db: AsyncSession, listing_id: uuid.UUID) -> ListingPubl
     return ListingPublicDetailOut(
         **dict(card),
         seller=SellerPublicOut(first_name=first_name(seller.full_name), rating=seller.rating_as_seller, rating_count=seller.rating_count),
+        shop_slug=(await db.execute(select(Shop.slug).where(Shop.id == row.shop_id))).scalar_one_or_none() if row.shop_id else None,
     )
 
 

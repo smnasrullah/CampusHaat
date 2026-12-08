@@ -16,7 +16,7 @@ LISTING_KEYS = {
     "id", "kind", "category_id", "title", "description", "condition", "price", "quantity", "status", "institution_id", "department",
     "course_code", "author", "isbn", "edition", "publisher", "brand", "images", "rating", "rating_count", "created_at", "institution", "district",
 }
-LISTING_DETAIL_KEYS = LISTING_KEYS | {"seller"}
+LISTING_DETAIL_KEYS = LISTING_KEYS | {"seller", "shop_slug"}  # the shop's public page; ids stay private
 SELLER_KEYS = {"first_name", "rating", "rating_count"}
 
 LONG = "Typeset a forty page thesis in LaTeX before the submission date. " * 4 + "SECRET-TAIL only members may read this."

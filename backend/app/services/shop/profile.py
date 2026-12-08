@@ -12,13 +12,14 @@ async def mine(db: AsyncSession, user: User) -> Shop:
     return (await db.execute(select(Shop).where(Shop.owner_id == user.id))).scalar_one()
 
 
-def out(shop: Shop) -> ShopProfileOut:
+def out(shop: Shop, owner: User) -> ShopProfileOut:
+    # reviews are written against the seller's account (routers/social.py), so the rating is read from there
     refused = shop.approval_status in (ApprovalStatus.REJECTED, ApprovalStatus.SUSPENDED)
     return ShopProfileOut(
         name=shop.name, slug=shop.slug, description=shop.description, address=shop.address, area_id=shop.area_id,
         has_trade_license=shop.trade_license_enc is not None, approval_status=shop.approval_status.value,
         approval_reason=shop.reject_reason if refused else None, opening_hours=shop.opening_hours or None,
-        accept_within_minutes=shop.accept_within_minutes, rating=shop.rating,
+        accept_within_minutes=shop.accept_within_minutes, rating=owner.rating_as_seller, rating_count=owner.rating_count,
     )
 
 
