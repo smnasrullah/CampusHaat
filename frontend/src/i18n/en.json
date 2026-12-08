@@ -136,7 +136,8 @@
       "verification": "Verification",
       "orders": "Orders",
       "catalogue": "Catalogue",
-      "inventory": "Inventory"
+      "inventory": "Inventory",
+      "insights": "Insights"
     },
     "sellItem": "Sell an item",
     "myListings": "My listings",
@@ -172,7 +173,10 @@
     "inventory": "Inventory",
     "lowStock": "Low-stock alerts",
     "importItems": "Bulk edit / import",
-    "categories": "Categories"
+    "categories": "Categories",
+    "sales": "Sales",
+    "topItems": "Top items",
+    "customers": "Customers"
   },
   "role": {
     "user": "Student / Teacher",

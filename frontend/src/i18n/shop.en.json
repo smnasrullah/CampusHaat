@@ -151,6 +151,43 @@
         "kind_fixed": "The kind of an item cannot be changed.",
         "stock_changed": "Sold or returned since you downloaded the file. Download it again."
       }
+    },
+    "ins": {
+      "sub": "From your orders. Days are counted in Bangladesh time.",
+      "views": "Reports",
+      "view": {
+        "sales": "Sales",
+        "items": "Top items",
+        "customers": "Customers"
+      },
+      "period": "Period",
+      "last": "Last {{n}} days",
+      "grouping": "Group sales",
+      "by": {
+        "day": "By day",
+        "week": "By week"
+      },
+      "revenue": "Sales",
+      "completed": "Completed orders",
+      "prep": "Preparing time",
+      "minutes": "{{n}} min",
+      "prepHint": "Average over {{n}} pickup orders",
+      "prepNone": "No pickup order made ready yet",
+      "repeat": "Returning customers",
+      "chart": "Sales over time",
+      "chartSub": "Item value of completed orders",
+      "summary": "{{total}} from {{n}} completed orders",
+      "byStatus": "Orders by status",
+      "salesEmpty": "No completed sales in this period",
+      "emptyHint": "Sales appear here once an order is completed.",
+      "itemsEmpty": "Nothing sold in this period",
+      "units": "Units sold",
+      "customer": "Customer",
+      "orders": "Orders",
+      "cameBack": "{{repeat}} of {{total}} customers came back",
+      "privacy": "Only first names are shown. Message a customer from their order.",
+      "customersEmpty": "No returning customers yet",
+      "customersEmptyHint": "Customers with two or more completed orders appear here."
     }
   }
 }

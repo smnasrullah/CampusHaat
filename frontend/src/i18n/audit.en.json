@@ -210,7 +210,8 @@
     "shop": {
       "profile_update": "Shop profile changed",
       "catalogue_export": "Downloaded the shop’s item list",
-      "catalogue_import": "Imported shop items from a file"
+      "catalogue_import": "Imported shop items from a file",
+      "insights_export": "Downloaded a shop report"
     }
   }
 }

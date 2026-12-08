@@ -136,7 +136,8 @@
       "verification": "যাচাই",
       "orders": "অর্ডার",
       "catalogue": "ক্যাটালগ",
-      "inventory": "মজুদ"
+      "inventory": "মজুদ",
+      "insights": "বিশ্লেষণ"
     },
     "sellItem": "পণ্য বিক্রি করুন",
     "myListings": "আমার পণ্য",
@@ -172,7 +173,10 @@
     "inventory": "মজুদ",
     "lowStock": "কম মজুদের সতর্কতা",
     "importItems": "একসাথে সম্পাদনা / আমদানি",
-    "categories": "ক্যাটাগরি"
+    "categories": "ক্যাটাগরি",
+    "sales": "বিক্রি",
+    "topItems": "বেশি বিক্রি হওয়া পণ্য",
+    "customers": "ক্রেতা"
   },
   "role": {
     "user": "শিক্ষার্থী / শিক্ষক",

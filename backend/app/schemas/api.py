@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -827,6 +827,43 @@ class CsvReportOut(BaseModel):
     update: int
     unchanged: int
     errors: list[CsvErrorOut]
+
+
+class SalesPointOut(BaseModel):
+    date: date
+    orders: int
+    revenue: Decimal
+
+
+class SoldItemOut(BaseModel):
+    listing_id: uuid.UUID
+    title: str
+    units: int
+    revenue: Decimal
+
+
+class CustomerOut(BaseModel):
+    first_name: str
+    orders: int
+
+
+class CustomersOut(BaseModel):
+    total: int
+    repeat: int
+    top: list[CustomerOut]  # those who came back
+
+
+class ShopInsightsOut(BaseModel):
+    days: int
+    by: str
+    revenue: Decimal
+    orders: int
+    series: list[SalesPointOut]
+    by_status: dict[str, int]
+    top_items: list[SoldItemOut]
+    customers: CustomersOut
+    prep_minutes: int | None
+    prep_orders: int
 
 
 class ShopOrderOut(OrderOut):

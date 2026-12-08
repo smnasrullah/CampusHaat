@@ -1,15 +1,17 @@
 """The shop console's endpoints (HTTP only; the rules live in services.shop). Everything is the caller's own shop:
 no route takes a shop id."""
 import uuid
+from enum import IntEnum
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 
 from app.core.deps import DB, IdempotencyKey, ShopAccount, ShopUser, audit
 from app.core.ratelimit import check_limit
-from app.schemas.api import CsvReportOut, ShopCategoryOut, ShopHistoryOut, ShopProfileIn, ShopProfileOut, ShopQueueOut, StockHistoryOut, StockLevelsOut
+from app.schemas.api import CsvReportOut, ShopCategoryOut, ShopHistoryOut, ShopInsightsOut, ShopProfileIn, ShopProfileOut, ShopQueueOut, StockHistoryOut, StockLevelsOut
 from app.services import idempotency as idem
-from app.services.shop import catalogue_csv, profile, queue, stock_pages
+from app.services.shop import catalogue_csv, insights, profile, queue, stock_pages
 
 router = APIRouter(prefix="/shop", tags=["shop"])
 
@@ -90,3 +92,24 @@ async def import_listings(db: DB, shop: ShopUser, request: Request, file: Upload
     report = await catalogue_csv.run(db, shop, rows, apply=True)
     await audit(db, "shop.catalogue_import", shop, "user", shop.id, request, created=report.create, updated=report.update)
     return idem.finish(rec, report)
+
+
+# ------------------------------------------------------------ insights
+class Days(IntEnum):  # a query string coerces to an enum, not to a Literal of numbers
+    WEEK = 7
+    MONTH = 30
+    QUARTER = 90
+    YEAR = 365
+
+
+@router.get("/insights", response_model=ShopInsightsOut, dependencies=[limit("insights", 60)])
+async def my_insights(db: DB, shop: ShopUser, days: Days = Days.MONTH, by: Literal["day", "week"] = "day"):
+    return await insights.summary(db, shop, days=days, by=by)
+
+
+@router.get("/insights.csv", response_class=Response, dependencies=[limit("insights_csv", 20)])
+async def export_insights(db: DB, shop: ShopUser, request: Request, report: Literal["sales", "items", "customers"], days: Days = Days.MONTH,
+                          by: Literal["day", "week"] = "day"):
+    body = insights.to_csv(await insights.summary(db, shop, days=days, by=by), report)
+    await audit(db, "shop.insights_export", shop, "user", shop.id, request, report=report)
+    return attachment(body, f"campushaat-{report}-{days.value}d.csv")

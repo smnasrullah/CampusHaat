@@ -6,6 +6,7 @@ import { useParams } from 'react-router-dom';
 import { LinkButton, PageHeader } from '@/components/ui';
 import { SellForm } from '@/pages/user/SellForm';
 import { ShopOverview } from './ShopOverview';
+import { ShopInsights } from './Insights';
 import { StockHistory, StockLevels } from './Inventory';
 import { ShopQueue } from './Queue';
 
@@ -36,3 +37,6 @@ export { ShopListings } from './Listings';
 export const ShopStock = () => <StockLevels key="all" />;
 export const ShopLowStock = () => <StockLevels key="low" low />;
 export const ShopStockHistory = () => <StockHistory id={useParams().id!} />;
+export const ShopSales = () => <ShopInsights key="sales" view="sales" />;
+export const ShopTopItems = () => <ShopInsights key="items" view="items" />;
+export const ShopCustomers = () => <ShopInsights key="customers" view="customers" />;

@@ -69,6 +69,7 @@ from app.schemas.dashboards import (
 from app.services import courier_earnings, jobs as jobs_service
 from app.services import ledger, listings as listings_service, money_rules as mr, stock
 from app.services.order_state import TERMINAL
+from app.services.shop import insights
 
 DAYS, WEEKS, MONTHS = 30, 8, 6
 Z = mr.ZERO
@@ -187,12 +188,12 @@ async def shop_summary(db: AsyncSession, shop: User) -> ShopDashboard:
             .limit(8)
         )
     ).all()
-    days = _last_days()
-    since = _since(days)
+    days = insights.last_days(DAYS)  # Bangladesh days, as on the Insights page
+    since = insights.midnight(days[0])
     done = (await db.execute(select(Order.completed_at, Order.items_total).where(Order.seller_id == shop.id, Order.status == S.COMPLETED, Order.completed_at >= since))).all()
     sums: dict[date, Decimal] = defaultdict(lambda: Z)
     for at, total in done:
-        sums[_day(at)] += total
+        sums[insights.local_day(at)] += total
     top = (
         await db.execute(
             select(OrderItem.listing_id, OrderItem.title_snapshot, func.sum(OrderItem.quantity), func.sum(OrderItem.quantity * OrderItem.unit_price))
