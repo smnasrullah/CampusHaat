@@ -242,11 +242,11 @@ async def upload_image(listing_id: uuid.UUID, db: DB, user: SellerUser, file: Up
     return await listing_images.add_image(db, listing_id, user, file)
 
 
-@router.patch("/{listing_id}/images/order", response_model=list[ListingImageOut])
+@router.patch("/{listing_id}/images/order", response_model=list[ListingImageOut], dependencies=[_CHANGES])
 async def reorder_images(listing_id: uuid.UUID, body: ImageOrderIn, db: DB, user: ActiveUser):
     return await listing_images.reorder_images(db, listing_id, user, body.image_ids)
 
 
-@router.delete("/{listing_id}/images/{image_id}", status_code=204)
+@router.delete("/{listing_id}/images/{image_id}", status_code=204, dependencies=[_CHANGES])
 async def delete_image(listing_id: uuid.UUID, image_id: uuid.UUID, db: DB, user: ActiveUser):
     await listing_images.delete_image(db, listing_id, user, image_id)
