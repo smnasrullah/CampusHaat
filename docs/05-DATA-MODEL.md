@@ -133,3 +133,6 @@ Jobs and contracts (Phase 7, migration 0009):
 - `milestone_submissions`: every hand-in, with `files` = private storage keys + display names. `contract_events`: append-only timeline. `contracts`: `closed_at`, latest dispute and the admin's note.
 
 Money columns are `Numeric(12,2)` (never float). All timestamps are timezone-aware UTC (`UTCDateTime`). Schema source of truth: the migrations in `backend/alembic/versions/`.
+
+## Account self service (Phase 23-1, migration 0018)
+`users.status` may be `deactivated`. `profiles.institution_changed_at` limits a university change to once in 30 days; `profiles.avatar_key` (`avatars/<random>/<random>.webp`) holds the photo. `listings.hidden_with_account` marks what deactivating paused, so signing in brings back exactly that.

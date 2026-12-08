@@ -194,7 +194,7 @@ async def test_deleting_listing_hides_it_and_keeps_the_photos_for_restore(client
     assert len(stored_files()) == 4  # removed 30 days later by services/listings.purge_deleted
     assert (await client.get(media_path(img["url"]))).status_code == 200
     assert (await client.get(f"/listings/{lid}")).status_code == 404  # gone for visitors
-    assert (await client.get(f"/listings/{lid}", headers=owner["headers"])).status_code == 404
+    assert (await client.get(f"/listings/{lid}", headers=owner["headers"])).status_code == 200  # theirs to look at and restore
     r = await upload(client, owner, lid, picture())
     assert r.status_code == 400 and r.json()["detail"]["code"] == "listing_unavailable"
 

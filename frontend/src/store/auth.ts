@@ -12,7 +12,7 @@ export interface Me {
   phone: string;
   full_name: string;
   username: string | null;
-  status: 'pending_verify' | 'pending_kyc' | 'active' | 'suspended' | 'blocked' | 'closed';
+  status: 'pending_verify' | 'pending_kyc' | 'active' | 'suspended' | 'blocked' | 'closed' | 'deactivated';
   account_type: AccountType;
   /** delivery / shop: the admin's decision on the account (after its NID). Null for user and admin accounts. */
   approval_status: ApprovalStatus | null;
@@ -20,7 +20,7 @@ export interface Me {
   /** The Gmail address was proven with a code (sign-up, adding Gmail codes, or a claim). */
   email_verified?: boolean;
   kyc_deadline: string | null;
-  profile: { profession: string | null; institution_id: string | null; department: string | null; bio: string | null; skills: string[]; language: string; theme: string } | null;
+  profile: { profession: string | null; institution_id: string | null; department: string | null; bio: string | null; skills: string[]; language: string; theme: string; avatar_url?: string | null } | null;
   rating_as_seller: number;
   rating_as_buyer: number;
   rating_count: number;

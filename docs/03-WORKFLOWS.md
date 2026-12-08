@@ -73,6 +73,8 @@ stateDiagram-v2
   PENDING_KYC --> CLOSED: rejected, or deadline passed with no NID submitted (delivery / shop only)
   CLOSED --> PENDING_KYC: admin reopen of a delivery / shop account (new deadline)
   CLOSED --> ACTIVE: admin reopen of a user account (no NID)
+  ACTIVE --> DEACTIVATED: owner (user account), password + code; refused while orders, contracts, open posts or money remain
+  DEACTIVATED --> ACTIVE: the next successful sign-in
   ACTIVE --> SUSPENDED: admin
   ACTIVE --> BLOCKED: admin
   SUSPENDED --> ACTIVE: admin unblock

@@ -220,7 +220,7 @@ export function Thread({ conv, admin = false, onBack, quickReplies, compact = fa
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <div className="flex items-center gap-1 border-b border-border px-2 py-2">
         <button type="button" className={clsx('icon-btn', !compact && 'md:hidden')} onClick={onBack} aria-label={t('common.back')}><ArrowLeft className="h-5 w-5" aria-hidden /></button>
-        <Avatar name={title} size={40} className="ml-1" />
+        <Avatar name={title} src={conv.participants.length === 1 ? conv.participants[0].avatar_url : null} size={40} className="ml-1" />
         <div className="min-w-0 flex-1 px-2">
           <h2 className="truncate font-semibold">{title}</h2>
           <p className="truncate text-xs text-muted-fg" aria-live="polite">

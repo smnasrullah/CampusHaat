@@ -1225,7 +1225,9 @@
     "report_not_found": "That report does not exist.",
     "assignee_not_admin": "Only an admin can be given a report.",
     "listing_has_open_orders": "An order on this item is still open. You can delete it after the order is finished.",
-    "listing_sold_out": "This item is sold out. Add stock first."
+    "listing_sold_out": "This item is sold out. Add stock first.",
+    "institution_change_too_soon": "You changed your university recently. You can change it again 30 days after that.",
+    "account_has_open_business": "Something is still open on your account."
   },
   "photos": {
     "title": "Photos",
@@ -1523,7 +1525,15 @@
     "skills": "Skills (comma separated)",
     "saved": "Profile saved",
     "reduceEffects": "Reduce effects",
-    "reduceEffectsHint": "Turns off animation and the effects that follow the mouse, on this device."
+    "reduceEffectsHint": "Turns off animation and the effects that follow the mouse, on this device.",
+    "photo": "Profile photo",
+    "photoHint": "Shown to people you chat with. JPG, PNG or WEBP up to 5 MB.",
+    "photoAdd": "Add photo",
+    "photoChange": "Change photo",
+    "photoRemove": "Remove photo",
+    "university": "University or medical college",
+    "universityHint": "It decides which university-only posts you see. You can change it once in 30 days.",
+    "department": "Department"
   },
   "contract": {
     "empty": "No contracts yet",
@@ -1637,7 +1647,8 @@
     "active": "Active",
     "suspended": "Suspended",
     "blocked": "Blocked",
-    "closed": "Closed"
+    "closed": "Closed",
+    "deactivated": "Deactivated"
   },
   "pay": {
     "bkash": "bKash",
@@ -1977,6 +1988,16 @@
     },
     "support": {
       "report": "Report to admin sent"
+    },
+    "profile": {
+      "avatar_set": "Profile photo set",
+      "avatar_remove": "Profile photo removed",
+      "institution_change": "University changed"
+    },
+    "account": {
+      "deactivate": "Account deactivated by its owner",
+      "reactivate": "Account reactivated by signing in",
+      "delete_request": "Account deletion requested"
     }
   },
   "guest": {
@@ -2650,5 +2671,22 @@
     "byMe": "I wrote",
     "aboutMe": "About me",
     "emptyReceived": "Nobody has reviewed you yet"
+  },
+  "leave": {
+    "title": "Leave CampusHaat",
+    "intro": "Take a break, or ask us to delete your account.",
+    "deactivate": "Deactivate account",
+    "deactivateExplain": "Your listings are hidden and every device is signed out. Sign in again to bring everything back.",
+    "deactivateYes": "Deactivate now",
+    "delete": "Ask to delete account",
+    "deleteExplain": "This sends a request to the admin team. They answer in your support chat. Nothing changes until then.",
+    "deleteYes": "Send request",
+    "requested": "Request sent. The admin team will answer in your support chat.",
+    "open": {
+      "orders": "Finish or cancel your open orders.",
+      "contracts": "Finish or close your running contracts.",
+      "posts": "Close your job posts that are still hiring.",
+      "money": "Wait until the money owed to you has been paid out."
+    }
   }
 }

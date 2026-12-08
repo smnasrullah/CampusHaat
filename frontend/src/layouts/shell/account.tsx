@@ -67,7 +67,7 @@ export function AccountMenu() {
       label={t('nav.account')}
       trigger={
         <button type="button" className="flex h-11 max-w-40 items-center gap-2 rounded-full pl-1 pr-2 hover:bg-muted">
-          <Avatar name={me.full_name} size={32} />
+          <Avatar name={me.full_name} src={me.profile?.avatar_url} size={32} />
           <span className="truncate text-sm font-medium max-xl:sr-only">{first}</span>
           <span className="sr-only">{t('nav.account')}</span>
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-fg max-xl:hidden" aria-hidden />

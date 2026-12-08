@@ -10,6 +10,8 @@ mindmap
       Register: profession, university for students and teachers
       Verify with ONE method: Google Authenticator or Gmail code, Gmail off by default
       Backup codes
+      Profile photo, university change once in 30 days
+      Deactivate, or ask the admin to delete
       Forgot password via any enabled method or a backup code
       Email claim, recovery without SMS
       NID KYC for delivery and shop only

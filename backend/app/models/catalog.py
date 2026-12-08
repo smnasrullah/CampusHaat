@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, CheckConstraint, Date, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, Date, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin, UTCDateTime, enum_type
@@ -61,6 +61,7 @@ class Listing(Base, IdMixin, TimestampMixin, SearchColumns):
     archived_from: Mapped[str | None] = mapped_column(String(40), nullable=True)  # the status to restore
     removed_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)  # the admin's words, shown to the seller
     view_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    hidden_with_account: Mapped[bool] = mapped_column(default=False, server_default=false())  # paused by deactivating
     images: Mapped[list["ListingImage"]] = relationship(order_by="ListingImage.position", cascade="all, delete-orphan", lazy="selectin")
 
 

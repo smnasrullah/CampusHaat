@@ -57,7 +57,7 @@ DIGEST_MAX_AGE = timedelta(days=7)
 KEEP_DAYS = 30
 MAX_SUBSCRIPTIONS = 10  # per user; the oldest is dropped
 _IN_APP_ONLY = {"title"}  # free text written by another user: shown in the app, never mailed or pushed
-_OFF_ACCOUNT = {AccountStatus.BLOCKED, AccountStatus.SUSPENDED, AccountStatus.CLOSED}
+_OFF_ACCOUNT = {AccountStatus.BLOCKED, AccountStatus.SUSPENDED, AccountStatus.CLOSED, AccountStatus.DEACTIVATED}
 
 
 # ------------------------------------------------------------------ in-app

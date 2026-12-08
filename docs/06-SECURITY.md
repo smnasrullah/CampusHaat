@@ -248,3 +248,9 @@ This is a privacy boundary: a guest answer is built field by field (`schemas/pub
 14. Guest masking covers email addresses and Bangladeshi mobile numbers. It does not recognise street addresses, handles, spelled-out numbers or text inside photos, and the guest listing search still matches the unmasked description (a number someone already knows can be confirmed). Public posts and listings are public: say so to sellers.
 15. The per-IP guest limits count a whole campus behind one address together.
 16. A posting chat still uses the older rule (`postings.can_see`): an account whose NID is not approved, holding a post's id and its poster's id, can open a chat on a PRIVATE post that invites its (possibly unproven) email address, or a UNIVERSITY post of the university it declared, and sees the title. It cannot read the post.
+
+## Account self service (Phase 23-1)
+- Deactivate and delete-request need the password **and** a fresh code of an enrolled method; both are rate limited, audited and only for `user` accounts. A wrong password counts towards the account lockout.
+- Deactivating revokes every session and clears the refresh cookie. A deactivated account's chats are read-only for others and it gets no email or push.
+- Profile photos are decoded and re-encoded (EXIF, GPS and appended payloads dropped) and served, like listing photos, without sign-in at a random address that does not contain the account id. A replaced or removed photo's file is deleted.
+- The university is self-declared; it can move once in 30 days and each change is audited.

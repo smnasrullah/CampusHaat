@@ -1,15 +1,15 @@
 import uuid
 
 import jwt
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import select
 
 from app.core import kv
 from app.core.captcha import CaptchaRequired
 from app.core.config import get_settings
-from app.core.deps import DB, CurrentUser, approval_status, audit, current_user_any
-from app.core.errors import bad_request, not_found, unauthorized
+from app.core.deps import DB, CurrentUser, MemberUser, approval_status, audit, current_user_any
+from app.core.errors import bad_request, forbidden, not_found, unauthorized
 from app.core.ratelimit import RateLimit
 from app.core.security import (
     decode_jwt,
@@ -22,6 +22,7 @@ from app.core.security import (
     verify_totp,
 )
 from app.models import BackupCode, RefreshToken, User, UserSession
+from app.models.enums import AccountType
 from app.models.base import utcnow
 from app.schemas.api import (
     BackupCodesOut,
@@ -43,6 +44,7 @@ from app.schemas.api import (
     MfaRequired,
     PasswordChangeIn,
     PasswordResetIn,
+    LeaveIn,
     ProfileUpdate,
     RecoveryCompleteIn,
     RecoveryStartIn,
@@ -63,7 +65,7 @@ from app.schemas.api import (
     TotpSetupInfo,
     VerificationOverview,
 )
-from app.services import accounts
+from app.services import account_self, accounts
 from app.services import recovery as recovery_svc
 from app.services import registration as reg
 from app.services import signin
@@ -366,9 +368,38 @@ async def get_me(db: DB, user: User = Depends(current_user_any)):
     return await _me(db, user)
 
 
+@me_router.put("/avatar", response_model=MeOut, dependencies=[Depends(RateLimit(10, 600, "me-avatar"))])
+async def set_avatar(file: UploadFile, db: DB, user: CurrentUser, request: Request):
+    await audit(db, "profile.avatar_set", user, "user", user.id, request)
+    await account_self.set_avatar(db, user, file)
+    return await _me(db, user)
+
+
+@me_router.delete("/avatar", response_model=MeOut, dependencies=[Depends(RateLimit(10, 600, "me-avatar"))])
+async def remove_avatar(db: DB, user: CurrentUser, request: Request):
+    await audit(db, "profile.avatar_remove", user, "user", user.id, request)
+    await account_self.remove_avatar(db, user)
+    return await _me(db, user)
+
+
+@me_router.post("/deactivate", status_code=204, dependencies=[Depends(RateLimit(5, 600, "me-deactivate"))])
+async def deactivate(body: LeaveIn, db: DB, user: MemberUser, request: Request, response: Response):
+    await account_self.deactivate(db, user, body.password, body.proof_method, body.code, request)
+    response.delete_cookie(REFRESH_COOKIE, path=f"{get_settings().api_prefix}/auth")
+
+
+@me_router.post("/delete-request", status_code=204, dependencies=[Depends(RateLimit(5, 600, "me-delete-request"))])
+async def delete_request(body: LeaveIn, db: DB, user: MemberUser, request: Request):
+    await account_self.request_deletion(db, user, body.password, body.proof_method, body.code, request)
+
+
 @me_router.patch("", response_model=MeOut)
-async def update_me(body: ProfileUpdate, db: DB, user: CurrentUser):
+async def update_me(body: ProfileUpdate, db: DB, user: CurrentUser, request: Request):
     data = body.model_dump(exclude_unset=True)
+    if institution := data.pop("institution_id", None):
+        if user.account_type != AccountType.USER:
+            raise forbidden("account_type_forbidden")
+        await account_self.set_institution(db, user, institution, request)
     for k in ("skills", "language", "theme"):  # these have no "empty" value: null means "leave it"
         if k in data and data[k] is None:
             del data[k]

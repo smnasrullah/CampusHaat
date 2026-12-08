@@ -42,8 +42,9 @@ from app.core.security import (
     verify_password,
 )
 from app.models import User
-from app.models.enums import AccountType
+from app.models.enums import AccountStatus, AccountType
 from app.schemas.api import EmailOtpSendIn, LoginIn, LoginVerifyIn, MethodSetupRequired, MethodUse, MfaRequired, PasswordResetIn, TokenOut, TotpSetupInfo
+from app.services import account_self
 from app.services import registration as reg
 from app.services.accounts import (
     check_account_open,
@@ -159,6 +160,8 @@ async def login_verify(db: AsyncSession, body: LoginVerifyIn, request: Request, 
     user.failed_logins, user.locked_until = 0, None
     if body.method != BACKUP:
         await registry.mark_used(db, user, body.method)
+    if user.status == AccountStatus.DEACTIVATED:
+        await account_self.reactivate(db, user, request)
     access = await issue_session(db, user, request, response, bg)
     await audit(db, "auth.login", user, "user", user.id, request, method=body.method)
     return token_out(request, access, user)

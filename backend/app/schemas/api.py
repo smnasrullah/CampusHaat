@@ -374,6 +374,12 @@ class ProfileOut(ORM):
     skills: list[str]
     language: str
     theme: str
+    avatar_key: str | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def avatar_url(self) -> str | None:
+        return media_url(self.avatar_key) if self.avatar_key else None
 
 
 class MeOut(BaseModel):
@@ -403,6 +409,15 @@ class ProfileUpdate(BaseModel):
     area_id: uuid.UUID | None = None
     language: str | None = Field(default=None, pattern="^(bn|en)$")
     theme: str | None = Field(default=None, pattern="^(light|dark|system)$")
+    institution_id: uuid.UUID | None = None  # user accounts, once in 30 days; null leaves it
+
+
+class LeaveIn(BaseModel):
+    """Deactivating or asking for deletion: the password and a fresh code of an enrolled method."""
+
+    password: str = Field(min_length=1, max_length=200)
+    proof_method: Literal["totp", "email_otp"] = "totp"
+    code: str = Field(min_length=6, max_length=8)
 
 
 # ------------------------------------------------------------ geo/catalog
@@ -1206,6 +1221,7 @@ class ParticipantOut(BaseModel):
     account_type: AccountType
     online: bool
     blocked_by_me: bool
+    avatar_url: str | None = None
     last_seen_at: datetime | None = None  # only when both sides show "last seen" and they are offline
 
 

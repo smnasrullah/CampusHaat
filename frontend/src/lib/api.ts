@@ -147,6 +147,7 @@ export interface MyListings { items: MyListing[]; total: number; page: number; p
 export interface CategorySection { category: Category; total: number; items: Listing[] }
 export interface CartLine { quantity: number; listing: Listing }
 export interface Participant {
+  avatar_url?: string | null;
   id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; online: boolean; blocked_by_me: boolean;
   /** only when both sides show "last seen" and they are offline */
   last_seen_at?: string | null;

@@ -95,6 +95,7 @@ class Profile(Base, TimestampMixin):
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
     skills: Mapped[list[str]] = mapped_column(JSON, default=list)
     avatar_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    institution_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     language: Mapped[str] = mapped_column(String(5), default="bn")
     theme: Mapped[str] = mapped_column(String(10), default="system")
 

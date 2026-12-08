@@ -6,7 +6,9 @@ import { NestedPage, PageHeader } from '@/components/ui';
 import { BlockedPeople, ChatPrivacy } from '@/features/messenger/ChatSettings';
 import { setLanguage } from '@/i18n';
 import type { Lang } from '@/i18n/format';
+import { useAuth } from '@/store/auth';
 import { useTheme, type Mode } from '@/theme/ThemeProvider';
+import { LeaveAccount } from './LeaveAccount';
 import { SETTINGS_TABS, settingsPath } from './tabs';
 
 export function SettingsLayout() {
@@ -35,11 +37,13 @@ export function SettingsLayout() {
 
 export function PrivacyPage() {
   const { t } = useTranslation();
+  const me = useAuth((s) => s.me);
   return (
     <div className="max-w-2xl space-y-8">
       <PageHeader title={t('settings.tab.privacy')} sub={t('settings.privacySub')} />
       <ChatPrivacy />
       <BlockedPeople />
+      {me?.account_type === 'user' && <LeaveAccount />}
     </div>
   );
 }

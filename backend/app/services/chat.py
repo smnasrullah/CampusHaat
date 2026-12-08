@@ -48,7 +48,7 @@ from app.core.errors import bad_request, conflict, forbidden, not_found, too_man
 from app.core.images import read_image_upload, reencode
 from app.core.kv import get_kv
 from app.core.ratelimit import check_limit
-from app.core.storage import get_private_storage
+from app.core.storage import get_private_storage, media_url
 from app.models import (
     ChatReceiptMark,
     Contract,
@@ -84,7 +84,7 @@ COURIER_JOINS_AT = {
     OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.DISPUTED, OrderStatus.REFUNDED,
 }
 _RUNNING_CONTRACT = {ContractStatus.ACTIVE, ContractStatus.DISPUTED}
-_GONE = {AccountStatus.BLOCKED, AccountStatus.CLOSED, AccountStatus.SUSPENDED}  # their chats become read-only
+_GONE = {AccountStatus.BLOCKED, AccountStatus.CLOSED, AccountStatus.SUSPENDED, AccountStatus.DEACTIVATED}  # their chats become read-only
 _KNOWN = (RequestState.NONE, RequestState.ACCEPTED)
 QUOTE_CHARS = 200
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|info|xyz|io|me|ly|link|bd|top|site|online|shop|app|click)\b", re.I)
@@ -873,6 +873,7 @@ async def list_conversations(db: AsyncSession, user: User, limit: int = 100, *, 
         others.setdefault(m.conversation_id, []).append(m)
     people = {m.user_id for m in member_rows}
     names = await display_names(db, people, user)
+    photos = dict((await db.execute(select(Profile.user_id, Profile.avatar_key).where(Profile.user_id.in_(people)))).all()) if people else {}
     flags = dict((await db.execute(select(User.id, User.chat_read_receipts).where(User.id.in_(people)))).all()) if people else {}
     gone = set((await db.execute(select(User.id).where(User.id.in_(people), User.status.in_(_GONE)))).scalars()) if people else set()
     unread = await unread_counts(db, user.id, ids, requests=box == "requests" and only is None)
@@ -909,6 +910,7 @@ async def list_conversations(db: AsyncSession, user: User, limit: int = 100, *, 
             participants=[
                 ParticipantOut(id=m.user_id, name=names.get(m.user_id, ("—", AccountType.USER))[0], account_type=names.get(m.user_id, ("—", AccountType.USER))[1],
                                online=str(m.user_id) in online, blocked_by_me=m.user_id in mine,
+                               avatar_url=media_url(photos[m.user_id]) if c.kind != ConversationKind.SUPPORT and photos.get(m.user_id) else None,
                                last_seen_at=None if str(m.user_id) in online else last_seen.get(m.user_id))
                 for m in ms
             ],

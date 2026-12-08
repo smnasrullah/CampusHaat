@@ -37,6 +37,7 @@ class AccountStatus(S):
     SUSPENDED = "suspended"
     BLOCKED = "blocked"
     CLOSED = "closed"  # NID rejected / grace period expired
+    DEACTIVATED = "deactivated"  # the owner's own choice; the next sign-in brings it back (services/account_self.py)
 
 
 class EmailClaimStatus(S):

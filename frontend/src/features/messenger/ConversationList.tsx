@@ -35,7 +35,7 @@ export function ConversationRow({ c, active, onOpen }: { c: Conversation; active
       <button type="button" onClick={() => onOpen(c.id)} aria-current={active ? 'true' : undefined}
         className={clsx('flex w-full items-center gap-3 border-b border-border px-3 py-3 text-left transition hover:bg-muted focus-visible:bg-muted', active && 'bg-primary/10')}>
         <span className="relative shrink-0">
-          <Avatar name={title} size={40} />
+          <Avatar name={title} src={c.participants.length === 1 ? c.participants[0].avatar_url : null} size={40} />
           {online && <span role="img" aria-label={t('chat.online')} className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card bg-success" />}
         </span>
         <span className="min-w-0 flex-1">
