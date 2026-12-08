@@ -182,7 +182,7 @@ async def shop_summary(db: AsyncSession, shop: User) -> ShopDashboard:
     low = (
         await db.execute(
             select(Listing.id, Listing.title, Listing.quantity)
-            .where(Listing.seller_id == shop.id, Listing.status == ListingStatus.ACTIVE, Listing.quantity <= func.coalesce(Listing.low_stock_at, stock.LOW_AT))
+            .where(Listing.seller_id == shop.id, stock.IS_LOW)
             .order_by(Listing.quantity, Listing.title)
             .limit(8)
         )

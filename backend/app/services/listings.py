@@ -70,6 +70,15 @@ async def check_references(db: AsyncSession, data: dict) -> None:
             raise bad_request(code)
 
 
+def set_stock(db: AsyncSession, row: Listing, quantity: int, reason: str, actor_id: uuid.UUID) -> None:
+    """The seller's new number; the status follows the stock."""
+    stock.move(db, row, quantity, reason, actor_id)
+    if row.quantity == 0:
+        row.status = S.SOLD
+    elif row.status == S.SOLD:
+        _resume(row)
+
+
 async def update_listing(db: AsyncSession, listing_id: uuid.UUID, user: User, changes: dict) -> Listing:
     row = await _editable(db, listing_id, user)
     await check_references(db, changes)
@@ -82,12 +91,8 @@ async def update_listing(db: AsyncSession, listing_id: uuid.UUID, user: User, ch
         raise conflict("stock_changed", "The stock changed while you were editing.")
     for k, v in changes.items():
         setattr(row, k, v)
-    if quantity is not None:  # status follows stock
-        stock.move(db, row, quantity, stock.EDIT, user.id)
-        if row.quantity == 0:
-            row.status = S.SOLD
-        elif row.status == S.SOLD:
-            _resume(row)
+    if quantity is not None:
+        set_stock(db, row, quantity, stock.EDIT, user.id)
     if status == S.PAUSED.value:
         _pause(row)
     elif status == S.ACTIVE.value:
@@ -238,7 +243,8 @@ _SEARCHED = (Listing.title, Listing.author, Listing.isbn, Listing.course_code, L
 
 
 async def overview(
-    db: AsyncSession, user: User, *, status: str | None, q: str | None, sort: str, attention: bool, page: int, page_size: int, item: uuid.UUID | None = None
+    db: AsyncSession, user: User, *, status: str | None, q: str | None, sort: str, attention: bool, page: int, page_size: int, item: uuid.UUID | None = None,
+    category_id: uuid.UUID | None = None,
 ) -> dict:
     mine = Listing.seller_id == user.id
     where = [mine]
@@ -252,6 +258,8 @@ async def overview(
         where.append(or_(*(c.icontains(q.strip(), autoescape=True) for c in _SEARCHED)))
     if attention:
         where.append(needs_attention())
+    if category_id is not None:
+        where.append(Listing.category_id == category_id)
 
     total = (await db.execute(select(func.count()).select_from(Listing).where(*where))).scalar_one()
     stmt = select(Listing).where(*where).order_by(*SORTS[sort], Listing.id).offset((page - 1) * page_size).limit(page_size)

@@ -124,10 +124,11 @@ async def my_listings(
     sort: str = Query(default="newest", pattern="^(newest|oldest|updated|price_asc|price_desc|views)$"),
     attention: bool = False,
     item: uuid.UUID | None = None,
+    category_id: uuid.UUID | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=24, ge=1, le=100),
 ):
-    found = await listings.overview(db, user, status=status, q=q, sort=sort, attention=attention, page=page, page_size=page_size, item=item)
+    found = await listings.overview(db, user, status=status, q=q, sort=sort, attention=attention, page=page, page_size=page_size, item=item, category_id=category_id)
     items = [
         MyListingOut(
             **dict(ListingOut.model_validate(row)), updated_at=row.updated_at, view_count=row.view_count, removed_reason=row.removed_reason,

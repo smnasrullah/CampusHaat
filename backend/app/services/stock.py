@@ -6,14 +6,18 @@ from __future__ import annotations
 
 import uuid
 
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Listing, StockMovement
+from app.models.enums import ListingStatus
 from app.services.notifications import notify
 
 LOW_AT = 3  # "running low" when the shop set no level of its own
 
 CREATED, ORDER, RESTOCK, EDIT, IMPORT, SOLD = "created", "order", "restock", "edit", "import", "sold"
+# on sale (or sold out) and at its level or below
+IS_LOW = Listing.status.in_([ListingStatus.ACTIVE, ListingStatus.SOLD]) & (Listing.quantity <= func.coalesce(Listing.low_stock_at, LOW_AT))
 
 
 def low_at(listing: Listing) -> int:

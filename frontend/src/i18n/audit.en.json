@@ -208,7 +208,9 @@
       "profile_updated": "Courier changed vehicle, areas or hours"
     },
     "shop": {
-      "profile_update": "Shop profile changed"
+      "profile_update": "Shop profile changed",
+      "catalogue_export": "Downloaded the shop’s item list",
+      "catalogue_import": "Imported shop items from a file"
     }
   }
 }

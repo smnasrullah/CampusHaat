@@ -1,11 +1,15 @@
 """The shop console's endpoints (HTTP only; the rules live in services.shop). Everything is the caller's own shop:
 no route takes a shop id."""
-from fastapi import APIRouter, Depends, Query, Request
+import uuid
 
-from app.core.deps import DB, ShopAccount, ShopUser, audit
+from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
+from fastapi.responses import JSONResponse
+
+from app.core.deps import DB, IdempotencyKey, ShopAccount, ShopUser, audit
 from app.core.ratelimit import check_limit
-from app.schemas.api import ShopHistoryOut, ShopProfileIn, ShopProfileOut, ShopQueueOut
-from app.services.shop import profile, queue
+from app.schemas.api import CsvReportOut, ShopCategoryOut, ShopHistoryOut, ShopProfileIn, ShopProfileOut, ShopQueueOut, StockHistoryOut, StockLevelsOut
+from app.services import idempotency as idem
+from app.services.shop import catalogue_csv, profile, queue, stock_pages
 
 router = APIRouter(prefix="/shop", tags=["shop"])
 
@@ -40,3 +44,49 @@ async def change_profile(body: ShopProfileIn, db: DB, shop: ShopUser, request: R
     changed = await profile.update(db, shop, body)
     await audit(db, "shop.profile_update", shop, "user", shop.id, request, fields=",".join(changed))
     return profile.out(await profile.mine(db, shop))
+
+
+# ------------------------------------------------------------ inventory
+@router.get("/stock", response_model=StockLevelsOut, dependencies=[limit("stock", 120)])
+async def stock_levels(db: DB, shop: ShopUser, q: str | None = Query(default=None, max_length=100), low: bool = False,
+                       page: int = Query(default=1, ge=1), page_size: int = Query(default=50, ge=1, le=100)):
+    return await stock_pages.levels(db, shop, q=q, low=low, page=page, page_size=page_size)
+
+
+@router.get("/stock/{listing_id}/history", response_model=StockHistoryOut, dependencies=[limit("stock_history", 120)])
+async def stock_history(listing_id: uuid.UUID, db: DB, shop: ShopUser):
+    return await stock_pages.history(db, shop, listing_id)
+
+
+@router.get("/categories", response_model=list[ShopCategoryOut], dependencies=[limit("categories", 60)])
+async def my_categories(db: DB, shop: ShopUser):
+    return await stock_pages.categories(db, shop)
+
+
+# ------------------------------------------------------------ CSV
+def attachment(body: str, name: str) -> Response:
+    return Response(body, media_type="text/csv; charset=utf-8", headers={"Cache-Control": "no-store", "Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/listings.csv", response_class=Response, dependencies=[limit("listings_csv", 10)])
+async def export_listings(db: DB, shop: ShopUser, request: Request):
+    body = await catalogue_csv.export(db, shop)
+    await audit(db, "shop.catalogue_export", shop, "user", shop.id, request)
+    return attachment(body, "campushaat-items.csv")
+
+
+@router.post("/import/preview", response_model=CsvReportOut, dependencies=[limit("import_preview", 30, 3600)])
+async def preview_import(db: DB, shop: ShopUser, file: UploadFile = File(...)):
+    rows, _ = await catalogue_csv.read(file)
+    return await catalogue_csv.run(db, shop, rows, apply=False)
+
+
+@router.post("/import", response_model=CsvReportOut, dependencies=[limit("import", 5, 3600)])
+async def import_listings(db: DB, shop: ShopUser, request: Request, file: UploadFile = File(...), idempotency_key: IdempotencyKey = None):
+    rows, fingerprint = await catalogue_csv.read(file)
+    rec = await idem.begin(db, shop.id, "shop-import", idempotency_key, {"file": fingerprint})
+    if isinstance(rec, JSONResponse):
+        return rec
+    report = await catalogue_csv.run(db, shop, rows, apply=True)
+    await audit(db, "shop.catalogue_import", shop, "user", shop.id, request, created=report.create, updated=report.update)
+    return idem.finish(rec, report)

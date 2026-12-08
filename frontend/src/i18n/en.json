@@ -1281,7 +1281,13 @@
     "handoff_code_not_available": "The delivery code shows only while the delivery is running.",
     "handoff_proof_required": "Enter the buyer's code, or say why there is none.",
     "wrong_handoff_code": "That code does not match. Ask the buyer to read it again.",
-    "handoff_code_locked": "Too many wrong codes. Deliver without a code and say why."
+    "handoff_code_locked": "Too many wrong codes. Deliver without a code and say why.",
+    "csv_unreadable": "This file could not be read. Save it as “CSV UTF-8” and try again.",
+    "csv_empty": "The file has no items in it.",
+    "csv_unknown_column": "A column name is not recognised. Download your items and keep the first row as it is.",
+    "csv_too_many_rows": "The file has more than 500 items. Split it into smaller files.",
+    "csv_too_large": "The file is larger than 1 MB.",
+    "csv_has_errors": "Nothing was imported. Fix the listed rows and try again."
   },
   "photos": {
     "title": "Photos",

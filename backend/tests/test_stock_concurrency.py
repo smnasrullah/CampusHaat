@@ -81,3 +81,16 @@ async def test_bulk_and_cancellations_and_orders_do_not_deadlock(client, world):
     assert all(r.status_code < 500 for r in rs), [r.text for r in rs if r.status_code >= 500]
     for lid in ids:
         assert await books_balance(lid) == 50 - await sold_units(lid) + N  # the N cancelled units came back
+
+
+async def test_an_order_and_an_import_at_once_lose_nothing(client, world):
+    lid, shop, buyer = world["ids"][0], world["shop"], world["buyers"][0]  # stock 2
+    sheet = f"id,quantity,stock_at_export\n{lid},10,2\n".encode()
+    bought, imported = await asyncio.gather(
+        order(client, buyer, (lid, 1)),
+        client.post("/shop/import", headers=h.ik(shop["headers"]), files={"file": ("items.csv", sheet, "text/csv")}),
+    )
+    assert bought.status_code == 201, bought.text
+    assert imported.status_code in (200, 400), imported.text
+    # import first: 10, then one sold. Sale first: the file's 2 was stale and the import was refused.
+    assert await books_balance(lid) == (9 if imported.status_code == 200 else 1)

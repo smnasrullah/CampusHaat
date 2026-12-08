@@ -773,6 +773,62 @@ class ShopProfileOut(BaseModel):
     rating: float
 
 
+class StockLevelOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    status: str
+    price: Decimal
+    quantity: int
+    low_stock_at: int | None  # the shop's own level, if it set one
+    level: int
+    low: bool
+
+
+class StockLevelsOut(BaseModel):
+    items: list[StockLevelOut]
+    total: int
+    page: int
+    page_size: int
+    default_level: int
+
+
+class StockMovementOut(BaseModel):
+    change: int
+    quantity_after: int
+    reason: str
+    by: str  # you | buyer | admin | system
+    order_id: uuid.UUID | None
+    order_no: str | None
+    at: datetime
+
+
+class StockHistoryOut(BaseModel):
+    title: str
+    quantity: int
+    items: list[StockMovementOut]
+
+
+class ShopCategoryOut(BaseModel):
+    category_id: uuid.UUID | None
+    name_en: str | None
+    name_bn: str | None
+    total: int
+    on_sale: int
+
+
+class CsvErrorOut(BaseModel):
+    row: int
+    column: str
+    code: str
+
+
+class CsvReportOut(BaseModel):
+    create: int
+    update: int
+    unchanged: int
+    errors: list[CsvErrorOut]
+
+
 class ShopOrderOut(OrderOut):
     buyer_first_name: str = ""
 
