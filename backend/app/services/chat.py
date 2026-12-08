@@ -889,11 +889,8 @@ async def list_conversations(db: AsyncSession, user: User, limit: int = 100, *, 
     labels = await _context_labels(db, convs)
     mine, theirs = await blocks_of(db, user.id)
     running = await _running(db, convs)
-    online = await realtime.get_broker().online(str(u) for u in await presence_audience(db, user.id))
-    last_seen_ok = set(await presence_audience(db, user.id, User.chat_show_last_seen))
-    last_seen: dict = {}
-    if last_seen_ok:
-        last_seen = {uid: at for uid, at in (await db.execute(select(User.id, User.last_seen_at).where(User.id.in_(last_seen_ok)))).all()}
+    may_see_online, last_seen = await _partner_presence(db, user, mine | theirs)
+    online = await realtime.get_broker().online(str(u) for u in may_see_online)
 
     out = []
     for c in convs:
@@ -970,6 +967,23 @@ async def search_people(db: AsyncSession, user: User, q: str, account_type: Acco
 
 
 # ----------------------------------------------------------------- realtime
+async def _partner_presence(db: AsyncSession, user: User, blocked: set) -> tuple[set, dict]:
+    """presence_audience for both switches at once, for the conversation list: whose "online" I may see, and the
+    "last seen" of those who share it, in one query (the list already has my row and the blocked pairs)."""
+    if not (user.chat_show_online or user.chat_show_last_seen):
+        return set(), {}
+    M = ConversationMember
+    mine = select(M.conversation_id).join(Conversation, Conversation.id == M.conversation_id).where(M.user_id == user.id, Conversation.request_state.in_(_KNOWN))
+    rows = (await db.execute(
+        select(User.id, User.chat_show_online, User.chat_show_last_seen, User.last_seen_at)
+        .join(M, M.user_id == User.id).where(M.conversation_id.in_(mine), M.user_id != user.id).distinct()
+    )).all()
+    rows = [r for r in rows if r.id not in blocked]
+    online = {r.id for r in rows if user.chat_show_online and r.chat_show_online}
+    seen = {r.id: r.last_seen_at for r in rows if user.chat_show_last_seen and r.chat_show_last_seen}
+    return online, seen
+
+
 async def presence_audience(db: AsyncSession, user_id: uuid.UUID, flag=User.chat_show_online) -> list[uuid.UUID]:
     """Who may learn that I am online, and whose "online" I may see (it works both ways): people I share a chat with
     that is not a request, minus blocked pairs, minus anyone (me included) who turned "show online" off.
