@@ -116,11 +116,15 @@ test('screenshots of the shared core at 390 / 768 / 1280, bn / en, light / dark;
         await shot('settings-privacy');
         await page.goto('/app');
         await page.getByRole('button', { name: new RegExp(`^${tr(lang, 'nav.messages')}`) }).first().click();
-        await expect(page.getByRole('dialog', { name: tr(lang, 'nav.messages') })).toBeVisible();
+        await expect(page.getByRole('dialog', { name: tr(lang, 'nav.messages') }).getByText(buyer.fullName).first()).toBeVisible();
         await shot('quick-messenger');
         await page.keyboard.press('Escape');
         await who.context.setOffline(true);
         await expect(page.getByText(tr(lang, 'conn.offline'))).toBeVisible();
+        // the line sits right under the bar, never over the page's own controls
+        const bar = await page.locator('header').first().boundingBox();
+        const line = await page.locator('[data-connection]').boundingBox();
+        expect(Math.abs((line?.y ?? 0) - ((bar?.y ?? 0) + (bar?.height ?? 0))), `offline line ${width}`).toBeLessThanOrEqual(1);
         await shot('offline');
         await who.context.setOffline(false);
         await who.context.close();

@@ -48,6 +48,10 @@ export function AppShell({ type }: { type: AccountType }) {
   useRouteFocus(main);
   useArrivalHighlight(main);
   useEffect(() => setMore(false), [loc.pathname]);
+  useEffect(() => { // its one-row bar sets the height things stick under (index.css --header-h), not the public header's
+    document.documentElement.dataset.shell = 'app';
+    return () => { delete document.documentElement.dataset.shell; };
+  }, []);
   const toggle = () => setCollapsed((v) => { try { localStorage.setItem(KEY, v ? 'open' : 'collapsed'); } catch { /* private mode */ } return !v; });
 
   const bar = items.filter((i) => i.bar).slice(0, 4);
