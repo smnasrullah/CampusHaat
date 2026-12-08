@@ -10,7 +10,7 @@ import { api, errorMessage, type Conversation } from '@/lib/api';
 import {
   applyDelete, flatten, mergeOutbox, msgsKey, outbox, PAGE_SIZE, upsertMessage, useOutbox, type MessagePage, type MessagePages,
 } from '@/lib/chatCache';
-import { deliver, newOutboxItem, sendMessage } from '@/lib/chatSend';
+import { newOutboxItem, retryNow, sendMessage } from '@/lib/chatSend';
 import { useEffectsEnabled } from '@/lib/effects';
 import { setOpenConversation, useLive } from '@/lib/realtime';
 import type { ChatMessage, Quote } from '@/lib/socket';
@@ -196,7 +196,7 @@ export function Thread({ conv, admin = false, onBack, quickReplies, compact = fa
     setHighlight(id);
     setTimeout(() => setHighlight((h) => (h === id ? null : h)), 1600);
   };
-  const retry = (m: ChatMessage) => { const item = outbox.get().find((i) => i.clientMsgId === m.client_msg_id); if (item) void deliver(qc, item); };
+  const retry = (m: ChatMessage) => { if (m.client_msg_id) void retryNow(qc, m.client_msg_id); };
   const discard = (m: ChatMessage) => { if (m.client_msg_id) outbox.remove(m.client_msg_id); };
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_REPORT_MESSAGES ? (setProblem(t('chat.maxSelected', { n: MAX_REPORT_MESSAGES })), p) : [...p, id]));
   const stopSelecting = () => { setSelecting(false); setPicked([]); };

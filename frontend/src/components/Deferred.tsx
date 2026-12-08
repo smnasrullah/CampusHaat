@@ -2,6 +2,7 @@
  *  downloads the whole app shell). They load shortly after the page, or at once if a message is waiting. */
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { toastStore } from '@/lib/toast';
+import { ConnectionBanner } from './ConnectionBanner';
 
 const Toaster = lazy(() => import('./Toaster'));
 const Pwa = lazy(() => import('./Pwa'));
@@ -35,6 +36,7 @@ export function Deferred() {
       {/* live regions are on the page from the first render, so nothing said in them is missed */}
       <div role="status" aria-live="polite" className="sr-only">{say(false)}</div>
       <div role="alert" aria-live="assertive" className="sr-only">{say(true)}</div>
+      <ConnectionBanner />
       <Suspense fallback={null}>
         {(settled || items.length > 0) && <Toaster />}
         {settled && <Pwa />}

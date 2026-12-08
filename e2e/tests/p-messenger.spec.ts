@@ -69,6 +69,33 @@ test('the support chat reaches the admin inbox and the answer comes from "Campus
   await expect(log(u.page).getByText(t('chat.adminName')).first()).toBeVisible();
 });
 
+test('written offline: the messages wait, then each goes exactly once, in order, when the connection is back', async ({ actors }) => {
+  actors.allow(/^requestfailed .*ERR_INTERNET_DISCONNECTED/, 'the browser is taken offline on purpose');
+  actors.allow(/^console WebSocket connection to .* failed/, 'the live socket cannot connect while offline');
+  const mina = await actors.user('Mina');
+  const rafi = await actors.user('Rafi');
+  const conv = await json<{ id: string }>(mina.api.post('/conversations', { other_user_id: rafi.id, first_message: 'Hello from the library' }));
+  await mina.page.goto(`/app/messages?c=${conv.id}`);
+  await expect(log(mina.page).getByText('Hello from the library', { exact: true })).toBeVisible();
+  const posts: string[] = [];
+  mina.page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith(`/conversations/${conv.id}/messages`)) posts.push(r.url()); });
+
+  await mina.context.setOffline(true);
+  await expect(mina.page.getByText(t('conn.offline'))).toBeVisible();
+  await send(mina.page, 'Sent from the bus, one');
+  await send(mina.page, 'Sent from the bus, two');
+  expect(posts).toHaveLength(0); // nothing is tried while the browser says offline
+
+  await mina.context.setOffline(false);
+  await expect.poll(() => posts.length, { timeout: 15_000 }).toBe(2);
+  await expect(mina.page.getByText(t('conn.back'))).toBeVisible({ timeout: 15_000 });
+  const msgs = await json<{ body: string; seq: number }[]>(mina.api.get(`/conversations/${conv.id}/messages`));
+  const mine = msgs.filter((m) => m.body.startsWith('Sent from the bus')).sort((x, y) => x.seq - y.seq).map((m) => m.body);
+  expect(mine).toEqual(['Sent from the bus, one', 'Sent from the bus, two']);
+  await mina.page.waitForTimeout(3000); // a late retry or a second flush would post again
+  expect(posts).toHaveLength(2);
+});
+
 test('screenshots of the messenger, no console errors, nothing scrolls sideways', async ({ actors, admin }) => {
   const folder = process.env.E2E_SHOTS;
   test.skip(!folder, 'set E2E_SHOTS to a folder');

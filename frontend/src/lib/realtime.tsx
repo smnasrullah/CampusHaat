@@ -7,7 +7,8 @@ import i18n from '@/i18n';
 import { useAuth } from '@/store/auth';
 import { api, refreshSession, type Conversation } from './api';
 import { applyDelete, applyEdit, lastSeq, msgsKey, outbox, upsertMessage, type MessagePages } from './chatCache';
-import { retryOutbox } from './chatSend';
+import { flushOutbox, stopOutbox } from './chatSend';
+import { connection } from './connection';
 import { showDesktop } from './desktopNotify';
 import { resyncPush } from './push';
 import { createLiveSocket, type ChatMessage, type LiveEvent } from './socket';
@@ -99,7 +100,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         case 'ready':
           refetchChat();
           setOnline(new Set(e.online), true);
-          void retryOutbox(qc);
+          void flushOutbox(qc);
           if (openConversation) void catchUp(qc, openConversation).catch(() => {});
           qc.invalidateQueries({ queryKey: ['msgs'], refetchType: 'none' }); // other threads reload when opened
           break;
@@ -159,7 +160,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     };
 
     const stopTabs = listenToOtherTabs(qc); // notifications read / deleted in another tab (also when the socket is down)
-    const online = () => { void retryOutbox(qc); };
+    const online = () => { void flushOutbox(qc); };
     window.addEventListener('online', online);
     socket.current = createLiveSocket({
       url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/ws`,
@@ -167,7 +168,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       getTicket: async () => (await api.post<{ ticket: string }>('/ws/ticket')).data.ticket,
       refresh: refreshSession,
       onEvent,
-      onStatus: setConnected,
+      onStatus: (up) => { setConnected(up); connection.setSocket(up ? 'open' : 'down'); },
     });
     void resyncPush(userId).catch(() => {});
     return () => {
@@ -176,7 +177,9 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       socket.current?.close();
       socket.current = null;
       timers.forEach(clearTimeout);
+      stopOutbox();
       outbox.clear();
+      connection.setSocket('idle');
       setConnected(false);
       setTyping({});
     };

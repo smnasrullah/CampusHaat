@@ -1616,12 +1616,16 @@
     "checkDev": "Developer: run {{doctor}} to see what is wrong, or {{dev}} to start everything.",
     "stillDown": "Still no answer."
   },
+  "conn": {
+    "offline": "You are offline. Messages will send when you are back.",
+    "reconnecting": "Reconnecting…",
+    "back": "Back online"
+  },
   "pwa": {
     "install": "Add CampusHaat to your home screen.",
     "installCta": "Install",
     "newVersion": "A new version is ready.",
-    "reload": "Reload",
-    "offline": "You are offline. Some things may be out of date."
+    "reload": "Reload"
   },
   "notice": {
     "filter": "Show",

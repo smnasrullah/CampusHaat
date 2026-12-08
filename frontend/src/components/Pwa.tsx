@@ -1,7 +1,5 @@
-/** Installable app: the service worker, the install offer, "new version" and "you are offline". */
-import { WifiOff } from 'lucide-react';
-import { useEffect, useSyncExternalStore } from 'react';
-import { useTranslation } from 'react-i18next';
+/** Installable app: the service worker, the install offer and "new version". Offline is components/ConnectionBanner.tsx. */
+import { useEffect } from 'react';
 import i18n from '@/i18n';
 import { toast } from '@/lib/toast';
 
@@ -10,7 +8,6 @@ interface InstallEvent extends Event { prompt: () => Promise<void>; userChoice: 
 const ASKED = 'ch-install-asked';
 // an offer made before this code arrived is kept by components/Deferred.tsx
 let installOffer: InstallEvent | null = null;
-const subscribe = (l: () => void) => { addEventListener('online', l); addEventListener('offline', l); return () => { removeEventListener('online', l); removeEventListener('offline', l); }; };
 
 let registered = false;
 async function registerWorker() {
@@ -22,8 +19,6 @@ async function registerWorker() {
 }
 
 export default function Pwa() {
-  const { t } = useTranslation();
-  const online = useSyncExternalStore(subscribe, () => navigator.onLine);
   useEffect(() => {
     void registerWorker();
     const offer = () => {
@@ -39,9 +34,5 @@ export default function Pwa() {
     offer();
     return () => removeEventListener('beforeinstallprompt', capture);
   }, []);
-  return (
-    <div role="status" aria-live="polite">
-      {!online && <p className="fixed inset-x-0 top-[var(--header-h)] z-50 flex items-center justify-center gap-2 bg-fg px-4 py-2 text-center text-sm font-medium text-bg"><WifiOff className="h-4 w-4 shrink-0" aria-hidden />{t('pwa.offline')}</p>}
-    </div>
-  );
+  return null;
 }

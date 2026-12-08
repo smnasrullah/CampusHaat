@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  applyDelete, applyEdit, flatten, lastSeq, mergeOutbox, outboxAdd, outboxFail, outboxMessage, outboxRemove, outboxRetryable, outboxSending, upsertMessage,
+  applyDelete, applyEdit, flatten, lastSeq, mergeOutbox, outboxAdd, outboxFail, outboxMessage, outboxRemove, outboxDue, outboxSending, upsertMessage,
   type MessagePages, type OutboxItem,
 } from './chatCache';
 import type { ChatMessage } from './socket';
@@ -70,11 +70,17 @@ describe('outbox', () => {
     items = outboxFail(items, 'two22222', 'chat_blocked', false);
     expect(items.map((i) => i.state)).toEqual(['failed', 'failed']);
     // only the failure that may pass is sent again, with the same client id
-    expect(outboxRetryable(items).map((i) => i.clientMsgId)).toEqual(['one11111']);
+    expect(outboxDue(items).map((i) => i.clientMsgId)).toEqual(['one11111']);
     items = outboxSending(items, 'one11111');
     expect(items[0]).toMatchObject({ state: 'sending', error: null });
-    expect(outboxRetryable(items)).toEqual([]);
+    expect(outboxDue(items)).toEqual([]);
     expect(outboxRemove(items, 'one11111').map((i) => i.clientMsgId)).toEqual(['two22222']);
+  });
+
+  it('a queued message is due, oldest first, and looks like one being sent', () => {
+    const items = [item('late2222', { state: 'queued', createdAt: '2026-01-01T00:00:09Z' }), item('early111', { state: 'queued' })];
+    expect(outboxDue(items).map((i) => i.clientMsgId)).toEqual(['early111', 'late2222']);
+    expect(outboxMessage(items[0], 'u1').pending).toBe('sending');
   });
 
   it('adding the same client id twice keeps one item', () => {

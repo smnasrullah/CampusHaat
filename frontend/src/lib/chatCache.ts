@@ -79,7 +79,8 @@ export interface OutboxItem {
   replyToId: string | null;
   replyTo: Quote | null;
   file: File | null;
-  state: 'sending' | 'failed';
+  /** queued: waiting its turn (offline, or behind an older message of the same chat) */
+  state: 'queued' | 'sending' | 'failed';
   /** a network or server problem: worth retrying on its own. A refusal (blocked, too long...) is not. */
   retryable: boolean;
   /** the API error code of the last failure */
@@ -91,16 +92,18 @@ const upd = (items: OutboxItem[], id: string, patch: Partial<OutboxItem>) => ite
 export const outboxAdd = (items: OutboxItem[], item: OutboxItem): OutboxItem[] => [...items.filter((i) => i.clientMsgId !== item.clientMsgId), item];
 export const outboxRemove = (items: OutboxItem[], id: string): OutboxItem[] => items.filter((i) => i.clientMsgId !== id);
 export const outboxSending = (items: OutboxItem[], id: string): OutboxItem[] => upd(items, id, { state: 'sending', error: null });
+export const outboxQueue = (items: OutboxItem[], id: string): OutboxItem[] => upd(items, id, { state: 'queued' });
 export const outboxFail = (items: OutboxItem[], id: string, error: string, retryable: boolean): OutboxItem[] => upd(items, id, { state: 'failed', error, retryable });
-/** What to send again when the connection is back: failed for a reason that may have passed, oldest first. */
-export const outboxRetryable = (items: OutboxItem[]): OutboxItem[] => items.filter((i) => i.state === 'failed' && i.retryable);
+/** What to send when the connection allows: waiting, or failed for a reason that may have passed; oldest first. */
+export const outboxDue = (items: OutboxItem[]): OutboxItem[] =>
+  items.filter((i) => i.state === 'queued' || (i.state === 'failed' && i.retryable)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
 /** A not-yet-sent message as the thread shows it: last in the conversation, with the clock or "Not sent" mark. */
 export function outboxMessage(item: OutboxItem, senderId: string | null): ChatMessage {
   return {
     id: `local:${item.clientMsgId}`, conversation_id: item.conversationId, seq: Number.MAX_SAFE_INTEGER, sender_id: item.admin ? null : senderId, from_admin: item.admin,
     body: item.body, is_system: false, system_code: null, system_params: {}, attachment_count: item.file ? 1 : 0, reply_to: item.replyTo,
-    client_msg_id: item.clientMsgId, created_at: item.createdAt, edited_at: null, deleted: false, pending: item.state,
+    client_msg_id: item.clientMsgId, created_at: item.createdAt, edited_at: null, deleted: false, pending: item.state === 'failed' ? 'failed' : 'sending',
   };
 }
 
@@ -124,6 +127,7 @@ export const outbox = {
   add: (item: OutboxItem) => set(outboxAdd(state, item)),
   remove: (id: string) => set(outboxRemove(state, id)),
   sending: (id: string) => set(outboxSending(state, id)),
+  queue: (id: string) => set(outboxQueue(state, id)),
   fail: (id: string, error: string, retryable: boolean) => set(outboxFail(state, id, error, retryable)),
   /** sign-out: plaintext must not outlive the session */
   clear: () => set([]),
