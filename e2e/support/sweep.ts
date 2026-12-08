@@ -11,12 +11,12 @@ const AXE = path.join(ROOT, 'frontend', 'node_modules', 'axe-core', 'axe.min.js'
 
 /** Every path the app defines (`:id` = one segment). Keep in step with frontend/src/App.tsx; the sweep fails on a link that matches none. */
 export const KNOWN_PATHS: RegExp[] = [
-  '/', '/browse', '/listing/:id', '/universities', '/jobs', '/jobs/:id', '/terms', '/privacy',
+  '/', '/how-it-works', '/credits', '/browse', '/listing/:id', '/universities', '/jobs', '/jobs/:id', '/terms', '/privacy',
   '/join', '/login', '/register', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login',
   '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel', '/change-password',
   '/delivery/onboarding', '/shop/onboarding',
   '/app', '/app/orders', '/app/orders/:id', '/app/orders/:id/pay/:method', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new',
-  '/app/contracts', '/app/contracts/:id', '/app/messages', '/app/notifications', '/app/notifications/gone', '/app/profile', '/app/settings/sessions', '/app/settings/notifications', '/app/wallet',
+  '/app/contracts', '/app/contracts/:id', '/app/messages', '/app/notifications', '/app/notifications/gone', '/app/profile', '/app/settings', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance', '/app/wallet',
   '/app/kyc', '/app/apply-delivery', '/app/apply-shop',
   '/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/jobs/:id', '/delivery/earnings', '/delivery/rules',
   '/shop', '/shop/orders', '/shop/orders/:id', '/shop/listings', '/shop/sell',
@@ -27,10 +27,10 @@ export const KNOWN_PATHS: RegExp[] = [
 /** Pages to open without any id, per kind of visitor. */
 export const PAGES: Record<'guest' | 'user' | 'delivery' | 'shop' | 'admin', string[]> = {
   guest: ['/', '/browse', '/universities', '/jobs', '/terms', '/privacy', '/join', '/login', '/register', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login', '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel'],
-  user: ['/', '/browse', '/jobs', '/app', '/app/orders', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new', '/app/contracts', '/app/messages', '/app/notifications', '/app/profile', '/app/settings/sessions', '/app/settings/notifications', '/app/wallet', '/change-password'],
-  delivery: ['/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/sessions', '/app/settings/notifications', '/app/profile'],
-  shop: ['/shop', '/shop/orders', '/shop/listings', '/shop/sell', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/sessions', '/app/settings/notifications', '/app/profile'],
-  admin: ['/admin', '/admin/kyc', '/admin/recovery', '/admin/email-claims', '/admin/applications', '/admin/payments', '/admin/payouts', '/admin/refunds', '/admin/reconciliation', '/admin/orders', '/admin/users', '/admin/reports', '/admin/support', '/admin/contracts', '/admin/rules', '/admin/audit', '/admin/admins', '/app/messages', '/app/notifications', '/app/settings/sessions', '/app/settings/notifications'],
+  user: ['/', '/browse', '/jobs', '/app', '/app/orders', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new', '/app/contracts', '/app/messages', '/app/notifications', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance', '/app/wallet', '/change-password'],
+  delivery: ['/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
+  shop: ['/shop', '/shop/orders', '/shop/listings', '/shop/sell', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
+  admin: ['/admin', '/admin/kyc', '/admin/recovery', '/admin/email-claims', '/admin/applications', '/admin/payments', '/admin/payouts', '/admin/refunds', '/admin/reconciliation', '/admin/orders', '/admin/users', '/admin/reports', '/admin/support', '/admin/contracts', '/admin/rules', '/admin/audit', '/admin/admins', '/app/messages', '/app/notifications', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
 };
 
 const namespaces = (): string[] => Object.keys(JSON.parse(readFileSync(path.join(ROOT, 'frontend', 'src', 'i18n', 'en.json'), 'utf-8')));

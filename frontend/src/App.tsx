@@ -4,6 +4,7 @@ import { Loading } from '@/components/ui';
 import { AdminLayout, AuthLayout, DeliveryLayout, PublicLayout, ShopLayout, SignedInLayout } from '@/layouts';
 import { HomePage } from '@/pages/public/HomePage';
 import { BrowsePage, ListingDetailPage, UniversitiesPage } from '@/pages/public/PublicPages';
+import { SettingsMoved } from '@/pages/settings/moved';
 import { HOME, LOGIN_PATH, needsOnboarding, useAuth, type AccountType } from '@/store/auth';
 
 // The marketplace's public pages ship in the main bundle; everything else arrives when it is first opened.
@@ -46,7 +47,12 @@ const Notifications = pick(() => import('@/pages/user/NotificationSettingsPage')
 const noticesM = () => import('@/pages/user/NotificationsPage');
 const NoticeList = pick(noticesM, 'NotificationsPage');
 const NoticeGone = pick(noticesM, 'NoticeGonePage');
-const Security = pick(() => import('@/pages/user/SecurityPage'), 'SecurityPage');
+const securityM = () => import('@/pages/user/SecurityPage');
+const settingsM = () => import('@/pages/settings');
+const Settings = {
+  Layout: pick(settingsM, 'SettingsLayout'), Privacy: pick(settingsM, 'PrivacyPage'), Appearance: pick(settingsM, 'AppearancePage'),
+  Security: pick(securityM, 'SecurityPage'), Sessions: pick(securityM, 'SessionsPage'),
+};
 const Wallet = pick(() => import('@/pages/user/WalletPage'), 'WalletPage');
 const Admin = {
   Home: pick(adminM, 'AdminHome'), Kyc: pick(adminM, 'AdminKyc'), Applications: pick(adminM, 'AdminApplications'), Payments: pick(adminM, 'AdminPayments'),
@@ -129,9 +135,16 @@ export default function App() {
           <Route path="messages" element={<Messages />} />
           <Route path="notifications" element={<NoticeList />} />
           <Route path="notifications/gone" element={<NoticeGone />} />
-          <Route path="profile" element={<User.Profile />} />
-          <Route path="settings/sessions" element={<Security />} />
-          <Route path="settings/notifications" element={<Notifications />} />
+          <Route path="settings" element={<Settings.Layout />}>
+            <Route index element={<Navigate to="profile" replace />} />
+            <Route path="profile" element={<User.Profile />} />
+            <Route path="security" element={<Settings.Security />} />
+            <Route path="sessions" element={<Settings.Sessions />} />
+            <Route path="notifications" element={<Notifications />} />
+            <Route path="privacy" element={<Settings.Privacy />} />
+            <Route path="appearance" element={<Settings.Appearance />} />
+          </Route>
+          <Route path="profile" element={<SettingsMoved to="/app/settings/profile" />} />
           <Route path="wallet" element={<Wallet />} />
           <Route path="kyc" element={<OldAccountLink />} />
           <Route path="apply-delivery" element={<OldAccountLink />} />

@@ -88,8 +88,8 @@ REGISTRY: dict[str, Target] = {
     "wallet": Target("/app/wallet", _anyone),
     "kyc": Target("/app/kyc", _anyone),
     "console": Target("{home}", _console),
-    "security": Target("/app/settings/sessions", _anyone),
-    "add_email_method": Target("/app/settings/sessions?add=email_otp", _anyone),
+    "security": Target("/app/settings/security", _anyone),
+    "add_email_method": Target("/app/settings/security?add=email_otp", _anyone),
     "admin_recovery": Target("/admin/recovery", _admin),
     "admin_email_claims": Target("/admin/email-claims", _admin),
 }

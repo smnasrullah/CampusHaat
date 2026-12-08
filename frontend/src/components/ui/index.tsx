@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
-import { cloneElement, forwardRef, isValidElement, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { cloneElement, createContext, forwardRef, isValidElement, useContext, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, type LinkProps } from 'react-router-dom';
 import { errorMessage, technicalDetail } from '@/lib/api';
@@ -187,11 +187,16 @@ export function Modal({ open, onClose, title, children, variant = 'modal', wide 
   );
 }
 
+/** A page shown inside another page (a Settings tab): its header is a section heading under the page's h1. */
+export const NestedPage = createContext(false);
+
 export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
+  const nested = useContext(NestedPage);
+  const Heading = nested ? 'h2' : 'h1';
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className={clsx('flex flex-wrap items-end justify-between gap-3', nested ? 'mb-4' : 'mb-6')}>
       <div className="min-w-0">
-        <h1 className="break-words text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        <Heading className={clsx('break-words font-bold tracking-tight', nested ? 'text-xl' : 'text-2xl sm:text-3xl')}>{title}</Heading>
         {sub && <p className="mt-1 max-w-2xl text-sm text-muted-fg">{sub}</p>}
       </div>
       {actions}

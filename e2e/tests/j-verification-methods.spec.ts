@@ -156,7 +156,7 @@ test.describe('Gmail codes on', { tag: '@email-otp' }, () => {
     await json(api.post('/auth/register/method', { registration_token, method: 'email_otp' }));
     await json(api.post('/auth/register/email-otp/verify', { registration_token, code: await emailOtp(email) }));
 
-    await page.goto('/app/settings/sessions');
+    await page.goto('/app/settings/security');
     await expect(heading(page, t('security.title'))).toBeVisible();
     const row = (key: string) => page.getByRole('listitem').filter({ has: heading(page, t(`verify.methods.${key}.title`)) });
     const badge = (key: string, state: 'enrolled' | 'notEnrolled') => expect(row(key).getByText(t(`security.${state}`), { exact: true })).toBeVisible();

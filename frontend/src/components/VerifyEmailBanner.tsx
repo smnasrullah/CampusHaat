@@ -20,13 +20,13 @@ export function VerifyEmailBanner() {
   const [hiddenFor, setHiddenFor] = useState<string | null>(null);
   const methods = useVerificationMethods();
   const on = !!methods.data?.some((m) => m.key === 'email_otp' && m.enabled);
-  if (!me || hiddenFor === me.id || dismissed.has(me.id) || me.email_verified !== false || !on || pathname === '/app/settings/sessions') return null;
+  if (!me || hiddenFor === me.id || dismissed.has(me.id) || me.email_verified !== false || !on || pathname === '/app/settings/security') return null;
   const close = () => { dismissed.add(me.id); setHiddenFor(me.id); };
   return (
     <div className="mx-auto max-w-7xl px-4 pt-4">
       <Alert tone="primary" action={
         <span className="flex flex-wrap gap-2">
-          <LinkButton to="/app/settings/sessions?add=email_otp" size="sm">{t('security.verifyEmailCta')}</LinkButton>
+          <LinkButton to="/app/settings/security?add=email_otp" size="sm">{t('security.verifyEmailCta')}</LinkButton>
           <Button size="sm" variant="ghost" onClick={close}>{t('security.notNow')}</Button>
         </span>
       }>{t('security.verifyEmailBanner')}</Alert>

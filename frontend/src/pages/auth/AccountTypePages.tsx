@@ -169,7 +169,7 @@ export function OnboardingPage() {
         {type === 'delivery' && <Step n={4} state="later" title={t('onboarding.rules')}><p className="text-sm text-muted-fg">{t('onboarding.rulesText')}</p></Step>}
       </ol>
       <div className="flex flex-wrap gap-3 border-t border-border pt-4">
-        <LinkButton to="/app/settings/sessions" variant="secondary"><ShieldCheck className="h-4 w-4" aria-hidden />{t('nav.security')}</LinkButton>
+        <LinkButton to="/app/settings/security" variant="secondary"><ShieldCheck className="h-4 w-4" aria-hidden />{t('nav.security')}</LinkButton>
         <Button variant="ghost" onClick={doLogout}><LogOut className="h-4 w-4" aria-hidden />{t('nav.logout')}</Button>
       </div>
     </div>

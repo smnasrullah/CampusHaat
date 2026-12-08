@@ -17,7 +17,7 @@ const PHONE = { width: 390, height: 844 };
 const OLD_LOGO = /\/(logo\.(png|svg|jpe?g|webp)|logo-old|old-logo|icon-(192|512)\.png|logo\/)/i;
 
 const GUEST: string[] = ['/', '/browse', '/universities', '/jobs', '/terms', '/privacy', '/login', '/register', '/join', '/forgot', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login'];
-const MEMBER: string[] = ['/app', '/app/orders', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/contracts', '/app/messages', '/app/profile', '/app/wallet', '/app/settings/sessions'];
+const MEMBER: string[] = ['/app', '/app/orders', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/contracts', '/app/messages', '/app/settings/profile', '/app/wallet', '/app/settings/security'];
 const COURIER: string[] = ['/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules'];
 const SHOP: string[] = ['/shop', '/shop/orders', '/shop/listings', '/shop/sell'];
 const ADMIN: string[] = ['/admin', '/admin/kyc', '/admin/applications', '/admin/payments', '/admin/payouts', '/admin/orders', '/admin/users', '/admin/support', '/admin/rules', '/admin/audit'];

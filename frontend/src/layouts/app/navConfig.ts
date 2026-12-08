@@ -4,10 +4,11 @@
  * the sidebar, the phone bar, the "More" sheet and the palette never disagree. Phase 23 role prompts edit only this.
  */
 import {
-  BadgeCheck, Bell, BellRing, Briefcase, ClipboardList, Compass, CreditCard, FileClock, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
-  MessageSquare, Package, PlusCircle, Scale, ScrollText, ShieldCheck, ShoppingCart, Store, Truck, Undo2, UserCog, Users, Wallet,
+  BadgeCheck, Bell, Briefcase, ClipboardList, Compass, CreditCard, FileClock, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
+  MessageSquare, Package, PlusCircle, Scale, ScrollText, ShieldCheck, ShoppingCart, Store, Truck, Undo2, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { SETTINGS_TABS, settingsPath } from '@/pages/settings/tabs';
 import type { AccountType } from '@/store/auth';
 
 export interface NavItem {
@@ -38,15 +39,15 @@ export interface NavConfig {
 
 const item = (to: string, label: string, icon: LucideIcon, extra: Partial<NavItem> = {}): NavItem => ({ to, label, icon, ...extra });
 
-/** Every account type: its messages and its own settings. */
-const account = (): NavGroup => ({ id: 'account', title: 'nav.group.account', items: [
-  item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages' }),
-  item('/app/notifications', 'nav.notifications', Bell, { badge: 'notifications' }),
-  item('/app/wallet', 'nav.wallet', Wallet),
-  item('/app/profile', 'nav.profile', UserCog),
-  item('/app/settings/notifications', 'nav.notificationSettings', BellRing),
-  item('/app/settings/sessions', 'nav.security', ShieldCheck),
-] });
+/** Every account type: its messages, its wallet, and each Settings tab (so the drawer's filter finds "Privacy"). */
+const account = (): NavGroup[] => [
+  { id: 'account', title: 'nav.group.account', items: [
+    item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages' }),
+    item('/app/notifications', 'nav.notifications', Bell, { badge: 'notifications' }),
+    item('/app/wallet', 'nav.wallet', Wallet),
+  ] },
+  { id: 'settings', title: 'nav.group.settings', items: SETTINGS_TABS.map((s) => item(settingsPath(s.slug), s.label, s.icon)) },
+];
 
 export const navConfig: Record<AccountType, NavConfig> = {
   user: {
@@ -67,7 +68,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/app/posts', 'nav.myPosts', ClipboardList),
         item('/app/contracts', 'nav.contracts', Handshake),
       ] },
-      account(),
+      ...account(),
     ],
     actions: [
       { to: '/app/sell', label: 'nav.sell', icon: PlusCircle },
@@ -87,7 +88,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/delivery/earnings', 'nav.earnings', Wallet, { bar: true }),
         item('/delivery/rules', 'nav.rules', ScrollText, { badge: 'rules' }),
       ] },
-      account(),
+      ...account(),
     ],
     actions: [{ to: '/delivery/requests', label: 'palette.seeRequests', icon: Truck }],
   },
@@ -102,7 +103,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/shop/listings', 'nav.listings', Store, { badge: 'lowStock', bar: true }),
         item('/shop/sell', 'nav.sell', PlusCircle, { bar: true }),
       ] },
-      account(),
+      ...account(),
     ],
     actions: [{ to: '/shop/sell', label: 'shop.addListing', icon: PlusCircle }],
   },
@@ -134,7 +135,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/admin/audit', 'nav.audit', FileClock),
         item('/admin/admins', 'admin.createAdmin', ShieldCheck),
       ] },
-      account(),
+      ...account(),
     ],
     actions: [
       { to: '/admin/kyc', label: 'palette.reviewKyc', icon: BadgeCheck },

@@ -42,6 +42,12 @@ def test_every_route_is_a_path_of_this_site(kind, account_type):
         assert str(tid) in route
 
 
+def test_security_notices_open_the_settings_security_tab():
+    # Phase 23-0: security moved to its own Settings tab; stored rows follow because routes are made when read
+    assert targets.route_of("security", None, AccountType.USER) == "/app/settings/security"
+    assert targets.route_of("add_email_method", None, AccountType.SHOP) == "/app/settings/security?add=email_otp"
+
+
 def test_an_unknown_stored_kind_leads_home():
     assert targets.route_of("gone-in-a-later-version", None, AccountType.SHOP) == "/shop"
 

@@ -3,7 +3,7 @@ import { KeyRound, LogOut, Mail, MonitorSmartphone, ShieldCheck, Smartphone, typ
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Badge, Button, Field, Input, Loading, PageHeader, QueryState } from '@/components/ui';
 import { EmailCodeStep, StepUpProof, useMyVerification, usableMethods, type MyMethod, type VerificationOverview } from '@/components/verification';
 import { dateFmt, num } from '@/i18n';
@@ -274,6 +274,13 @@ function BackupCodesCard({ o }: { o: VerificationOverview }) {
   );
 }
 
+/** Settings → Sessions: where I am signed in. An old "add a method" link (?add=) belongs to Security. */
+export function SessionsPage() {
+  const [params] = useSearchParams();
+  if (params.get('add')) return <Navigate to={`/app/settings/security?${params.toString()}`} replace />;
+  return <Sessions />;
+}
+
 export function SecurityPage() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
@@ -292,7 +299,6 @@ export function SecurityPage() {
         </QueryState>
       </div>
       {q.data && totp?.enrolled && <BackupCodesCard o={q.data} />}
-      <Sessions />
       {totp?.enrolled && <ReplaceAuthenticator />}
     </div>
   );

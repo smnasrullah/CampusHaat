@@ -58,8 +58,8 @@ export function AccountMenu() {
       { to: '/app/posts', label: t('nav.myPosts'), icon: Briefcase },
       { to: '/app/wishlist', label: t('nav.wishlist'), icon: Heart },
     ] : []),
-    { to: '/app/profile', label: t('nav.profile'), icon: UserCog },
-    { to: '/app/settings/sessions', label: t('nav.security'), icon: ShieldCheck },
+    { to: '/app/settings/profile', label: t('nav.profile'), icon: UserCog },
+    { to: '/app/settings/security', label: t('nav.security'), icon: ShieldCheck },
   ];
   const row = 'flex min-h-11 w-full items-center gap-3 rounded-ui-sm px-3 text-sm font-medium hover:bg-muted focus-visible:bg-muted';
   return (

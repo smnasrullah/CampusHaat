@@ -241,7 +241,7 @@ describe('VerifyEmailBanner', () => {
     useAuth.setState({ me: { ...ME, email_verified: false } });
     const on = renderApp(<VerifyEmailBanner />);
     const link = await screen.findByRole('link', { name: /Verify Gmail/ });
-    expect(link.getAttribute('href')).toBe('/app/settings/sessions?add=email_otp');
+    expect(link.getAttribute('href')).toBe('/app/settings/security?add=email_otp');
     on.unmount();
   });
 
@@ -280,7 +280,7 @@ describe('VerifyEmailBanner', () => {
 describe('recovery_approved notice', () => {
   const RID = '11111111-2222-3333-4444-555555555555';
   const notices = http.get('*/api/v1/notifications', () => HttpResponse.json([
-    { id: 'n1', type: 'recovery_approved', title_key: 'notice.recovery_approved', body_key: null, payload: { recovery_id: RID, usable_after: '2026-12-01 10:00' }, target: { kind: 'security', id: null, route: '/app/settings/sessions' }, read: false, read_at: null, created_at: '2026-11-30T10:00:00Z' },
+    { id: 'n1', type: 'recovery_approved', title_key: 'notice.recovery_approved', body_key: null, payload: { recovery_id: RID, usable_after: '2026-12-01 10:00' }, target: { kind: 'security', id: null, route: '/app/settings/security' }, read: false, read_at: null, created_at: '2026-11-30T10:00:00Z' },
   ]));
 
   it('recovery notice cancel calls the right endpoint', async () => {

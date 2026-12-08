@@ -97,6 +97,6 @@ test('security settings', async ({ actors }) => {
     },
     '/me/sessions': [{ id: '00000000-0000-4000-8000-000000000001', device: 'Chrome on Linux', ip: '127.0.0.1', created_at: '2026-11-02T04:00:00Z', last_seen_at: '2026-11-28T09:30:00Z', current: true }],
   });
-  await user.page.goto('/app/settings/sessions');
+  await user.page.goto('/app/settings/security');
   await shoot(user.page, 'security', 'security.title', { fullPage: true });
 });

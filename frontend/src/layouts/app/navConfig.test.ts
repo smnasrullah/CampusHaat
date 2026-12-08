@@ -4,6 +4,7 @@ import en from '@/i18n/en.json';
 import bn from '@/i18n/bn.json';
 import { HOME, type AccountType } from '@/store/auth';
 import { allItems, itemFor, navConfig, primaryItems } from './navConfig';
+import { SETTINGS_TABS } from '@/pages/settings/tabs';
 
 const TYPES: AccountType[] = ['user', 'delivery', 'shop', 'admin'];
 const has = (dict: unknown, key: string) => key.split('.').reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), dict) !== undefined;
@@ -34,7 +35,7 @@ describe('navConfig', () => {
 
   it.each(TYPES)('%s: messages, notifications and settings are reachable from the menu', (type) => {
     const paths = allItems(navConfig[type]).map((i) => i.to);
-    expect(paths).toEqual(expect.arrayContaining(['/app/messages', '/app/notifications', '/app/settings/notifications', '/app/settings/sessions', '/app/profile']));
+    expect(paths).toEqual(expect.arrayContaining(['/app/messages', '/app/notifications', ...SETTINGS_TABS.map((s) => `/app/settings/${s.slug}`)]));
   });
 
   it('only the pages of an account type: no console page leaks into another', () => {

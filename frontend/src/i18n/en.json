@@ -125,7 +125,8 @@
       "platform": "Platform",
       "shopping": "Shopping",
       "work": "Work",
-      "account": "Account"
+      "account": "Account",
+      "settings": "Settings"
     }
   },
   "role": {
@@ -1615,6 +1616,23 @@
     "checkWait": "The server may be restarting. Wait a minute, then press Retry.",
     "checkDev": "Developer: run {{doctor}} to see what is wrong, or {{dev}} to start everything.",
     "stillDown": "Still no answer."
+  },
+  "settings": {
+    "title": "Settings",
+    "sections": "Settings sections",
+    "privacySub": "Privacy works both ways: what you hide, you also stop seeing from others.",
+    "appearanceSub": "Language and theme for this device. Signed in, the theme follows you to other devices.",
+    "chatPrivacy": "Chat privacy",
+    "privacyMoved": "Read receipts, online status, typing, last seen and blocked people are on the Privacy settings page.",
+    "openPrivacy": "Open privacy settings",
+    "tab": {
+      "profile": "Profile",
+      "security": "Security",
+      "sessions": "Devices",
+      "notifications": "Notifications",
+      "privacy": "Privacy",
+      "appearance": "Appearance"
+    }
   },
   "conn": {
     "offline": "You are offline. Messages will send when you are back.",
