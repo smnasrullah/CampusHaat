@@ -114,6 +114,14 @@ async def test_courier_writes_are_rate_limited(client, totp_clock, settings):
     assert codes[0] == 200 and codes[-1] == 429
 
 
+async def test_every_courier_read_is_rate_limited_too(client, totp_clock, settings):
+    w = await mf.world(client, totp_clock)
+    settings(rate_limit_enabled=True)
+    for path, allowed in (("/delivery/me", 120), ("/delivery/my-jobs", 120), ("/delivery/my-payouts", 60), ("/delivery/rules", 60)):
+        codes = [(await client.get(path, headers=w["courier"]["headers"])).status_code for _ in range(allowed + 1)]
+        assert codes[0] == 200 and codes[-1] == 429, path
+
+
 # ------------------------------------------------------------ onboarding
 async def test_a_rejected_application_shows_the_admins_reason_and_a_reopened_courier_may_resubmit(client, totp_clock):
     admin = await h.make_admin(client, totp_clock)

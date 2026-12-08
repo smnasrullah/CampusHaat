@@ -78,7 +78,7 @@ async def withdraw_offer(offer_id: uuid.UUID, db: DB, courier: CourierUser):
     courier_service.touch(await courier_service.profile(db, courier))
 
 
-@router.get("/delivery/my-jobs", response_model=list[OrderOut])
+@router.get("/delivery/my-jobs", response_model=list[OrderOut], dependencies=[limit("jobs_read", 120)])
 async def my_jobs(db: DB, courier: CourierUser):
     rows = (await db.execute(select(Order).where(Order.courier_id == courier.id).order_by(Order.created_at.desc()).limit(100))).scalars()
     return [courier_service.order_out(o, courier) for o in rows]
@@ -94,7 +94,7 @@ async def job_address(order_id: uuid.UUID, db: DB, courier: CourierUser, request
     return AddressOut(address=address)
 
 
-@router.get("/delivery/my-payouts", response_model=list[PayoutOut])
+@router.get("/delivery/my-payouts", response_model=list[PayoutOut], dependencies=[limit("payouts_read", 60)])
 async def my_payouts(db: DB, courier: CourierUser):
     stmt = select(Payout).where(Payout.payee_id == courier.id, Payout.payee_kind == PayeeKind.COURIER).order_by(Payout.paid_at.desc())
     return (await db.execute(stmt)).scalars().all()
@@ -154,7 +154,7 @@ async def _me(db, courier: User) -> CourierMeOut:
     )
 
 
-@router.get("/delivery/me", response_model=CourierMeOut)
+@router.get("/delivery/me", response_model=CourierMeOut, dependencies=[limit("me", 120)])
 async def courier_me(db: DB, courier: CourierUser):
     return await _me(db, courier)
 
@@ -175,7 +175,7 @@ async def set_availability(available: bool, db: DB, courier: CourierUser):
     return {"available": dp.available}
 
 
-@router.get("/delivery/rules", response_model=DeliveryRuleOut | None)
+@router.get("/delivery/rules", response_model=DeliveryRuleOut | None, dependencies=[limit("rules_read", 60)])
 async def current_rules(db: DB, courier: CourierUser):
     return await courier_service.current_rules(db)
 

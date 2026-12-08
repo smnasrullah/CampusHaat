@@ -122,6 +122,8 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 - The student summary tells a user how many orders wait for them: it is their own data. Nothing here adds a rule for users beyond Phase 19-1's.
 
 ## What a courier sees (Phase 23-2)
+Review of this phase, with accepted risks: `docs/SECURITY-AUDIT-DELIVERY.md`.
+
 - Open requests: items and the two areas only, and only inside the courier's service areas. An offer on an order outside them answers `404 order_not_found`.
 - Selected, fee not verified: the order without the buyer's note or anyone else's timeline notes (`services/courier.order_out`).
 - Assigned: the buyer's note, and the delivery address through `GET /delivery/jobs/{id}/address` only (assigned courier, until delivered, `no-store`, each read audited without the text). No phone numbers: contact is the order chat.
