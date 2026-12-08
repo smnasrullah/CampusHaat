@@ -67,7 +67,7 @@ export function OrdersList({ as: initial = 'buyer', basePath = '/app/orders', al
   );
 }
 
-function Timeline({ o }: { o: Order }) {
+export function Timeline({ o }: { o: Order }) {
   const { t } = useTranslation();
   return (
     <ol className="relative space-y-5 border-l border-border pl-6">
@@ -298,6 +298,19 @@ function DisputeWindow({ o, since }: { o: Order; since: string }) {
   return <Alert tone="warn">{t('order.disputeUntil', { date: dateFmt(until) })}</Alert>;
 }
 
+/** The buyer's proof at the door: read out only once the parcel is in hand. */
+function HandoffCode({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const query = useQuery({ queryKey: ['handoff-code', id], queryFn: async () => (await api.get<{ code: string }>(`/orders/${id}/handoff-code`)).data, gcTime: 0, staleTime: Infinity });
+  return (
+    <section aria-labelledby="code-h" className="card space-y-1 border-2 border-primary p-4 text-center">
+      <h2 id="code-h" className="font-semibold">{t('order.code.title')}</h2>
+      <QueryState query={query} loading={<Loading rows={1} className="h-12" />} compact>{(d) => <p className="font-mono text-4xl font-bold tracking-[0.4em]">{d.code}</p>}</QueryState>
+      <p className="text-sm text-muted-fg">{t('order.code.hint')}</p>
+    </section>
+  );
+}
+
 export function OrderDetailPage() {
   const { t } = useTranslation();
   const { id } = useParams();
@@ -319,12 +332,13 @@ export function OrderDetailPage() {
   const isBuyer = o.buyer_id === me.id, isSeller = o.seller_id === me.id, isCourier = o.courier_id === me.id;
   // a notification or the dashboard names /app/orders/<id>; what I sold lives under Sales orders (menu, crumbs)
   if (isSeller && me.account_type === 'user' && loc.pathname.startsWith('/app/orders/')) return <Navigate to={`/app/sales/${o.id}${loc.hash}`} state={loc.state} replace />;
-  const courierHasStep = isCourier && ['courier_assigned', 'picked_up_by_courier', 'out_for_delivery'].includes(o.status);
+  // the courier's steps and proof of handoff live on their own screen
+  if (isCourier && me.account_type === 'delivery') return <Navigate to={`/delivery/jobs/${o.id}`} replace />;
   const delivered = o.events.filter((e) => e.to_status === 'delivered').at(-1);
   const btn = (path: string, label: string, variant: 'primary' | 'secondary' | 'danger' = 'primary', body?: object) => <Button variant={variant} loading={act.isPending && act.variables?.path === path} onClick={() => act.mutate({ path, body })}>{label}</Button>;
 
   return (
-    <div className={`space-y-6 ${courierHasStep ? 'max-lg:pb-24' : ''}`}>
+    <div className="space-y-6">
       <PageHeader title={`${t('order.title')} ${o.order_no}`} actions={<div className="flex flex-wrap items-center gap-2">
         {/* the courier is in the chat only once assigned (same rule as backend services/chat.py) */}
         {(isBuyer || isSeller || (isCourier && !['awaiting_fee_payment', 'fee_verifying'].includes(o.status))) && <LinkButton to={`/app/messages?context=${o.id}`} size="sm" variant="secondary"><MessageSquare className="h-4 w-4" aria-hidden />{t('chat.openOrder')}</LinkButton>}
@@ -350,6 +364,7 @@ export function OrderDetailPage() {
           {/* ---- buyer actions ---- */}
           {isBuyer && (
             <div className="space-y-4">
+              {o.fulfillment === 'delivery' && ['courier_assigned', 'picked_up_by_courier', 'out_for_delivery'].includes(o.status) && <HandoffCode id={o.id} />}
               {o.status === 'awaiting_courier_selection' && <section data-section="offers" className="space-y-3"><h2 className="text-lg font-semibold">{t('order.offers')}</h2><OfferList o={o} canSelect /></section>}
               {o.status === 'awaiting_fee_payment' && <><FeePayment o={o} /><Button variant="ghost" onClick={() => act.mutate({ path: 'change-courier' })}>{t('order.changeCourier')}</Button></>}
               {o.status === 'fee_verifying' && <PaymentWaiting o={o} />}
@@ -361,14 +376,6 @@ export function OrderDetailPage() {
             </div>
           )}
           {isSeller && o.status === 'completed' && <ReviewBox o={o} context="order" label={t('order.buyerLabel')} />}
-          {/* ---- courier actions ---- */}
-          {isCourier && (
-            <div className="flex flex-wrap gap-2 [&>button]:min-h-14 [&>button]:flex-1 [&>button]:text-lg max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[4.5rem] max-lg:z-30 max-lg:border-t max-lg:border-border max-lg:bg-card max-lg:p-3 max-lg:empty:hidden">
-              {o.status === 'courier_assigned' && btn('courier/picked-up', t('order.pickedUp'))}
-              {o.status === 'picked_up_by_courier' && btn('courier/out-for-delivery', t('order.outForDelivery'))}
-              {o.status === 'out_for_delivery' && btn('courier/delivered', t('order.delivered'))}
-            </div>
-          )}
         </div>
         <div className="h-fit space-y-6"><MoneyPanel o={o} /><div className="card p-5"><h2 className="mb-4 font-semibold">{t('order.timeline')}</h2><Timeline o={o} /></div></div>
       </div>

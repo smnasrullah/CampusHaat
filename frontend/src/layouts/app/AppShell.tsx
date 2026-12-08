@@ -30,6 +30,7 @@ import { allItems, navConfig, primaryItems } from './navConfig';
 import { useNavCounts } from './useNavCounts';
 
 const Shortcuts = lazy(() => import('./Shortcuts'));
+const CourierSync = lazy(() => import('@/pages/delivery/CourierSync'));
 const ReportToAdminDialog = lazy(() => import('@/components/ReportToAdminDialog').then((m) => ({ default: m.ReportToAdminDialog })));
 
 const KEY = 'ch-sidebar';
@@ -134,6 +135,7 @@ export function AppShell({ type }: { type: AccountType }) {
       <PaletteHost groups={config.groups} actions={config.actions} />
       {report && <Suspense fallback={null}><ReportToAdminDialog open onClose={() => setReport(false)} /></Suspense>}
       {(type === 'user' || type === 'admin') && <Suspense fallback={null}><Shortcuts type={type} /></Suspense>}
+      {type === 'delivery' && <Suspense fallback={null}><CourierSync /></Suspense>}
     </div>
   );
 }

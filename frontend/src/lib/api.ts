@@ -178,6 +178,8 @@ export interface Order {
   item_payment_method: string; items_total: string; delivery_fee: string; commission_percent: string; released_at: string | null;
   pickup_area_id: string | null; drop_area_id: string | null; buyer_note: string | null;
   selected_offer_id: string | null; created_at: string; items: { listing_id: string; title_snapshot: string; unit_price: string; quantity: number }[]; events: OrderEvent[];
+  /** only for the order's courier */
+  courier_net?: string | null;
 }
 /** An order open for offers, as couriers see it: no people, notes or history. */
 export type CourierRequest = Pick<Order, 'id' | 'order_no' | 'status' | 'fulfillment' | 'item_payment_method' | 'items_total' | 'pickup_area_id' | 'drop_area_id' | 'created_at'> & {

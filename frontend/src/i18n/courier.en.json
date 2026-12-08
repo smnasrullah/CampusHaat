@@ -32,6 +32,46 @@
       "hoursHint": "Requests show from {{start}} to {{end}} on your working days.",
       "editHours": "Change hours"
     },
-    "rulesBlock": "Accept the latest delivery rules before sending offers."
+    "rulesBlock": "Accept the latest delivery rules before sending offers.",
+    "job": {
+      "waitFee": "The buyer's fee is not verified yet. Do not set off until you are told to pick up.",
+      "showAddress": "Show delivery address",
+      "address": "Deliver to",
+      "addressNote": "Only for this delivery. It is hidden again once delivered.",
+      "pickupAsk": "Ask the seller for the exact pickup point in the order chat.",
+      "chat": "Message buyer and seller",
+      "note": "Buyer's note",
+      "fee": "Delivery fee",
+      "cut": "Platform's share",
+      "yours": "You get",
+      "paidWhen": "It becomes payable after the buyer confirms, or when the dispute time ends.",
+      "confirmPickup": "Have you collected the parcel?",
+      "confirmPickupBody": "Buyer and seller are told it is with you.",
+      "confirmOut": "Setting off to the buyer?",
+      "confirmOutBody": "The buyer is told you are on the way.",
+      "yes": "Yes"
+    },
+    "handoff": {
+      "title": "Hand over the parcel",
+      "code": "Buyer's 4-digit code",
+      "codeHint": "The buyer sees it on their order page.",
+      "noCode": "No code available",
+      "useCode": "Enter the code instead",
+      "reason": "Why is there no code?",
+      "reasonHint": "The buyer and the admin can read this.",
+      "badCode": "Enter the 4 digits.",
+      "badReason": "Write at least 3 letters.",
+      "confirm": "Confirm delivery"
+    },
+    "sync": {
+      "waiting": "Saved on this phone. It will be sent when you are back online.",
+      "sending": "Sending…",
+      "count_one": "{{count}} step waiting to be sent",
+      "count_other": "{{count}} steps waiting to be sent"
+    },
+    "conflict": {
+      "order_changed": "This order changed while you were away, so your step was not saved. Check it before going on.",
+      "dismiss": "Got it"
+    }
   }
 }

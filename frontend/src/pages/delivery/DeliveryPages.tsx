@@ -19,6 +19,7 @@ import { RequestCard } from './Requests';
 
 export { DeliveryRequests } from './Requests';
 export { DeliveryOffers } from './Offers';
+export { DeliveryJob } from './Job';
 
 /** On / off for new requests: the biggest control on the screen, reachable with a thumb. */
 function Availability({ me }: { me: CourierMe }) {

@@ -1,3 +1,4 @@
+import { forgetCourierTaps } from '@/lib/courierQueueKeys';
 import { clsx } from 'clsx';
 import { Briefcase, ChevronDown, GraduationCap, Heart, LayoutDashboard, LogOut, MessageSquare, MessageSquareText, Package, PlusCircle, ShieldCheck, Store, Truck, UserCog } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,7 @@ export async function doLogout() {
   try {
     await api.post('/auth/logout');
   } finally {
+    forgetCourierTaps();
     useAuth.getState().clear();
     location.href = '/';
   }
