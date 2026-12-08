@@ -64,7 +64,8 @@ test('a visitor browses by category, opens a product and sees no private details
 
   await net.settled();
   const detail = net.seen.find((r) => r.path === `/api/v1/listings/${s.listing.id}`)!;
-  expect(keys(JSON.parse(detail.body))).toEqual([...LISTING_KEYS, 'seller'].sort());
+  expect(keys(JSON.parse(detail.body))).toEqual([...LISTING_KEYS, 'seller', 'shop_slug'].sort());
+  expect(JSON.parse(detail.body).shop_slug, 'a student seller has no shop page').toBeNull();
   const list = net.seen.filter((r) => r.path === '/api/v1/listings').at(-1)!;
   expect(keys(JSON.parse(list.body).items[0])).toEqual(LISTING_KEYS);
   const everything = net.seen.map((r) => r.body).join('\n');

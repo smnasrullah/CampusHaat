@@ -98,7 +98,7 @@ test('delivery and shop overviews: the numbers are theirs, big targets, nothing 
   const bar = courier.page.getByRole('navigation', { name: tr('bn', 'nav.quick') });
   for (const link of await bar.getByRole('link').all()) expect((await link.boundingBox())!.height, 'delivery bar target').toBeGreaterThanOrEqual(56);
   await shop.page.goto('/shop');
-  await expect(shop.page.getByText(tr('bn', 'dash.shop.kpiNew'), { exact: true })).toBeVisible();
+  await expect(shop.page.getByRole('main').getByText(tr('bn', 'dash.shop.kpiNew'), { exact: true })).toBeVisible(); // the menu has the same words
   expect(await sideways(shop.page), 'shop 360').toBeLessThanOrEqual(0);
 });
 
