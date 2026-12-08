@@ -5,7 +5,7 @@
  */
 import {
   BadgeCheck, Bell, Briefcase, ClipboardList, Compass, CreditCard, FileClock, FileText, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
-  MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Receipt, Scale, ScrollText, ShieldCheck, ShoppingCart, Star, Store, Truck, Undo2, Users, Wallet,
+  MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Receipt, Scale, ScrollText, Send, ShieldCheck, ShoppingCart, Star, Store, Truck, Undo2, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { SETTINGS_TABS, settingsPath } from '@/pages/settings/tabs';
@@ -79,6 +79,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/jobs', 'nav.jobBoard', Briefcase, { short: 'nav.jobs' }),
         item('/app/posts/new', 'nav.postJob', PencilLine),
         item('/app/posts', 'nav.myPosts', ClipboardList),
+        item('/app/proposals', 'nav.proposalsSent', Send),
         item('/app/contracts', 'nav.contracts', Handshake),
       ] },
       { id: 'messages', title: 'nav.group.messages', items: [

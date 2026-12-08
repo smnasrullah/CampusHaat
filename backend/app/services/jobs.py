@@ -271,6 +271,62 @@ async def accept_proposal(db: AsyncSession, proposal_id: uuid.UUID, user: User) 
     return contract
 
 
+async def _decidable(db: AsyncSession, proposal_id: uuid.UUID, user: User) -> tuple[Proposal, Posting]:
+    """A proposal the poster may still answer: theirs, open, on a post that is still hiring."""
+    prop = (await db.execute(select(Proposal).where(Proposal.id == proposal_id))).scalar_one_or_none()
+    if prop is None:
+        raise not_found("proposal_not_found")
+    posting = await own_posting(db, prop.posting_id, user, lock=True)  # same lock as hiring and withdrawing
+    await db.refresh(prop)
+    if posting.status != PostStatus.OPEN or prop.status not in OPEN_PROPOSALS:
+        raise bad_request("proposal_locked")
+    return prop, posting
+
+
+async def set_shortlisted(db: AsyncSession, proposal_id: uuid.UUID, user: User, on: bool) -> Proposal:
+    """The poster's own bookmark: the applicant sees it in their list, nobody is notified."""
+    prop, _ = await _decidable(db, proposal_id, user)
+    prop.status = ProposalStatus.SHORTLISTED if on else ProposalStatus.SUBMITTED
+    return prop
+
+
+async def decline_proposal(db: AsyncSession, proposal_id: uuid.UUID, user: User) -> Proposal:
+    prop, posting = await _decidable(db, proposal_id, user)
+    prop.status = ProposalStatus.REJECTED
+    await notify(db, prop.freelancer_id, "proposal_rejected", posting_id=posting.id, title=posting.title)
+    return prop
+
+
+async def sent_by(db: AsyncSession, user: User, limit: int = 200) -> list[dict]:
+    """"Proposals I sent": newest change first, with the post each one answers."""
+    stmt = select(Proposal).where(Proposal.freelancer_id == user.id).order_by(Proposal.updated_at.desc()).limit(limit)
+    rows = await proposal_rows(db, list((await db.execute(stmt)).scalars()))
+    if not rows:
+        return []
+    ids = [r["posting_id"] for r in rows]
+    posts = {p.id: p for p in (await db.execute(select(Posting).where(Posting.id.in_(ids)))).scalars()}
+    posters = dict((await db.execute(select(User.id, User.full_name).where(User.id.in_([p.poster_id for p in posts.values()])))).all())
+    for r in rows:
+        p = posts[r["posting_id"]]
+        # an invitation may since have been withdrawn: the title they answered stays, the link does not
+        r.update(posting_title=p.title, posting_status=p.status, poster_name=posters[p.poster_id], can_open=postings.may_read(p, user))
+    return rows
+
+
+async def proposal_counts(db: AsyncSession, posting_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int]]:
+    """Per post: (proposals not withdrawn, of which still unanswered). Only ever shown to the poster."""
+    stmt = (
+        select(Proposal.posting_id, Proposal.status, func.count())
+        .where(Proposal.posting_id.in_(posting_ids), Proposal.status != ProposalStatus.WITHDRAWN)
+        .group_by(Proposal.posting_id, Proposal.status)
+    )
+    out: dict[uuid.UUID, tuple[int, int]] = {}
+    for posting_id, status, n in (await db.execute(stmt)).all():
+        total, new = out.get(posting_id, (0, 0))
+        out[posting_id] = (total + n, new + (n if status == ProposalStatus.SUBMITTED else 0))
+    return out
+
+
 async def proposal_rows(db: AsyncSession, proposals: list[Proposal]) -> list[dict]:
     """Proposals with the applicant's public details (the UI never shows ids)."""
     if not proposals:

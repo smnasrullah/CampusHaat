@@ -203,6 +203,9 @@ export interface Proposal {
   id: string; posting_id: string; freelancer_id: string; cover_letter: string; bid_amount: string; eta_days: number; status: string; created_at: string;
   freelancer_name: string; freelancer_username: string | null; freelancer_rating: number; contract_id: string | null;
 }
+export interface SentProposal extends Proposal { posting_title: string; posting_status: string; poster_name: string; can_open: boolean }
+/** My own posts also say how many applied. */
+export interface MyPosting extends Posting { proposals: number; new_proposals: number }
 export interface PostingDetail extends Posting { poster_name: string; hired: number; invited_me: boolean; my_proposal: Proposal | null }
 export type InviteBody = { username?: string; email?: string };
 export interface Invite { id: string; kind: 'username' | 'email'; label: string; name: string | null }

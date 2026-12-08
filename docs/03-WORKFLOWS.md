@@ -336,11 +336,16 @@ flowchart LR
   V -->|UNIVERSITY| uni[same university]
   V -->|PRIVATE| inv[invited by username or email]
   all & uni & inv --> Q[Taker sends proposal: cover letter, bid, days - may edit, withdraw, send again]
-  Q --> H[Poster hires] --> C[Contract + chat, one per hired person]
+  Q --> D{Poster answers}
+  D -->|shortlist, or take it off again| Q
+  D -->|decline| X[proposal rejected, applicant told, cannot apply again]
+  D -->|hire| H[Poster hires] --> C[Contract + chat, one per hired person]
   H --> F{team_size filled, or poster stops hiring?}
   F -->|yes| IP[post IN_PROGRESS, other proposals rejected]
   IP -->|last contract ends| E[post COMPLETED if any contract completed, else CANCELLED]
 ```
+Only the poster answers, only while the post is hiring, and only a proposal that is still submitted or shortlisted. Shortlisting notifies nobody. The applicant follows every proposal under "Proposals I sent".
+
 Invitations: by **username** (an unknown name is reported) or by **email** (the answer never says whether the address has an account; whoever owns it, now or later, matches). An invitation grants visibility on PRIVATE posts only; on others it just notifies. The poster can invite more people ("invite to apply") while the post is open.
 
 ## 7a. Contract milestones (`services/contract_state.py`)

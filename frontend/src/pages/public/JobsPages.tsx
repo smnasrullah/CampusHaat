@@ -7,7 +7,7 @@ import { GateCard } from '@/components/guest';
 import { Chip, InviteField, PostStatusBadge, SkillInput } from '@/components/jobs';
 import { ConfirmButton, ContractStatusBadge, MilestoneCounts } from '@/components/contracts';
 import { Alert, Badge, Button, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, QueryState, Select, Textarea } from '@/components/ui';
-import { api, errorMessage, type ContractSummary, type Invite, type InviteBody, type Page, type Posting, type PostingDetail, type Proposal, type SavedSearch } from '@/lib/api';
+import { api, errorMessage, type ContractSummary, type Invite, type InviteBody, type MyPosting, type Page, type Posting, type PostingDetail, type Proposal, type SavedSearch } from '@/lib/api';
 import { useDebounced } from '@/lib/hooks';
 import { usePageMeta } from '@/lib/meta';
 import { dateFmt, num, rating, taka } from '@/i18n';
@@ -16,7 +16,7 @@ import { budget, JobFilterFields, NO_FILTERS, type Filters } from './jobParts';
 import { Pager } from './PublicPages';
 import { isMember, useAuth } from '@/store/auth';
 
-export function JobCard({ p }: { p: Posting }) {
+export function JobCard({ p }: { p: Posting & Partial<MyPosting> }) {
   const { t } = useTranslation();
   return (
     <Link to={`/jobs/${p.id}`} className="card card-hover block space-y-2 p-5">
@@ -24,6 +24,13 @@ export function JobCard({ p }: { p: Posting }) {
       <h2 className="break-words text-lg font-semibold">{p.title}</h2>
       <p className="line-clamp-2 text-sm text-muted-fg">{p.description}</p>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm"><span className="font-bold text-primary">{budget(p)}</span><span className="text-xs text-muted-fg">{dateFmt(p.created_at)}</span></div>
+      {p.proposals !== undefined && (
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2 text-sm">
+          <span>{t('jobs.proposalCount', { n: num(p.proposals) })}</span>
+          {!!p.new_proposals && <Badge tone="warn">{t('jobs.newProposals', { n: num(p.new_proposals) })}</Badge>}
+          <PostStatusBadge status={p.status} />
+        </div>
+      )}
     </Link>
   );
 }
@@ -179,6 +186,9 @@ function InvitePanel({ p }: { p: PostingDetail }) {
   );
 }
 
+/** Shortlisted first, then the unanswered ones, then the settled ones; each group stays oldest first. */
+const rank = (status: string) => (status === 'accepted' ? 0 : status === 'shortlisted' ? 1 : status === 'submitted' ? 2 : 3);
+
 /** The poster's side: proposals, the hired team (one contract each) and invitations. */
 function OwnerPanel({ p, refresh }: { p: PostingDetail; refresh: () => void }) {
   const { t } = useTranslation();
@@ -187,8 +197,14 @@ function OwnerPanel({ p, refresh }: { p: PostingDetail; refresh: () => void }) {
   const team = useQuery({ queryKey: ['contracts', 'posting', p.id], queryFn: async () => (await api.get<ContractSummary[]>(`/postings/${p.id}/contracts`)).data });
   const after = () => { refresh(); qc.invalidateQueries({ queryKey: ['proposals', p.id] }); qc.invalidateQueries({ queryKey: ['contracts'] }); };
   const hire = useMutation({ mutationFn: async (id: string) => api.post(`/proposals/${id}/accept`), onSuccess: after, onError: after });
+  const answer = useMutation({
+    mutationFn: async ({ id, verb }: { id: string; verb: 'shortlist' | 'unshortlist' | 'decline' }) => (
+      verb === 'unshortlist' ? api.delete(`/proposals/${id}/shortlist`) : api.post(`/proposals/${id}/${verb}`)),
+    onSuccess: after, onError: after,
+  });
+  const busy = (id: string, verb: string) => answer.isPending && answer.variables?.id === id && answer.variables.verb === verb;
   const close = useMutation({ mutationFn: async () => api.post(`/postings/${p.id}/close-hiring`), onSuccess: after });
-  const failed = hire.error ?? close.error;
+  const failed = hire.error ?? answer.error ?? close.error;
   return (
     <div className="space-y-4">
       {failed && <Alert tone="danger">{errorMessage(failed, t)}</Alert>}
@@ -206,16 +222,24 @@ function OwnerPanel({ p, refresh }: { p: PostingDetail; refresh: () => void }) {
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">{t('jobs.proposals')}</h2>
         <QueryState query={proposals} empty={<p className="text-sm text-muted-fg">{t('jobs.noProposals')}</p>}>
-        {(rows) => <div className="space-y-3">{rows.map((x) => (
-          <div key={x.id} className="card space-y-2 p-4">
+        {(rows) => <div className="space-y-3">{[...rows].sort((a, b) => rank(a.status) - rank(b.status)).map((x) => (
+          <article key={x.id} className="card space-y-2 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold">{x.freelancer_name}{x.freelancer_username && <span className="font-normal text-muted-fg"> @{x.freelancer_username}</span>}{x.freelancer_rating > 0 && <span className="font-normal text-warn"> ★ {rating(x.freelancer_rating)}</span>}</span>
               <Badge>{t(`jobs.proposalStatus.${x.status}`)}</Badge>
             </div>
             <p className="text-sm font-bold text-primary">{taka(x.bid_amount)} · {t('jobs.days', { n: num(x.eta_days) })}</p>
             <p className="whitespace-pre-line break-words text-sm">{x.cover_letter}</p>
-            {p.status === 'open' && ['submitted', 'shortlisted'].includes(x.status) && <ConfirmButton label={t('jobs.accept')} loading={hire.isPending && hire.variables === x.id} onConfirm={() => hire.mutate(x.id)} />}
-          </div>
+            {p.status === 'open' && ['submitted', 'shortlisted'].includes(x.status) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <ConfirmButton label={t('jobs.accept')} loading={hire.isPending && hire.variables === x.id} onConfirm={() => hire.mutate(x.id)} />
+                {x.status === 'submitted'
+                  ? <Button size="sm" variant="secondary" loading={busy(x.id, 'shortlist')} onClick={() => answer.mutate({ id: x.id, verb: 'shortlist' })}>{t('jobs.shortlist')}</Button>
+                  : <Button size="sm" variant="secondary" loading={busy(x.id, 'unshortlist')} onClick={() => answer.mutate({ id: x.id, verb: 'unshortlist' })}>{t('jobs.unshortlist')}</Button>}
+                <ConfirmButton variant="secondary" label={t('jobs.decline')} loading={busy(x.id, 'decline')} onConfirm={() => answer.mutate({ id: x.id, verb: 'decline' })} />
+              </div>
+            )}
+          </article>
         ))}</div>}
         </QueryState>
         {p.status === 'open' && <ConfirmButton variant="secondary" label={t(p.hired ? 'jobs.closeHiring' : 'jobs.cancelPost')} loading={close.isPending} onConfirm={() => close.mutate()} />}
@@ -315,13 +339,15 @@ export function NewPost() {
 
 export function MyPosts() {
   const { t } = useTranslation();
-  const query = useQuery({ queryKey: ['my-posts'], queryFn: async () => (await api.get<Page<Posting>>('/postings', { params: { mine: true } })).data });
+  const [page, setPage] = useState(1);
+  const query = useQuery({ queryKey: ['my-posts', page], placeholderData: (p) => p, queryFn: async () => (await api.get<Page<MyPosting>>('/postings', { params: { mine: true, page } })).data });
   return (
     <div>
       <PageHeader title={t('nav.myPosts')} actions={<LinkButton to="/app/posts/new">{t('nav.postJob')}</LinkButton>} />
       <QueryState query={query} isEmpty={(d) => !d.items.length} loading={<Loading rows={2} grid="grid gap-4 md:grid-cols-2" className="h-36" />} empty={<EmptyState icon={<Briefcase className="h-7 w-7" />} title={t('jobs.noneMine')} action={<LinkButton to="/app/posts/new">{t('nav.postJob')}</LinkButton>} />}>
         {(d) => <div className="grid gap-4 md:grid-cols-2">{d.items.map((p) => <JobCard key={p.id} p={p} />)}</div>}
       </QueryState>
+      {query.data && <Pager page={page} total={query.data.total} size={query.data.page_size} onPage={setPage} />}
     </div>
   );
 }

@@ -3,10 +3,11 @@ Rules live in services/jobs.py; after hiring see routers/contracts.py."""
 import uuid
 from decimal import Decimal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import select
 
 from app.core.deps import DB, MemberUser, CurrentUser, audit
+from app.core.ratelimit import RateLimit
 from app.models import Contract, Proposal, User
 from app.models.enums import PostType, ProposalStatus
 from app.schemas.api import (
@@ -19,6 +20,7 @@ from app.schemas.api import (
     PostingOut,
     ProposalIn,
     ProposalOut,
+    SentProposalOut,
     SavedSearchIn,
     SavedSearchOut,
     UserLookupOut,
@@ -69,7 +71,12 @@ async def list_postings(
         max_budget=max_budget, remote_ok=remote_ok, mine=mine, invited=invited, sort=sort,
     )
     rows, total = await search.search_postings(db, user, filters, page, page_size)  # visibility is filtered in SQL
-    return {"items": [PostingOut.model_validate(p) for p in rows], "total": total, "page": page, "page_size": page_size}
+    items = [PostingOut.model_validate(p).model_dump() for p in rows]
+    if mine:  # how many applied is the poster's business only
+        counts = await jobs.proposal_counts(db, [p.id for p in rows])
+        for item in items:
+            item["proposals"], item["new_proposals"] = counts.get(item["id"], (0, 0))
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
 
 
 @router.get("/postings/{posting_id}", response_model=PostingDetailOut)
@@ -135,6 +142,35 @@ async def list_proposals(posting_id: uuid.UUID, db: DB, user: MemberUser):
     p = await jobs.own_posting(db, posting_id, user)
     stmt = select(Proposal).where(Proposal.posting_id == p.id, Proposal.status != ProposalStatus.WITHDRAWN).order_by(Proposal.created_at)
     return await jobs.proposal_rows(db, list((await db.execute(stmt)).scalars()))
+
+
+@router.get("/proposals/mine", response_model=list[SentProposalOut], dependencies=[Depends(RateLimit(60, 60, scope="my_proposals"))])
+async def my_proposals(db: DB, user: MemberUser):
+    return await jobs.sent_by(db, user)
+
+
+_decisions = [Depends(RateLimit(60, 60, scope="proposal_decision"))]
+
+
+async def _decided(db, prop, user, action: str, request: Request) -> dict:
+    await audit(db, f"proposal.{action}", user, "proposal", prop.id, request)
+    await db.flush()
+    return (await jobs.proposal_rows(db, [prop]))[0]
+
+
+@router.post("/proposals/{proposal_id}/shortlist", response_model=ProposalOut, dependencies=_decisions)
+async def shortlist_proposal(proposal_id: uuid.UUID, db: DB, user: MemberUser, request: Request):
+    return await _decided(db, await jobs.set_shortlisted(db, proposal_id, user, True), user, "shortlist", request)
+
+
+@router.delete("/proposals/{proposal_id}/shortlist", response_model=ProposalOut, dependencies=_decisions)
+async def unshortlist_proposal(proposal_id: uuid.UUID, db: DB, user: MemberUser, request: Request):
+    return await _decided(db, await jobs.set_shortlisted(db, proposal_id, user, False), user, "unshortlist", request)
+
+
+@router.post("/proposals/{proposal_id}/decline", response_model=ProposalOut, dependencies=_decisions)
+async def decline_proposal(proposal_id: uuid.UUID, db: DB, user: MemberUser, request: Request):
+    return await _decided(db, await jobs.decline_proposal(db, proposal_id, user), user, "decline", request)
 
 
 @router.patch("/proposals/{proposal_id}", response_model=ProposalOut)

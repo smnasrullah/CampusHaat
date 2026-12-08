@@ -142,7 +142,8 @@
     "reportAdmin": "Report to admin",
     "terms": "Terms",
     "privacyPolicy": "Privacy policy",
-    "myReviews": "Reviews I wrote"
+    "myReviews": "Reviews I wrote",
+    "proposalsSent": "Proposals I sent"
   },
   "role": {
     "user": "Student / Teacher",
@@ -657,7 +658,13 @@
     },
     "noProposals": "No proposals yet.",
     "noneMine": "You have not posted anything yet",
-    "proposalCount": "Proposals: {{n}}"
+    "proposalCount": "Proposals: {{n}}",
+    "noneSent": "You have not sent a proposal yet",
+    "noneSentHint": "Find a job or task and apply. Your proposals appear here.",
+    "newProposals": "{{n}} new",
+    "shortlist": "Shortlist",
+    "unshortlist": "Remove from shortlist",
+    "decline": "Decline"
   },
   "msg": {
     "openFull": "Open full messenger",
@@ -1931,7 +1938,10 @@
       "accept": "Proposal accepted",
       "edit": "Proposal changed",
       "submit": "Proposal sent",
-      "withdraw": "Proposal withdrawn"
+      "withdraw": "Proposal withdrawn",
+      "shortlist": "Proposal shortlisted",
+      "unshortlist": "Proposal removed from shortlist",
+      "decline": "Proposal declined"
     },
     "recovery": {
       "cancel": "Recovery cancelled",

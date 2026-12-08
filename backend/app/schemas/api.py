@@ -1006,6 +1006,13 @@ class ProposalOut(ORM):
     contract_id: uuid.UUID | None
 
 
+class SentProposalOut(ProposalOut):
+    posting_title: str
+    posting_status: str
+    poster_name: str
+    can_open: bool
+
+
 class PostingDetailOut(PostingOut):
     poster_name: str
     hired: int  # filled places out of team_size

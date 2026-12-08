@@ -45,6 +45,8 @@ mindmap
       Saved searches
       Skill suggestions
       Proposals: edit, withdraw
+      Poster's inbox: shortlist, decline, hire
+      Proposals I sent
       Team projects
     Contracts
       Milestones: propose, agree
