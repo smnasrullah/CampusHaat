@@ -1,32 +1,28 @@
-"""Buyer / seller / courier order endpoints. State rules live in services.order_state + order_service."""
+"""Buyer / seller order endpoints (the courier side is routers/delivery.py). State rules live in services.order_state + order_service."""
 import uuid
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from sqlalchemy import or_, select
+from sqlalchemy import select
 
 from app.core.config import get_settings
-from app.core.deps import DB, ActiveUser, CourierUser, IdempotencyKey, MemberUser, audit
-from app.core.errors import bad_request, forbidden, not_found
+from app.core.deps import DB, ActiveUser, IdempotencyKey, MemberUser, audit
+from app.core.errors import forbidden
 from app.core.ratelimit import RateLimit
 from app.core.security import decrypt_str, encrypt_str
-from app.models import DeliveryOffer, DeliveryProfile, DeliveryRule, Order, Payout, User
+from app.models import DeliveryOffer, DeliveryProfile, Order, User
 from app.models.enums import (
     Fulfillment,
     OfferStatus,
     OrderStatus as S,
-    PayeeKind,
     PaymentMethod,
 )
 from app.schemas.api import (
-    CourierRequestOut,
-    DeliveryRuleOut,
     FeePaymentIn,
     GatewayCheckoutIn,
     GatewayCheckoutOut,
     GatewayReturnIn,
     PaymentMethodOut,
-    OfferIn,
     OfferOut,
     OrderIn,
     OrderMoneyOut,
@@ -34,12 +30,11 @@ from app.schemas.api import (
     PaymentOut,
     PayoutAccountIn,
     PayoutAccountOut,
-    PayoutOut,
     ReasonIn,
     WalletOut,
 )
+from app.services import courier as courier_service
 from app.services import idempotency as idem
-from app.services.geo import area_with_descendants
 from app.services import gateway_payments as gateway
 from app.services import money_view, payments, payouts
 from app.services import order_service as svc
@@ -72,14 +67,14 @@ async def my_orders(db: DB, user: ActiveUser, as_: str = Query(default="buyer", 
     stmt = select(Order).where(col == user.id).order_by(Order.created_at.desc()).limit(100)
     if status:
         stmt = stmt.where(Order.status == status)
-    return (await db.execute(stmt)).scalars().all()
+    return [courier_service.order_out(o, user) for o in (await db.execute(stmt)).scalars()]
 
 
 @router.get("/orders/{order_id}", response_model=OrderOut)
 async def get_order(order_id: uuid.UUID, db: DB, user: ActiveUser):
     order = await svc.get_order(db, order_id)
     svc.actor_for(order, user)  # raises if not a participant/admin
-    return order
+    return courier_service.order_out(order, user)
 
 
 async def _act(order_id: uuid.UUID, to: S, db, user, request: Request, note: str | None = None, must_be: str | None = None):
@@ -241,113 +236,3 @@ async def set_payout_account(body: PayoutAccountIn, db: DB, user: ActiveUser, re
     acc = await payouts.set_payout_account(db, user, body.method, body.number, body.totp_code, request, body.verify_method)
     await audit(db, "wallet.payout_account_set", user, "user", user.id, request, method=acc.method.value)
     return {"method": acc.method, "number": payouts.mask(decrypt_str(acc.number_enc)), "confirmed_at": acc.confirmed_at}
-
-
-# -------------------------------------------------------------- courier side
-@router.get("/delivery/requests", response_model=list[CourierRequestOut], tags=["delivery"])
-async def open_requests(db: DB, courier: CourierUser):
-    """Orders waiting for offers, in areas I serve (pickup OR drop inside my service areas). Items and areas only:
-    who is buying or selling is nobody's business until the buyer picks this courier."""
-    dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == courier.id))).scalar_one()
-    served: set[uuid.UUID] = set()
-    for a in dp.service_area_ids:
-        served.update(await area_with_descendants(db, uuid.UUID(a)))
-    stmt = select(Order).where(
-        Order.status == S.AWAITING_COURIER_SELECTION,
-        Order.buyer_id != courier.id,
-        Order.seller_id != courier.id,
-        or_(Order.drop_area_id.in_(served), Order.pickup_area_id.in_(served)),
-    ).order_by(Order.created_at).limit(100)
-    return (await db.execute(stmt)).scalars().all()
-
-
-@router.post("/delivery/requests/{order_id}/offer", response_model=OfferOut, status_code=201, tags=["delivery"])
-async def make_offer(order_id: uuid.UUID, body: OfferIn, db: DB, courier: CourierUser):
-    order = await svc.get_order(db, order_id)
-    dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == courier.id))).scalar_one()
-    latest = (await db.execute(select(DeliveryRule.version).where(DeliveryRule.is_active).order_by(DeliveryRule.version.desc()))).scalars().first()
-    if latest and dp.rules_version_ack < latest:
-        raise bad_request("rules_not_acknowledged", "Read and accept the latest delivery rules first")
-    offer = await svc.create_offer(db, order, courier, body.fee, body.eta_minutes, body.note)
-    await db.flush()
-    return offer
-
-
-@router.delete("/delivery/offers/{offer_id}", status_code=204, tags=["delivery"])
-async def withdraw_offer(offer_id: uuid.UUID, db: DB, courier: CourierUser):
-    offer = (await db.execute(select(DeliveryOffer).where(DeliveryOffer.id == offer_id, DeliveryOffer.courier_id == courier.id))).scalar_one_or_none()
-    if offer is None:
-        raise not_found("offer_not_found")
-    await svc.get_order(db, offer.order_id)  # the order row lock select_offer holds: no withdraw during a selection
-    await db.refresh(offer)
-    if offer.status != OfferStatus.OFFERED:
-        raise bad_request("offer_locked")
-    offer.status = OfferStatus.WITHDRAWN
-
-
-@router.get("/delivery/my-jobs", response_model=list[OrderOut], tags=["delivery"])
-async def my_jobs(db: DB, courier: CourierUser):
-    return (await db.execute(select(Order).where(Order.courier_id == courier.id).order_by(Order.created_at.desc()).limit(100))).scalars().all()
-
-
-@router.get("/delivery/my-payouts", response_model=list[PayoutOut], tags=["delivery"])
-async def my_payouts(db: DB, courier: CourierUser):
-    stmt = select(Payout).where(Payout.payee_id == courier.id, Payout.payee_kind == PayeeKind.COURIER).order_by(Payout.paid_at.desc())
-    return (await db.execute(stmt)).scalars().all()
-
-
-async def _courier_act(order_id: uuid.UUID, to: S, db, courier, request: Request):
-    order = await svc.get_order(db, order_id)
-    if order.courier_id != courier.id:
-        raise forbidden("not_assigned_courier")
-    await svc.apply_transition(db, order, to, st.COURIER, courier.id)
-    await audit(db, f"order.{to.value}", courier, "order", order.id, request)
-    return order
-
-
-@router.post("/orders/{order_id}/courier/picked-up", response_model=OrderOut, tags=["delivery"])
-async def picked_up(order_id: uuid.UUID, db: DB, courier: CourierUser, request: Request):
-    return await _courier_act(order_id, S.PICKED_UP_BY_COURIER, db, courier, request)
-
-
-@router.post("/orders/{order_id}/courier/out-for-delivery", response_model=OrderOut, tags=["delivery"])
-async def out_for_delivery(order_id: uuid.UUID, db: DB, courier: CourierUser, request: Request):
-    return await _courier_act(order_id, S.OUT_FOR_DELIVERY, db, courier, request)
-
-
-@router.post("/orders/{order_id}/courier/delivered", response_model=OrderOut, tags=["delivery"])
-async def delivered(order_id: uuid.UUID, db: DB, courier: CourierUser, request: Request):
-    """Courier confirms delivery -> a PENDING payout is created for admin to release."""
-    return await _courier_act(order_id, S.DELIVERED, db, courier, request)
-
-
-# ------------------------------------------------- courier profile / rules
-@router.get("/delivery/me", tags=["delivery"])
-async def courier_me(db: DB, courier: CourierUser):
-    dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == courier.id))).scalar_one()
-    latest = (await db.execute(select(DeliveryRule).where(DeliveryRule.is_active).order_by(DeliveryRule.version.desc()))).scalars().first()
-    return {
-        "available": dp.available, "rating": dp.rating, "completed_count": dp.completed_count, "vehicle": dp.vehicle.value,
-        "service_area_ids": dp.service_area_ids, "rules_version_ack": dp.rules_version_ack,
-        "rules_version_current": latest.version if latest else 0,
-    }
-
-
-@router.post("/delivery/availability", tags=["delivery"])
-async def set_availability(available: bool, db: DB, courier: CourierUser):
-    dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == courier.id))).scalar_one()
-    dp.available = available
-    return {"available": dp.available}
-
-
-@router.get("/delivery/rules", response_model=DeliveryRuleOut | None, tags=["delivery"])
-async def current_rules(db: DB, courier: CourierUser):
-    return (await db.execute(select(DeliveryRule).where(DeliveryRule.is_active).order_by(DeliveryRule.version.desc()))).scalars().first()
-
-
-@router.post("/delivery/rules/ack", tags=["delivery"])
-async def ack_rules(db: DB, courier: CourierUser):
-    latest = (await db.execute(select(DeliveryRule).where(DeliveryRule.is_active).order_by(DeliveryRule.version.desc()))).scalars().first()
-    dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == courier.id))).scalar_one()
-    dp.rules_version_ack = latest.version if latest else 0
-    return {"rules_version_ack": dp.rules_version_ack}

@@ -133,7 +133,8 @@
       "delivered": "Order: Delivered",
       "completed": "Order: Completed",
       "disputed": "Order: Disputed",
-      "refunded": "Order: Refunded"
+      "refunded": "Order: Refunded",
+      "address_viewed": "Courier opened the delivery address"
     },
     "payment": {
       "gateway_anomaly": "Unexpected online payment answer",

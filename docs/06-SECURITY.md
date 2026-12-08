@@ -121,6 +121,12 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 - The admin's NID review still uses the existing audited, `no-store` image endpoint; the split view adds no new path to a photo.
 - The student summary tells a user how many orders wait for them: it is their own data. Nothing here adds a rule for users beyond Phase 19-1's.
 
+## What a courier sees (Phase 23-2)
+- Open requests: items and the two areas only, and only inside the courier's service areas. An offer on an order outside them answers `404 order_not_found`.
+- Selected, fee not verified: the order without the buyer's note or anyone else's timeline notes (`services/courier.order_out`).
+- Assigned: the buyer's note, and the delivery address through `GET /delivery/jobs/{id}/address` only (assigned courier, until delivered, `no-store`, each read audited without the text). No phone numbers: contact is the order chat.
+- Courier write routes are rate limited per account.
+
 ## Chat encryption (Phase 19-2)
 **Goal:** a copy of the database or of the object storage (a stolen backup, a leaked dump, a curious operator with SQL access) must not reveal what people wrote to each other. **Not** a goal: protecting chats from the running server itself (that would be end-to-end encryption, see below).
 

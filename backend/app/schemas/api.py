@@ -684,6 +684,10 @@ class OrderOut(ORM):
     events: list[OrderEventOut]
 
 
+class AddressOut(BaseModel):
+    address: str
+
+
 class CourierItemOut(ORM):
     title_snapshot: str
     quantity: int

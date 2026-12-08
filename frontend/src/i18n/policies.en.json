@@ -32,7 +32,7 @@
         },
         "others": {
           "h": "What others see",
-          "b": "People who are not signed in see public items and job posts, with email addresses and phone numbers in them hidden. Item view counts do not record who viewed. Your profile photo is shown to you and to people in a one-to-one chat with you. A delivery partner's areas are visible only to admins."
+          "b": "People who are not signed in see public items and job posts, with email addresses and phone numbers in them hidden. Item view counts do not record who viewed. Your profile photo is shown to you and to people in a one-to-one chat with you. A delivery partner's areas are visible only to admins. Your delivery address is shown only to the delivery partner you choose, from the moment the fee is verified until the delivery."
         },
         "chats": {
           "h": "Messages",

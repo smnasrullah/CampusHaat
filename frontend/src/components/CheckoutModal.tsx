@@ -50,7 +50,7 @@ export default function CheckoutModal({ onClose, lines, editQuantity }: { onClos
         {delivery && (
           <>
             <Field label={t('checkout.dropArea')}><DistrictSelect required value={f.area} onChange={(v) => setF({ ...f, area: v })} /></Field>
-            <Field label={t('checkout.dropAddress')}><Textarea rows={2} required autoComplete="street-address" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
+            <Field label={t('checkout.dropAddress')} hint={t('checkout.addressSeenBy')}><Textarea rows={2} required autoComplete="street-address" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
           </>
         )}
         {/* same options as backend order_service.ITEM_PAYMENT */}

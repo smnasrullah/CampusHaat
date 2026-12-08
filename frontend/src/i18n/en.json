@@ -385,7 +385,8 @@
     "placed": "Order placed!",
     "total": "Items total",
     "escrow": "Pay CampusHaat now (held until you receive it)",
-    "escrowHint": "You pay the item price with the delivery fee. The seller is paid only after you confirm receipt."
+    "escrowHint": "You pay the item price with the delivery fee. The seller is paid only after you confirm receipt.",
+    "addressSeenBy": "Only the delivery partner you choose sees this, after your fee is verified and until delivery."
   },
   "order": {
     "title": "Order",
@@ -1237,7 +1238,8 @@
     "institution_change_too_soon": "You changed your university recently. You can change it again 30 days after that.",
     "account_has_open_business": "Something is still open on your account.",
     "unknown_category": "That category does not exist. Choose one from the list.",
-    "cross_site_request": "This request came from another website and was refused. Open CampusHaat directly."
+    "cross_site_request": "This request came from another website and was refused. Open CampusHaat directly.",
+    "address_not_available": "The delivery address is shown only while the delivery is running."
   },
   "photos": {
     "title": "Photos",
