@@ -77,7 +77,7 @@ export function AppShell({ type }: { type: AccountType }) {
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-border bg-bg/95 px-3 backdrop-blur sm:px-4">
-          <div className="lg:hidden"><Logo to={config.home} compact={type !== 'user'} className="max-[379px]:[&>span]:sr-only" /></div>
+          <div className="lg:hidden"><Logo to={config.home} compact={type !== 'user'} className="max-[429px]:[&>span]:sr-only" /></div>
           <button type="button" onClick={openPalette} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
             className="ml-1 flex h-10 min-w-0 shrink-0 items-center gap-2 rounded-ui-md border border-field-border bg-card px-3 text-sm text-muted-fg hover:text-fg max-lg:ml-auto max-lg:w-10 max-lg:justify-center max-lg:px-0 lg:w-56 2xl:w-72">
             <Search className="h-4 w-4 shrink-0" aria-hidden />

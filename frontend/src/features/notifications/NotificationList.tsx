@@ -61,7 +61,7 @@ export function NotificationList({ compact = false, onLeave, unreadCount }: { co
                 {rows.map((n, i) => (
                   <Fragment key={n.id}>
                     {(i === 0 || dayKey(rows[i - 1].created_at) !== dayKey(n.created_at)) && (
-                      <li role="presentation" className="sticky top-0 z-[1] bg-card/95 px-2 pb-1 pt-3 text-xs font-semibold text-muted-fg backdrop-blur">{dayLabel(n.created_at, t)}</li>
+                      <li className="sticky top-0 z-[1] bg-card/95 px-2 pb-1 pt-3 backdrop-blur"><h2 className="text-xs font-semibold text-muted-fg">{dayLabel(n.created_at, t)}</h2></li>
                     )}
                     <li className="border-b border-border last:border-b-0"><NoticeRow n={n} onLeave={onLeave} /></li>
                   </Fragment>
