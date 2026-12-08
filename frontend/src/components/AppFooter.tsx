@@ -3,6 +3,7 @@ import { Flag, Heart, Images, MessageSquareText } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { ThemeToggle } from '@/components/shared';
 import { usePublicConfig } from '@/lib/publicConfig';
 import { useAuth } from '@/store/auth';
 
@@ -16,8 +17,9 @@ export const CREDIT_NAMES = 'S. M. Nasrullah Hamim, Mst Tamanna Akter Hira';
  * `compact` is for the consoles; `clearBar` keeps it above the fixed bottom bar of the phone layouts.
  * `nested`: it sits inside a footer that is already the page's landmark (the public footer), so it is a plain block.
  * Admins do not get the report button: they answer reports from the Inbox.
+ * `theme`: the theme menu, on phones only (the signed-in header shows its own from `sm` up).
  */
-export function AppFooter({ compact = false, clearBar = false, nested = false, className }: { compact?: boolean; clearBar?: boolean; nested?: boolean; className?: string }) {
+export function AppFooter({ compact = false, clearBar = false, nested = false, theme = false, className }: { compact?: boolean; clearBar?: boolean; nested?: boolean; theme?: boolean; className?: string }) {
   const { t } = useTranslation();
   const isAdmin = useAuth((s) => s.me?.account_type === 'admin');
   const form = usePublicConfig().data?.feedback_form_url;
@@ -35,6 +37,7 @@ export function AppFooter({ compact = false, clearBar = false, nested = false, c
               <Flag className="h-3.5 w-3.5" aria-hidden />{t('footer.report')}
             </button>
           )}
+          {theme && <span className="inline-flex sm:hidden"><ThemeToggle /></span>}
         </div>
         <p className="inline-flex items-center gap-1.5 text-center">
           <Heart className="heart-beat h-3.5 w-3.5 shrink-0 fill-current text-danger" aria-hidden />

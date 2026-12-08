@@ -108,7 +108,7 @@ export function AppShell({ type }: { type: AccountType }) {
           <Crumbs config={config} title={title} />
           <ErrorBoundary><Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense></ErrorBoundary>
         </main>
-        <AppFooter compact clearBar className={type === 'admin' ? 'lg:pr-40' : undefined} />
+        <AppFooter compact clearBar theme className={type === 'admin' ? 'lg:pr-40' : undefined} />
         <nav aria-label={t('nav.quick')} className="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden" style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}>
           {bar.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => clsx('relative flex flex-col items-center justify-center gap-1 border-t-2 px-1 text-center text-xs font-medium leading-tight', big ? 'min-h-[4.5rem]' : 'min-h-16', isActive ? 'border-primary bg-primary/12 text-primary' : 'border-transparent text-muted-fg')}>

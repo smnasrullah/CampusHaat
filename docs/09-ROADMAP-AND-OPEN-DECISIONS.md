@@ -214,7 +214,7 @@
   - Commission on item price is not supported (decision 2); revisit if escrow becomes the default.
   - Legal: escrow means holding customer money — confirm the licence position before switching it on for real users (decision 1).
 - Listing follow-ups from Phase 23-1: there is no listing moderation queue, so no "pending review" status (its own phase if wanted); the admin takedown / restore API has no screen yet (Phase 23-4); photos of a deleted listing stay reachable by their unguessable URL for 30 days.
-- Two browser specs fail since before Phase 23-1 (BUGFIX-LOG): `i-home-theme` wants a theme button in the signed-in phone footer, which the Phase 23-0 shell moved to the More sheet (decide: put it back in the footer, or update the spec); `x-cursor-contrast` light fails on 5 Home points where the big hover ring's light fill sits over pale green (decide: a darker fill or a measure that counts only the ring).
+- A browser spec fails since before Phase 23-1 (BUGFIX-LOG): `x-cursor-contrast` light fails on 5 Home points where the big hover ring's light fill sits over pale green (decide: a darker fill or a measure that counts only the ring).
 - Phase 23-1 security pass (`SECURITY-AUDIT-USER.md`): 7 findings fixed; residual risks listed there (listings of suspended sellers stay on show until Phase 23-4).
 - Account follow-ups from Phase 23-1: **deleting an account is still a manual decision** (the user can only send a request): what must be kept, for how long, and what happens to the other person's chats and order history needs a policy and a lawyer. Profile photos show in one-to-one chats and to their owner only, and are not moderated.
 - A file that fails to delete from storage is logged and left behind; there is no orphan sweep.

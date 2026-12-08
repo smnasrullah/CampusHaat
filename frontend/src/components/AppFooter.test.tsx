@@ -56,6 +56,18 @@ describe('the feedback link', () => {
   });
 });
 
+describe('the theme menu', () => {
+  it('is there when asked for, opens with three choices, and is left out otherwise', async () => {
+    const first = renderApp(<AppFooter />);
+    expect(await screen.findByText(new RegExp(NAMES))).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Theme:/ })).toBeNull();
+    first.unmount();
+    renderApp(<AppFooter theme />);
+    await userEvent.click(screen.getByRole('button', { name: /^Theme:/ }));
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
+  });
+});
+
 describe('the credit', () => {
   it('names both makers exactly, in English and in Bangla', async () => {
     const first = renderApp(<AppFooter />);

@@ -39,6 +39,20 @@ function at(path: string, Layout: () => React.JSX.Element = AdminLayout) {
 const as = (account_type: Me['account_type']) => useAuth.setState({ me: { ...ADMIN, account_type }, token: 't', ready: true });
 const sidebar = () => screen.getAllByRole('navigation', { name: 'Admin console' })[0];
 
+describe('the footer', () => {
+  it('has the theme menu on a phone, where the header has none, for every account type', async () => {
+    for (const [type, Layout] of [['user', SignedInLayout], ['delivery', DeliveryLayout], ['shop', ShopLayout], ['admin', AdminLayout]] as const) {
+      as(type);
+      const view = at('/', Layout);
+      const footer = screen.getByRole('contentinfo');
+      const theme = within(footer).getByRole('button', { name: /^Theme:/ });
+      // the header shows its own from `sm` up, so the footer's is for phones only
+      expect(theme.closest('.sm\\:hidden'), type).not.toBeNull();
+      view.unmount();
+    }
+  });
+});
+
 describe('the sidebar', () => {
   it('shows what is waiting on each item, from the live counts, and says it in words', async () => {
     at('/admin');
