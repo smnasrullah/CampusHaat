@@ -534,6 +534,12 @@ flowchart LR
 | Delivered | `order_delivered` | order participants except whoever did it |
 | Unread messages | digest only: push after 2 min (≤ 1 per 15 min), email after 30 min (≤ 1 per 6 h) | recipient |
 | NID result | `kyc_approved`, `kyc_rejected` (also to the closed account) | applicant |
+| New delivery requests (push only, no email) | `courier_request` (one unread per order) | approved couriers on duty whose service areas cover the drop |
+| Payment verified (courier's wording) | `pickup_ready` | assigned courier |
+
+Courier notices without a preference (in-app only): `rules_updated` (every approved courier), `order_disputed` (assigned
+courier), `courier_auto_off`. A courier's notices lead to the delivery console: `order` → `/delivery/jobs/{id}`,
+`wallet` → `/delivery/earnings`; plus the kinds `delivery_requests`, `delivery_rules`, `delivery_availability`.
 
 **Where a notification leads (Phase 23-0).** Each row stores `target_kind` + `target_id` (migration 0015 backfilled old
 rows from type + payload), never a URL. `services/notification_targets.py` is the registry: kind → route template and

@@ -128,6 +128,14 @@ NOTIFY: dict[str, dict[str, tuple[str, str]]] = {
         "en": ("Your offer was chosen — order {order_no}", "The buyer chose your delivery offer for order {order_no}. Wait until the fee is verified before collecting the item."),
         "bn": ("আপনার অফার নির্বাচিত হয়েছে — অর্ডার {order_no}", "অর্ডার {order_no}-এ ক্রেতা আপনার ডেলিভারি অফার বেছে নিয়েছেন। পণ্য নেওয়ার আগে ফি যাচাই হওয়া পর্যন্ত অপেক্ষা করুন।"),
     },
+    "courier_request": {
+        "en": ("New delivery request — order {order_no}", "A buyer is looking for a delivery partner in your area. Send your offer."),
+        "bn": ("নতুন ডেলিভারি অনুরোধ — অর্ডার {order_no}", "আপনার এলাকায় একজন ক্রেতা ডেলিভারি পার্টনার খুঁজছেন। আপনার অফার পাঠান।"),
+    },
+    "pickup_ready": {
+        "en": ("Go and collect — order {order_no}", "The delivery fee for order {order_no} is verified. The delivery is yours: collect the parcel."),
+        "bn": ("পণ্য তুলে নিন — অর্ডার {order_no}", "অর্ডার {order_no}-এর ডেলিভারি ফি যাচাই হয়েছে। ডেলিভারিটি আপনার: পার্সেল তুলে নিন।"),
+    },
     "fee_verified": {
         "en": ("Payment verified — order {order_no}", "The delivery payment for order {order_no} is verified and the courier is assigned."),
         "bn": ("পেমেন্ট যাচাই হয়েছে — অর্ডার {order_no}", "অর্ডার {order_no}-এর ডেলিভারি পেমেন্ট যাচাই হয়েছে এবং কুরিয়ার নিযুক্ত হয়েছে।"),

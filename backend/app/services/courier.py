@@ -19,10 +19,10 @@ from app.core.errors import bad_request, conflict, not_found, too_many
 from app.core.security import blind_index, decrypt_str
 from app.models import Area, Category, DeliveryOffer, DeliveryProfile, DeliveryRule, Listing, Order, User
 from app.models.base import utcnow
-from app.models.enums import OfferStatus, OrderStatus as S
+from app.models.enums import AccountStatus, ApprovalStatus, OfferStatus, OrderStatus as S
 from app.schemas.api import CourierProfileIn, CourierRequestOut, DeliveredIn, FeeHintOut, LocalNameOut, MyOfferOut, MyOfferRowOut, OrderOut
 from app.services import money_rules as mr
-from app.services.geo import area_with_descendants
+from app.services.geo import area_with_ancestors, area_with_descendants
 from app.services.notifications import notify
 
 # selected by the buyer, the fee not yet verified: not their job yet
@@ -85,6 +85,25 @@ async def update_profile(db: AsyncSession, dp: DeliveryProfile, body: CourierPro
     return sorted(sent)
 
 
+async def _approved(db: AsyncSession) -> list[DeliveryProfile]:
+    stmt = (select(DeliveryProfile).join(User, User.id == DeliveryProfile.user_id)
+            .where(DeliveryProfile.approval_status == ApprovalStatus.APPROVED, User.status == AccountStatus.ACTIVE))
+    return list((await db.execute(stmt)).scalars())
+
+
+async def announce_request(db: AsyncSession, order: Order) -> None:
+    """Tell the couriers who are on duty and serve the pickup or the drop. Only the order number goes with it."""
+    near = {str(a) for a in await area_with_ancestors(db, {a for a in (order.pickup_area_id, order.drop_area_id) if a})}
+    for dp in await _approved(db):
+        if dp.user_id not in (order.buyer_id, order.seller_id) and on_duty(dp) and near & set(dp.service_area_ids):
+            await notify(db, dp.user_id, "courier_request", target=("delivery_requests", None), order_no=order.order_no)
+
+
+async def announce_rules(db: AsyncSession, version: int) -> None:
+    for dp in await _approved(db):
+        await notify(db, dp.user_id, "rules_updated", target=("delivery_rules", None), version=version)
+
+
 async def switch_off_idle(db: AsyncSession) -> int:
     """For the scheduler: available couriers who did nothing for a while and have no job. Safe to run any number of times."""
     cutoff = utcnow() - timedelta(hours=get_settings().courier_idle_off_hours)
@@ -93,7 +112,7 @@ async def switch_off_idle(db: AsyncSession) -> int:
     rows = (await db.execute(stmt)).scalars().all()
     for dp in rows:
         dp.available = False
-        await notify(db, dp.user_id, "courier_auto_off")
+        await notify(db, dp.user_id, "courier_auto_off", target=("delivery_availability", None))
     await db.commit()
     return len(rows)
 

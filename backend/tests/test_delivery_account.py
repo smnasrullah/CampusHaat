@@ -420,3 +420,56 @@ async def test_nobody_reads_another_couriers_earnings(client, totp_clock):
     assert len((await client.get("/delivery/earnings.csv", headers=other["headers"])).text.splitlines()) == 1
     for url in ("/delivery/earnings", "/delivery/earnings.csv"):
         assert (await client.get(url, headers=w["buyer"]["headers"])).status_code == 403
+
+
+# ------------------------------------------------------------ notifications
+async def _notes(client, u) -> list[dict]:
+    return (await client.get("/notifications", headers=u["headers"])).json()
+
+
+def _routes(notes: list[dict]) -> dict[str, str]:
+    return {n["type"]: n["target"]["route"] for n in notes}
+
+
+async def test_a_new_request_reaches_on_duty_couriers_of_that_area_only(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    far = await _other_courier(client, totp_clock, w, ("Sylhet",))
+    off = await h.make_courier(client, totp_clock, w["admin"], 3, ["Dhaka"])
+    await _off(client, off)
+    await mf.open_for_offers(client, w)
+    mine = [n for n in await _notes(client, w["courier"]) if n["type"] == "courier_request"]
+    assert len(mine) == 1 and mine[0]["target"]["route"] == "/delivery/requests"
+    assert set(mine[0]["payload"]) == {"order_no"}  # no order id, no people, no areas
+    for other in (far, off):
+        assert "courier_request" not in _routes(await _notes(client, other))
+
+
+async def test_every_courier_notice_opens_a_delivery_page(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    c = w["courier"]
+    rules = {"title_en": "Rules", "title_bn": "নিয়ম", "body_en": "Be on time.", "body_bn": "সময়মতো পৌঁছান।"}
+    await client.post("/admin/delivery-rules", headers=w["admin"]["headers"], json=rules)
+    await client.post("/delivery/rules/ack", headers=c["headers"])
+    oid, _ = await mf.delivered(client, w, fee="200")
+    await client.post(f"/orders/{oid}/dispute", headers=w["buyer"]["headers"], json={"reason": "not as ordered"})
+    routes = _routes(await _notes(client, c))
+    assert routes["rules_updated"] == "/delivery/rules"
+    assert routes["offer_selected"] == routes["pickup_ready"] == routes["order_disputed"] == f"/delivery/jobs/{oid}"
+    assert "fee_verified" not in routes
+    assert routes["role_approved"] == "/delivery"
+    await client.post(f"/admin/orders/{oid}/resolve-dispute", headers=h.ik(w["admin"]["headers"]))
+    assert _routes(await _notes(client, c))["earning_released"] == "/delivery/earnings"
+    opened = (await _notes(client, c))[0]
+    r = await client.post(f"/notifications/{opened['id']}/open", headers=c["headers"])
+    assert r.json()["route"].startswith("/delivery")
+
+
+async def test_push_and_email_links_for_a_courier_stay_in_the_delivery_console(client, totp_clock):
+    from app.models.enums import AccountType
+    from app.services.notifications import link_for
+
+    o = {"order_id": "11111111-1111-1111-1111-111111111111"}
+    assert link_for("pickup_ready", o, AccountType.DELIVERY) == f"/delivery/jobs/{o['order_id']}"
+    assert link_for("order_delivered", o, AccountType.DELIVERY) == f"/delivery/jobs/{o['order_id']}"
+    assert link_for("courier_request", {}, AccountType.DELIVERY) == "/delivery/requests"
+    assert link_for("order_delivered", o, AccountType.USER) == f"/app/orders/{o['order_id']}"

@@ -1538,6 +1538,10 @@
       "invite": {
         "title": "Job invitations",
         "hint": "Someone invites you to a job post."
+      },
+      "new_request": {
+        "title": "New delivery requests",
+        "hint": "An order in your service areas needs a courier. Not sent by email."
       }
     }
   },
@@ -1803,7 +1807,11 @@
     "report_resolved": "We reviewed your report and acted on it.",
     "report_dismissed": "We reviewed your report and found no rule was broken.",
     "support_resolved": "Your report to the admin was marked resolved. Open the chat to read the answers.",
-    "courier_auto_off": "You were switched to unavailable after a quiet while. Switch on when you can take jobs."
+    "courier_auto_off": "You were switched to unavailable after a quiet while. Switch on when you can take jobs.",
+    "courier_request": "A delivery request in your area: order {{order_no}}. Send your offer.",
+    "rules_updated": "The delivery rules changed. Read and accept them to keep sending offers.",
+    "pickup_ready": "Order {{order_no}}: the fee is verified. You can pick it up.",
+    "order_disputed": "The buyer opened a dispute on order {{order_no}}."
   },
   "shortcuts": {
     "title": "Shortcuts",

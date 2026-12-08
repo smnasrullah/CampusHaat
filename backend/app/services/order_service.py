@@ -134,8 +134,14 @@ async def apply_transition(
         await chat.system_message(db, conv, f"order.{to.value}", texts[to], order_no=order.order_no)
     # these two have their own type so users can switch their email / push on and off
     kind = {S.COURIER_ASSIGNED: "fee_verified", S.DELIVERED: "order_delivered"}.get(to, "order_status")
+    # the courier is told what it means for them: go and collect; there is a dispute
+    for_courier = {S.COURIER_ASSIGNED: "pickup_ready", S.DISPUTED: "order_disputed"}.get(to, kind)
     for uid in {order.buyer_id, order.seller_id, order.courier_id} - {None, actor_id}:
-        await notify(db, uid, kind, order_id=order.id, order_no=order.order_no, status=to.value)
+        await notify(db, uid, for_courier if uid == order.courier_id else kind, order_id=order.id, order_no=order.order_no, status=to.value)
+    if prev == S.PLACED and to == S.AWAITING_COURIER_SELECTION:
+        from app.services import courier
+
+        await courier.announce_request(db, order)
 
     return order
 

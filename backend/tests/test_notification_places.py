@@ -53,7 +53,7 @@ async def test_a_courier_is_taken_to_the_order_they_were_reviewed_for(client, to
     w = await m.world(client, totp_clock)
     oid = await m.completed(client, w)
     await client.post("/reviews", headers=w["buyer"]["headers"], json={"context": "delivery", "context_id": oid, "rating": 4})
-    assert await opens(client, w["courier"], "review_new") == f"/app/orders/{oid}"
+    assert await opens(client, w["courier"], "review_new") == f"/delivery/jobs/{oid}"
 
 
 async def test_the_outcome_of_a_report_reaches_the_reporter_once(client, totp_clock):

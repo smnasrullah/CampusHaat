@@ -336,6 +336,7 @@ class NotifyEvent(S):
     MESSAGE = "message"  # digest of unread chat messages
     KYC = "kyc"  # NID approved / rejected
     INVITE = "invite"  # a poster invited the user to a job post
+    NEW_REQUEST = "new_request"  # a delivery request in a courier's area (push only)
 
 
 class DeliveryChannel(S):

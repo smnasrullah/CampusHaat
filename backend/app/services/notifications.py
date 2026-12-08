@@ -36,7 +36,7 @@ from app.models import (
     UserSession,
 )
 from app.models.base import utcnow
-from app.models.enums import AccountStatus, DeliveryChannel, DeliveryStatus, NotifyEvent, RequestState
+from app.models.enums import AccountStatus, AccountType, DeliveryChannel, DeliveryStatus, NotifyEvent, RequestState
 from app.services import notification_targets, templates
 
 log = logging.getLogger("campushaat.notifications")
@@ -46,6 +46,8 @@ EVENT_OF = {
     "delivery_offer": NotifyEvent.OFFER_NEW,
     "offer_selected": NotifyEvent.OFFER_SELECTED,
     "fee_verified": NotifyEvent.FEE_VERIFIED,
+    "pickup_ready": NotifyEvent.FEE_VERIFIED,
+    "courier_request": NotifyEvent.NEW_REQUEST,
     "order_delivered": NotifyEvent.DELIVERED,
     "kyc_approved": NotifyEvent.KYC,
     "kyc_rejected": NotifyEvent.KYC,
@@ -56,6 +58,7 @@ LEASE = timedelta(minutes=5)  # a claimed delivery comes back if the worker dies
 DIGEST_MAX_AGE = timedelta(days=7)
 KEEP_DAYS = 30
 MAX_SUBSCRIPTIONS = 10  # per user; the oldest is dropped
+_PUSH_ONLY = {NotifyEvent.NEW_REQUEST}  # worth a buzz, never an inbox full of mail
 _IN_APP_ONLY = {"title"}  # free text written by another user: shown in the app, never mailed or pushed
 _OFF_ACCOUNT = {AccountStatus.BLOCKED, AccountStatus.SUSPENDED, AccountStatus.CLOSED, AccountStatus.DEACTIVATED}
 
@@ -79,6 +82,8 @@ async def notify(db: AsyncSession, user_id: uuid.UUID, type_: str, *, target: tu
     if event:
         await db.flush()  # the delivery rows reference the notification
         for channel in DeliveryChannel:
+            if event in _PUSH_ONLY and channel != DeliveryChannel.PUSH:
+                continue
             db.add(NotificationDelivery(user_id=user_id, notification_id=note.id, event=event, kind=type_, channel=channel, params=external))
     events.queue(db, [user_id], {"type": "notification", "kind": type_})
 
@@ -256,8 +261,12 @@ async def plan_message_digests(db: AsyncSession, limit: int = 500) -> int:
 
 
 # ----------------------------------------------------------------- sending
-def link_for(kind: str, params: dict) -> str:
+def link_for(kind: str, params: dict, account_type: AccountType | None = None) -> str:
     """Path inside the web app that a notification opens."""
+    if kind == "courier_request":
+        return "/delivery/requests"
+    if account_type == AccountType.DELIVERY and params.get("order_id"):
+        return f"/delivery/jobs/{params['order_id']}"
     if kind == "message_digest":
         return "/app/messages"
     if kind.startswith("kyc_"):
@@ -269,7 +278,7 @@ def link_for(kind: str, params: dict) -> str:
     order_id = params.get("order_id")
     if not order_id:
         return "/app"
-    return f"/delivery/jobs/{order_id}" if kind == "offer_selected" else f"/app/orders/{order_id}"
+    return f"/app/orders/{order_id}"
 
 
 def _chat_unread(M) -> list:
@@ -304,7 +313,7 @@ async def _send_email(db: AsyncSession, d: NotificationDelivery, user: User, lan
         if await kv.get_kv().incr(f"notif_mail:{user.id.hex}:{day}", 86400) > s.notification_emails_per_user_per_day:
             return DeliveryStatus.SKIPPED
     base = s.frontend_base_url.rstrip("/")
-    subject, body = templates.notification_email(d.kind, lang, base + link_for(d.kind, d.params), f"{base}/app/settings/notifications", **d.params)
+    subject, body = templates.notification_email(d.kind, lang, base + link_for(d.kind, d.params, user.account_type), f"{base}/app/settings/notifications", **d.params)
     await messaging.deliver_email(decrypt_str(user.email_enc), d.kind, subject, body)
     return DeliveryStatus.SENT
 
@@ -328,7 +337,7 @@ async def _send_push(db: AsyncSession, d: NotificationDelivery, user: User, lang
         else:
             live.append(sub)
     title, body = templates.notification_text(d.kind, lang, **d.params)
-    payload = {"title": title, "body": body, "url": link_for(d.kind, d.params), "tag": f"{d.kind}:{d.params.get('order_id') or d.params.get('posting_id', '')}"}
+    payload = {"title": title, "body": body, "url": link_for(d.kind, d.params, user.account_type), "tag": f"{d.kind}:{d.params.get('order_id') or d.params.get('posting_id', '')}"}
     sent, errors = 0, []
     for sub in live:
         try:

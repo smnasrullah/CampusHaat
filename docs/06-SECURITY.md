@@ -175,6 +175,8 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
   target answers `{route: null}` (a normal 200, so no console error), without saying which.
 - All notification routes are scoped to the signed-in user: another person's id answers 404 `notification_not_found`, exactly
   like an unknown id (IDOR tests). Rate limited (`notifications_read` 240/min, `notifications_write` 120/min per IP).
+- The new-request notice (Phase 23-2) carries the order number only: no areas, names or addresses, and it goes only to
+  couriers who could see that request in their list.
 
 ## Own listings and view counts (Phase 23-1)
 - Every change goes through `services/listings.py`, which locks the row and checks `seller_id`; a bulk action checks each id. Someone else's paused, deleted or removed listing answers `404 listing_not_found`, exactly like an id that does not exist (`403 not_your_listing` only for one on show).

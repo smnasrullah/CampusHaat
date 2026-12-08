@@ -15,7 +15,7 @@ from app.services import notifications
 from tests import helpers as h
 from tests.test_order_flow import place, world
 
-EVENTS = ["offer_new", "offer_selected", "fee_verified", "delivered", "message", "kyc", "invite"]
+EVENTS = ["offer_new", "offer_selected", "fee_verified", "delivered", "message", "kyc", "invite", "new_request"]
 
 
 def keys() -> dict:
@@ -80,8 +80,8 @@ async def test_order_events_reach_email_and_push_in_the_users_language(client, t
     assert counts["failed"] == 0 and counts["sent"] > 0
     assert mails(buyer) == ["delivery_offer", "fee_verified", "order_delivered"]  # the edited offer did not mail again
     assert mails(seller) == ["fee_verified", "order_delivered"]
-    assert mails(courier) == ["offer_selected", "fee_verified"]  # the courier did the delivering: no mail to themself
-    assert [p["url"] for p in pushes(urls["courier"])][0] == f"/delivery/jobs/{oid}"
+    assert mails(courier) == ["offer_selected", "pickup_ready"]  # the courier did the delivering: no mail to themself
+    assert [p["url"] for p in pushes(urls["courier"])][:2] == ["/delivery/requests", f"/delivery/jobs/{oid}"]  # the request, then the choice
     assert pushes(urls["buyer"])[0]["url"] == f"/app/orders/{oid}"
     assert "অফার" in pushes(urls["buyer"])[0]["title"] and pushes(urls["seller"])[0]["title"].startswith("Payment verified")
     mail = h.sent("email", "order_delivered", seller["email"])

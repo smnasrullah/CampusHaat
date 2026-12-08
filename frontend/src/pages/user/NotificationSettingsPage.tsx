@@ -7,7 +7,7 @@ import { disablePush, enablePush, pushIsOn, pushSupported, type PushConfig } fro
 import { loadMe } from '@/lib/session';
 import { useAuth } from '@/store/auth';
 
-export const NOTIFY_EVENTS = ['offer_new', 'offer_selected', 'fee_verified', 'delivered', 'message', 'kyc', 'invite'] as const;
+export const NOTIFY_EVENTS = ['offer_new', 'offer_selected', 'fee_verified', 'delivered', 'message', 'kyc', 'invite', 'new_request'] as const;
 const CHANNELS = ['email', 'push'] as const;
 type Prefs = Record<(typeof NOTIFY_EVENTS)[number], Record<(typeof CHANNELS)[number], boolean>>;
 
@@ -63,6 +63,8 @@ function MessageLanguage() {
 
 export function NotificationSettingsPage() {
   const { t } = useTranslation();
+  const courier = useAuth((s) => s.me?.account_type === 'delivery');
+  const events = NOTIFY_EVENTS.filter((e) => courier || e !== 'new_request');
   const qc = useQueryClient();
   const prefs = useQuery({ queryKey: ['notify-prefs'], queryFn: async () => (await api.get<{ preferences: Prefs }>('/notifications/preferences')).data.preferences });
   const save = useMutation({
@@ -90,17 +92,17 @@ export function NotificationSettingsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {NOTIFY_EVENTS.map((e) => (
+                {events.map((e) => (
                   <tr key={e}>
                     <th scope="row" className="py-3 pr-2 text-left font-normal"><span className="block font-medium">{t(`notify.events.${e}.title`)}</span><span className="text-xs text-muted-fg">{t(`notify.events.${e}.hint`)}</span></th>
-                    {CHANNELS.map((c) => (
+                    {CHANNELS.map((c) => (e === 'new_request' && c === 'email' ? <td key={c} className="text-center text-muted-fg" aria-hidden>—</td> : (
                       <td key={c} className="text-center">
                         <label className="inline-grid h-11 w-11 cursor-pointer place-items-center rounded-lg hover:bg-muted">
                           <span className="sr-only">{`${t(`notify.events.${e}.title`)}: ${t(`notify.${c}`)}`}</span>
                           <input type="checkbox" className="h-5 w-5 accent-[hsl(var(--primary))]" checked={data[e][c]} disabled={pending(e, c)} onChange={(x) => save.mutate({ event: e, channel: c, on: x.target.checked })} />
                         </label>
                       </td>
-                    ))}
+                    )))}
                   </tr>
                 ))}
               </tbody>

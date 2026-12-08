@@ -21,6 +21,8 @@ from app.models.enums import AccountType
 
 HOME = {AccountType.USER: "/app", AccountType.DELIVERY: "/delivery", AccountType.SHOP: "/shop", AccountType.ADMIN: "/admin"}
 LISTINGS = {AccountType.USER: "/app/listings", AccountType.SHOP: "/shop/listings"}
+# a courier reads these in their own console
+COURIER_ROUTES = {"order": "/delivery/jobs/{id}", "wallet": "/delivery/earnings"}
 
 Check = Callable[[AsyncSession, User, uuid.UUID | None], Awaitable[bool]]
 
@@ -35,6 +37,10 @@ async def _admin(db: AsyncSession, user: User, _id: uuid.UUID | None) -> bool:
 
 async def _console(db: AsyncSession, user: User, _id: uuid.UUID | None) -> bool:
     return user.account_type in (AccountType.DELIVERY, AccountType.SHOP)
+
+
+async def _courier(db: AsyncSession, user: User, _id: uuid.UUID | None) -> bool:
+    return user.account_type == AccountType.DELIVERY
 
 
 async def _order(db: AsyncSession, user: User, oid: uuid.UUID | None) -> bool:
@@ -119,6 +125,9 @@ REGISTRY: dict[str, Target] = {
     "review_received": Target("/app/reviews?tab=received&item={id}", _review_of_me, needs_id=True),
     "contract_reviews": Target("/app/contracts/{id}#reviews", _contract, needs_id=True),
     "wallet": Target("/app/wallet", _anyone),
+    "delivery_requests": Target("/delivery/requests", _courier),
+    "delivery_rules": Target("/delivery/rules", _courier),
+    "delivery_availability": Target("/delivery/availability", _courier),
     "kyc": Target("/app/kyc", _anyone),
     "console": Target("{home}", _console),
     "security": Target("/app/settings/security", _anyone),
@@ -179,7 +188,8 @@ def route_of(kind: str, target_id: uuid.UUID | None, account_type: AccountType) 
     t = REGISTRY.get(kind)
     if t is None or (t.needs_id and target_id is None):
         return HOME[account_type]
-    path = t.route.replace("{home}", HOME[account_type]).replace("{listings}", LISTINGS.get(account_type, HOME[account_type])).replace("{id}", str(target_id) if target_id else "")
+    route = COURIER_ROUTES.get(kind, t.route) if account_type == AccountType.DELIVERY else t.route
+    path = route.replace("{home}", HOME[account_type]).replace("{listings}", LISTINGS.get(account_type, HOME[account_type])).replace("{id}", str(target_id) if target_id else "")
     assert path.startswith("/") and not path.startswith("//")  # noqa: S101  same-origin, always
     return path
 

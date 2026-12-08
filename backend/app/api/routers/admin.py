@@ -90,6 +90,7 @@ from app.schemas.api import (
     VerificationResetIn,
 )
 from app.api.routers.contracts import download
+from app.services import courier as courier_service
 from app.services import chat, chat_keys, support_reports
 from app.services import contracts as contracts_svc
 from app.services import gateway_payments as gateway
@@ -852,6 +853,7 @@ async def publish_delivery_rules(body: DeliveryRuleIn, db: DB, admin: AdminUser,
         r.is_active = False
     rule = DeliveryRule(version=latest + 1, **body.model_dump())
     db.add(rule)
+    await courier_service.announce_rules(db, latest + 1)
     await audit(db, "admin.rules_publish", admin, "delivery_rules", latest + 1, request)
     return {"version": latest + 1}
 
