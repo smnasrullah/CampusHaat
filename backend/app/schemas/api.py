@@ -726,6 +726,26 @@ class AddressOut(BaseModel):
     address: str
 
 
+class LocalNameOut(ORM):
+    name_en: str
+    name_bn: str | None = None
+
+
+class FeeHintOut(BaseModel):
+    """What couriers were actually paid between these two areas: the middle half, never single fees."""
+
+    low: Decimal
+    high: Decimal
+
+
+class MyOfferOut(BaseModel):
+    id: uuid.UUID
+    fee: Decimal
+    eta_minutes: int
+    note: str | None
+    state: str  # sent | selected | not_picked | withdrawn | closed
+
+
 class CourierItemOut(ORM):
     title_snapshot: str
     quantity: int
@@ -745,6 +765,18 @@ class CourierRequestOut(ORM):
     drop_area_id: uuid.UUID | None
     created_at: datetime
     items: list[CourierItemOut]
+    categories: list[LocalNameOut] = []
+    my_offer: MyOfferOut | None = None
+    fee_hint: FeeHintOut | None = None
+
+
+class MyOfferRowOut(MyOfferOut):
+    order_id: uuid.UUID
+    order_no: str
+    pickup_area_id: uuid.UUID | None
+    drop_area_id: uuid.UUID | None
+    items: list[CourierItemOut]
+    created_at: datetime
 
 
 class ReasonIn(BaseModel):

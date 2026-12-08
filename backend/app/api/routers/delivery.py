@@ -9,7 +9,7 @@ from app.core.errors import bad_request, forbidden, not_found
 from app.core.ratelimit import check_limit
 from app.models import DeliveryOffer, Order, Payout, User
 from app.models.enums import OfferStatus, OrderStatus as S, PayeeKind
-from app.schemas.api import AddressOut, CourierMeOut, CourierProfileIn, CourierRequestOut, DeliveryRuleOut, OfferIn, OfferOut, OrderOut, PayoutOut
+from app.schemas.api import AddressOut, CourierMeOut, CourierProfileIn, CourierRequestOut, DeliveryRuleOut, MyOfferRowOut, OfferIn, OfferOut, OrderOut, PayoutOut
 from app.services import courier as courier_service
 from app.services import order_service as svc
 from app.services import order_state as st
@@ -40,7 +40,12 @@ async def open_requests(db: DB, courier: CourierUser):
         Order.seller_id != courier.id,
         or_(Order.drop_area_id.in_(served), Order.pickup_area_id.in_(served)),
     ).order_by(Order.created_at).limit(100)
-    return (await db.execute(stmt)).scalars().all()
+    return await courier_service.requests_out(db, courier, list((await db.execute(stmt)).scalars()))
+
+
+@router.get("/delivery/offers", response_model=list[MyOfferRowOut], dependencies=[limit("offers_read", 120)])
+async def my_offers(db: DB, courier: CourierUser):
+    return await courier_service.my_offers(db, courier)
 
 
 @router.post("/delivery/requests/{order_id}/offer", response_model=OfferOut, status_code=201, dependencies=[limit("offer")])

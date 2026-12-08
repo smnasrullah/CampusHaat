@@ -228,3 +228,74 @@ async def test_idle_couriers_are_switched_off_but_never_mid_job(client, totp_clo
     assert (await client.get("/delivery/me", headers=busy["headers"])).json()["available"] is True
     kinds = [n["type"] for n in (await client.get("/notifications", headers=idle["headers"])).json()]
     assert "courier_auto_off" in kinds
+
+
+# ------------------------------------------------------------ requests and my offers
+async def test_a_request_shows_my_offer_and_nothing_about_anyone_else(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    c = w["courier"]["headers"]
+    other = await _other_courier(client, totp_clock, w)
+    oid = await mf.open_for_offers(client, w)
+    await mf.offer(client, w, oid, "45", other)
+    (row,) = (await client.get("/delivery/requests", headers=c)).json()
+    assert row["my_offer"] is None and row["fee_hint"] is None and row["categories"] == []
+    await mf.offer(client, w, oid, "60")
+    (row,) = (await client.get("/delivery/requests", headers=c)).json()
+    assert (row["my_offer"]["fee"], row["my_offer"]["state"]) == ("60.00", "sent")
+    assert "45.00" not in str(row) and not {"buyer_id", "seller_id", "buyer_note", "events"} & row.keys()
+    assert "listing_id" not in str(row)
+
+
+async def test_my_offers_follow_the_orders(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    c, o = w["courier"]["headers"], (await _other_courier(client, totp_clock, w))
+    picked = await mf.open_for_offers(client, w)
+    lost = await mf.open_for_offers(client, w)  # the listing holds two: cancelling gives stock back
+    mine_picked = await mf.offer(client, w, picked, "60")
+    await mf.offer(client, w, lost, "61")
+    theirs = await mf.offer(client, w, lost, "40", o)
+    await client.post(f"/orders/{picked}/offers/{mine_picked}/select", headers=w["buyer"]["headers"])
+    await client.post(f"/orders/{lost}/offers/{theirs}/select", headers=w["buyer"]["headers"])
+
+    def states(rows):
+        return {r["order_id"]: r["state"] for r in rows}
+
+    assert states((await client.get("/delivery/offers", headers=c)).json()) == {picked: "selected", lost: "not_picked"}
+    await client.post(f"/orders/{lost}/cancel", headers=w["buyer"]["headers"], json={"reason": None})
+    again = await mf.open_for_offers(client, w)
+    off = await mf.offer(client, w, again, "62")
+    assert states((await client.get("/delivery/offers", headers=c)).json())[again] == "sent"
+    await client.delete(f"/delivery/offers/{off}", headers=c)
+    rows = (await client.get("/delivery/offers", headers=c)).json()
+    assert states(rows) == {picked: "selected", lost: "closed", again: "withdrawn"}
+    assert all(r["items"] and r["order_no"] and "buyer_id" not in r for r in rows)
+    assert states((await client.get("/delivery/offers", headers=o["headers"])).json()) == {lost: "closed"}  # only their own
+    assert (await client.get("/delivery/offers", headers=w["buyer"]["headers"])).status_code == 403
+
+
+async def test_the_fee_hint_needs_five_real_deliveries_between_the_same_areas(client, totp_clock):
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.models import Order
+    from app.models.enums import OrderStatus
+    from app.services import courier
+
+    w = await mf.world(client, totp_clock)
+    done = await mf.completed(client, w, fee="50")
+    async with SessionLocal() as db:
+        first = (await db.execute(select(Order))).scalar_one()
+        assert str(first.id) == done
+
+        def copy(fee: int) -> Order:
+            return Order(order_no=f"CH-HINT{fee:04d}", buyer_id=first.buyer_id, seller_id=first.seller_id, status=OrderStatus.COMPLETED, fulfillment=first.fulfillment,
+                         item_payment_method=first.item_payment_method, items_total=first.items_total, delivery_fee=fee,
+                         pickup_area_id=first.pickup_area_id, drop_area_id=first.drop_area_id)
+
+        db.add_all([copy(f) for f in (40, 60, 70)])
+        await db.flush()
+        assert await courier.fee_hints(db, [first]) == {}  # four is not enough
+        db.add(copy(500))
+        await db.flush()
+        assert await courier.fee_hints(db, [first]) == {(first.pickup_area_id, first.drop_area_id): (50, 70)}  # the middle half: one odd fee does not show
+        await db.rollback()

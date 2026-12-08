@@ -15,10 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.errors import bad_request, conflict, not_found
 from app.core.security import decrypt_str
-from app.models import Area, DeliveryProfile, DeliveryRule, Order, User
+from app.models import Area, Category, DeliveryOffer, DeliveryProfile, DeliveryRule, Listing, Order, User
 from app.models.base import utcnow
-from app.models.enums import OrderStatus as S
-from app.schemas.api import CourierProfileIn, OrderOut
+from app.models.enums import OfferStatus, OrderStatus as S
+from app.schemas.api import CourierProfileIn, CourierRequestOut, FeeHintOut, LocalNameOut, MyOfferOut, MyOfferRowOut, OrderOut
 from app.services.geo import area_with_descendants
 from app.services.notifications import notify
 
@@ -27,6 +27,7 @@ UNPAID = {S.AWAITING_FEE_PAYMENT, S.FEE_VERIFYING}
 # the job is running: the only time the delivery address is needed
 ON_THE_ROAD = {S.COURIER_ASSIGNED, S.PICKED_UP_BY_COURIER, S.OUT_FOR_DELIVERY}
 BANGLADESH = timezone(timedelta(hours=6))  # one zone, no daylight saving
+HINT_FROM = 5  # fewer finished deliveries than this: no fee hint (it would point at single people's prices)
 
 
 async def profile(db: AsyncSession, courier: User) -> DeliveryProfile:
@@ -123,3 +124,76 @@ def delivery_address(order: Order, courier: User) -> str:
     if order.status not in ON_THE_ROAD or not order.drop_address_enc:
         raise conflict("address_not_available", "The address is shown to the assigned courier while the delivery is running.")
     return decrypt_str(order.drop_address_enc)
+
+
+def offer_state(offer: DeliveryOffer, order: Order) -> str:
+    if offer.status == OfferStatus.WITHDRAWN:
+        return "withdrawn"
+    if order.status in (S.CANCELLED, S.SELLER_REJECTED):
+        return "closed"
+    if order.selected_offer_id == offer.id:
+        return "selected"
+    if order.selected_offer_id is not None:
+        return "not_picked"
+    return "sent" if order.status == S.AWAITING_COURIER_SELECTION else "closed"
+
+
+def _mine(offer: DeliveryOffer, order: Order) -> dict:
+    return {"id": offer.id, "fee": offer.fee, "eta_minutes": offer.eta_minutes, "note": offer.note, "state": offer_state(offer, order)}
+
+
+async def fee_hints(db: AsyncSession, orders: list[Order]) -> dict[tuple[uuid.UUID, uuid.UUID], tuple]:
+    pairs = {(o.pickup_area_id, o.drop_area_id) for o in orders if o.pickup_area_id and o.drop_area_id}
+    if not pairs:
+        return {}
+    stmt = select(Order.pickup_area_id, Order.drop_area_id, Order.delivery_fee).where(
+        Order.status == S.COMPLETED, Order.delivery_fee > 0,
+        Order.pickup_area_id.in_({p for p, _ in pairs}), Order.drop_area_id.in_({d for _, d in pairs}),
+    )
+    fees: dict[tuple, list] = {}
+    for pickup, drop, fee in (await db.execute(stmt)).all():
+        if (pickup, drop) in pairs:
+            fees.setdefault((pickup, drop), []).append(fee)
+    out = {}
+    for pair, values in fees.items():
+        if len(values) >= HINT_FROM:
+            values.sort()
+            out[pair] = (values[len(values) // 4], values[(3 * len(values)) // 4])
+    return out
+
+
+async def _categories(db: AsyncSession, orders: list[Order]) -> dict[uuid.UUID, list[LocalNameOut]]:
+    """order id -> the category names of what is in it (no listing ids: those lead to the seller)."""
+    listing_ids = {i.listing_id for o in orders for i in o.items}
+    if not listing_ids:
+        return {}
+    stmt = select(Listing.id, Category).join(Category, Category.id == Listing.category_id).where(Listing.id.in_(listing_ids))
+    of = {lid: cat for lid, cat in (await db.execute(stmt)).all()}
+    return {o.id: [LocalNameOut.model_validate(c) for c in {of[i.listing_id].id: of[i.listing_id] for i in o.items if i.listing_id in of}.values()] for o in orders}
+
+
+async def requests_out(db: AsyncSession, courier: User, orders: list[Order]) -> list[CourierRequestOut]:
+    ids = [o.id for o in orders]
+    mine = {x.order_id: x for x in (await db.execute(select(DeliveryOffer).where(DeliveryOffer.courier_id == courier.id, DeliveryOffer.order_id.in_(ids)))).scalars()}
+    hints, categories = await fee_hints(db, orders), await _categories(db, orders)
+    out = []
+    for o in orders:
+        row = CourierRequestOut.model_validate(o)
+        row.categories = categories.get(o.id, [])
+        if o.id in mine:
+            row.my_offer = MyOfferOut(**_mine(mine[o.id], o))
+        if hint := hints.get((o.pickup_area_id, o.drop_area_id)):
+            row.fee_hint = FeeHintOut(low=hint[0], high=hint[1])
+        out.append(row)
+    return out
+
+
+async def my_offers(db: AsyncSession, courier: User) -> list[MyOfferRowOut]:
+    stmt = (select(DeliveryOffer, Order).join(Order, Order.id == DeliveryOffer.order_id)
+            .where(DeliveryOffer.courier_id == courier.id).order_by(DeliveryOffer.updated_at.desc()).limit(100))
+    return [
+        MyOfferRowOut(**_mine(offer, order), order_id=order.id, order_no=order.order_no, pickup_area_id=order.pickup_area_id,
+                      drop_area_id=order.drop_area_id, items=[{"title_snapshot": i.title_snapshot, "quantity": i.quantity} for i in order.items],
+                      created_at=offer.created_at)
+        for offer, order in (await db.execute(stmt)).all()
+    ]
