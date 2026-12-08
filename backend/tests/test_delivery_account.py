@@ -112,3 +112,27 @@ async def test_courier_writes_are_rate_limited(client, totp_clock, settings):
     settings(rate_limit_enabled=True)
     codes = [(await client.post("/delivery/rules/ack", headers=w["courier"]["headers"])).status_code for _ in range(31)]
     assert codes[0] == 200 and codes[-1] == 429
+
+
+# ------------------------------------------------------------ onboarding
+async def test_a_rejected_application_shows_the_admins_reason_and_a_reopened_courier_may_resubmit(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    c = await h.register(client, totp_clock, account_type="delivery")
+    kyc = (await h.submit_kyc(client, c, "1990000000001")).json()["id"]
+    await client.post(f"/admin/kyc/{kyc}/approve", headers=admin["headers"])
+    assert (await client.get("/kyc/status", headers=c["headers"])).json()["approval_reason"] is None
+    await client.post(f"/admin/applications/{c['id']}/reject", headers=admin["headers"], json={"reason": "Base area is unclear"})
+    assert (await client.get("/kyc/status", headers=c["headers"])).json()["approval_reason"] == "Base area is unclear"
+
+    d = await h.register(client, totp_clock, account_type="delivery")
+    kyc = (await h.submit_kyc(client, d, "1990000000002")).json()["id"]
+    await client.post(f"/admin/kyc/{kyc}/reject", headers=admin["headers"], json={"reason": "Photo is blurred"})
+    r = await client.post("/auth/login", json={"identifier": d["email"], "password": h.PASSWORD, "account_type": "delivery"})
+    assert r.json()["detail"] == {"code": "account_closed", "message": "NID rejected: Photo is blurred"}
+    wrong = await client.post("/auth/login", json={"identifier": d["email"], "password": "not-the-password-1A", "account_type": "delivery"})
+    assert "blurred" not in wrong.text  # the reason only after the password
+    await client.post(f"/admin/users/{d['id']}/reopen", headers=admin["headers"])
+    await h.login(client, totp_clock, d)
+    status = (await client.get("/kyc/status", headers=d["headers"])).json()
+    assert (status["account_status"], status["kyc_status"], status["reject_reason"]) == ("pending_kyc", "rejected", "Photo is blurred")
+    assert (await h.submit_kyc(client, d, "1990000000002")).status_code == 201

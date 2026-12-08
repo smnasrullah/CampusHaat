@@ -104,7 +104,8 @@
       "password": "I cannot sign in",
       "leave": "How do I deactivate or delete my account?",
       "keys": "Are there keyboard shortcuts?",
-      "contact": "How do I reach the admin?"
+      "contact": "How do I reach the admin?",
+      "closed": "My account was closed. What now?"
     },
     "a": {
       "account": "Not as a student or teacher: your account works once you finish the verification at sign-up. Delivery partners and shops need an NID check and admin approval.",
@@ -117,7 +118,8 @@
       "password": "Use “Forgot password” on the sign-in page. If you lost your authenticator app, use a backup code or start account recovery.",
       "leave": "Open Settings, then Privacy. Finish or cancel open orders, jobs and payments first. Signing in again reactivates a deactivated account.",
       "keys": "Yes. When signed in on a computer, press ? to see them.",
-      "contact": "Open the menu and choose Report to admin. The reply arrives in your messages."
+      "contact": "Open the menu and choose Report to admin. The reply arrives in your messages.",
+      "closed": "A delivery or shop account is closed when its NID is refused or not sent in time. An admin can reopen it. Write to us with the feedback form, giving the name on the account and its type. Never put your NID number or photos in the form."
     }
   }
 }

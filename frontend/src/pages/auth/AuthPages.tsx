@@ -481,12 +481,19 @@ function OtherLogins({ type }: { type: AccountType }) {
   );
 }
 
+/** The admin's words about a refused NID (sent only after the right password). Other closing notes are internal. */
+function nidReason(x: unknown): string {
+  const message = (x as { response?: { data?: { detail?: { message?: string } } } }).response?.data?.detail?.message ?? '';
+  return message.startsWith('NID rejected: ') ? message.slice('NID rejected: '.length) : '';
+}
+
 export function LoginPage({ type = 'user' }: { type?: AccountType }) {
   const { t } = useTranslation();
   const nav = useNavigate();
   const [sp] = useSearchParams();
   const [stage, setStage] = useState<LoginStage>({ k: 'creds' });
   const [err, setErr] = useState('');
+  const [closed, setClosed] = useState<string | null>(null); // why a closed account was closed ('' = nothing to show)
   const [busy, once] = useOnce();
   const [needCaptcha, setNeedCaptcha] = useState(false);
   const [captcha, setCaptcha] = useState<string | null>(null);
@@ -503,6 +510,7 @@ export function LoginPage({ type = 'user' }: { type?: AccountType }) {
 
   const creds = async (v: { identifier: string; password: string }) => {
     setErr('');
+    setClosed(null);
     try {
       const { data } = await api.post('/auth/login', { ...v, account_type: type }, captchaHeaders(captcha));
       if (data.next === 'totp_setup') setStage({ k: 'totp_setup', info: data });
@@ -516,6 +524,7 @@ export function LoginPage({ type = 'user' }: { type?: AccountType }) {
       const c = errorCode(x);
       if (c === 'captcha_required' || c === 'captcha_failed' || needCaptcha) setNeedCaptcha(true);
       setErr(errorMessage(x, t)); // no_method_available: the message tells them to contact support
+      if (c === 'account_closed') setClosed(nidReason(x));
       setCaptcha(null);
       setCaptchaKey((k) => k + 1);
     }
@@ -559,7 +568,13 @@ export function LoginPage({ type = 'user' }: { type?: AccountType }) {
   return (
     <form onSubmit={handleSubmit(creds)} className="space-y-4">
       <h1 className="text-3xl font-bold">{t(type === 'user' ? 'auth.loginTitle' : `join.${type}.loginTitle`)}</h1>
-      {err && <Alert tone="danger">{err}</Alert>}
+      {err && (
+        <Alert tone="danger">
+          {err}
+          {closed && <span className="mt-1 block">{t('onboarding.reason', { reason: closed })}</span>}
+          {closed !== null && <Link className="link mt-1 block underline" to="/help">{t('onboarding.askReopen')}</Link>}
+        </Alert>
+      )}
       <Field label={t('auth.identifier')}><Input {...register('identifier', { required: true })} autoComplete="username" autoFocus /></Field>
       <Field label={t('auth.password')}><Input type="password" {...register('password', { required: true })} autoComplete="current-password" /></Field>
       <div className="text-right text-sm"><Link className="link inline-block py-1" to={type === 'user' ? '/forgot' : `/forgot?type=${type}`}>{t('auth.forgot')}</Link></div>

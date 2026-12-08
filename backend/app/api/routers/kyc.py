@@ -16,8 +16,8 @@ from app.core.errors import bad_request, conflict, forbidden
 from app.core.images import check_decodable, read_image_upload
 from app.core.ratelimit import check_limit
 from app.core.security import blind_index, encrypt_str, normalize_nid
-from app.models import KycSubmission, User
-from app.models.enums import AccountStatus, KycStatus
+from app.models import DeliveryProfile, KycSubmission, Shop, User
+from app.models.enums import AccountStatus, AccountType, ApprovalStatus, KycStatus
 
 router = APIRouter(tags=["kyc"])
 
@@ -120,7 +120,11 @@ async def submit_kyc(
 async def kyc_status(db: DB, user: CurrentUser):
     _needs_nid(user)
     sub = (await db.execute(select(KycSubmission).where(KycSubmission.user_id == user.id).order_by(KycSubmission.created_at.desc()))).scalars().first()
+    model, owner = (DeliveryProfile, DeliveryProfile.user_id) if user.account_type == AccountType.DELIVERY else (Shop, Shop.owner_id)
+    row = (await db.execute(select(model).where(owner == user.id))).scalar_one_or_none()
+    refused = row is not None and row.approval_status in (ApprovalStatus.REJECTED, ApprovalStatus.SUSPENDED)
     return {
+        "approval_reason": row.reject_reason if refused else None,
         "account_status": user.status.value,
         "kyc_status": sub.status.value if sub else None,
         "reject_reason": sub.reject_reason if sub else None,
