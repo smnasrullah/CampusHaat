@@ -94,6 +94,12 @@ mindmap
       Earnings
       Admin rules acknowledgement
     Shop console
+      Order board with accept timer and pickup code
+      Pick list and packing slip
+      Stock edited in place, history, low-stock alerts
+      CSV export and import with preview
+      Sales, top items, returning customers
+      Profile, approval status, public shop page
       Sales, stock and order overview
       Incoming orders
       Listings

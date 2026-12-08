@@ -130,6 +130,14 @@ Review of this phase, with accepted risks: `docs/SECURITY-AUDIT-DELIVERY.md`.
 - Courier write routes are rate limited per account.
 - Handoff code: only the buyer can read it; the courier gets 5 tries per order (counted outside the rolled-back transaction). It is evidence of a meeting, not of the item's condition, and the courier may deliver without it by giving a reason the buyer and admin see.
 
+## What a shop sees (Phase 23-3)
+Review of this phase, with accepted risks: `docs/SECURITY-AUDIT-SHOP.md`.
+
+- A buyer is a first name on the order; the customers report is a first name and a count. No phone numbers: contact is the order chat.
+- A shop that is not (or no longer) approved: its items are not shown or orderable, it accepts nothing new, and it can still read its queue and finish accepted orders.
+- CSV files in and out are formula-safe; imports are all-or-nothing, own items only, rate limited and audited without contents.
+- The public page (`/public/shops/{key}`) has no address, licence, owner or internal id, and masks contact details typed into free text.
+
 ## Chat encryption (Phase 19-2)
 **Goal:** a copy of the database or of the object storage (a stolen backup, a leaked dump, a curious operator with SQL access) must not reveal what people wrote to each other. **Not** a goal: protecting chats from the running server itself (that would be end-to-end encryption, see below).
 

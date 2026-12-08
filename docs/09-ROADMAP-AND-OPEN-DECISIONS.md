@@ -111,6 +111,16 @@
 
 ## Known gaps / risks
 
+- Phase 23-3 (shop account, 2026-12-08), left open:
+  - **The Opus review of the stock and concurrency commit (`7af1115`) has not been done.**
+  - **No shop staff accounts:** one login per shop, so stock history cannot tell people apart. Staff roles would need their own phase.
+  - No listing moderation queue, so there is no "pending review" status; items are active, paused, sold out, deleted or removed by an admin.
+  - The accept time is a warning only: nothing is rejected or cancelled by itself.
+  - Imported items start paused and without photos; photos are added one item at a time.
+  - Public shop pages are not in the sitemap, and the shop's logo column is still unused. `shops.rating` / `rating_count` are never written (the rating shown is the owner account's): drop the columns later.
+  - Native Bangla review of the shop words (`frontend/src/i18n/shop.bn.json`).
+  - **First-load JavaScript has 0.3 kB of room** (249.7 of 250 kB gz). Words that only lazy screens show now live in `src/i18n/later.*.json`; the next addition to the shell needs the same treatment or a larger split of `bn.json` (`errors` and `admin` are the largest groups).
+
 - Phase 23-2 (delivery account, 2026-12-08), left open:
   - **Existing couriers start switched off.** Availability now takes effect, and the default is off: tell current couriers to switch on (Availability page) or they see no requests.
   - A **closed** courier or shop account has no in-app way to reach the admin: the sign-in screen gives the reason and points to Help, whose only channel is the optional feedback form. Decide on an appeal channel that needs no sign-in.

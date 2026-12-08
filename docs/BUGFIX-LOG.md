@@ -118,3 +118,25 @@ Not reproduced (left as is): in the full browser run the admin sweep saw four `5
 - Browser: `zb-delivery-account` (390 px, slow network, offline step), `c-delivery-order`, `f-dispute-refund`, `s-sweep` (every new courier screen: no sideways scroll, no raw keys, no dead links, axe serious / critical 0, guard clean), `za-user-account`; full run 81 passed before the fixes above. Visual: the delivery console's baselines were regenerated (new menu, availability switch); the other consoles and the verification screens are unchanged.
 - Screenshots: 144 in `docs/phase-23-2-screenshots/` (12 courier screens × 390 / 768 / 1280 × bn / en × light / dark).
 - Lighthouse (`n-lighthouse`, mobile, median of 5, back to back on this machine; base = `302f7f6`, the commit before Phase 23-2, built from a worktree and served with the same API): performance Home 50 vs 48, How it works 58 vs 57, Browse 56 vs 54, product 60 vs 62; accessibility, best practices and SEO 100 on both; CLS 0–0.001; LCP 4.0–4.8 s on both. No regression beyond run-to-run noise. The absolute scores are lower than Phase 20's 71–78 because other containers were running on the machine (the same effect as the discarded 48 / 56 / 53 run in docs/09): compare only the pair, and re-measure on the deployed site. Still under the 90 target.
+
+## Phase 23-3: shop account (2026-12-08)
+Found while building and sweeping the shop console. Each has a test that fails without the fix.
+
+| # | Area | Symptom | Cause | Fix | Regression test |
+|---|------|---------|-------|-----|-----------------|
+| 23-3-1 | Selling | A rejected or suspended shop's items stayed on sale and its orders could be accepted | Approval was checked when listing, not when showing, ordering or accepting | One visibility rule, and a check on accept | `test_shop_console.py` |
+| 23-3-2 | Stock | Saving a stock number could undo a sale made while the form was open | The edit wrote an absolute number | `expected_quantity` (409 `stock_changed`); CSV carries `stock_at_export` | `test_stock.py`, `test_shop_csv.py`, `test_stock_concurrency.py` |
+| 23-3-3 | Stock | A bulk action and an order could deadlock | Different lock order | Both lock in id order | `test_stock_concurrency.py` |
+| 23-3-4 | Orders | The board dropped open orders older than the newest 100 | It read the paged order list | `GET /shop/queue` returns every open order | `test_shop_console.py` |
+| 23-3-5 | Orders | "Reject" sent no reason and did not ask | The button posted directly | A dialog that needs a reason | `Queue.test.tsx` |
+| 23-3-6 | Notifications | A shop's order and review notices opened `/app/...` pages | No shop routes in the registry | `SHOP_ROUTES` | `test_shop_console.py` |
+| 23-3-7 | Insights | Sales after midnight in Bangladesh counted on the day before | Days were cut at UTC midnight | Bangladesh days | `test_shop_insights.py` |
+| 23-3-8 | Dashboard | The low-stock card and menu badge never said more than 8 | Both counted the named rows, which stop at 8 | A separate total | `test_shop_stock.py` |
+| 23-3-9 | Profile | The shop's rating was always 0 (found before release, in the new endpoint) | It read `shops.rating`, which nothing writes | Read the owner account's rating | `test_shop_public.py` |
+| 23-3-10 | Import (copy) | The instructions said to write `accessory` for the kind; the server accepts `instrument` (found by the browser journey before release) | The words were written without checking the values | Corrected in both languages | `test_shop_csv.py` |
+| 23-3-11 | Buttons | "Choose a CSV file", "Add photos", the profile photo button and the error page's link were cramped, the text touching the edges | Written by hand with `btn` and a colour but no size class | Added the size class | `buttonClass.test.ts` |
+| 23-3-12 | Tabs | The new Inventory and Insights tabs never showed which one was open | `.chip` had a selected style for toggle buttons only, not for links to the current page | `aria-current=page` is styled like `aria-pressed` | `buttonClass.test.ts` |
+| 23-3-13 | Charts | Bangla screens showed "1k, 750" on the chart's side axis | The axis built its own text | The app's number formatter | none (display only) |
+| 23-3-14 | Performance | First-load JavaScript reached 252.4 kB gz (budget 250) | New menu code and words in the main bundle | Words of lazy screens moved to `later.*.json` and `shop.*.json` (249.7 kB) | `npm run budget` |
+| 23-3-15 | Tests (old) | The notification day-grouping test failed between midnight and 1 a.m. | It dated notices "1 hour" and "30 hours" ago | Now and 24 hours ago | `notifications.test.tsx` |
+

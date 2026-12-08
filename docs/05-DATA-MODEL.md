@@ -1,4 +1,4 @@
-# Data model (59 tables)
+# Data model (60 tables)
 ```mermaid
 erDiagram
   users ||--|| profiles : has
@@ -136,6 +136,12 @@ Jobs and contracts (Phase 7, migration 0009):
 - `milestone_submissions`: every hand-in, with `files` = private storage keys + display names. `contract_events`: append-only timeline. `contracts`: `closed_at`, latest dispute and the admin's note.
 
 Money columns are `Numeric(12,2)` (never float). All timestamps are timezone-aware UTC (`UTCDateTime`). Schema source of truth: the migrations in `backend/alembic/versions/`.
+
+## Shop account (Phase 23-3, migrations 0020 and 0021)
+`stock_movements` (one row per change of a listing's stock: `listing_id`, `change`, `quantity_after`, `reason` =
+`created` / `order` / `restock` / `edit` / `import` / `sold`, `actor_id`, `order_id`, `created_at`; integer key, so rows
+read in the order they happened). It starts at the migration: nothing is back-filled. `listings.low_stock_at` is the
+shop's warn level (null = 3). `shops.accept_within_minutes` (default 60) is when a new order is shown as late.
 
 ## Account self service (Phase 23-1, migration 0018)
 `users.status` may be `deactivated`. `profiles.institution_changed_at` limits a university change to once in 30 days; `profiles.avatar_key` (`avatars/<random>/<random>.webp`) holds the photo. `listings.hidden_with_account` marks what deactivating paused, so signing in brings back exactly that.
