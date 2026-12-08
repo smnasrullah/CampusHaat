@@ -4,6 +4,9 @@
  * For each sample point the real mouse is moved there, the ring settles, and a 60x60 crop is taken twice: with the
  * cursor layer and with it hidden. The pixels that differ are the cursor's; each is compared with the pixel that was
  * under it (WCAG contrast). A point passes when enough of the cursor's pixels reach 3:1 against what is behind them.
+ * What is measured is the ring's outline, halo and dot: the light tint inside the ring over a link (`hot`) is turned off
+ * for the measured crop. That tint is meant to be faint so the text under it stays readable; counted as cursor pixels
+ * it never reaches 3:1 and only dilutes the share (decided 2026-12-08). The contact sheet shows the real cursor, tint included.
  * (A white-only ring fails on a white page; the two-tone ring has dark halo pixels there, which is what is measured.)
  * Points: a grid over the page plus the hero, cards, buttons, links, inputs, images, brand-coloured areas, footer and
  * the report dialog. A contact sheet of every point is attached (and written to E2E_SHOTS when set).
@@ -51,11 +54,13 @@ async function shots(page: Page, x: number, y: number) {
   const cx = Math.min(Math.max(x, HALF), VIEW.width - HALF);
   const cy = Math.min(Math.max(y, HALF), VIEW.height - HALF);
   const clip = { x: Math.round(cx - HALF), y: Math.round(cy - HALF), width: HALF * 2, height: HALF * 2 };
+  const seen = await page.screenshot({ clip, animations: 'disabled' }); // for the contact sheet
+  await page.evaluate(() => { const s = document.createElement('style'); s.id = 'no-tint'; s.textContent = '.cursor-ring::after{background:transparent!important;transition:none!important}'; document.head.append(s); });
   const withCursor = await page.screenshot({ clip, animations: 'disabled' });
-  await page.evaluate(() => { const s = document.createElement('style'); s.id = 'no-cursor'; s.textContent = '.cursor-layer,.cursor-ring,.cursor-dot{visibility:hidden!important}'; document.head.append(s); });
+  await page.evaluate(() => { document.getElementById('no-tint')?.remove(); const s = document.createElement('style'); s.id = 'no-cursor'; s.textContent = '.cursor-layer,.cursor-ring,.cursor-dot{visibility:hidden!important}'; document.head.append(s); });
   const without = await page.screenshot({ clip, animations: 'disabled' });
   await page.evaluate(() => document.getElementById('no-cursor')?.remove());
-  return { a: withCursor.toString('base64'), b: without.toString('base64') };
+  return { a: withCursor.toString('base64'), b: without.toString('base64'), seen: seen.toString('base64') };
 }
 
 /** Pixel maths runs in a blank page of the same browser (no CSP there): decode both PNGs, diff, contrast. */
@@ -86,10 +91,10 @@ async function measure(scratch: Page, a: string, b: string, min: number) {
 async function probe(page: Page, scratch: Page, label: string, x: number, y: number): Promise<Probe> {
   await settle(page, label, x, y);
   await page.waitForTimeout(220); // the ring's own transitions (grow, tone)
-  const { a, b } = await shots(page, x, y);
+  const { a, b, seen } = await shots(page, x, y);
   const m = await measure(scratch, a, b, MIN_CONTRAST);
   const share = m.cursor ? m.legible / m.cursor : 0;
-  return { label, x, y, cursor: m.cursor, legible: m.legible, share, best: m.best, crop: a, ok: m.cursor >= MIN_PIXELS && share >= MIN_SHARE };
+  return { label, x, y, cursor: m.cursor, legible: m.legible, share, best: m.best, crop: seen, ok: m.cursor >= MIN_PIXELS && share >= MIN_SHARE };
 }
 
 /** The grid and the targets of one page. */
