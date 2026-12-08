@@ -88,6 +88,7 @@ class Settings(BaseSettings):
 
     # --- business rules ---
     # --- money (Phase 4 decisions, docs/09) ---
+    courier_idle_off_hours: int = Field(default=4, ge=1, le=72)  # available, no action, no job -> switched off
     delivery_commission_percent: Decimal = Field(default=Decimal("0"), ge=0, le=100)  # platform cut of the courier fee
     escrow_enabled: bool = True  # buyer may pay the item price to the platform (confirm legal position first)
     payout_minimum: Decimal = Field(default=Decimal("100"), ge=0)  # weekly payout only when balance >= this (BDT)

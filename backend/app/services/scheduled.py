@@ -19,7 +19,7 @@ from app.core.db import SessionLocal
 from app.core.deps import sweep_expired_kyc
 from app.models import IdempotencyKey, WebhookEvent
 from app.models.base import utcnow
-from app.services import backup, chat, gateway_payments, listings, notifications, order_service, recovery, registration
+from app.services import backup, chat, courier, gateway_payments, listings, notifications, order_service, recovery, registration
 
 log = logging.getLogger("campushaat.scheduler")
 
@@ -37,6 +37,11 @@ async def auto_complete() -> dict[str, int]:
 async def expire_unpaid_orders() -> dict[str, int]:
     async with SessionLocal() as db:
         return {"cancelled": await order_service.expire_unpaid(db)}
+
+
+async def courier_auto_off() -> dict[str, int]:
+    async with SessionLocal() as db:
+        return {"switched_off": await courier.switch_off_idle(db)}
 
 
 async def expire_registrations() -> dict[str, int]:
@@ -90,6 +95,7 @@ def jobs() -> list[Job]:
         Job("sweep_expired_kyc", kyc_sweep, 600),
         Job("auto_complete_delivered", auto_complete, 600),
         Job("expire_unpaid_orders", expire_unpaid_orders, 600),
+        Job("courier_auto_off", courier_auto_off, 600),
         Job("expire_unverified_registrations", expire_registrations, 3600),
         Job("poll_gateway_payments", gateway_poll, s.gateway_poll_minutes * 60),
         Job("notification_digest", notification_digest, 60),

@@ -240,7 +240,13 @@ async def make_courier(client, clock, admin, name_idx: int, districts: list[str]
     u = await register(client, clock, account_type="delivery", districts=tuple(districts), **kw)
     await verify_user(client, clock, admin, u)
     await approve_application(client, admin, u["id"])
+    await switch_on(client, u)
     return u
+
+
+async def switch_on(client, courier: dict) -> None:
+    r = await client.post("/delivery/availability", headers=courier["headers"], params={"available": True})
+    assert r.status_code == 200, r.text
 
 
 async def make_shop(client, clock, admin, districts: tuple[str, ...] = ("Dhaka",), **kw) -> dict:

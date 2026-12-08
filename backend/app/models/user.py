@@ -189,6 +189,11 @@ class DeliveryProfile(Base, TimestampMixin):
     address: Mapped[str] = mapped_column(Text)  # mandatory, visible to admin only
     service_area_ids: Mapped[list[str]] = mapped_column(JSON, default=list)  # districts/areas he serves
     available: Mapped[bool] = mapped_column(Boolean, default=False)
+    # optional working hours, Bangladesh time ("HH:MM"; end before start = past midnight). No days = every day
+    work_days: Mapped[list[int]] = mapped_column(JSON, default=list)  # 0 = Monday
+    work_start: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    work_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    last_active_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # last deliberate action
     rules_version_ack: Mapped[int] = mapped_column(Integer, default=0)
     completed_count: Mapped[int] = mapped_column(Integer, default=0)
     rating: Mapped[float] = mapped_column(Float, default=0)

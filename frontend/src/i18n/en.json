@@ -1239,7 +1239,8 @@
     "account_has_open_business": "Something is still open on your account.",
     "unknown_category": "That category does not exist. Choose one from the list.",
     "cross_site_request": "This request came from another website and was refused. Open CampusHaat directly.",
-    "address_not_available": "The delivery address is shown only while the delivery is running."
+    "address_not_available": "The delivery address is shown only while the delivery is running.",
+    "courier_unavailable": "You are unavailable. Switch yourself on (and check your working hours) to send offers."
   },
   "photos": {
     "title": "Photos",
@@ -1791,7 +1792,8 @@
     "listing_removed": "An admin removed your item \"{{title}}\". Open it to see why.",
     "report_resolved": "We reviewed your report and acted on it.",
     "report_dismissed": "We reviewed your report and found no rule was broken.",
-    "support_resolved": "Your report to the admin was marked resolved. Open the chat to read the answers."
+    "support_resolved": "Your report to the admin was marked resolved. Open the chat to read the answers.",
+    "courier_auto_off": "You were switched to unavailable after a quiet while. Switch on when you can take jobs."
   },
   "shortcuts": {
     "title": "Shortcuts",

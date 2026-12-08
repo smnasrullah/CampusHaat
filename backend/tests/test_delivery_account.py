@@ -136,3 +136,95 @@ async def test_a_rejected_application_shows_the_admins_reason_and_a_reopened_cou
     status = (await client.get("/kyc/status", headers=d["headers"])).json()
     assert (status["account_status"], status["kyc_status"], status["reject_reason"]) == ("pending_kyc", "rejected", "Photo is blurred")
     assert (await h.submit_kyc(client, d, "1990000000002")).status_code == 201
+
+
+# ------------------------------------------------------------ availability, hours, profile
+async def _off(client, c):
+    assert (await client.post("/delivery/availability", headers=c["headers"], params={"available": False})).status_code == 200
+
+
+async def test_off_means_no_requests_and_no_offers_but_running_jobs_go_on(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    c = w["courier"]["headers"]
+    oid, _ = await mf.paid(client, w)
+    other = await mf.open_for_offers(client, w)
+    await _off(client, w["courier"])
+    assert (await client.get("/delivery/requests", headers=c)).json() == []
+    r = await client.post(f"/delivery/requests/{other}/offer", headers=c, json=_bid())
+    assert r.json()["detail"]["code"] == "courier_unavailable"
+    assert (await client.post(f"/orders/{oid}/courier/picked-up", headers=c)).status_code == 200
+
+
+def test_working_hours_in_bangladesh_time_also_across_midnight():
+    from datetime import UTC, datetime
+
+    from app.models import DeliveryProfile
+    from app.services import courier
+
+    def on(start, end, days, at_utc):
+        dp = DeliveryProfile(available=True, work_start=start, work_end=end, work_days=days)
+        return courier.on_duty(dp, datetime.fromisoformat(at_utc).replace(tzinfo=UTC))
+
+    # 2026-12-07 is a Monday (day 0). Bangladesh is UTC+6.
+    assert on(None, None, [], "2026-12-07T01:00")  # no hours set: always
+    assert on("09:00", "18:00", [], "2026-12-07T03:00")  # 09:00 local, start included
+    assert not on("09:00", "18:00", [], "2026-12-07T12:00")  # 18:00 local, end excluded
+    assert not on("09:00", "18:00", [1], "2026-12-07T05:00")  # Tuesdays only
+    assert on("22:00", "02:00", [0], "2026-12-07T16:30")  # Monday 22:30
+    assert on("22:00", "02:00", [0], "2026-12-07T19:00")  # Tuesday 01:00 belongs to Monday's shift
+    assert not on("22:00", "02:00", [0], "2026-12-06T19:00")  # Monday 01:00 is Sunday's shift
+    assert not courier.on_duty(DeliveryProfile(available=False, work_days=[]))
+
+
+async def test_a_courier_edits_vehicle_areas_and_hours(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    c = w["courier"]["headers"]
+    sylhet = await h.district_id(client, "Sylhet")
+    await mf.open_for_offers(client, w)
+    assert len((await client.get("/delivery/requests", headers=c)).json()) == 1
+    r = await client.patch("/delivery/profile", headers=c, json={"vehicle": "bicycle", "service_area_ids": [sylhet], "work_days": [4, 0, 4], "work_start": "00:00", "work_end": "23:59"})
+    assert r.status_code == 200, r.text
+    me = r.json()
+    assert (me["vehicle"], me["service_area_ids"], me["work_days"], me["work_start"]) == ("bicycle", [sylhet], [0, 4], "00:00")
+    assert (await client.get("/delivery/requests", headers=c)).json() == []
+    for bad in ({"service_area_ids": []}, {"service_area_ids": ["00000000-0000-0000-0000-000000000000"]}, {"work_start": "09:00"}, {"work_start": "9", "work_end": "10:00"},
+                {"work_start": "09:00", "work_end": "09:00"}, {"work_days": [7]}, {"address": "elsewhere"}):
+        assert (await client.patch("/delivery/profile", headers=c, json=bad)).status_code in (400, 422), bad
+    r = await client.patch("/delivery/profile", headers=c, json={"work_start": None, "work_end": None})
+    assert r.json()["work_start"] is None
+    assert (await client.patch("/delivery/profile", headers=w["buyer"]["headers"], json={"vehicle": "van"})).status_code == 403
+
+
+async def test_idle_couriers_are_switched_off_but_never_mid_job(client, totp_clock):
+    from datetime import timedelta
+
+    from sqlalchemy import update
+
+    from app.core.db import SessionLocal
+    from app.models import DeliveryProfile
+    from app.models.base import utcnow
+    from app.services import courier
+
+    w = await mf.world(client, totp_clock)
+    busy = w["courier"]
+    idle = await _other_courier(client, totp_clock, w)
+    await mf.paid(client, w)
+
+    async def age(hours: int):
+        async with SessionLocal() as db:
+            await db.execute(update(DeliveryProfile).values(last_active_at=utcnow() - timedelta(hours=hours)))
+            await db.commit()
+
+    async def sweep() -> int:
+        async with SessionLocal() as db:
+            return await courier.switch_off_idle(db)
+
+    await age(3)
+    assert await sweep() == 0
+    await age(5)
+    assert await sweep() == 1
+    assert await sweep() == 0  # idempotent
+    assert (await client.get("/delivery/me", headers=idle["headers"])).json()["available"] is False
+    assert (await client.get("/delivery/me", headers=busy["headers"])).json()["available"] is True
+    kinds = [n["type"] for n in (await client.get("/notifications", headers=idle["headers"])).json()]
+    assert "courier_auto_off" in kinds

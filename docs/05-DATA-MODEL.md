@@ -71,6 +71,9 @@ type. `delivery_profiles` and `shops` carry the admin's decision: `approval_stat
 delivery / shop sign-up details, Fernet JSON; the courier address is admin-only data) were added; `profession` and
 `institution_id` became nullable there and on `profiles` (only `user` accounts have them).
 
+Migration `0019` (Phase 23-2) added to `delivery_profiles`: `work_days` (JSON, 0 = Monday, empty = every day), `work_start` /
+`work_end` ("HH:MM", Bangladesh time, end before start = past midnight) and `last_active_at`.
+
 `kyc_submissions` (delivery and shop accounts only) carries `account_type` and has partial unique indexes on
 `(account_type, nid_idx)` and on `user_id` over rows that are not rejected: one live submission per NID per account type
 (the same person may back a delivery AND a shop account) and one per account.

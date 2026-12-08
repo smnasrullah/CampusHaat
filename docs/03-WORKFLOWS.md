@@ -91,6 +91,11 @@ Delivery and shop accounts carry a second, admin-owned state on `delivery_profil
 `rejected` (and back to `approved`). Until approved, the console routes answer `403 application_pending` /
 `application_rejected` / `application_suspended` and the web app shows the onboarding screen.
 
+**Courier availability (Phase 23-2).** A courier is *on duty* when switched to available and, if working hours are set,
+inside them. Off duty: no open requests, no new offers (`400 courier_unavailable`) and no new-request notices; a running
+job is not affected. The scheduler job `courier_auto_off` switches off a courier with no deliberate action for
+`COURIER_IDLE_OFF_HOURS` (4) and no running job.
+
 `PENDING_VERIFY` (formerly `PENDING_2FA`, renamed by migration 0011) means "no verification method yet": every signed-in route answers `403 verification_required`,
 and the password at login only leads to setting a method up. It is entered only by an admin method reset; a blocked, suspended or closed
 account keeps its status through a reset. An email claim closes the squatting account with `blocked_reason = email_claimed`;

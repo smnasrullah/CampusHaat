@@ -9,7 +9,7 @@ from app.core.errors import bad_request, forbidden, not_found
 from app.core.ratelimit import check_limit
 from app.models import DeliveryOffer, Order, Payout, User
 from app.models.enums import OfferStatus, OrderStatus as S, PayeeKind
-from app.schemas.api import AddressOut, CourierRequestOut, DeliveryRuleOut, OfferIn, OfferOut, OrderOut, PayoutOut
+from app.schemas.api import AddressOut, CourierMeOut, CourierProfileIn, CourierRequestOut, DeliveryRuleOut, OfferIn, OfferOut, OrderOut, PayoutOut
 from app.services import courier as courier_service
 from app.services import order_service as svc
 from app.services import order_state as st
@@ -30,7 +30,10 @@ def limit(scope: str, times: int = 30, seconds: int = 60):
 async def open_requests(db: DB, courier: CourierUser):
     """Orders waiting for offers, in areas I serve (pickup OR drop inside my service areas). Items and areas only:
     who is buying or selling is nobody's business until the buyer picks this courier."""
-    served = await courier_service.served_areas(db, await courier_service.profile(db, courier))
+    dp = await courier_service.profile(db, courier)
+    if not courier_service.on_duty(dp):
+        return []
+    served = await courier_service.served_areas(db, dp)
     stmt = select(Order).where(
         Order.status == S.AWAITING_COURIER_SELECTION,
         Order.buyer_id != courier.id,
@@ -45,10 +48,13 @@ async def make_offer(order_id: uuid.UUID, body: OfferIn, db: DB, courier: Courie
     order = await svc.get_order(db, order_id)
     dp = await courier_service.profile(db, courier)
     await courier_service.require_served(db, dp, order)
+    if not courier_service.on_duty(dp):
+        raise bad_request("courier_unavailable", "Switch yourself available (and check your working hours) to send offers")
     rules = await courier_service.current_rules(db)
     if rules and dp.rules_version_ack < rules.version:
         raise bad_request("rules_not_acknowledged", "Read and accept the latest delivery rules first")
     offer = await svc.create_offer(db, order, courier, body.fee, body.eta_minutes, body.note)
+    courier_service.touch(dp)
     await db.flush()
     return offer
 
@@ -63,6 +69,7 @@ async def withdraw_offer(offer_id: uuid.UUID, db: DB, courier: CourierUser):
     if offer.status != OfferStatus.OFFERED:
         raise bad_request("offer_locked")
     offer.status = OfferStatus.WITHDRAWN
+    courier_service.touch(await courier_service.profile(db, courier))
 
 
 @router.get("/delivery/my-jobs", response_model=list[OrderOut])
@@ -92,6 +99,7 @@ async def _courier_act(order_id: uuid.UUID, to: S, db, courier: User, request: R
     if order.courier_id != courier.id:
         raise forbidden("not_assigned_courier")
     await svc.apply_transition(db, order, to, st.COURIER, courier.id)
+    courier_service.touch(await courier_service.profile(db, courier))
     await audit(db, f"order.{to.value}", courier, "order", order.id, request)
     await db.flush()
     return courier_service.order_out(order, courier)
@@ -114,21 +122,35 @@ async def delivered(order_id: uuid.UUID, db: DB, courier: CourierUser, request: 
 
 
 # ------------------------------------------------- courier profile / rules
-@router.get("/delivery/me")
-async def courier_me(db: DB, courier: CourierUser):
+async def _me(db, courier: User) -> CourierMeOut:
     dp = await courier_service.profile(db, courier)
     rules = await courier_service.current_rules(db)
-    return {
-        "available": dp.available, "rating": dp.rating, "completed_count": dp.completed_count, "vehicle": dp.vehicle.value,
-        "service_area_ids": dp.service_area_ids, "rules_version_ack": dp.rules_version_ack,
-        "rules_version_current": rules.version if rules else 0,
-    }
+    return CourierMeOut(
+        available=dp.available, on_duty=courier_service.on_duty(dp), rating=dp.rating, completed_count=dp.completed_count,
+        vehicle=dp.vehicle.value, base_area_id=dp.base_area_id, service_area_ids=dp.service_area_ids,
+        work_days=dp.work_days or [], work_start=dp.work_start, work_end=dp.work_end,
+        rules_version_ack=dp.rules_version_ack, rules_version_current=rules.version if rules else 0,
+    )
+
+
+@router.get("/delivery/me", response_model=CourierMeOut)
+async def courier_me(db: DB, courier: CourierUser):
+    return await _me(db, courier)
+
+
+@router.patch("/delivery/profile", response_model=CourierMeOut, dependencies=[limit("profile", 20)])
+async def update_profile(body: CourierProfileIn, db: DB, courier: CourierUser, request: Request):
+    changed = await courier_service.update_profile(db, await courier_service.profile(db, courier), body)
+    await audit(db, "delivery.profile_updated", courier, "user", courier.id, request, fields=changed)
+    await db.flush()
+    return await _me(db, courier)
 
 
 @router.post("/delivery/availability", dependencies=[limit("availability")])
 async def set_availability(available: bool, db: DB, courier: CourierUser):
     dp = await courier_service.profile(db, courier)
     dp.available = available
+    courier_service.touch(dp)
     return {"available": dp.available}
 
 
@@ -142,4 +164,5 @@ async def ack_rules(db: DB, courier: CourierUser):
     rules = await courier_service.current_rules(db)
     dp = await courier_service.profile(db, courier)
     dp.rules_version_ack = rules.version if rules else 0
+    courier_service.touch(dp)
     return {"rules_version_ack": dp.rules_version_ack}

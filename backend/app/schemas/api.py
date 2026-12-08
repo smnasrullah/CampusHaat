@@ -684,6 +684,44 @@ class OrderOut(ORM):
     events: list[OrderEventOut]
 
 
+Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+
+
+class CourierProfileIn(BaseModel):
+    """What a courier may change after sign-up. The home address and base district stay with the NID check."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    vehicle: VehicleType | None = None
+    service_area_ids: list[uuid.UUID] | None = Field(default=None, min_length=1, max_length=64)
+    work_days: list[Annotated[int, Field(ge=0, le=6)]] | None = Field(default=None, max_length=7)
+    work_start: Clock | None = None  # both, or both null (no hours)
+    work_end: Clock | None = None
+
+    @model_validator(mode="after")
+    def _hours(self):
+        if ("work_start" in self.model_fields_set) != ("work_end" in self.model_fields_set) or (self.work_start is None) != (self.work_end is None):
+            raise ValueError("send work_start and work_end together")
+        if self.work_start is not None and self.work_start == self.work_end:
+            raise ValueError("the working hours are empty")
+        return self
+
+
+class CourierMeOut(BaseModel):
+    available: bool
+    on_duty: bool
+    rating: float
+    completed_count: int
+    vehicle: str
+    base_area_id: uuid.UUID
+    service_area_ids: list[str]
+    work_days: list[int]
+    work_start: str | None
+    work_end: str | None
+    rules_version_ack: int
+    rules_version_current: int
+
+
 class AddressOut(BaseModel):
     address: str
 

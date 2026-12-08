@@ -203,6 +203,9 @@
       "deactivate": "Account deactivated by its owner",
       "reactivate": "Account reactivated by signing in",
       "delete_request": "Account deletion requested"
+    },
+    "delivery": {
+      "profile_updated": "Courier changed vehicle, areas or hours"
     }
   }
 }

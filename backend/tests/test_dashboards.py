@@ -126,7 +126,7 @@ async def test_shop_low_stock_and_queue_are_the_shops_own(client, totp_clock):
 async def test_courier_summary_shows_profile_rules_and_the_active_job(client, totp_clock):
     admin, inst, dhaka, seller, buyer, courier, listing = await world(client, totp_clock)
     before = (await client.get(URLS["delivery"], headers=courier["headers"])).json()
-    assert before["available"] is False and before["rules_current"] == 0 and before["rules_acknowledged"] is True  # nothing published yet
+    assert before["available"] is True and before["rules_current"] == 0 and before["rules_acknowledged"] is True  # nothing published yet
     assert before["steps"] == {"identity": "approved", "approval": "approved"}
     rules = {"title_en": "Delivery rules", "title_bn": "ডেলিভারি নিয়ম", "body_en": "Be on time.", "body_bn": "সময়মতো পৌঁছান।"}
     assert (await client.post("/admin/delivery-rules", headers=admin["headers"], json=rules)).status_code == 201
