@@ -36,8 +36,9 @@ test('pickup order at a shop', async ({ actors }) => {
 
   // at the counter the buyer shows the code; the shop types it
   await buyer.page.goto(`/app/orders/${orderId}`);
-  const code = (await buyer.page.getByRole('region', { name: t('order.counter.buyerTitle') }).locator('p').first().innerText()).trim();
-  expect(code).toMatch(/^\d{4}$/);
+  const shownCode = buyer.page.getByRole('region', { name: t('order.counter.buyerTitle') }).getByText(/^\d{4}$/);
+  await expect(shownCode).toBeVisible();
+  const code = (await shownCode.innerText()).trim();
   await shop.page.goto(`/shop/orders/${orderId}`);
   await button(shop.page, 'order.handover').click();
   const sheet = shop.page.getByRole('dialog');
