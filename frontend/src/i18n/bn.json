@@ -112,6 +112,11 @@
     "support": "ইনবক্স",
     "details": "বিস্তারিত",
     "waiting": "{{n}}টি অপেক্ষায়",
+    "allFeatures": "সব ফিচার",
+    "filter": "পেজ খুঁজুন",
+    "filterClear": "মুছুন",
+    "filterNone": "মেলে এমন কোনো পেজ নেই।",
+    "primary": "প্রধান পেজ",
     "collapse": "মেনু ছোট করুন",
     "expand": "মেনু বড় করুন",
     "group": {

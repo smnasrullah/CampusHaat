@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Loading } from '@/components/ui';
-import { AdminLayout, AuthLayout, DeliveryLayout, PublicLayout, ShopLayout, UserArea } from '@/layouts';
+import { AdminLayout, AuthLayout, DeliveryLayout, PublicLayout, ShopLayout, SignedInLayout } from '@/layouts';
 import { HomePage } from '@/pages/public/HomePage';
 import { BrowsePage, ListingDetailPage, UniversitiesPage } from '@/pages/public/PublicPages';
 import { HOME, LOGIN_PATH, needsOnboarding, useAuth, type AccountType } from '@/store/auth';
@@ -104,33 +104,33 @@ export default function App() {
         <Route path="credits" element={<Credits />} />
         <Route path="*" element={<NotFound />} />
         {UiGallery && <Route path="dev/ui" element={<UiGallery />} />}
+      </Route>
 
-        <Route element={<RequireAuth />}>
-          <Route path="app" element={<UserArea />}>
-            {/* the student / teacher account's own pages */}
-            <Route element={<RequireType types={['user']} />}>
-              <Route index element={<User.Home />} />
-              <Route path="orders" element={<User.Orders />} />
-              <Route path="orders/:id/pay/:method" element={<Order.Return />} />
-              <Route path="cart" element={<Saved.Cart />} />
-              <Route path="wishlist" element={<Saved.Wishlist />} />
-              <Route path="sell" element={<Sell />} />
-              <Route path="posts" element={<Jobs.Mine />} />
-              <Route path="posts/new" element={<Jobs.New />} />
-              <Route path="contracts" element={<Contracts.List />} />
-              <Route path="contracts/:id" element={<Contracts.One />} />
-            </Route>
-            {/* every account type: messages, its own settings, its order pages and wallet */}
-            <Route path="orders/:id" element={<Order.One />} />
-            <Route path="messages" element={<Messages />} />
-            <Route path="profile" element={<User.Profile />} />
-            <Route path="settings/sessions" element={<Security />} />
-            <Route path="settings/notifications" element={<Notifications />} />
-            <Route path="wallet" element={<Wallet />} />
-            <Route path="kyc" element={<OldAccountLink />} />
-            <Route path="apply-delivery" element={<OldAccountLink />} />
-            <Route path="apply-shop" element={<OldAccountLink />} />
+      <Route element={<RequireAuth />}>
+        <Route path="app" element={<SignedInLayout />}>
+          {/* the student / teacher account's own pages */}
+          <Route element={<RequireType types={['user']} />}>
+            <Route index element={<User.Home />} />
+            <Route path="orders" element={<User.Orders />} />
+            <Route path="orders/:id/pay/:method" element={<Order.Return />} />
+            <Route path="cart" element={<Saved.Cart />} />
+            <Route path="wishlist" element={<Saved.Wishlist />} />
+            <Route path="sell" element={<Sell />} />
+            <Route path="posts" element={<Jobs.Mine />} />
+            <Route path="posts/new" element={<Jobs.New />} />
+            <Route path="contracts" element={<Contracts.List />} />
+            <Route path="contracts/:id" element={<Contracts.One />} />
           </Route>
+          {/* every account type: messages, its own settings, its order pages and wallet */}
+          <Route path="orders/:id" element={<Order.One />} />
+          <Route path="messages" element={<Messages />} />
+          <Route path="profile" element={<User.Profile />} />
+          <Route path="settings/sessions" element={<Security />} />
+          <Route path="settings/notifications" element={<Notifications />} />
+          <Route path="wallet" element={<Wallet />} />
+          <Route path="kyc" element={<OldAccountLink />} />
+          <Route path="apply-delivery" element={<OldAccountLink />} />
+          <Route path="apply-shop" element={<OldAccountLink />} />
         </Route>
       </Route>
 

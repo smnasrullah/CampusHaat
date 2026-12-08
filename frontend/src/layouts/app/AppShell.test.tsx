@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-/** The console shell: badges from live counts, a collapsible sidebar that remembers, the Ctrl/⌘ K palette, breadcrumbs. */
+/** The shell of every account type: badges from live counts, the "All features" drawer (filter, folding groups, keys),
+ *  a collapsible sidebar that remembers, the Ctrl/⌘ K palette, breadcrumbs. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,7 +8,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AdminLayout } from '@/layouts';
+import { AdminLayout, DeliveryLayout, ShopLayout, SignedInLayout } from '@/layouts';
 import { useAuth, type Me } from '@/store/auth';
 import { setupDom } from '@/test/setup';
 
@@ -28,13 +29,14 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 const Where = () => <p data-testid="where">{useLocation().pathname}</p>;
-function at(path: string) {
+function at(path: string, Layout: () => React.JSX.Element = AdminLayout) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={[path]}><Routes><Route element={<AdminLayout />}><Route path="*" element={<><p>page</p><Where /></>} /></Route></Routes></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><Routes><Route element={<Layout />}><Route path="*" element={<><p>page</p><Where /></>} /></Route></Routes></MemoryRouter>
     </QueryClientProvider>,
   );
 }
+const as = (account_type: Me['account_type']) => useAuth.setState({ me: { ...ADMIN, account_type }, token: 't', ready: true });
 const sidebar = () => screen.getAllByRole('navigation', { name: 'Admin console' })[0];
 
 describe('the sidebar', () => {
@@ -97,5 +99,78 @@ describe('the command palette', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Search and jump' }, { timeout: 8000 }); // the palette's code loads on first use
     await user.type(within(dialog).getByRole('combobox'), 'zzzzzz');
     expect(await within(dialog).findByText('Nothing matches.')).toBeTruthy();
+  });
+});
+
+describe('every account type draws from its config', () => {
+  it.each([
+    ['user', SignedInLayout, '/app', 'My account', ['Cart', 'My posts', 'Messages']],
+    ['delivery', DeliveryLayout, '/delivery', 'Delivery console', ['Delivery requests', 'Earnings', 'Messages']],
+    ['shop', ShopLayout, '/shop', 'Shop console', ['Order queue', 'Listings', 'Messages']],
+  ] as const)('%s', (type, Layout, path, title, labels) => {
+    as(type);
+    at(path, Layout);
+    const nav = screen.getAllByRole('navigation', { name: title })[0];
+    for (const l of labels) expect(within(nav).getByRole('link', { name: new RegExp(l) })).toBeTruthy();
+    expect(within(nav).queryByRole('link', { name: /NID verification/ })).toBeNull(); // no admin page
+    expect(screen.getByRole('navigation', { name: 'Main pages' })).toBeTruthy();
+  });
+});
+
+describe('the "All features" drawer', () => {
+  it('narrows to the pages that match, says when none does, and Escape clears', async () => {
+    const user = userEvent.setup();
+    at('/admin');
+    const box = within(sidebar()).getByRole('searchbox', { name: 'Find a page' });
+    await user.type(box, 'pay');
+    const links = within(sidebar()).getAllByRole('link').map((a) => a.textContent);
+    expect(links.some((l) => /Payments to verify/.test(l ?? ''))).toBe(true);
+    expect(links.some((l) => /Payouts/.test(l ?? ''))).toBe(true);
+    expect(links.some((l) => /Audit log/.test(l ?? ''))).toBe(false);
+    await user.clear(box);
+    await user.type(box, 'zzzz');
+    expect(within(sidebar()).getByText('No page matches.')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect((box as HTMLInputElement).value).toBe('');
+    expect(within(sidebar()).getByRole('link', { name: /Audit log/ })).toBeTruthy();
+  });
+
+  it('Enter in the filter opens the first match', async () => {
+    const user = userEvent.setup();
+    at('/admin');
+    await user.type(within(sidebar()).getByRole('searchbox', { name: 'Find a page' }), 'audit{Enter}');
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/admin/audit'));
+  });
+
+  it('folds a group, shows what waits inside it, and remembers', async () => {
+    const user = userEvent.setup();
+    const first = at('/admin');
+    const review = within(sidebar()).getByRole('button', { name: /Review/ });
+    expect(review.getAttribute('aria-expanded')).toBe('true');
+    await waitFor(() => expect(within(sidebar()).getByRole('link', { name: /NID/ })).toBeTruthy());
+    await user.click(review);
+    expect(review.getAttribute('aria-expanded')).toBe('false');
+    expect(within(sidebar()).queryByRole('link', { name: /NID/ })).toBeNull();
+    await waitFor(() => expect(within(review).getByText('3 waiting')).toBeTruthy());
+    first.unmount();
+    at('/admin');
+    expect(within(sidebar()).getByRole('button', { name: /Review/ }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('moves between entries with the arrow keys, Home and End', async () => {
+    const user = userEvent.setup();
+    at('/admin');
+    const entries = () => [...sidebar().querySelectorAll<HTMLElement>('a[href], button[aria-expanded]')];
+    entries()[0].focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(entries()[1]);
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(entries().at(-1));
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(entries()[0]); // wraps
+    await user.keyboard('{ArrowUp}');
+    expect(document.activeElement).toBe(entries().at(-1));
+    await user.keyboard('{Home}');
+    expect(document.activeElement).toBe(entries()[0]);
   });
 });

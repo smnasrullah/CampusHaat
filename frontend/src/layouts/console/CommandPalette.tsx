@@ -4,7 +4,7 @@ import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Modal } from '@/components/ui';
-import { flat, type NavGroup, type QuickAction } from './nav';
+import { flat, type NavGroup, type QuickAction } from '../app/navConfig';
 
 export default function CommandPalette({ open, onClose, groups, actions }: { open: boolean; onClose: () => void; groups: NavGroup[]; actions: QuickAction[] }) {
   const { t } = useTranslation();

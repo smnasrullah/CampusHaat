@@ -112,6 +112,11 @@
     "support": "Inbox",
     "details": "Details",
     "waiting": "{{n}} waiting",
+    "allFeatures": "All features",
+    "filter": "Find a page",
+    "filterClear": "Clear",
+    "filterNone": "No page matches.",
+    "primary": "Main pages",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
     "group": {

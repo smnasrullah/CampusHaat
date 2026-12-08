@@ -1,0 +1,154 @@
+/**
+ * What each account type's shell shows: the top bar's primary links, the "All features" drawer (groups), the phone's
+ * bottom bar and the command palette's actions. One object per account type; the shell (AppShell) only draws it, so
+ * the sidebar, the phone bar, the "More" sheet and the palette never disagree. Phase 23 role prompts edit only this.
+ */
+import {
+  BadgeCheck, BellRing, Briefcase, ClipboardList, Compass, CreditCard, FileClock, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
+  MessageSquare, Package, PlusCircle, Scale, ScrollText, ShieldCheck, ShoppingCart, Store, Truck, Undo2, UserCog, Users, Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import type { AccountType } from '@/store/auth';
+
+export interface NavItem {
+  to: string;
+  /** i18n key of the label */
+  label: string;
+  icon: LucideIcon;
+  /** match the path exactly (a console's first page) */
+  end?: boolean;
+  /** key into the shell's live counts: a number on the item */
+  badge?: string;
+  /** one of the (at most four) items of the phone's bottom bar; the rest open from "More" */
+  bar?: boolean;
+}
+export interface NavGroup { id: string; title?: string; items: NavItem[] }
+export interface QuickAction { to: string; label: string; icon: LucideIcon }
+export interface NavConfig {
+  /** the account type's first page */
+  home: string;
+  /** i18n key: the console's name (sidebar heading, breadcrumb root) */
+  title: string;
+  /** paths of the items shown as links in the top bar on wide screens */
+  primary: string[];
+  groups: NavGroup[];
+  /** the command palette's "Do" group */
+  actions: QuickAction[];
+}
+
+const item = (to: string, label: string, icon: LucideIcon, extra: Partial<NavItem> = {}): NavItem => ({ to, label, icon, ...extra });
+
+/** Every account type: its messages and its own settings. */
+const account = (): NavGroup => ({ id: 'account', title: 'nav.group.account', items: [
+  item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages' }),
+  item('/app/wallet', 'nav.wallet', Wallet),
+  item('/app/profile', 'nav.profile', UserCog),
+  item('/app/settings/notifications', 'nav.notificationSettings', BellRing),
+  item('/app/settings/sessions', 'nav.security', ShieldCheck),
+] });
+
+export const navConfig: Record<AccountType, NavConfig> = {
+  user: {
+    home: '/app',
+    title: 'nav.account',
+    primary: ['/browse', '/jobs', '/app/orders', '/app/sell'],
+    groups: [
+      { id: 'main', items: [item('/app', 'nav.dashboard', LayoutDashboard, { end: true, bar: true })] },
+      { id: 'shopping', title: 'nav.group.shopping', items: [
+        item('/browse', 'nav.browse', Compass),
+        item('/app/orders', 'nav.orders', Package, { badge: 'orders', bar: true }),
+        item('/app/cart', 'nav.cart', ShoppingCart),
+        item('/app/wishlist', 'nav.wishlist', Heart),
+        item('/app/sell', 'nav.sell', PlusCircle, { bar: true }),
+      ] },
+      { id: 'work', title: 'nav.group.work', items: [
+        item('/jobs', 'nav.jobs', Briefcase),
+        item('/app/posts', 'nav.myPosts', ClipboardList),
+        item('/app/contracts', 'nav.contracts', Handshake),
+      ] },
+      account(),
+    ],
+    actions: [
+      { to: '/app/sell', label: 'nav.sell', icon: PlusCircle },
+      { to: '/app/posts/new', label: 'dash.user.postJob', icon: Briefcase },
+      { to: '/browse', label: 'nav.browse', icon: ShoppingCart },
+    ],
+  },
+  delivery: {
+    home: '/delivery',
+    title: 'delivery.console',
+    primary: ['/delivery/requests', '/delivery/jobs', '/delivery/earnings'],
+    groups: [
+      { id: 'work', items: [
+        item('/delivery', 'nav.dashboard', LayoutDashboard, { end: true, bar: true }),
+        item('/delivery/requests', 'nav.requests', Truck, { badge: 'requests', bar: true }),
+        item('/delivery/jobs', 'nav.myJobs', ClipboardList, { badge: 'jobs', bar: true }),
+        item('/delivery/earnings', 'nav.earnings', Wallet, { bar: true }),
+        item('/delivery/rules', 'nav.rules', ScrollText, { badge: 'rules' }),
+      ] },
+      account(),
+    ],
+    actions: [{ to: '/delivery/requests', label: 'palette.seeRequests', icon: Truck }],
+  },
+  shop: {
+    home: '/shop',
+    title: 'shop.console',
+    primary: ['/shop/orders', '/shop/listings', '/shop/sell'],
+    groups: [
+      { id: 'shop', items: [
+        item('/shop', 'nav.queue', LayoutDashboard, { end: true, badge: 'new', bar: true }),
+        item('/shop/orders', 'nav.shopOrders', Package, { bar: true }),
+        item('/shop/listings', 'nav.listings', Store, { badge: 'lowStock', bar: true }),
+        item('/shop/sell', 'nav.sell', PlusCircle, { bar: true }),
+      ] },
+      account(),
+    ],
+    actions: [{ to: '/shop/sell', label: 'shop.addListing', icon: PlusCircle }],
+  },
+  admin: {
+    home: '/admin',
+    title: 'admin.console',
+    primary: ['/admin/kyc', '/admin/payments', '/admin/orders'],
+    groups: [
+      { id: 'main', items: [item('/admin', 'nav.dashboard', LayoutDashboard, { end: true, bar: true })] },
+      { id: 'review', title: 'nav.group.review', items: [
+        item('/admin/kyc', 'nav.kyc', BadgeCheck, { badge: 'kyc_pending', bar: true }),
+        item('/admin/applications', 'nav.applications', Handshake, { badge: 'applications_pending' }),
+        item('/admin/payments', 'nav.payments', CreditCard, { badge: 'payments_to_verify', bar: true }),
+        item('/admin/payouts', 'nav.payouts', Wallet, { badge: 'payouts_pending' }),
+        item('/admin/refunds', 'nav.refunds', Undo2, { badge: 'refunds_pending' }),
+        item('/admin/recovery', 'nav.recovery', KeyRound, { badge: 'recovery_pending' }),
+        item('/admin/email-claims', 'nav.emailClaims', Mail, { badge: 'email_claims_pending' }),
+      ] },
+      { id: 'people', title: 'nav.group.people', items: [
+        item('/admin/users', 'nav.users', Users),
+        item('/admin/reports', 'nav.reports', Flag, { badge: 'reports_open' }),
+        item('/admin/support', 'nav.support', LifeBuoy, { badge: 'support_open' }),
+        item('/admin/contracts', 'nav.disputes', Gavel, { badge: 'contract_disputes' }),
+      ] },
+      { id: 'platform', title: 'nav.group.platform', items: [
+        item('/admin/orders', 'admin.orders', Package, { bar: true }),
+        item('/admin/reconciliation', 'nav.reconciliation', Scale),
+        item('/admin/rules', 'nav.rules', ScrollText),
+        item('/admin/audit', 'nav.audit', FileClock),
+        item('/admin/admins', 'admin.createAdmin', ShieldCheck),
+      ] },
+      account(),
+    ],
+    actions: [
+      { to: '/admin/kyc', label: 'palette.reviewKyc', icon: BadgeCheck },
+      { to: '/admin/payments', label: 'palette.verifyPayments', icon: CreditCard },
+      { to: '/admin/admins', label: 'admin.createAdmin', icon: ShieldCheck },
+    ],
+  },
+};
+
+export const flat = (groups: NavGroup[]) => groups.flatMap((g) => g.items);
+export const allItems = (c: NavConfig) => flat(c.groups);
+export const primaryItems = (c: NavConfig) => c.primary.map((to) => allItems(c).find((i) => i.to === to)).filter((i): i is NavItem => !!i);
+
+/** Is this item the page on screen? (the longest matching prefix wins, so /app does not light up on /app/orders) */
+const matches = (i: NavItem, pathname: string) => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(`${i.to}/`));
+export function itemFor(c: NavConfig, pathname: string): NavItem | undefined {
+  return allItems(c).filter((i) => matches(i, pathname)).sort((a, b) => b.to.length - a.to.length)[0];
+}
