@@ -89,9 +89,9 @@ test('written offline: the messages wait, then each goes exactly once, in order,
   await mina.context.setOffline(false);
   await expect.poll(() => posts.length, { timeout: 15_000 }).toBe(2);
   await expect(mina.page.getByText(t('conn.back'))).toBeVisible({ timeout: 15_000 });
-  const msgs = await json<{ body: string; seq: number }[]>(mina.api.get(`/conversations/${conv.id}/messages`));
-  const mine = msgs.filter((m) => m.body.startsWith('Sent from the bus')).sort((x, y) => x.seq - y.seq).map((m) => m.body);
-  expect(mine).toEqual(['Sent from the bus, one', 'Sent from the bus, two']);
+  const onServer = async () => (await json<{ body: string; seq: number }[]>(mina.api.get(`/conversations/${conv.id}/messages`)))
+    .filter((m) => m.body.startsWith('Sent from the bus')).sort((x, y) => x.seq - y.seq).map((m) => m.body);
+  await expect.poll(onServer, { timeout: 15_000 }).toEqual(['Sent from the bus, one', 'Sent from the bus, two']);
   await mina.page.waitForTimeout(3000); // a late retry or a second flush would post again
   expect(posts).toHaveLength(2);
 });

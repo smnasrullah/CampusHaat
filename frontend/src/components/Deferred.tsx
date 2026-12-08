@@ -1,11 +1,13 @@
 /** Things that must not compete with the first screen: the toast animation and the service worker (whose precache
  *  downloads the whole app shell). They load shortly after the page, or at once if a message is waiting. */
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { toastStore } from '@/lib/toast';
 import { ConnectionBanner } from './ConnectionBanner';
 
-const Toaster = lazy(() => import('./Toaster'));
-const Pwa = lazy(() => import('./Pwa'));
+// offline on a first visit (no service worker yet) a chunk cannot load: render nothing rather than break the page
+const none = { default: (): ReactNode => null };
+const Toaster = lazy((): Promise<{ default: ComponentType }> => import('./Toaster').catch(() => none));
+const Pwa = lazy((): Promise<{ default: ComponentType }> => import('./Pwa').catch(() => none));
 
 // the browser offers installation once, early: keep the offer until the PWA code arrives
 if (typeof window !== 'undefined') {

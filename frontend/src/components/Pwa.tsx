@@ -13,7 +13,14 @@ let registered = false;
 async function registerWorker() {
   if (registered || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   registered = true;
-  const { registerSW } = await import('virtual:pwa-register');
+  let registerSW: typeof import('virtual:pwa-register').registerSW;
+  try {
+    ({ registerSW } = await import('virtual:pwa-register'));
+  } catch {
+    registered = false; // offline before the worker's code arrived: try again when the connection is back
+    addEventListener('online', () => void registerWorker(), { once: true });
+    return;
+  }
   // never reload on our own: someone may be half way through a form
   const update = registerSW({ onNeedRefresh: () => toast.ask(i18n.t('pwa.newVersion'), i18n.t('pwa.reload'), () => void update(true)) });
 }
