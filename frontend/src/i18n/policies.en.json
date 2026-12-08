@@ -1,0 +1,123 @@
+{
+  "legal": {
+    "doc": {
+      "terms": {
+        "intro": "The rules for using CampusHaat to buy, sell and work.",
+        "accounts": {
+          "h": "Your account",
+          "b": "One email address and one mobile number can have one account of each kind: student or teacher, delivery partner, and shop. Each has its own sign-in. Students and teachers do not need an NID. Delivery partners and shops need their NID checked and the account approved by an admin; if the NID is not verified by the deadline, the account is closed."
+        },
+        "selling": {
+          "h": "Buying and selling",
+          "b": "Describe items truthfully and sell only what you own and may sell. The sale is between the buyer and the seller. An admin can remove an item and will tell the seller why."
+        },
+        "jobs": {
+          "h": "Jobs and tasks",
+          "b": "A job post asks for work, and the person who posts it chooses a proposal. Agree the work, the price and the deadline in writing here. Do not ask anyone to sit an exam, write graded work as their own, or do anything illegal."
+        },
+        "money": {
+          "h": "Money",
+          "b": "Delivery fees, and the item price when you choose to pay CampusHaat for the item, are sent to CampusHaat by bKash or Nagad and checked. Cash you hand over directly is not held by CampusHaat. Details are on the Refunds and delivery page."
+        },
+        "closing": {
+          "h": "Suspension and leaving",
+          "b": "An admin can suspend or block an account that breaks these rules. You can deactivate your account or ask for it to be deleted once no order, job or payment is still open."
+        }
+      },
+      "privacy": {
+        "intro": "What CampusHaat stores about you and who can see it.",
+        "store": {
+          "h": "What is stored, and how",
+          "b": "Your name, profile, items, orders, jobs and messages. Email address, mobile number, NID number, date of birth and authenticator secret are stored encrypted. Passwords are never stored as text."
+        },
+        "others": {
+          "h": "What others see",
+          "b": "People who are not signed in see public items and job posts, with email addresses and phone numbers in them hidden. Item view counts do not record who viewed. Your profile photo is shown to you and to people in a one-to-one chat with you. A delivery partner's areas are visible only to admins."
+        },
+        "chats": {
+          "h": "Messages",
+          "b": "Messages and chat photos are stored encrypted. Admins do not browse chats: they can read support chats and the messages covered by a report, and each such reading is recorded with a reason."
+        },
+        "nid": {
+          "h": "NID photos",
+          "b": "Only delivery partners and shops send NID photos. Only admins can open them, and each time is recorded."
+        },
+        "delete": {
+          "h": "Removing your data",
+          "b": "Photos of an item you delete are removed after 30 days. Deleting an account is a request an admin handles; records of orders and money may need to be kept."
+        }
+      },
+      "community": {
+        "intro": "CampusHaat is for people who study and teach. Treat each other that way.",
+        "honest": {
+          "h": "Be honest",
+          "b": "Use your own name and your own university. Show real photos and say what is worn, marked or missing. Do not post the same item many times or write reviews for yourself."
+        },
+        "respect": {
+          "h": "Be respectful",
+          "b": "No harassment, hate, threats or sexual messages. Stop messaging someone who asks you to stop. Do not share other people's personal details."
+        },
+        "forbidden": {
+          "h": "Not allowed",
+          "b": "Stolen goods, photocopied or pirated books, drugs and prescription medicine, weapons, human or animal remains, exam papers, and paid cheating."
+        },
+        "report": {
+          "h": "Report a problem",
+          "b": "In a chat you can report a message or a person, and block someone you do not want to hear from. For anything else, use Report to admin in the menu."
+        }
+      },
+      "refunds": {
+        "intro": "How delivery is paid for, when money is released and how to get it back.",
+        "pay": {
+          "h": "Paying for delivery",
+          "b": "After the seller accepts, delivery partners offer a fee and you choose one. You send the fee, and the item price if you chose to pay CampusHaat for it, by bKash or Nagad. An order left unpaid for 24 hours is cancelled."
+        },
+        "cancel": {
+          "h": "Cancelling",
+          "b": "A buyer can cancel before payment is submitted for checking, and a pickup order before the handover. After a delivery partner is assigned, ask the admin. If a paid order is cancelled, the full amount is refunded."
+        },
+        "confirm": {
+          "h": "When money is released",
+          "b": "The money is held until you confirm that you received the item, or for 72 hours after delivery if you say nothing. Sellers and delivery partners are then paid weekly once their balance reaches ৳100."
+        },
+        "dispute": {
+          "h": "Something is wrong",
+          "b": "Open a dispute on the order within those 72 hours. An admin looks at the order and decides how much is refunded and who bears the delivery fee, then sends the refund."
+        },
+        "cash": {
+          "h": "Cash and campus pickup",
+          "b": "When you pay the seller in cash, CampusHaat holds no money and cannot refund it. Check the item before you pay."
+        }
+      }
+    }
+  },
+  "help": {
+    "intro": "Short answers to common questions.",
+    "q": {
+      "account": "Do I need an NID?",
+      "sell": "How do I sell something?",
+      "buy": "Where is my order?",
+      "fee": "How do I pay the delivery fee?",
+      "wrong": "The item is wrong or never arrived",
+      "job": "How do jobs work?",
+      "message": "How do I contact someone?",
+      "password": "I cannot sign in",
+      "leave": "How do I deactivate or delete my account?",
+      "keys": "Are there keyboard shortcuts?",
+      "contact": "How do I reach the admin?"
+    },
+    "a": {
+      "account": "Not as a student or teacher: your account works once you finish the verification at sign-up. Delivery partners and shops need an NID check and admin approval.",
+      "sell": "Choose “Sell an item”, add a title, price and photos. My listings is where you edit, pause, mark sold or delete it.",
+      "buy": "“My orders & tracking” shows every step and what is waiting for you. Notifications take you to the order that changed.",
+      "fee": "Choose an offer on the order. The order page then shows the number and the exact amount, and where to enter your transaction ID.",
+      "wrong": "Do not confirm receipt. Open a dispute on the order within 72 hours of delivery. For cash and pickup deals, use Report to admin.",
+      "job": "Post a job, task or project. Read the proposals, shortlist or decline them, and accept one to open a shared workspace. Proposals you sent are listed under Jobs.",
+      "message": "Use the message button on their item, or the chat button on your contract. All your chats are under Messages.",
+      "password": "Use “Forgot password” on the sign-in page. If you lost your authenticator app, use a backup code or start account recovery.",
+      "leave": "Open Settings, then Privacy. Finish or cancel open orders, jobs and payments first. Signing in again reactivates a deactivated account.",
+      "keys": "Yes. When signed in on a computer, press ? to see them.",
+      "contact": "Open the menu and choose Report to admin. The reply arrives in your messages."
+    }
+  }
+}

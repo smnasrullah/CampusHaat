@@ -117,7 +117,9 @@ mindmap
       Cursor effects
       Reduce effects switch
       Installable app, offline shell
-      Admin keyboard shortcuts
+      Keyboard shortcuts help (students, admins)
+      Help centre and policy pages
+      Drafts of long forms, error screen
       Console dashboards, Ctrl K palette
 ```
 Sub-feature checklists live in `../prompts/` acceptance criteria per phase.

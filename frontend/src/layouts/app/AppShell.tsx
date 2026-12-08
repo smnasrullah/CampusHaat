@@ -22,13 +22,14 @@ import { useAuth, type AccountType } from '@/store/auth';
 import { AccountMenu, AccountTypeBadge, doLogout } from '../shell/account';
 import { MessagesButton } from '@/features/messenger/MessagesButton';
 import { PageFallback, SkipLink, useRoleSkin, useRouteFocus } from '../console/parts';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { openPalette, PaletteHost } from '../console/PaletteHost';
 import { Crumbs } from './Crumbs';
 import { FeatureNav } from './FeatureNav';
 import { allItems, navConfig, primaryItems } from './navConfig';
 import { useNavCounts } from './useNavCounts';
 
-const AdminShortcuts = lazy(() => import('@/pages/admin/AdminShortcuts'));
+const Shortcuts = lazy(() => import('./Shortcuts'));
 const ReportToAdminDialog = lazy(() => import('@/components/ReportToAdminDialog').then((m) => ({ default: m.ReportToAdminDialog })));
 
 const KEY = 'ch-sidebar';
@@ -105,7 +106,7 @@ export function AppShell({ type }: { type: AccountType }) {
         <VerifyEmailBanner />
         <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-6 outline-none lg:px-6 lg:pb-10">
           <Crumbs config={config} title={title} />
-          <Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense>
+          <ErrorBoundary><Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense></ErrorBoundary>
         </main>
         <AppFooter compact clearBar className={type === 'admin' ? 'lg:pr-40' : undefined} />
         <nav aria-label={t('nav.quick')} className="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden" style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}>
@@ -132,7 +133,7 @@ export function AppShell({ type }: { type: AccountType }) {
       </Modal>
       <PaletteHost groups={config.groups} actions={config.actions} />
       {report && <Suspense fallback={null}><ReportToAdminDialog open onClose={() => setReport(false)} /></Suspense>}
-      {type === 'admin' && <Suspense fallback={null}><AdminShortcuts /></Suspense>}
+      {(type === 'user' || type === 'admin') && <Suspense fallback={null}><Shortcuts type={type} /></Suspense>}
     </div>
   );
 }

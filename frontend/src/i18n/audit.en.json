@@ -1,0 +1,207 @@
+{
+  "auditAction": {
+    "admin": {
+      "applications_viewed": "Role applications viewed",
+      "kyc_queue_viewed": "NID queue viewed",
+      "recovery_queue_viewed": "Recovery queue viewed",
+      "users_viewed": "User list viewed",
+      "step_up_failed": "Wrong authenticator code on an admin action",
+      "contract_file_view": "Admin opened a work file",
+      "contract_resolve": "Admin decided a contract dispute",
+      "contract_view": "Admin opened a contract",
+      "create_admin": "Admin created",
+      "dispute_resolved": "Order dispute resolved",
+      "email_claim_approve": "Email claim approved (address released)",
+      "email_claim_reject": "Email claim rejected",
+      "email_claims_viewed": "Email claim queue viewed",
+      "gateway_poll": "Checked online payments",
+      "institution_add": "Institution added",
+      "kyc_approve": "NID approved",
+      "kyc_file_view": "NID photo opened",
+      "kyc_reject": "NID rejected",
+      "kyc_view": "NID details opened",
+      "payment_reject": "Payment rejected",
+      "payment_verify": "Payment verified",
+      "payout_paid": "Payout recorded",
+      "payouts_csv_exported": "Payout list downloaded",
+      "payouts_due_viewed": "Payout list opened",
+      "reconciliation_export": "Reconciliation downloaded",
+      "recovery_approve": "Recovery approved",
+      "recovery_reject": "Recovery rejected",
+      "recovery_view": "Recovery request opened",
+      "refund_approved": "Refund approved",
+      "refund_paid": "Refund recorded",
+      "refund_paid_gateway": "Refund sent online",
+      "refund_receiver_viewed": "Refund wallet number viewed",
+      "refund_rejected": "Refund rejected",
+      "refund_requested": "Refund proposed",
+      "reopen": "Account re-opened",
+      "report_resolve": "Report handled",
+      "reported_attachment_view": "Reported photo opened",
+      "reported_message_view": "Reported message opened",
+      "role_approve": "Application approved",
+      "role_reject": "Application rejected",
+      "rules_publish": "Delivery rules published",
+      "user_block": "User blocked",
+      "user_unblock": "User unblocked",
+      "verification_reset": "Verification methods reset",
+      "verification_viewed": "Verification methods viewed",
+      "application_approve": "Delivery / shop account approved",
+      "application_reject": "Delivery / shop account rejected",
+      "application_suspend": "Delivery / shop account suspended",
+      "reported_attachment_decrypt": "Reported photo decrypted",
+      "reported_message_decrypt": "Reported messages decrypted",
+      "support_attachment_view": "Support photo opened",
+      "support_reply": "Admin answered a support chat",
+      "support_view": "Support chat opened",
+      "support_report_update": "Admin updated a report",
+      "listing_remove": "Admin removed a listing",
+      "listing_restore": "Admin restored a listing"
+    },
+    "auth": {
+      "backup_codes_regenerated": "New backup codes made",
+      "email_claim_submitted": "Email claim filed",
+      "email_verified": "Email confirmed",
+      "identifiers_vouched": "Email and phone confirmed by admin",
+      "login": "Signed in",
+      "logout_all": "Signed out everywhere",
+      "method_enrolled": "Verification method added",
+      "method_removed": "Verification method removed",
+      "password_change": "Password changed",
+      "password_reset": "Password reset",
+      "phone_verified": "Phone confirmed",
+      "register": "Account created",
+      "register_identifier_in_use": "Sign-up with a used email or phone",
+      "register_started": "Sign-up started",
+      "session_revoked": "Device signed out",
+      "sessions_revoked_all": "All devices signed out",
+      "step_up_failed": "Wrong verification code in security settings",
+      "totp_confirmed": "Authenticator set up",
+      "totp_enrol_started": "Authenticator setup started",
+      "totp_reenrol_started": "Authenticator change started",
+      "totp_reenrolled": "Authenticator changed",
+      "register_resumed": "Unfinished sign-up completed"
+    },
+    "contract": {
+      "cancel": "Contract cancelled",
+      "close": "Contract closed",
+      "dispute_open": "Contract dispute opened",
+      "dispute_withdraw": "Contract dispute withdrawn",
+      "milestone_accept": "Milestone agreed",
+      "milestone_cancel": "Milestone cancelled",
+      "milestone_propose": "Milestone proposed",
+      "payment_confirm": "Contract payment confirmed",
+      "payment_not_received": "Contract payment not received",
+      "payment_record": "Contract payment recorded",
+      "revision_request": "Revision requested",
+      "work_approve": "Work approved",
+      "work_submit": "Work submitted"
+    },
+    "kyc": {
+      "duplicate_nid_attempt": "Someone tried a used NID",
+      "submitted": "NID submitted"
+    },
+    "listing": {
+      "create": "Listing published",
+      "update": "Listing edited",
+      "delete": "Listing deleted",
+      "pause": "Listing paused",
+      "resume": "Listing put back on sale",
+      "mark_sold": "Listing marked sold",
+      "restore": "Deleted listing restored",
+      "duplicate": "Listing copied",
+      "bulk_pause": "Several listings paused",
+      "bulk_resume": "Several listings put back on sale",
+      "bulk_mark_sold": "Several listings marked sold",
+      "bulk_delete": "Several listings deleted"
+    },
+    "order": {
+      "courier_changed": "Courier changed",
+      "offer_selected": "Courier chosen",
+      "place": "Order placed",
+      "placed": "Order: Placed",
+      "seller_accepted": "Order: Accepted",
+      "seller_rejected": "Order: Declined by seller",
+      "cancelled": "Order: Cancelled",
+      "ready_for_pickup": "Order: Ready for pickup",
+      "awaiting_courier_selection": "Order: Choose a courier",
+      "awaiting_fee_payment": "Order: Pay delivery fee",
+      "fee_verifying": "Order: Verifying payment",
+      "courier_assigned": "Order: Courier assigned",
+      "picked_up_by_courier": "Order: Picked up",
+      "out_for_delivery": "Order: Out for delivery",
+      "delivered": "Order: Delivered",
+      "completed": "Order: Completed",
+      "disputed": "Order: Disputed",
+      "refunded": "Order: Refunded"
+    },
+    "payment": {
+      "gateway_anomaly": "Unexpected online payment answer",
+      "gateway_cancelled": "Online payment cancelled",
+      "gateway_failed": "Online payment failed",
+      "gateway_mismatch": "Online payment did not match",
+      "gateway_return": "Returned from payment page",
+      "gateway_started": "Online payment started",
+      "gateway_verified": "Online payment confirmed",
+      "submitted": "Payment submitted",
+      "webhook_mismatch": "Payment notice did not match"
+    },
+    "posting": {
+      "close_hiring": "Hiring closed",
+      "create": "Job post created",
+      "invite": "Invitation sent",
+      "invite_remove": "Invitation removed"
+    },
+    "proposal": {
+      "accept": "Proposal accepted",
+      "edit": "Proposal changed",
+      "submit": "Proposal sent",
+      "withdraw": "Proposal withdrawn",
+      "shortlist": "Proposal shortlisted",
+      "unshortlist": "Proposal removed from shortlist",
+      "decline": "Proposal declined"
+    },
+    "recovery": {
+      "cancel": "Recovery cancelled",
+      "cancelled_by_reset": "Recovery cancelled by an admin method reset",
+      "complete_failed": "Recovery could not be completed",
+      "completed": "Recovery completed",
+      "factor_failed": "Recovery check failed",
+      "reenrol_started": "Recovery: new authenticator started",
+      "refused_too_many_failures": "Recovery refused: too many failures",
+      "start": "Recovery started",
+      "start_ignored_open_request": "Recovery already open",
+      "submitted": "Recovery submitted",
+      "unavailable_no_nid": "Recovery unavailable: no approved NID"
+    },
+    "report": {
+      "create": "Report filed"
+    },
+    "review": {
+      "create": "Review written"
+    },
+    "role": {
+      "apply": "Role application"
+    },
+    "wallet": {
+      "payout_account_set": "Payout wallet saved",
+      "step_up_failed": "Wrong verification code on the payout wallet"
+    },
+    "webhook": {
+      "refused": "Payment notice refused"
+    },
+    "support": {
+      "report": "Report to admin sent"
+    },
+    "profile": {
+      "avatar_set": "Profile photo set",
+      "avatar_remove": "Profile photo removed",
+      "institution_change": "University changed"
+    },
+    "account": {
+      "deactivate": "Account deactivated by its owner",
+      "reactivate": "Account reactivated by signing in",
+      "delete_request": "Account deletion requested"
+    }
+  }
+}

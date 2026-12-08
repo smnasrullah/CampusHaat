@@ -6,6 +6,7 @@ description: Use whenever adding or changing user-facing text in CampusHaat - UI
 # Bilingual strings
 
 - Locale files: `frontend/src/i18n/en.json` and `frontend/src/i18n/bn.json`. Bangla is the default language.
+- Text that only some screens show is kept out of the main bundle in `audit.{en,bn}.json` and `policies.{en,bn}.json` (same folder).
 - No literal user-facing text in components; use `t('section.key')`.
 - Add every key to both files in the same change. The Bangla value is real Bangla, not a copy of the English.
 - A backend `AppError` code needs `errors.<code>` in both files.

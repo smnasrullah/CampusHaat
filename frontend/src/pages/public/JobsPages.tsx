@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, Lock, School } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GateCard } from '@/components/guest';
 import { Chip, InviteField, PostStatusBadge, SkillInput } from '@/components/jobs';
 import { ConfirmButton, ContractStatusBadge, MilestoneCounts } from '@/components/contracts';
 import { Alert, Badge, Button, EmptyState, ErrorState, Field, Input, LinkButton, Loading, PageHeader, QueryState, Select, Textarea } from '@/components/ui';
+import { DraftNote } from '@/components/DraftNote';
+import { readDraft, saveDraft } from '@/lib/drafts';
 import { api, errorMessage, type ContractSummary, type Invite, type InviteBody, type MyPosting, type Page, type Posting, type PostingDetail, type Proposal, type SavedSearch } from '@/lib/api';
 import { useDebounced } from '@/lib/hooks';
 import { usePageMeta } from '@/lib/meta';
@@ -286,11 +288,16 @@ function MemberJob({ id }: { id: string }) {
   );
 }
 
+const BLANK_POST = { post_type: 'task', visibility: 'public', title: '', description: '', budget_min: '', budget_max: '', team_size: '1', deadline: '' };
+
 export function NewPost() {
   const { t } = useTranslation();
   const nav = useNavigate();
-  const [f, setF] = useState({ post_type: 'task', visibility: 'public', title: '', description: '', budget_min: '', budget_max: '', team_size: '1', deadline: '' });
-  const [skills, setSkills] = useState<string[]>([]);
+  const [draft] = useState(() => readDraft<{ f: typeof BLANK_POST; skills: string[] }>('post'));
+  const [f, setF] = useState({ ...BLANK_POST, ...draft?.f });
+  const [skills, setSkills] = useState<string[]>(draft?.skills ?? []);
+  const typed = !!(f.title || f.description || skills.length);
+  useEffect(() => saveDraft('post', typed ? { f, skills } : null), [f, skills, typed]); // never the invitations
   const [invites, setInvites] = useState<{ body: InviteBody; label: string }[]>([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -304,6 +311,7 @@ export function NewPost() {
         budget_min: f.budget_min || null, budget_max: f.budget_max || null, team_size: f.post_type === 'project' ? Number(f.team_size) : 1,
         deadline: f.deadline ? new Date(`${f.deadline}T23:59:00`).toISOString() : null, invites: invites.map((i) => i.body),
       });
+      saveDraft('post', null);
       nav(`/jobs/${data.id}`);
     } catch (x) { setErr(errorMessage(x, t)); } finally { setBusy(false); }
   };
@@ -312,6 +320,7 @@ export function NewPost() {
       <PageHeader title={t('nav.postJob')} />
       <div className="card space-y-4 p-4 sm:p-6">
         {err && <Alert tone="danger">{err}</Alert>}
+        {typed && <DraftNote text={t('draft.saved')} onDiscard={() => { setF(BLANK_POST); setSkills([]); setInvites([]); }} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('jobs.kind')}><Select value={f.post_type} onChange={(e) => setF({ ...f, post_type: e.target.value })}>{['job', 'task', 'project'].map((x) => <option key={x} value={x}>{t(`jobs.type.${x}`)}</option>)}</Select></Field>
           <Field label={t('jobs.visibility')}><Select value={f.visibility} onChange={(e) => setF({ ...f, visibility: e.target.value })}>{['public', 'university', 'private'].map((x) => <option key={x} value={x}>{t(`jobs.visibilities.${x}`)}</option>)}</Select></Field>

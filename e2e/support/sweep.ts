@@ -11,7 +11,7 @@ const AXE = path.join(ROOT, 'frontend', 'node_modules', 'axe-core', 'axe.min.js'
 
 /** Every path the app defines (`:id` = one segment). Keep in step with frontend/src/App.tsx; the sweep fails on a link that matches none. */
 export const KNOWN_PATHS: RegExp[] = [
-  '/', '/how-it-works', '/credits', '/browse', '/listing/:id', '/universities', '/jobs', '/jobs/:id', '/terms', '/privacy',
+  '/', '/how-it-works', '/credits', '/browse', '/listing/:id', '/universities', '/jobs', '/jobs/:id', '/terms', '/privacy', '/help', '/community', '/refunds',
   '/join', '/login', '/register', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login',
   '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel', '/change-password',
   '/delivery/onboarding', '/shop/onboarding',
@@ -26,14 +26,14 @@ export const KNOWN_PATHS: RegExp[] = [
 
 /** Pages to open without any id, per kind of visitor. */
 export const PAGES: Record<'guest' | 'user' | 'delivery' | 'shop' | 'admin', string[]> = {
-  guest: ['/', '/browse', '/universities', '/jobs', '/terms', '/privacy', '/join', '/login', '/register', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login', '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel'],
+  guest: ['/', '/browse', '/universities', '/jobs', '/terms', '/privacy', '/help', '/community', '/refunds', '/join', '/login', '/register', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login', '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel'],
   user: ['/', '/browse', '/jobs', '/app', '/app/orders', '/app/sales', '/app/reviews', '/app/proposals', '/app/listings', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new', '/app/contracts', '/app/messages', '/app/notifications', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance', '/app/wallet', '/change-password'],
   delivery: ['/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
   shop: ['/shop', '/shop/orders', '/shop/listings', '/shop/sell', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
   admin: ['/admin', '/admin/kyc', '/admin/recovery', '/admin/email-claims', '/admin/applications', '/admin/payments', '/admin/payouts', '/admin/refunds', '/admin/reconciliation', '/admin/orders', '/admin/users', '/admin/reports', '/admin/support', '/admin/contracts', '/admin/rules', '/admin/audit', '/admin/admins', '/app/messages', '/app/notifications', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
 };
 
-const namespaces = (): string[] => Object.keys(JSON.parse(readFileSync(path.join(ROOT, 'frontend', 'src', 'i18n', 'en.json'), 'utf-8')));
+const namespaces = (): string[] => ['en', 'audit.en', 'policies.en'].flatMap((f) => Object.keys(JSON.parse(readFileSync(path.join(ROOT, 'frontend', 'src', 'i18n', `${f}.json`), 'utf-8'))));
 
 export interface Finding { where: string; what: string }
 

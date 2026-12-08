@@ -20,6 +20,7 @@ export function Footer() {
   const links = [
     { to: '/browse', label: t('nav.browse') }, { to: '/jobs', label: t('nav.jobs') }, { to: '/universities', label: t('nav.universities') },
     { to: '/how-it-works', label: t('home.howTitle') }, { to: '/app/sell', label: t('nav.sell') }, { to: '/terms', label: t('legal.terms') }, { to: '/privacy', label: t('legal.privacy') },
+    { to: '/help', label: t('help.title') }, { to: '/community', label: t('legal.community') }, { to: '/refunds', label: t('legal.refunds') },
   ];
   return (
     <footer aria-label={t('footer.label')} className={clsx('mt-12 border-t border-border bg-surface-2/60', banner ? 'pb-44 lg:pb-24' : 'pb-20 lg:pb-0')}>

@@ -33,7 +33,8 @@ const Auth = {
 };
 const Recover = { Claim: pick(recoverM, 'ClaimEmailPage'), Start: pick(recoverM, 'RecoverStartPage'), Verify: pick(recoverM, 'RecoverVerifyPage'), Complete: pick(recoverM, 'RecoverCompletePage'), Cancel: pick(recoverM, 'RecoverCancelPage') };
 const Jobs = { Board: pick(jobsM, 'JobsBoard'), Detail: pick(jobsM, 'JobDetail'), Mine: pick(jobsM, 'MyPosts'), New: pick(jobsM, 'NewPost') };
-const Legal = { Terms: pick(legalM, 'TermsPage'), Privacy: pick(legalM, 'PrivacyPage') };
+const Legal = { Terms: pick(legalM, 'TermsPage'), Privacy: pick(legalM, 'PrivacyPage'), Community: pick(legalM, 'CommunityPage'), Refunds: pick(legalM, 'RefundsPage') };
+const Help = pick(() => import('@/pages/public/HelpPage'), 'HelpPage');
 const NotFound = pick(() => import('@/pages/public/NotFoundPage'), 'NotFoundPage');
 const How = pick(() => import('@/pages/public/HowItWorksPage'), 'HowItWorksPage');
 const Credits = pick(() => import('@/pages/public/CreditsPage'), 'CreditsPage');
@@ -113,6 +114,9 @@ export default function App() {
         <Route path="jobs/:id" element={<Jobs.Detail />} />
         <Route path="terms" element={<Legal.Terms />} />
         <Route path="privacy" element={<Legal.Privacy />} />
+        <Route path="community" element={<Legal.Community />} />
+        <Route path="refunds" element={<Legal.Refunds />} />
+        <Route path="help" element={<Help />} />
         <Route path="how-it-works" element={<How />} />
         <Route path="credits" element={<Credits />} />
         <Route path="*" element={<NotFound />} />

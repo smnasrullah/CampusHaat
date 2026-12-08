@@ -18,8 +18,14 @@ const flatten = (o, prefix = '', out = new Map()) => {
   }
   return out;
 };
-const en = flatten(JSON.parse(read(join(front, 'src/i18n/en.json'))));
-const bn = flatten(JSON.parse(read(join(front, 'src/i18n/bn.json'))));
+// policies.*.json and audit.*.json are loaded only by the screens that show them (src/i18n/policies.ts, audit.ts)
+const language = (lang) => {
+  const out = new Map();
+  for (const name of [lang, `policies.${lang}`, `audit.${lang}`]) flatten(JSON.parse(read(join(front, `src/i18n/${name}.json`))), '', out);
+  return out;
+};
+const en = language('en');
+const bn = language('bn');
 const problems = [];
 const holders = (s) => (String(s).match(/\{\{\s*[\w.]+\s*\}\}/g) ?? []).map((x) => x.replace(/\s/g, '')).sort().join();
 

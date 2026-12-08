@@ -1,4 +1,5 @@
 import { Search } from 'lucide-react';
+import '@/i18n/audit';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Field, Input, LinkButton, PageHeader } from '@/components/ui';

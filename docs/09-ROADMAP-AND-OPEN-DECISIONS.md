@@ -155,7 +155,7 @@
   - Not covered by browser tests: bKash API checkout, lost-authenticator recovery, chat sending, saved searches, push.
   - No Lighthouse budget in CI yet.
 - Phase 8 follow-ups:
-  - Terms and Privacy pages (`/terms`, `/privacy`) are placeholders that only describe current behaviour; publish the lawyer's text (decision 12) before real users.
+  - **A lawyer must review the policy texts** (`/terms`, `/privacy`, `/community`, `/refunds`, and the answers on `/help`) before real users: they are plain bn+en drafts that describe what the software does, and each policy page says it has not been reviewed (decision 12).
   - 121 active institutions still have no Bangla name (`NAME_BN_REVIEW.md`), so the Bangla UI shows them in English (Phase 0 bug T1).
   - Check on real devices: installing the app (Android, iOS home screen), the update offer, offline use, TalkBack / VoiceOver, and a native Bangla read-through (the Haiku review is machine review).
   - Lighthouse was measured on a local preview with tiny test photos; measure again on the deployed site (Phase 11) and add a budget to CI (not done in Phase 9). Home sits at the 90 line (runs 88–92).
@@ -213,7 +213,6 @@
   - Nagad integration (decision 14).
   - Commission on item price is not supported (decision 2); revisit if escrow becomes the default.
   - Legal: escrow means holding customer money — confirm the licence position before switching it on for real users (decision 1).
-- Listing photos can be added only while creating a listing: there is no screen yet to add, remove or reorder photos of an existing one (the API supports it).
 - Listing follow-ups from Phase 23-1: there is no listing moderation queue, so no "pending review" status (its own phase if wanted); the admin takedown / restore API has no screen yet (Phase 23-4); photos of a deleted listing stay reachable by their unguessable URL for 30 days.
 - Account follow-ups from Phase 23-1: **deleting an account is still a manual decision** (the user can only send a request): what must be kept, for how long, and what happens to the other person's chats and order history needs a policy and a lawyer. Profile photos show in one-to-one chats and to their owner only, and are not moderated.
 - A file that fails to delete from storage is logged and left behind; there is no orphan sweep.

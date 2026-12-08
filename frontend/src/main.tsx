@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { Deferred } from './components/Deferred';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ServerDown } from './components/ServerDown';
 import { CursorFX } from './components/fx/CursorFX';
 import { i18nReady } from './i18n';
@@ -30,7 +31,7 @@ void i18nReady.then(() => {
           <BrowserRouter>
             <CursorFX />
             <RealtimeProvider>
-              <App />
+              <ErrorBoundary><App /></ErrorBoundary>
             </RealtimeProvider>
             <Deferred />
             <ServerDown />

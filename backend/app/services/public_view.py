@@ -153,7 +153,8 @@ async def sitemap(db: AsyncSession) -> str:
         .order_by(Listing.created_at.desc())
         .limit(SITEMAP_LIMIT)
     )
-    pages = [(f"{base}{path}", None) for path in ("/", "/browse", "/universities", "/jobs")]
+    fixed = ("/", "/browse", "/universities", "/jobs", "/how-it-works", "/help", "/terms", "/privacy", "/community", "/refunds")
+    pages = [(f"{base}{path}", None) for path in fixed]
     pages += [(f"{base}/listing/{i}", changed) for i, changed in (await db.execute(stmt)).all()]
     urls = "".join(
         f"<url><loc>{escape(loc)}</loc>{f'<lastmod>{changed.date().isoformat()}</lastmod>' if changed else ''}</url>" for loc, changed in pages

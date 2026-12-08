@@ -13,8 +13,12 @@ const saved = (() => {
 const initial: Lang = saved === 'en' ? 'en' : 'bn'; // Bangla first: this is a Bangladesh product
 
 // Bangla ships with the app; English is fetched only by those who use it. scripts/check-i18n.mjs keeps the keys equal.
+// (a flag, not hasResourceBundle: a screen may already have added its own words, see ./audit)
+let english = false;
 async function load(lang: Lang): Promise<void> {
-  if (lang === 'en' && !i18n.hasResourceBundle('en', 'translation')) i18n.addResourceBundle('en', 'translation', (await import('./en.json')).default);
+  if (lang !== 'en' || english) return;
+  i18n.addResourceBundle('en', 'translation', (await import('./en.json')).default, true, true);
+  english = true;
 }
 
 i18n.on('languageChanged', (lng) => {

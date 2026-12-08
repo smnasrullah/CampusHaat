@@ -1,0 +1,207 @@
+{
+  "auditAction": {
+    "admin": {
+      "applications_viewed": "ভূমিকার আবেদনগুলো দেখা হয়েছে",
+      "kyc_queue_viewed": "NID তালিকা দেখা হয়েছে",
+      "recovery_queue_viewed": "পুনরুদ্ধার তালিকা দেখা হয়েছে",
+      "users_viewed": "ব্যবহারকারীর তালিকা দেখা হয়েছে",
+      "step_up_failed": "অ্যাডমিন কাজে ভুল অথেনটিকেটর কোড",
+      "contract_file_view": "অ্যাডমিন কাজের ফাইল খুলেছেন",
+      "contract_resolve": "অ্যাডমিন চুক্তির বিরোধ মীমাংসা করেছেন",
+      "contract_view": "অ্যাডমিন চুক্তি খুলেছেন",
+      "create_admin": "নতুন অ্যাডমিন তৈরি",
+      "dispute_resolved": "অর্ডারের বিরোধ মীমাংসা",
+      "email_claim_approve": "ইমেইল দাবি অনুমোদন (ঠিকানা ছাড়ানো হয়েছে)",
+      "email_claim_reject": "ইমেইল দাবি বাতিল",
+      "email_claims_viewed": "ইমেইল দাবির তালিকা দেখা হয়েছে",
+      "gateway_poll": "অনলাইন পেমেন্ট পরীক্ষা",
+      "institution_add": "প্রতিষ্ঠান যোগ",
+      "kyc_approve": "এনআইডি অনুমোদন",
+      "kyc_file_view": "এনআইডির ছবি খোলা হয়েছে",
+      "kyc_reject": "এনআইডি বাতিল",
+      "kyc_view": "এনআইডির তথ্য খোলা হয়েছে",
+      "payment_reject": "পেমেন্ট প্রত্যাখ্যান",
+      "payment_verify": "পেমেন্ট যাচাই",
+      "payout_paid": "পেআউট লিপিবদ্ধ",
+      "payouts_csv_exported": "পেআউট তালিকা ডাউনলোড",
+      "payouts_due_viewed": "পেআউট তালিকা দেখা হয়েছে",
+      "reconciliation_export": "হিসাব মিলানো রিপোর্ট ডাউনলোড",
+      "recovery_approve": "পুনরুদ্ধার অনুমোদন",
+      "recovery_reject": "পুনরুদ্ধার বাতিল",
+      "recovery_view": "পুনরুদ্ধার অনুরোধ দেখা হয়েছে",
+      "refund_approved": "রিফান্ড অনুমোদন",
+      "refund_paid": "রিফান্ড লিপিবদ্ধ",
+      "refund_paid_gateway": "অনলাইনে রিফান্ড পাঠানো",
+      "refund_receiver_viewed": "রিফান্ডের ওয়ালেট নম্বর দেখা হয়েছে",
+      "refund_rejected": "রিফান্ড প্রত্যাখ্যান",
+      "refund_requested": "রিফান্ড প্রস্তাব",
+      "reopen": "অ্যাকাউন্ট আবার চালু",
+      "report_resolve": "রিপোর্ট নিষ্পত্তি",
+      "reported_attachment_view": "রিপোর্ট করা ছবি খোলা হয়েছে",
+      "reported_message_view": "রিপোর্ট করা বার্তা খোলা হয়েছে",
+      "role_approve": "আবেদন অনুমোদন",
+      "role_reject": "আবেদন বাতিল",
+      "rules_publish": "ডেলিভারি নিয়ম প্রকাশ",
+      "user_block": "ব্যবহারকারী ব্লক",
+      "user_unblock": "ব্যবহারকারী আনব্লক",
+      "verification_reset": "যাচাই পদ্ধতি রিসেট",
+      "verification_viewed": "যাচাই পদ্ধতি দেখা হয়েছে",
+      "application_approve": "ডেলিভারি / দোকান অ্যাকাউন্ট অনুমোদিত",
+      "application_reject": "ডেলিভারি / দোকান অ্যাকাউন্ট প্রত্যাখ্যাত",
+      "application_suspend": "ডেলিভারি / দোকান অ্যাকাউন্ট স্থগিত",
+      "reported_attachment_decrypt": "রিপোর্ট করা ছবি ডিক্রিপ্ট করা হয়েছে",
+      "reported_message_decrypt": "রিপোর্ট করা বার্তা ডিক্রিপ্ট করা হয়েছে",
+      "support_attachment_view": "সহায়তা চ্যাটের ছবি খোলা হয়েছে",
+      "support_reply": "অ্যাডমিন সহায়তা চ্যাটে উত্তর দিয়েছেন",
+      "support_view": "সহায়তা চ্যাট খোলা হয়েছে",
+      "support_report_update": "অ্যাডমিন রিপোর্ট হালনাগাদ করেছেন",
+      "listing_remove": "অ্যাডমিন একটি পণ্য সরিয়েছেন",
+      "listing_restore": "অ্যাডমিন একটি পণ্য ফিরিয়ে দিয়েছেন"
+    },
+    "auth": {
+      "backup_codes_regenerated": "নতুন ব্যাকআপ কোড তৈরি",
+      "email_claim_submitted": "ইমেইল দাবি জমা",
+      "email_verified": "ইমেইল নিশ্চিত",
+      "identifiers_vouched": "অ্যাডমিন ইমেইল ও ফোন নিশ্চিত করেছেন",
+      "login": "লগইন",
+      "logout_all": "সব ডিভাইস থেকে লগআউট",
+      "method_enrolled": "যাচাই পদ্ধতি যোগ",
+      "method_removed": "যাচাই পদ্ধতি সরানো",
+      "password_change": "পাসওয়ার্ড বদল",
+      "password_reset": "পাসওয়ার্ড রিসেট",
+      "phone_verified": "ফোন নিশ্চিত",
+      "register": "অ্যাকাউন্ট তৈরি",
+      "register_identifier_in_use": "ব্যবহৃত ইমেইল বা ফোনে সাইন-আপ",
+      "register_started": "সাইন-আপ শুরু",
+      "session_revoked": "একটি ডিভাইস লগআউট",
+      "sessions_revoked_all": "সব ডিভাইস লগআউট",
+      "step_up_failed": "নিরাপত্তা সেটিংসে ভুল যাচাই কোড",
+      "totp_confirmed": "অথেন্টিকেটর সেট",
+      "totp_enrol_started": "অথেন্টিকেটর সেটআপ শুরু",
+      "totp_reenrol_started": "অথেন্টিকেটর বদল শুরু",
+      "totp_reenrolled": "অথেন্টিকেটর বদল",
+      "register_resumed": "অসম্পূর্ণ নিবন্ধন সম্পন্ন হয়েছে"
+    },
+    "contract": {
+      "cancel": "চুক্তি বাতিল",
+      "close": "চুক্তি শেষ",
+      "dispute_open": "চুক্তিতে বিরোধ",
+      "dispute_withdraw": "চুক্তির বিরোধ প্রত্যাহার",
+      "milestone_accept": "ধাপে সম্মতি",
+      "milestone_cancel": "ধাপ বাতিল",
+      "milestone_propose": "ধাপ প্রস্তাব",
+      "payment_confirm": "চুক্তির পেমেন্ট নিশ্চিত",
+      "payment_not_received": "চুক্তির পেমেন্ট পাওয়া যায়নি",
+      "payment_record": "চুক্তির পেমেন্ট লিপিবদ্ধ",
+      "revision_request": "সংশোধন চাওয়া",
+      "work_approve": "কাজ অনুমোদন",
+      "work_submit": "কাজ জমা"
+    },
+    "kyc": {
+      "duplicate_nid_attempt": "ব্যবহৃত এনআইডি জমার চেষ্টা",
+      "submitted": "এনআইডি জমা"
+    },
+    "listing": {
+      "create": "লিস্টিং প্রকাশ",
+      "update": "পণ্যের তথ্য বদলানো হয়েছে",
+      "delete": "পণ্য মোছা হয়েছে",
+      "pause": "পণ্য বিরতিতে রাখা হয়েছে",
+      "resume": "পণ্য আবার বিক্রিতে দেওয়া হয়েছে",
+      "mark_sold": "পণ্য বিক্রিত হিসেবে চিহ্নিত",
+      "restore": "মোছা পণ্য ফিরিয়ে আনা হয়েছে",
+      "duplicate": "পণ্যের কপি তৈরি হয়েছে",
+      "bulk_pause": "একাধিক পণ্য বিরতিতে রাখা হয়েছে",
+      "bulk_resume": "একাধিক পণ্য আবার বিক্রিতে দেওয়া হয়েছে",
+      "bulk_mark_sold": "একাধিক পণ্য বিক্রিত হিসেবে চিহ্নিত",
+      "bulk_delete": "একাধিক পণ্য মোছা হয়েছে"
+    },
+    "order": {
+      "courier_changed": "ডেলিভারি পার্টনার বদল",
+      "offer_selected": "ডেলিভারি পার্টনার বাছাই",
+      "place": "অর্ডার করা হয়েছে",
+      "placed": "অর্ডার: অর্ডার হয়েছে",
+      "seller_accepted": "অর্ডার: গ্রহণ করা হয়েছে",
+      "seller_rejected": "অর্ডার: বিক্রেতা প্রত্যাখ্যান করেছেন",
+      "cancelled": "অর্ডার: বাতিল",
+      "ready_for_pickup": "অর্ডার: পিকআপের জন্য প্রস্তুত",
+      "awaiting_courier_selection": "অর্ডার: কুরিয়ার বেছে নিন",
+      "awaiting_fee_payment": "অর্ডার: ডেলিভারি ফি দিন",
+      "fee_verifying": "অর্ডার: পেমেন্ট যাচাই হচ্ছে",
+      "courier_assigned": "অর্ডার: কুরিয়ার নিযুক্ত",
+      "picked_up_by_courier": "অর্ডার: কুরিয়ার নিয়েছেন",
+      "out_for_delivery": "অর্ডার: ডেলিভারির পথে",
+      "delivered": "অর্ডার: ডেলিভারি হয়েছে",
+      "completed": "অর্ডার: সম্পন্ন",
+      "disputed": "অর্ডার: বিরোধ চলছে",
+      "refunded": "অর্ডার: ফেরত দেওয়া হয়েছে"
+    },
+    "payment": {
+      "gateway_anomaly": "অনলাইন পেমেন্টে অস্বাভাবিক উত্তর",
+      "gateway_cancelled": "অনলাইন পেমেন্ট বাতিল",
+      "gateway_failed": "অনলাইন পেমেন্ট ব্যর্থ",
+      "gateway_mismatch": "অনলাইন পেমেন্ট মেলেনি",
+      "gateway_return": "পেমেন্ট পাতা থেকে ফেরা",
+      "gateway_started": "অনলাইন পেমেন্ট শুরু",
+      "gateway_verified": "অনলাইন পেমেন্ট নিশ্চিত",
+      "submitted": "পেমেন্ট জমা",
+      "webhook_mismatch": "পেমেন্ট বার্তা মেলেনি"
+    },
+    "posting": {
+      "close_hiring": "নিয়োগ বন্ধ",
+      "create": "কাজের পোস্ট তৈরি",
+      "invite": "আমন্ত্রণ পাঠানো",
+      "invite_remove": "আমন্ত্রণ সরানো"
+    },
+    "proposal": {
+      "accept": "প্রস্তাব গ্রহণ",
+      "edit": "প্রস্তাব বদল",
+      "submit": "প্রস্তাব পাঠানো",
+      "withdraw": "প্রস্তাব প্রত্যাহার",
+      "shortlist": "প্রস্তাব বাছাই তালিকায় রাখা হয়েছে",
+      "unshortlist": "প্রস্তাব বাছাই তালিকা থেকে সরানো হয়েছে",
+      "decline": "প্রস্তাব ফিরিয়ে দেওয়া হয়েছে"
+    },
+    "recovery": {
+      "cancel": "পুনরুদ্ধার বাতিল",
+      "cancelled_by_reset": "অ্যাডমিন যাচাইয়ের উপায় রিসেট করায় পুনরুদ্ধার বাতিল",
+      "complete_failed": "পুনরুদ্ধার শেষ করা যায়নি",
+      "completed": "পুনরুদ্ধার সম্পন্ন",
+      "factor_failed": "পুনরুদ্ধার যাচাই ব্যর্থ",
+      "reenrol_started": "পুনরুদ্ধার: নতুন অথেন্টিকেটর শুরু",
+      "refused_too_many_failures": "বারবার ব্যর্থতায় পুনরুদ্ধার প্রত্যাখ্যান",
+      "start": "পুনরুদ্ধার শুরু",
+      "start_ignored_open_request": "পুনরুদ্ধার আগে থেকেই চলছে",
+      "submitted": "পুনরুদ্ধার জমা",
+      "unavailable_no_nid": "অনুমোদিত এনআইডি নেই বলে পুনরুদ্ধার সম্ভব নয়"
+    },
+    "report": {
+      "create": "রিপোর্ট করা হয়েছে"
+    },
+    "review": {
+      "create": "রিভিউ লেখা"
+    },
+    "role": {
+      "apply": "ভূমিকার আবেদন"
+    },
+    "wallet": {
+      "payout_account_set": "পেআউট ওয়ালেট সেভ",
+      "step_up_failed": "পেআউট ওয়ালেটে ভুল যাচাই কোড"
+    },
+    "webhook": {
+      "refused": "পেমেন্ট বার্তা প্রত্যাখ্যান"
+    },
+    "support": {
+      "report": "অ্যাডমিনকে রিপোর্ট পাঠানো হয়েছে"
+    },
+    "profile": {
+      "avatar_set": "প্রোফাইল ছবি দেওয়া হয়েছে",
+      "avatar_remove": "প্রোফাইল ছবি সরানো হয়েছে",
+      "institution_change": "বিশ্ববিদ্যালয় বদলানো হয়েছে"
+    },
+    "account": {
+      "deactivate": "মালিক অ্যাকাউন্ট নিষ্ক্রিয় করেছেন",
+      "reactivate": "সাইন ইন করে অ্যাকাউন্ট আবার সক্রিয়",
+      "delete_request": "অ্যাকাউন্ট মোছার অনুরোধ"
+    }
+  }
+}

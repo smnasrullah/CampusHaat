@@ -273,6 +273,8 @@ async def test_sitemap_lists_public_product_pages_and_nothing_private(client, to
     r = await client.get("/public/sitemap.xml")
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
     assert f"<loc>http://web.test/listing/{shown}</loc>" in r.text
+    for page in ("/how-it-works", "/help", "/terms", "/privacy", "/community", "/refunds"):
+        assert f"<loc>http://web.test{page}</loc>" in r.text, page
     assert gone not in r.text and job["id"] not in r.text and w["poster"]["id"] not in r.text and "/jobs/" not in r.text
     robots = await client.get("/public/robots.txt")
     assert "Sitemap: http://web.test/sitemap.xml" in robots.text and "Disallow: /jobs/" in robots.text and "Disallow: /app" in robots.text

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { dropAllDrafts } from '@/lib/drafts';
 
 /** One account = one type. The same Gmail / phone may hold one account of each type, each with its own sign-in. */
 export type AccountType = 'user' | 'shop' | 'delivery' | 'admin';
@@ -33,7 +34,10 @@ interface AuthState {
   setToken: (t: string | null) => void;
   setMe: (m: Me | null) => void;
   setReady: () => void;
+  /** Signed out on purpose: what this device kept of the account goes too. */
   clear: () => void;
+  /** The session ran out: the same person may sign in again and carry on. */
+  expire: () => void;
 }
 
 // the old workspace switcher remembered its choice here; accounts have one type now
@@ -50,7 +54,8 @@ export const useAuth = create<AuthState>((set) => ({
   setToken: (token) => set({ token }),
   setMe: (me) => set({ me }),
   setReady: () => set({ ready: true }),
-  clear: () => set({ token: null, me: null }),
+  clear: () => { dropAllDrafts(); set({ token: null, me: null }); },
+  expire: () => set({ token: null, me: null }),
 }));
 
 /** Where each account type lives. */

@@ -3,11 +3,7 @@
  * bottom bar and the command palette's actions. One object per account type; the shell (AppShell) only draws it, so
  * the sidebar, the phone bar, the "More" sheet and the palette never disagree. Phase 23 role prompts edit only this.
  */
-import {
-  BadgeCheck, Bell, Briefcase, ClipboardList, Compass, CreditCard, FileClock, FileText, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
-  MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Receipt, Scale, ScrollText, Send, ShieldCheck, ShoppingCart, Star, Store, Truck, Undo2, Users, Wallet,
-  type LucideIcon,
-} from 'lucide-react';
+import { BadgeCheck, Bell, Briefcase, CircleHelp, ClipboardList, Compass, CreditCard, FileClock, FileText, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail, MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Receipt, Scale, ScrollText, Send, ShieldCheck, ShoppingCart, Star, Store, Truck, Undo2, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { SETTINGS_TABS, settingsPath } from '@/pages/settings/tabs';
 import type { AccountType } from '@/store/auth';
 
@@ -88,6 +84,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
       ] },
       settings(),
       { id: 'help', title: 'nav.group.help', items: [
+        item('/help', 'help.title', CircleHelp),
         item('/terms', 'nav.terms', FileText),
         item('/privacy', 'nav.privacyPolicy', ShieldCheck),
         item('#report', 'nav.reportAdmin', Flag, { kind: 'report' }),

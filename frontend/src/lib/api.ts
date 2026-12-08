@@ -27,7 +27,7 @@ export async function refreshSession(): Promise<string | null> {
     .then((r) => {
       const token = (r.data || undefined)?.access_token; // 204: nobody is signed in
       if (!token) {
-        useAuth.getState().clear();
+        useAuth.getState().expire();
         return null;
       }
       useAuth.getState().setToken(token);
@@ -36,7 +36,7 @@ export async function refreshSession(): Promise<string | null> {
     .catch((err) => {
       // nobody answered: the cookie may well still be good, so this is not a sign-out
       if (isUnreachable(err)) serverStatus.note(err);
-      else useAuth.getState().clear();
+      else useAuth.getState().expire();
       return null;
     })
     .finally(() => {
