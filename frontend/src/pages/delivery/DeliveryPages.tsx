@@ -12,28 +12,18 @@ import { api, errorMessage, type Order } from '@/lib/api';
 import { dayLabel } from '@/lib/chartFormat';
 import { useCourierDashboard } from '@/lib/dashboards';
 import { toast } from '@/lib/toast';
-import { OrdersList } from '@/pages/user/OrderPages';
-import { rulesPending, useAvailability, useCourier, useRequests, type CourierMe } from './common';
+import { AvailabilitySwitch } from './Availability';
+import { rulesPending, useCourier, useRequests } from './common';
 import { RequestCard } from './Requests';
 
 export { DeliveryRequests } from './Requests';
 export { DeliveryOffers } from './Offers';
 export { DeliveryJob } from './Job';
+export { DeliveryHistory, DeliveryJobs } from './Jobs';
+export { DeliveryAvailability } from './Availability';
+export { DeliveryProfile, DeliveryStatus } from './Account';
+export { DeliveryHelp } from './Help';
 export { DeliveryEarnings, DeliveryPaidPayouts, DeliveryPendingPayouts } from './Earnings';
-
-/** On / off for new requests: the biggest control on the screen, reachable with a thumb. */
-function Availability({ me }: { me: CourierMe }) {
-  const { t } = useTranslation();
-  const toggle = useAvailability();
-  const on = toggle.isPending ? toggle.variables : me.available;
-  return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => toggle.mutate(!on)}
-      className={clsx('flex min-h-20 w-full items-center justify-between gap-4 rounded-[var(--radius)] border-2 px-5 text-left', on ? 'border-success bg-success text-success-fg' : 'border-field-border bg-card')}>
-      <span><span className="block text-xl font-bold">{t(on ? 'delivery.available' : 'delivery.unavailable')}</span><span className="text-sm">{t(on ? 'delivery.availableHint' : 'delivery.unavailableHint')}</span></span>
-      <span className={clsx('flex h-9 w-16 shrink-0 items-center rounded-full border-2 p-1', on ? 'justify-end border-success-fg' : 'justify-start border-field-border')} aria-hidden><span className={clsx('h-6 w-6 rounded-full', on ? 'bg-success-fg' : 'bg-field-border')} /></span>
-    </button>
-  );
-}
 
 const JOB_STEPS = ['assigned', 'pickedUp', 'onTheWay', 'delivered'] as const;
 const JOB_STEP: Record<string, number> = { courier_assigned: 0, picked_up_by_courier: 1, out_for_delivery: 2, delivered: 3 };
@@ -62,7 +52,7 @@ export function DeliveryHome() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <PageHeader title={t('delivery.console')} />
-      <QueryState query={me} loading={<Loading rows={1} className="h-20" />}>{(data) => <Availability me={data} />}</QueryState>
+      <QueryState query={me} loading={<Loading rows={1} className="h-20" />}>{(data) => <AvailabilitySwitch me={data} />}</QueryState>
       {rulesPending(m) && <Alert tone="warn" action={<LinkButton to="/delivery/rules">{t('delivery.readRules')}</LinkButton>}>{t('delivery.rulesPending')}</Alert>}
       {(reqs.isError || jobs.isError || dash.isError) && <ErrorState error={reqs.error ?? jobs.error ?? dash.error} onRetry={() => { void reqs.refetch(); void jobs.refetch(); void dash.refetch(); }} />}
 
@@ -107,9 +97,6 @@ export function DeliveryHome() {
     </div>
   );
 }
-
-export const DeliveryJobs = () => <OrdersList as="courier" basePath="/delivery/jobs" allow={['courier']} />;
-
 
 export function DeliveryRules() {
   const { t, i18n } = useTranslation();

@@ -8,6 +8,7 @@ import { Captcha, captchaHeaders, useAuthConfig } from '@/components/Captcha';
 import { FormError, PasswordMeter, type FormProblem } from '@/components/forms';
 import { OtpInput } from '@/components/OtpInput';
 import { CopyButton, DistrictSelect, InstitutionPicker } from '@/components/shared';
+import { ServedDistricts } from '@/components/ServedDistricts';
 import { Alert, Button, Field, Input, Loading, Select, Textarea } from '@/components/ui';
 import { EmailCodeStep, MethodCards, useVerificationMethods } from '@/components/verification';
 import { num } from '@/i18n';
@@ -182,20 +183,6 @@ function RegisterEmailProof({ reg, onDone, onExpired }: { reg: Reg; onDone: () =
     <div className="space-y-4">
       <div className="text-center"><HeaderIcon><Mail className="h-6 w-6" aria-hidden /></HeaderIcon><h1 className="text-2xl font-bold">{t('auth.emailCodeTitle')}</h1></div>
       <EmailCodeStep sendPath="/auth/email-otp/send" sendBody={{ purpose: 'signup', registration_token: reg.token }} onCode={(c) => { if (c.length === 6) void verify(c); }} error={err} disabled={busy} />
-    </div>
-  );
-}
-
-/** The districts a courier serves: a row of toggles (the base district is always served). */
-function ServedDistricts({ value, onChange, base }: { value: string[]; onChange: (ids: string[]) => void; base: string }) {
-  const { data: districts = [] } = useDistricts();
-  const local = useLocalName();
-  return (
-    <div id="reg-service_area_ids" tabIndex={-1} className="flex max-h-56 flex-wrap gap-2 overflow-auto rounded-ui-md border border-field-border p-3">
-      {districts.map((d) => {
-        const on = d.id === base || value.includes(d.id);
-        return <button type="button" key={d.id} className="chip" aria-pressed={on} disabled={d.id === base} onClick={() => onChange(on ? value.filter((x) => x !== d.id) : [...value, d.id])}>{local(d)}</button>;
-      })}
     </div>
   );
 }
@@ -387,7 +374,7 @@ export function RegisterPage({ type = 'user' }: { type?: JoinType }) {
           </Field>
         </div>
         <Field label={t('delivery.serviceAreas')} hint={t('join.delivery.servedHint')} group>
-          <ServedDistricts value={served} onChange={setServed} base={base} />
+          <ServedDistricts id="reg-service_area_ids" value={served} onChange={setServed} base={base} />
         </Field>
         <Field label={t('delivery.address')} hint={t('delivery.addressHint')} error={fieldError('address')}>
           <Textarea id="reg-address" rows={2} {...register('address', { validate: (v = '') => lengthProblem(v, 8, 500) })} autoComplete="street-address" />

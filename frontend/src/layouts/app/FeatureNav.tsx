@@ -11,7 +11,7 @@ import { NavLink } from 'react-router-dom';
 import { CountBadge } from '@/components/CountBadge';
 import { usePublicConfig } from '@/lib/publicConfig';
 import type { AccountType } from '@/store/auth';
-import type { NavConfig, NavItem } from './navConfig';
+import { allItems, type NavConfig, type NavItem } from './navConfig';
 
 const FOLDED = (type: AccountType) => `ch-nav-folded-${type}`;
 function readFolded(type: AccountType): string[] {
@@ -82,7 +82,7 @@ export function FeatureNav({ type, config, counts, collapsed = false, label, onP
       <li key={i.to}>
         {i.kind === 'report' ? <button type="button" title={title} className={rowClass(false)} onClick={() => { onPick?.(); onReport?.(); }}>{inside(i)}</button>
           : i.kind === 'feedback' ? <a href={form ?? undefined} target="_blank" rel="noopener noreferrer" title={title} className={rowClass(false)} onClick={onPick}>{inside(i)}</a>
-            : <NavLink to={i.to} end={i.end ?? i.to === '/app/posts'} onClick={onPick} title={title} className={({ isActive }) => rowClass(isActive)}>{inside(i)}</NavLink>}
+            : <NavLink to={i.to} end={i.end ?? allItems(config).some((o) => o.to.startsWith(`${i.to}/`))} onClick={onPick} title={title} className={({ isActive }) => rowClass(isActive)}>{inside(i)}</NavLink>}
       </li>
     );
   };

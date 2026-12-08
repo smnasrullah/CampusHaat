@@ -53,6 +53,24 @@ describe('navConfig', () => {
   });
 });
 
+describe('the delivery menu (Phase 23-2)', () => {
+  const c = navConfig.delivery;
+  const group = (id: string) => c.groups.find((g) => g.id === id)?.items.map((i) => i.to);
+
+  it('top bar: Requests, My jobs, Earnings, Rules; phone bar: Home, Requests, My jobs, Earnings', () => {
+    expect(primaryItems(c).map((i) => i.to)).toEqual(['/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules']);
+    expect(allItems(c).filter((i) => i.bar).map((i) => i.to)).toEqual(['/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/earnings']);
+  });
+
+  it('groups a courier\'s day: work, money, profile, verification, help', () => {
+    expect(group('work')).toEqual(['/delivery/requests', '/delivery/offers', '/delivery/jobs', '/delivery/history']);
+    expect(group('money')).toEqual(['/delivery/earnings', '/delivery/earnings/pending', '/delivery/earnings/paid']);
+    expect(group('profile')).toEqual(['/delivery/profile', '/delivery/availability']);
+    expect(group('verification')).toEqual(['/delivery/status', '/delivery/rules']);
+    expect(group('help')).toEqual(expect.arrayContaining(['/delivery/help', '/terms', '/privacy', '#report', '#feedback']));
+  });
+});
+
 describe('the student / teacher menu (Phase 23-1)', () => {
   const c = navConfig.user;
   const group = (id: string) => c.groups.find((g) => g.id === id)?.items.map((i) => i.to);

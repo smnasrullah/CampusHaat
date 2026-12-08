@@ -44,6 +44,9 @@
   /* delivery: read at arm's length, tapped with one thumb. Bigger controls. */
   [data-role='delivery'], [data-skin='delivery'] { --primary: 17 88% 35%; --primary-soft: 20 80% 93%; --accent: 48 100% 52%; --radius: 18px; --control-h: 3.25rem; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; }
   .dark[data-role='delivery'], .dark [data-skin='delivery'] { --primary: 22 96% 62%; --primary-fg: 18 60% 8%; --primary-soft: 20 50% 15%; }
+  /* a courier's "outdoor mode" (lib/outdoor.ts): black on white, or white on black, for direct sunlight */
+  html:not(.dark)[data-contrast='high'] { --bg: 0 0% 100%; --fg: 0 0% 0%; --card: 0 0% 100%; --muted: 0 0% 93%; --muted-fg: 0 0% 18%; --border: 0 0% 40%; --field-border: 0 0% 20%; --surface-2: 0 0% 95%; --primary: 17 95% 26%; --primary-soft: 20 80% 95%; --success: 145 85% 16%; --danger: 2 80% 32%; --warn: 26 95% 22%; }
+  html.dark[data-contrast='high'] { --bg: 0 0% 0%; --fg: 0 0% 100%; --card: 0 0% 4%; --muted: 0 0% 12%; --muted-fg: 0 0% 85%; --border: 0 0% 55%; --field-border: 0 0% 75%; --surface-2: 0 0% 9%; --primary: 28 100% 66%; --primary-soft: 20 60% 12%; --success: 143 70% 66%; --danger: 2 95% 78%; --warn: 40 100% 68%; }
   /* admin: dense and quiet. */
   [data-role='admin'], [data-skin='admin'] { --primary: 218 76% 40%; --primary-soft: 218 70% 94%; --accent: 262 60% 48%; --accent-fg: 0 0% 100%; --radius: 6px; --control-h: 2.5rem; --cell-y: 0.5rem; --r-sm: 6px; --r-md: 8px; --r-lg: 10px; }
   .dark[data-role='admin'], .dark [data-skin='admin'] { --primary: 214 90% 70%; --primary-fg: 218 50% 9%; --primary-soft: 214 45% 17%; }

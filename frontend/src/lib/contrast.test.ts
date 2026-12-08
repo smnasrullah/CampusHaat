@@ -4,7 +4,7 @@ import css from '../index.css?raw';
 
 /** `--name: h s% l%` declarations of the rule with exactly this selector. */
 function vars(selector: string): Record<string, string> {
-  const esc = selector.replace(/[.[\]']/g, '\\$&');
+  const esc = selector.replace(/[.[\]'():]/g, '\\$&');
   const out: Record<string, string> = {};
   for (const m of css.matchAll(new RegExp(`^\\s*${esc} \\{([^}]*)\\}`, 'gm'))) for (const d of m[1].matchAll(/--([\w-]+): (\d+ \d+% \d+%)/g)) out[d[1]] = d[2];
   return out;
@@ -29,7 +29,16 @@ const themes = [
   ]),
 ];
 
-describe.each(themes)('%s', (_name, t) => {
+// outdoor mode sits on top of the delivery skin and must be stronger than AA: 7:1 for words
+const outdoorLight = { ...light, ...vars(`[data-role='delivery']`), ...vars(`html:not(.dark)[data-contrast='high']`) };
+const outdoorDark = { ...dark, ...vars(`[data-role='delivery']`), ...vars('.dark'), ...vars(`.dark[data-role='delivery']`), ...vars(`html.dark[data-contrast='high']`) };
+const outdoor = [['light outdoor', outdoorLight] as const, ['dark outdoor', outdoorDark] as const];
+
+describe.each(outdoor)('%s', (_name, t) => {
+  it.each([['fg', 'bg'], ['fg', 'card'], ['muted-fg', 'card'], ['muted-fg', 'muted'], ['primary', 'card'], ['primary-fg', 'primary'], ['success', 'card'], ['danger', 'card'], ['warn', 'card']])('%s on %s is at least 7:1', (fg, bg) => expect(ratio(rgb(t[fg]), rgb(t[bg]))).toBeGreaterThanOrEqual(7));
+});
+
+describe.each([...themes, ...outdoor])('%s', (_name, t) => {
   const c = (k: string) => { expect(t[k], `--${k}`).toBeTruthy(); return rgb(t[k]); };
   it.each([
     ['fg', 'bg'], ['fg', 'card'], ['fg', 'muted'], ['muted-fg', 'bg'], ['muted-fg', 'card'], ['muted-fg', 'muted'],

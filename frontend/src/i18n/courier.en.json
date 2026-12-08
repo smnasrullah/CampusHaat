@@ -91,6 +91,94 @@
       "noPayouts": "No payouts yet",
       "noPayoutsHint": "When the admin sends money, the transaction ID and date appear here.",
       "csv": "Download CSV"
+    },
+    "hours": {
+      "title": "Working hours",
+      "hint": "Optional. Outside these hours you get no new requests. Bangladesh time.",
+      "days": "Days",
+      "daysHint": "No day chosen means every day.",
+      "day": {
+        "0": "Mon",
+        "1": "Tue",
+        "2": "Wed",
+        "3": "Thu",
+        "4": "Fri",
+        "5": "Sat",
+        "6": "Sun"
+      },
+      "from": "From",
+      "to": "To",
+      "clear": "No fixed hours",
+      "save": "Save hours",
+      "saved": "Working hours saved",
+      "bad": "Give both a start and an end time, and make them different."
+    },
+    "outdoor": {
+      "title": "Outdoor mode",
+      "hint": "Stronger colours for reading in sunlight. Saved on this phone."
+    },
+    "profile": {
+      "base": "Home district: {{area}}. To change it, report to the admin.",
+      "save": "Save",
+      "saved": "Saved"
+    },
+    "status": {
+      "registered": "Account created",
+      "verified": "Email or phone verified",
+      "nidSent": "NID sent",
+      "nidOk": "NID approved",
+      "approved": "Delivery account approved",
+      "rules": "Latest delivery rules accepted",
+      "allDone": "Everything is done. You can send offers.",
+      "waiting": "The admin is checking this. You will get a notification."
+    },
+    "jobs": {
+      "none": "No delivery in hand",
+      "noneHint": "When a buyer picks your offer, the delivery appears here.",
+      "noPast": "No finished deliveries yet",
+      "noPastHint": "Completed and cancelled deliveries are kept here."
+    },
+    "quick": {
+      "onway": "On my way",
+      "arrived": "Arrived",
+      "lost": "Can't find address",
+      "onwayText": "I am on my way.",
+      "arrivedText": "I have arrived. Please come to collect it.",
+      "lostText": "I cannot find the address. Please send a nearby landmark."
+    },
+    "help": {
+      "rules": {
+        "q": "Why can't I send an offer?",
+        "a": "Offers need three things: the latest delivery rules accepted, availability switched on, and a request inside your service areas. If the admin changes the rules, read and accept them again."
+      },
+      "offers": {
+        "q": "How is a courier chosen?",
+        "a": "You set your own fee and time. The buyer sees every offer with the courier's rating and picks one. You can change or withdraw your offer until then."
+      },
+      "fee": {
+        "q": "When do I pick the item up?",
+        "a": "Only after the buyer has paid the delivery fee to the platform and the admin has verified it. You get a notification, and the delivery address appears then."
+      },
+      "handoff": {
+        "q": "What is the 4-digit code?",
+        "a": "The buyer sees it on their order. Hand over the item, then ask for the code and enter it. If the buyer cannot show it, mark the delivery without a code and write why."
+      },
+      "offline": {
+        "q": "What if I have no network?",
+        "a": "Your tap on a delivery step is kept on this phone and sent when the network returns. Stay signed in until it has been sent. The address is never saved on the phone, so note it before you lose signal."
+      },
+      "payout": {
+        "q": "When do I get paid?",
+        "a": "A fee becomes payable when the buyer confirms the delivery, or 72 hours after it if there is no dispute. The admin then sends it to your bKash or Nagad wallet, once your balance reaches the minimum. Add that wallet on the Earnings page."
+      },
+      "dispute": {
+        "q": "What happens in a dispute?",
+        "a": "The money for that order is held while the admin decides. Write what happened in the order chat. The timeline shows whether the buyer's code was used."
+      },
+      "privacy": {
+        "q": "What may I do with the buyer's address?",
+        "a": "Use it for this delivery only. Do not copy or share it. Each time you open it, this is recorded. Talk to the buyer and seller through the chat in the app."
+      }
     }
   }
 }

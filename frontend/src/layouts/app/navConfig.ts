@@ -3,7 +3,7 @@
  * bottom bar and the command palette's actions. One object per account type; the shell (AppShell) only draws it, so
  * the sidebar, the phone bar, the "More" sheet and the palette never disagree. Phase 23 role prompts edit only this.
  */
-import { BadgeCheck, Bell, Briefcase, CircleHelp, ClipboardList, Compass, CreditCard, FileClock, FileText, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail, MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Receipt, Scale, ScrollText, Send, ShieldCheck, ShoppingCart, Star, Store, Truck, Undo2, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Bell, Briefcase, CircleHelp, ClipboardList, Compass, CreditCard, FileClock, FileText, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail, MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Power, Receipt, Scale, ScrollText, Send, ShieldCheck, ShoppingCart, Star, Store, Truck, Undo2, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { SETTINGS_TABS, settingsPath } from '@/pages/settings/tabs';
 import type { AccountType } from '@/store/auth';
 
@@ -51,6 +51,14 @@ const account = (): NavGroup[] => [
   settings(),
 ];
 
+const legal = (): NavItem[] => [
+  item('/help', 'help.title', CircleHelp),
+  item('/terms', 'nav.terms', FileText),
+  item('/privacy', 'nav.privacyPolicy', ShieldCheck),
+  item('#report', 'nav.reportAdmin', Flag, { kind: 'report' }),
+  item('#feedback', 'nav.feedbackForm', MessageSquareText, { kind: 'feedback' }),
+];
+
 export const navConfig: Record<AccountType, NavConfig> = {
   user: {
     home: '/app',
@@ -83,13 +91,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/app/notifications', 'nav.notifications', Bell, { badge: 'notifications' }),
       ] },
       settings(),
-      { id: 'help', title: 'nav.group.help', items: [
-        item('/help', 'help.title', CircleHelp),
-        item('/terms', 'nav.terms', FileText),
-        item('/privacy', 'nav.privacyPolicy', ShieldCheck),
-        item('#report', 'nav.reportAdmin', Flag, { kind: 'report' }),
-        item('#feedback', 'nav.feedbackForm', MessageSquareText, { kind: 'feedback' }),
-      ] },
+      { id: 'help', title: 'nav.group.help', items: legal() },
     ],
     actions: [
       { to: '/app/sell', label: 'nav.sellItem', icon: PlusCircle },
@@ -100,16 +102,34 @@ export const navConfig: Record<AccountType, NavConfig> = {
   delivery: {
     home: '/delivery',
     title: 'delivery.console',
-    primary: ['/delivery/requests', '/delivery/jobs', '/delivery/earnings'],
+    primary: ['/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules'],
     groups: [
-      { id: 'work', items: [
-        item('/delivery', 'nav.dashboard', LayoutDashboard, { end: true, bar: true }),
-        item('/delivery/requests', 'nav.requests', Truck, { badge: 'requests', bar: true }),
-        item('/delivery/jobs', 'nav.myJobs', ClipboardList, { badge: 'jobs', bar: true }),
-        item('/delivery/earnings', 'nav.earnings', Wallet, { bar: true }),
-        item('/delivery/rules', 'nav.rules', ScrollText, { badge: 'rules' }),
+      { id: 'main', items: [item('/delivery', 'nav.dashboard', LayoutDashboard, { end: true, bar: true })] },
+      { id: 'work', title: 'nav.group.work', items: [
+        item('/delivery/requests', 'nav.requestsArea', Truck, { badge: 'requests', bar: true, short: 'nav.requestsShort' }),
+        item('/delivery/offers', 'nav.myOffers', Send),
+        item('/delivery/jobs', 'nav.activeDeliveries', ClipboardList, { badge: 'jobs', bar: true, short: 'nav.jobsShort' }),
+        item('/delivery/history', 'nav.history', FileClock),
       ] },
-      ...account(),
+      { id: 'money', title: 'nav.group.money', items: [
+        item('/delivery/earnings', 'nav.earnings', Wallet, { bar: true }),
+        item('/delivery/earnings/pending', 'nav.pendingPayouts', Receipt),
+        item('/delivery/earnings/paid', 'nav.paidPayouts', CreditCard),
+      ] },
+      { id: 'profile', title: 'nav.group.profile', items: [
+        item('/delivery/profile', 'nav.areasVehicle', PencilLine),
+        item('/delivery/availability', 'nav.availability', Power),
+      ] },
+      { id: 'verification', title: 'nav.group.verification', items: [
+        item('/delivery/status', 'nav.nidStatus', BadgeCheck),
+        item('/delivery/rules', 'nav.rules', ScrollText, { badge: 'rules', short: 'nav.rulesShort' }),
+      ] },
+      { id: 'messages', title: 'nav.group.messages', items: [
+        item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages' }),
+        item('/app/notifications', 'nav.notifications', Bell, { badge: 'notifications' }),
+      ] },
+      settings(),
+      { id: 'help', title: 'nav.group.help', items: [item('/delivery/help', 'nav.courierHelp', LifeBuoy), ...legal()] },
     ],
     actions: [{ to: '/delivery/requests', label: 'palette.seeRequests', icon: Truck }],
   },

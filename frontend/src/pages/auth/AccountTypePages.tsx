@@ -146,6 +146,7 @@ export function OnboardingPage() {
   if (kyc.isPending) return <Loading rows={3} className="h-20" />;
   if (kyc.isError) return <Alert tone="danger">{errorMessage(kyc.error, t)}</Alert>;
   const k = kyc.data;
+  const first = type === 'delivery' ? 2 : 1;
   // a rejection closes the account, so whoever reads this with a rejected NID was reopened: they may send it again
   const nid: StepState = me.status === 'active' ? 'done' : k.kyc_status === 'submitted' ? 'waiting' : 'now';
   const approval: StepState = nid !== 'done' ? 'later'
@@ -157,17 +158,19 @@ export function OnboardingPage() {
         <p className="mt-2 text-muted-fg">{t(`onboarding.${type}.sub`)}</p>
       </div>
       <ol className="relative before:absolute before:bottom-4 before:left-[1.0625rem] before:top-4 before:w-0.5 before:bg-border">
-        <Step n={1} state="done" title={t('onboarding.verified')} />
-        <Step n={2} state={nid} title={t('onboarding.nid')}>
+        {type === 'delivery' && <Step n={1} state="done" title={t('onboarding.registered')} />}
+        <Step n={first} state="done" title={t('onboarding.verified')} />
+        <Step n={first + 1} state={nid} title={t('onboarding.nid')}>
           {nid === 'now' && k.kyc_status === 'rejected' && <Alert tone="danger">{t('kyc.rejected')}: {k.reject_reason}</Alert>}
           {nid === 'now' && <NidUpload deadline={k.deadline} />}
           {nid === 'waiting' && <p className="text-sm text-muted-fg">{t('onboarding.nidWaiting')}</p>}
         </Step>
-        <Step n={3} state={approval} title={t('onboarding.approval')}>
+        {type === 'delivery' && <Step n={4} state={nid === 'done' ? 'done' : 'later'} title={t('onboarding.nidApproved')} />}
+        <Step n={type === 'delivery' ? 5 : 3} state={approval} title={t('onboarding.approval')}>
           {approval === 'waiting' && <p className="text-sm text-muted-fg">{t('onboarding.approvalWaiting')}</p>}
           {approval === 'blocked' && <Alert tone="danger">{t(`onboarding.approval_${me.approval_status}`)}{k.approval_reason && <span className="mt-1 block">{t('onboarding.reason', { reason: k.approval_reason })}</span>}</Alert>}
         </Step>
-        {type === 'delivery' && <Step n={4} state="later" title={t('onboarding.rules')}><p className="text-sm text-muted-fg">{t('onboarding.rulesText')}</p></Step>}
+        {type === 'delivery' && <Step n={6} state="later" title={t('onboarding.rules')}><p className="text-sm text-muted-fg">{t('onboarding.rulesText')}</p></Step>}
       </ol>
       <div className="flex flex-wrap gap-3 border-t border-border pt-4">
         <LinkButton to="/app/settings/security" variant="secondary"><ShieldCheck className="h-4 w-4" aria-hidden />{t('nav.security')}</LinkButton>

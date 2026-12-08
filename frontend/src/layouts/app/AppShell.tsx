@@ -18,6 +18,7 @@ import { PageTransition } from '@/components/fx/Motion';
 import { VerifyEmailBanner } from '@/components/VerifyEmailBanner';
 import { Modal } from '@/components/ui';
 import { useArrivalHighlight } from '@/lib/arrivalHighlight';
+import { useOutdoorSkin } from '@/lib/outdoor';
 import { useAuth, type AccountType } from '@/store/auth';
 import { AccountMenu, AccountTypeBadge, doLogout } from '../shell/account';
 import { MessagesButton } from '@/features/messenger/MessagesButton';
@@ -49,6 +50,7 @@ export function AppShell({ type }: { type: AccountType }) {
   const [more, setMore] = useState(false);
   const [report, setReport] = useState(false);
   useRoleSkin(type);
+  useOutdoorSkin(type === 'delivery');
   useRouteFocus(main);
   useArrivalHighlight(main);
   useEffect(() => setMore(false), [loc.pathname]);
@@ -105,6 +107,12 @@ export function AppShell({ type }: { type: AccountType }) {
           </div>
         </header>
         <VerifyEmailBanner />
+        {/* the one thing that stops a courier from offering stays in view; the pages that already say it are left alone */}
+        {type === 'delivery' && counts.rules > 0 && !['/delivery', '/delivery/requests', '/delivery/rules', '/delivery/status'].includes(loc.pathname) && (
+          <Link to="/delivery/rules" className="sticky top-16 z-20 flex min-h-12 items-center justify-between gap-3 border-b border-warn bg-card px-4 py-2 text-sm font-medium text-warn">
+            <span>{t('delivery.rulesPending')}</span><span className="shrink-0 underline">{t('delivery.readRules')}</span>
+          </Link>
+        )}
         <main id="main" ref={main} tabIndex={-1} className="min-w-0 flex-1 px-4 py-5 pb-6 outline-none lg:px-6 lg:pb-10">
           <Crumbs config={config} title={title} />
           <ErrorBoundary><Suspense fallback={<PageFallback />}><PageTransition key={loc.pathname}><Outlet /></PageTransition></Suspense></ErrorBoundary>

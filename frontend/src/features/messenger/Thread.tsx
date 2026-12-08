@@ -51,10 +51,19 @@ function MuteMenu({ conv }: { conv: Conversation }) {
 
 /** One conversation: header, the message log, the request banner and the composer. `admin` reads and answers a support chat
  *  through the admin endpoints (no edit, delete, attachments or receipts). */
+/** A courier's three taps in an order chat. Their words come with the courier bundle, so only a courier loads them. */
+function useCourierReplies(wanted: boolean): ComposerProps['quickReplies'] {
+  const { t } = useTranslation();
+  const [ready, setReady] = useState(false);
+  useEffect(() => { if (wanted) void import('@/i18n/courier').then(() => setReady(true)); }, [wanted]);
+  return wanted && ready ? (['onway', 'arrived', 'lost'] as const).map((k) => ({ id: k, label: t(`courier.quick.${k}`), text: t(`courier.quick.${k}Text`) })) : undefined;
+}
+
 /** `compact`: inside the quick messenger (a narrow panel): the back button is always there. */
 export function Thread({ conv, admin = false, onBack, quickReplies, compact = false }: { conv: Conversation; admin?: boolean; onBack: () => void; quickReplies?: ComposerProps['quickReplies']; compact?: boolean }) {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me)!;
+  const courierReplies = useCourierReplies(me.account_type === 'delivery' && conv.kind === 'order');
   const qc = useQueryClient();
   const { connected, typingIn, sendTyping } = useLive();
   const animate = useEffectsEnabled();
@@ -307,7 +316,7 @@ export function Thread({ conv, admin = false, onBack, quickReplies, compact = fa
           onTyping={() => { if (!admin) sendTyping(conv.id); }}
           onEditLast={() => { const m = lastEditable(); if (m) startEdit(m); }}
           onProblem={setProblem}
-          quickReplies={quickReplies}
+          quickReplies={quickReplies ?? courierReplies}
         />
       ) : !awaitingMyAnswer && <p className="border-t border-border p-4 text-center text-sm text-muted-fg">{t('chat.readOnly')}</p>}
 

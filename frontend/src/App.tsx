@@ -65,7 +65,7 @@ const Admin = {
   Rules: pick(adminM, 'AdminRules'), Audit: pick(adminM, 'AdminAudit'), CreateAdmin: pick(adminM, 'AdminCreateAdmin'), Recovery: pick(adminM, 'AdminRecovery'), EmailClaims: pick(adminM, 'AdminEmailClaims'),
   Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
 };
-const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules'), Offers: pick(delivM, 'DeliveryOffers'), Job: pick(delivM, 'DeliveryJob'), Pending: pick(delivM, 'DeliveryPendingPayouts'), Paid: pick(delivM, 'DeliveryPaidPayouts') };
+const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules'), Offers: pick(delivM, 'DeliveryOffers'), Job: pick(delivM, 'DeliveryJob'), Pending: pick(delivM, 'DeliveryPendingPayouts'), Paid: pick(delivM, 'DeliveryPaidPayouts'), History: pick(delivM, 'DeliveryHistory'), Availability: pick(delivM, 'DeliveryAvailability'), Profile: pick(delivM, 'DeliveryProfile'), Status: pick(delivM, 'DeliveryStatus'), Help: pick(delivM, 'DeliveryHelp') };
 const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Sell: pick(shopM, 'ShopSell') };
 
 // /dev/ui: development builds only. import.meta.env.DEV is false in production, so the route and its chunk are dropped.
@@ -200,6 +200,11 @@ export default function App() {
             <Route path="earnings/pending" element={<Delivery.Pending />} />
             <Route path="earnings/paid" element={<Delivery.Paid />} />
             <Route path="rules" element={<Delivery.Rules />} />
+            <Route path="history" element={<Delivery.History />} />
+            <Route path="availability" element={<Delivery.Availability />} />
+            <Route path="profile" element={<Delivery.Profile />} />
+            <Route path="status" element={<Delivery.Status />} />
+            <Route path="help" element={<Delivery.Help />} />
           </Route>
         </Route>
         <Route element={<RequireType types={['shop']} ready />}>

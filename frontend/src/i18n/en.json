@@ -131,7 +131,10 @@
       "sell": "Sell",
       "jobs": "Jobs",
       "messages": "Messages & notifications",
-      "help": "Help & legal"
+      "help": "Help & legal",
+      "money": "Money",
+      "profile": "Profile",
+      "verification": "Verification"
     },
     "sellItem": "Sell an item",
     "myListings": "My listings",
@@ -144,7 +147,20 @@
     "privacyPolicy": "Privacy policy",
     "myReviews": "Reviews I wrote",
     "proposalsSent": "Proposals I sent",
-    "edit": "Edit"
+    "edit": "Edit",
+    "requestsArea": "Requests in my areas",
+    "requestsShort": "Requests",
+    "myOffers": "My offers",
+    "activeDeliveries": "Active deliveries",
+    "jobsShort": "My jobs",
+    "history": "History",
+    "pendingPayouts": "Pending payouts",
+    "paidPayouts": "Paid payouts",
+    "areasVehicle": "Service areas and vehicle",
+    "availability": "Availability",
+    "nidStatus": "NID and approval status",
+    "rulesShort": "Rules",
+    "courierHelp": "Courier help"
   },
   "role": {
     "user": "Student / Teacher",
@@ -2206,7 +2222,9 @@
     },
     "nidWaiting": "Your NID is waiting for an admin. We will notify you when it is checked.",
     "reason": "Reason: {{reason}}",
-    "askReopen": "Ask the admin to reopen it"
+    "askReopen": "Ask the admin to reopen it",
+    "registered": "Account created",
+    "nidApproved": "NID approved"
   },
   "report": {
     "title": "Report to admin",

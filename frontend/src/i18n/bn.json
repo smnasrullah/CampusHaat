@@ -131,7 +131,10 @@
       "sell": "বিক্রি করুন",
       "jobs": "কাজ",
       "messages": "মেসেজ ও নোটিফিকেশন",
-      "help": "সাহায্য ও আইনি"
+      "help": "সাহায্য ও আইনি",
+      "money": "টাকা",
+      "profile": "প্রোফাইল",
+      "verification": "যাচাই"
     },
     "sellItem": "পণ্য বিক্রি করুন",
     "myListings": "আমার পণ্য",
@@ -144,7 +147,20 @@
     "privacyPolicy": "গোপনীয়তা নীতি",
     "myReviews": "আমার দেওয়া রিভিউ",
     "proposalsSent": "আমার পাঠানো প্রস্তাব",
-    "edit": "সম্পাদনা"
+    "edit": "সম্পাদনা",
+    "requestsArea": "আমার এলাকার অনুরোধ",
+    "requestsShort": "অনুরোধ",
+    "myOffers": "আমার অফার",
+    "activeDeliveries": "চলমান ডেলিভারি",
+    "jobsShort": "আমার কাজ",
+    "history": "আগের ডেলিভারি",
+    "pendingPayouts": "বাকি পেমেন্ট",
+    "paidPayouts": "পাওয়া পেমেন্ট",
+    "areasVehicle": "সেবা এলাকা ও যানবাহন",
+    "availability": "কাজ নেওয়ার সময়",
+    "nidStatus": "NID ও অনুমোদনের অবস্থা",
+    "rulesShort": "নিয়ম",
+    "courierHelp": "ডেলিভারি সহায়তা"
   },
   "role": {
     "user": "শিক্ষার্থী / শিক্ষক",
@@ -2206,7 +2222,9 @@
     },
     "nidWaiting": "আপনার এনআইডি অ্যাডমিনের অপেক্ষায়। যাচাই হলে আমরা জানাব।",
     "reason": "কারণ: {{reason}}",
-    "askReopen": "অ্যাডমিনকে আবার খুলতে বলুন"
+    "askReopen": "অ্যাডমিনকে আবার খুলতে বলুন",
+    "registered": "অ্যাকাউন্ট তৈরি হয়েছে",
+    "nidApproved": "NID অনুমোদিত"
   },
   "report": {
     "title": "অ্যাডমিনকে জানান",
