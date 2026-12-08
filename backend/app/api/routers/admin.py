@@ -80,6 +80,7 @@ from app.schemas.api import (
     RejectIn,
     ReportedMessageOut,
     ReportOut,
+    ListingRemoveIn,
     ReportResolveIn,
     RevisionOut,
     SupportConversationOut,
@@ -93,6 +94,7 @@ from app.services import chat, chat_keys, support_reports
 from app.services import contracts as contracts_svc
 from app.services import gateway_payments as gateway
 from app.services import idempotency as idem
+from app.services import listings as listings_svc
 from app.services import order_service as svc
 from app.services import order_state as st
 from app.services import payments
@@ -778,6 +780,19 @@ async def resolve_report(report_id: uuid.UUID, body: ReportResolveIn, db: DB, ad
     r.status, r.admin_id, r.admin_note, r.action_taken = ReportStatus(body.status), admin.id, body.admin_note, body.action_taken
     await audit(db, "admin.report_resolve", admin, "report", r.id, request, status=body.status)
     return r
+
+
+# -------------------------------------------------------------- listings
+@router.post("/listings/{listing_id}/remove", status_code=204)
+async def remove_listing(listing_id: uuid.UUID, body: ListingRemoveIn, db: DB, admin: AdminUser, request: Request):
+    await listings_svc.remove_by_admin(db, listing_id, body.reason)
+    await audit(db, "admin.listing_remove", admin, "listing", listing_id, request)
+
+
+@router.post("/listings/{listing_id}/restore", status_code=204)
+async def restore_listing(listing_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    await listings_svc.restore_by_admin(db, listing_id)
+    await audit(db, "admin.listing_restore", admin, "listing", listing_id, request)
 
 
 # -------------------------------------------------------------- contract disputes

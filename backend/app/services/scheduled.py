@@ -19,7 +19,7 @@ from app.core.db import SessionLocal
 from app.core.deps import sweep_expired_kyc
 from app.models import IdempotencyKey, WebhookEvent
 from app.models.base import utcnow
-from app.services import backup, chat, gateway_payments, notifications, order_service, recovery, registration
+from app.services import backup, chat, gateway_payments, listings, notifications, order_service, recovery, registration
 
 log = logging.getLogger("campushaat.scheduler")
 
@@ -63,7 +63,8 @@ async def purge() -> dict[str, int]:
         keys = await db.execute(delete(IdempotencyKey).where(IdempotencyKey.created_at < now - timedelta(days=s.idempotency_keep_days)))
         hooks = await db.execute(delete(WebhookEvent).where(WebhookEvent.created_at < now - timedelta(days=s.webhook_event_keep_days)))
         await db.commit()
-        return {"idempotency_keys": keys.rowcount or 0, "webhook_events": hooks.rowcount or 0}
+        counts = {"idempotency_keys": keys.rowcount or 0, "webhook_events": hooks.rowcount or 0}
+        return counts | {"view_marks": await listings.purge_views(db), "deleted_listings": await listings.purge_deleted(db)}
 
 
 async def purge_deleted_messages() -> dict[str, int]:

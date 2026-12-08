@@ -20,6 +20,7 @@ from app.models import ConversationMember, Notification, User
 from app.models.enums import AccountType
 
 HOME = {AccountType.USER: "/app", AccountType.DELIVERY: "/delivery", AccountType.SHOP: "/shop", AccountType.ADMIN: "/admin"}
+LISTINGS = {AccountType.USER: "/app/listings", AccountType.SHOP: "/shop/listings"}
 
 Check = Callable[[AsyncSession, User, uuid.UUID | None], Awaitable[bool]]
 
@@ -72,9 +73,15 @@ async def _conversation(db: AsyncSession, user: User, cid: uuid.UUID | None) -> 
     return m is not None
 
 
+async def _listing(db: AsyncSession, user: User, lid: uuid.UUID | None) -> bool:
+    from app.models import Listing
+
+    return (await db.execute(select(Listing.id).where(Listing.id == lid, Listing.seller_id == user.id))).first() is not None
+
+
 @dataclass(frozen=True)
 class Target:
-    route: str  # "{id}" is replaced by the entity id; "{home}" by the reader's first page
+    route: str  # "{id}" is replaced by the entity id; "{home}" / "{listings}" by the reader's own page
     check: Check
     needs_id: bool = False
 
@@ -85,6 +92,7 @@ REGISTRY: dict[str, Target] = {
     "contract": Target("/app/contracts/{id}", _contract, needs_id=True),
     "posting": Target("/jobs/{id}", _posting, needs_id=True),
     "conversation": Target("/app/messages?c={id}", _conversation, needs_id=True),
+    "listing": Target("{listings}?item={id}", _listing, needs_id=True),
     "wallet": Target("/app/wallet", _anyone),
     "kyc": Target("/app/kyc", _anyone),
     "console": Target("{home}", _console),
@@ -121,7 +129,7 @@ def target_for(type_: str, payload: dict) -> tuple[str, uuid.UUID | None]:
         return "security", None
     if type_ in ("message", "message_request") and (cid := _uuid(payload.get("conversation_id"))):
         return "conversation", cid
-    for key, kind in (("order_id", "order"), ("contract_id", "contract"), ("posting_id", "posting")):
+    for key, kind in (("listing_id", "listing"), ("order_id", "order"), ("contract_id", "contract"), ("posting_id", "posting")):
         if eid := _uuid(payload.get(key)):
             return kind, eid
     return "home", None
@@ -141,7 +149,7 @@ def route_of(kind: str, target_id: uuid.UUID | None, account_type: AccountType) 
     t = REGISTRY.get(kind)
     if t is None or (t.needs_id and target_id is None):
         return HOME[account_type]
-    path = t.route.replace("{home}", HOME[account_type]).replace("{id}", str(target_id) if target_id else "")
+    path = t.route.replace("{home}", HOME[account_type]).replace("{listings}", LISTINGS.get(account_type, HOME[account_type])).replace("{id}", str(target_id) if target_id else "")
     assert path.startswith("/") and not path.startswith("//")  # noqa: S101  same-origin, always
     return path
 

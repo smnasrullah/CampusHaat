@@ -16,8 +16,8 @@ from app.models.enums import ListingStatus
 MAX_WISHLIST = 200
 MAX_CART = 50
 
-# a removed listing disappears from both lists; sold-out or paused ones stay visible so the user can see why
-_VISIBLE = Listing.status != ListingStatus.REMOVED
+# a deleted or taken-down listing disappears from both lists; sold-out or paused ones stay so the user can see why
+_VISIBLE = Listing.status.notin_([ListingStatus.REMOVED, ListingStatus.ARCHIVED])
 
 
 async def _listing(db: AsyncSession, listing_id: uuid.UUID) -> Listing:

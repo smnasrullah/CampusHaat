@@ -6,12 +6,26 @@ from sqlalchemy import select
 
 from app.api import guest
 from app.core.deps import DB, ActiveUser, OptionalUser, SellerUser, audit
-from app.core.errors import bad_request, not_found
+from app.core.errors import not_found
+from app.core.net import rate_key_ip
 from app.core.ratelimit import RateLimit
 from app.models import Listing, Shop
 from app.models.enums import AccountType, Condition, ListingKind, ListingStatus
-from app.schemas.api import CategoryOut, ImageOrderIn, ListingCardOut, ListingImageOut, ListingIn, ListingOut, ListingUpdate, NameOut
-from app.services import listing_images, places, public_view, search
+from app.schemas.api import (
+    CategoryOut,
+    ImageOrderIn,
+    ListingBulkIn,
+    ListingBulkOut,
+    ListingCardOut,
+    ListingImageOut,
+    ListingIn,
+    ListingOut,
+    ListingUpdate,
+    MyListingOut,
+    MyListingsOut,
+    NameOut,
+)
+from app.services import listing_images, listings, places, public_view, search
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 # generous: a whole campus can sit behind one address
@@ -93,15 +107,50 @@ async def listings_by_category(
     return out
 
 
+@router.get("/mine", response_model=MyListingsOut, dependencies=[Depends(RateLimit(120, 60, scope="my_listings"))])
+async def my_listings(
+    db: DB,
+    user: SellerUser,
+    status: str | None = Query(default=None, pattern="^(active|paused|sold|removed|deleted)$"),
+    q: str | None = Query(default=None, max_length=100),
+    sort: str = Query(default="newest", pattern="^(newest|oldest|updated|price_asc|price_desc|views)$"),
+    attention: bool = False,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=24, ge=1, le=100),
+):
+    found = await listings.overview(db, user, status=status, q=q, sort=sort, attention=attention, page=page, page_size=page_size)
+    items = [
+        MyListingOut(
+            **dict(ListingOut.model_validate(row)), updated_at=row.updated_at, view_count=row.view_count, removed_reason=row.removed_reason,
+            archived_at=row.archived_at, orders_count=orders, open_orders=live, wishlist_count=wished,
+        )
+        for row, orders, live, wished in found["rows"]
+    ]
+    return MyListingsOut(items=items, total=found["total"], page=page, page_size=page_size, summary=found["summary"])
+
+
+@router.post("/bulk", response_model=ListingBulkOut, dependencies=[Depends(RateLimit(20, 60, scope="listing_bulk"))])
+async def bulk_listings(body: ListingBulkIn, db: DB, user: SellerUser, request: Request):
+    results = await listings.bulk(db, user, body.ids, body.action)
+    await audit(db, f"listing.bulk_{body.action}", user, "listing", None, request, done=sum(r["ok"] for r in results))
+    return {"results": results}
+
+
 @router.get("/{listing_id}", response_model=None)  # ListingOut for members, ListingPublicDetailOut for guests
 async def get_listing(listing_id: uuid.UUID, db: DB, request: Request, viewer: OptionalUser):
     if viewer is None:
         await guest.limit(request, "public-listing", GUEST_PER_MINUTE)
         return await public_view.listing_detail(db, listing_id)
-    row = (await db.execute(select(Listing).where(Listing.id == listing_id, Listing.status != ListingStatus.REMOVED))).scalar_one_or_none()
-    if row is None:
+    row = (await db.execute(select(Listing).where(Listing.id == listing_id))).scalar_one_or_none()
+    # deleted and taken-down listings are gone for everyone; a paused one is still its seller's to look at
+    if row is None or (row.status not in listings.ON_SHOW and not (row.status == ListingStatus.PAUSED and row.seller_id == viewer.id)):
         raise not_found("listing_not_found")
     return ListingOut.model_validate(row)
+
+
+@router.post("/{listing_id}/view", status_code=204, dependencies=[Depends(RateLimit(120, 60, scope="listing_view"))])
+async def view_listing(listing_id: uuid.UUID, db: DB, request: Request, viewer: OptionalUser):
+    await listings.record_view(db, listing_id, viewer, rate_key_ip(request), request.headers.get("user-agent", ""))
 
 
 @router.post("", response_model=ListingOut, status_code=201)
@@ -121,19 +170,55 @@ async def create_listing(body: ListingIn, db: DB, user: SellerUser, request: Req
     return listing
 
 
-@router.patch("/{listing_id}", response_model=ListingOut)
-async def update_listing(listing_id: uuid.UUID, body: ListingUpdate, db: DB, user: SellerUser):
-    row = await listing_images.owned_listing(db, listing_id, user)
-    if row.status == ListingStatus.REMOVED:  # taken down by the platform: the seller cannot bring it back
-        raise bad_request("listing_unavailable")
-    for k, v in body.model_dump(exclude_unset=True, exclude_none=True).items():
-        setattr(row, k, ListingStatus(v) if k == "status" else v)
+_CHANGES = Depends(RateLimit(60, 60, scope="listing_change"))
+
+
+@router.patch("/{listing_id}", response_model=ListingOut, dependencies=[_CHANGES])
+async def update_listing(listing_id: uuid.UUID, body: ListingUpdate, db: DB, user: SellerUser, request: Request):
+    row = await listings.update_listing(db, listing_id, user, body.model_dump(exclude_unset=True, exclude_none=True))
+    await audit(db, "listing.update", user, "listing", listing_id, request)
     return row
 
 
-@router.delete("/{listing_id}", status_code=204)
-async def archive_listing(listing_id: uuid.UUID, db: DB, user: ActiveUser):
-    await listing_images.archive_listing(db, listing_id, user)
+@router.delete("/{listing_id}", status_code=204, dependencies=[_CHANGES])
+async def delete_listing(listing_id: uuid.UUID, db: DB, user: SellerUser, request: Request):
+    await listings.archive(db, listing_id, user)
+    await audit(db, "listing.delete", user, "listing", listing_id, request)
+
+
+@router.post("/{listing_id}/pause", response_model=ListingOut, dependencies=[_CHANGES])
+async def pause_listing(listing_id: uuid.UUID, db: DB, user: SellerUser, request: Request):
+    row = await listings.pause(db, listing_id, user)
+    await audit(db, "listing.pause", user, "listing", listing_id, request)
+    return row
+
+
+@router.post("/{listing_id}/resume", response_model=ListingOut, dependencies=[_CHANGES])
+async def resume_listing(listing_id: uuid.UUID, db: DB, user: SellerUser, request: Request):
+    row = await listings.resume(db, listing_id, user)
+    await audit(db, "listing.resume", user, "listing", listing_id, request)
+    return row
+
+
+@router.post("/{listing_id}/mark-sold", response_model=ListingOut, dependencies=[_CHANGES])
+async def mark_listing_sold(listing_id: uuid.UUID, db: DB, user: SellerUser, request: Request):
+    row = await listings.mark_sold(db, listing_id, user)
+    await audit(db, "listing.mark_sold", user, "listing", listing_id, request)
+    return row
+
+
+@router.post("/{listing_id}/restore", response_model=ListingOut, dependencies=[_CHANGES])
+async def restore_listing(listing_id: uuid.UUID, db: DB, user: SellerUser, request: Request):
+    row = await listings.restore(db, listing_id, user)
+    await audit(db, "listing.restore", user, "listing", listing_id, request)
+    return row
+
+
+@router.post("/{listing_id}/duplicate", response_model=ListingOut, status_code=201, dependencies=[Depends(RateLimit(20, 600, scope="listing_duplicate"))])
+async def duplicate_listing(listing_id: uuid.UUID, db: DB, user: SellerUser, request: Request):
+    row = await listings.duplicate(db, listing_id, user)
+    await audit(db, "listing.duplicate", user, "listing", row.id, request)
+    return row
 
 
 # ------------------------------------------------------------ photos

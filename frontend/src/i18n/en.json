@@ -1157,7 +1157,9 @@
     "report_link_invalid": "The screenshot link must be a plain https:// address.",
     "report_duplicate": "You already sent this report.",
     "report_not_found": "That report does not exist.",
-    "assignee_not_admin": "Only an admin can be given a report."
+    "assignee_not_admin": "Only an admin can be given a report.",
+    "listing_has_open_orders": "An order on this item is still open. You can delete it after the order is finished.",
+    "listing_sold_out": "This item is sold out. Add stock first."
   },
   "photos": {
     "title": "Photos",
@@ -1698,7 +1700,8 @@
     "recoveryCancelAsk": "Cancel it? If it was not you, this stops the person who asked for it.",
     "recoveryCancelYes": "Yes, cancel it",
     "recoveryCancelNo": "No, keep it",
-    "recoveryCancelled": "The recovery was cancelled."
+    "recoveryCancelled": "The recovery was cancelled.",
+    "listing_removed": "An admin removed your item \"{{title}}\". Open it to see why."
   },
   "shortcuts": {
     "title": "Shortcuts",
@@ -1766,7 +1769,9 @@
       "support_attachment_view": "Support photo opened",
       "support_reply": "Admin answered a support chat",
       "support_view": "Support chat opened",
-      "support_report_update": "Admin updated a report"
+      "support_report_update": "Admin updated a report",
+      "listing_remove": "Admin removed a listing",
+      "listing_restore": "Admin restored a listing"
     },
     "auth": {
       "backup_codes_regenerated": "New backup codes made",
@@ -1812,7 +1817,18 @@
       "submitted": "NID submitted"
     },
     "listing": {
-      "create": "Listing published"
+      "create": "Listing published",
+      "update": "Listing edited",
+      "delete": "Listing deleted",
+      "pause": "Listing paused",
+      "resume": "Listing put back on sale",
+      "mark_sold": "Listing marked sold",
+      "restore": "Deleted listing restored",
+      "duplicate": "Listing copied",
+      "bulk_pause": "Several listings paused",
+      "bulk_resume": "Several listings put back on sale",
+      "bulk_mark_sold": "Several listings marked sold",
+      "bulk_delete": "Several listings deleted"
     },
     "order": {
       "courier_changed": "Courier changed",

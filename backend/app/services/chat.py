@@ -241,7 +241,7 @@ async def start_conversation(db: AsyncSession, user: User, body: StartConversati
         raise not_found("user_not_found")  # couriers are not findable outside their orders
     pair = {user.id, other.id}
     if body.kind == ConversationKind.LISTING:
-        listing = (await db.execute(select(Listing).where(Listing.id == body.context_id, Listing.status != ListingStatus.REMOVED))).scalar_one_or_none()
+        listing = (await db.execute(select(Listing).where(Listing.id == body.context_id, Listing.status.in_([ListingStatus.ACTIVE, ListingStatus.SOLD])))).scalar_one_or_none()
         if listing is None:
             raise not_found("listing_not_found")
         if listing.seller_id not in pair:

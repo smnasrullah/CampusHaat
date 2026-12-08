@@ -214,7 +214,7 @@
   - Commission on item price is not supported (decision 2); revisit if escrow becomes the default.
   - Legal: escrow means holding customer money — confirm the licence position before switching it on for real users (decision 1).
 - Listing photos can be added only while creating a listing: there is no screen yet to add, remove or reorder photos of an existing one (the API supports it).
-- "Deleting" a listing removes its photos permanently; if the seller reactivates it, the photos must be uploaded again.
+- Listing follow-ups from Phase 23-1: there is no listing moderation queue, so no "pending review" status (its own phase if wanted); the admin takedown / restore API has no screen yet (Phase 23-4); photos of a deleted listing stay reachable by their unguessable URL for 30 days.
 - A file that fails to delete from storage is logged and left behind; there is no orphan sweep.
 - Listing photos are not moderated.
 - MinIO in `docker-compose.yml` is for development only (Chainguard builds, because upstream stopped publishing images; the server runs as root in its container). Pick a maintained S3 provider for production.

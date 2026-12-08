@@ -38,7 +38,7 @@ async def _images(db: AsyncSession, listing_id: uuid.UUID) -> list[ListingImage]
     return list((await db.execute(stmt)).scalars())
 
 
-async def _remove_files(keys: list[str]) -> None:
+async def remove_files(keys: list[str]) -> None:
     storage = get_storage()
     for key in keys:
         try:
@@ -68,7 +68,7 @@ async def add_image(db: AsyncSession, listing_id: uuid.UUID, user: User, upload:
         db.add(image)
         await db.commit()
     except Exception:
-        await _remove_files([image.key, image.thumb_key])
+        await remove_files([image.key, image.thumb_key])
         raise
     return image
 
@@ -83,7 +83,7 @@ async def delete_image(db: AsyncSession, listing_id: uuid.UUID, user: User, imag
     for position, image in enumerate(i for i in images if i is not target):
         image.position = position
     await db.commit()
-    await _remove_files([target.key, target.thumb_key])
+    await remove_files([target.key, target.thumb_key])
 
 
 async def reorder_images(db: AsyncSession, listing_id: uuid.UUID, user: User, image_ids: list[uuid.UUID]) -> list[ListingImage]:
@@ -95,13 +95,3 @@ async def reorder_images(db: AsyncSession, listing_id: uuid.UUID, user: User, im
         by_id[image_id].position = position
     await db.commit()
     return [by_id[i] for i in image_ids]
-
-
-async def archive_listing(db: AsyncSession, listing_id: uuid.UUID, user: User) -> None:
-    """"Delete" keeps the row (orders reference it) but removes the photos for good."""
-    listing = await owned_listing(db, listing_id, user, lock=True)
-    keys = [k for i in listing.images for k in (i.key, i.thumb_key)]
-    listing.images.clear()
-    listing.status = ListingStatus.ARCHIVED
-    await db.commit()
-    await _remove_files(keys)

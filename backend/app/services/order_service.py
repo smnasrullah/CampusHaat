@@ -87,7 +87,7 @@ async def _restock(db: AsyncSession, order: Order) -> None:
     for it in order.items:
         listing = listings[it.listing_id]
         listing.quantity += it.quantity
-        if listing.status == ListingStatus.SOLD:
+        if listing.status == ListingStatus.SOLD and listing.sold_marked_at is None:
             listing.status = ListingStatus.ACTIVE
 
 

@@ -1,5 +1,5 @@
 from app.models.base import Base  # noqa: F401
-from app.models.catalog import CartItem, Category, Listing, ListingImage, Wishlist  # noqa: F401
+from app.models.catalog import CartItem, Category, Listing, ListingImage, ListingViewDay, Wishlist  # noqa: F401
 from app.models.geo import Area, Institution  # noqa: F401
 from app.models.identity import KnownDevice, PendingRegistration, RecoveryRequest, UserSession  # noqa: F401
 from app.models.ledger import (  # noqa: F401

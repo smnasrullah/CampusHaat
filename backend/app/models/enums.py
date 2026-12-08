@@ -93,8 +93,9 @@ class ListingStatus(S):
     DRAFT = "draft"
     ACTIVE = "active"
     SOLD = "sold"
-    ARCHIVED = "archived"
+    ARCHIVED = "archived"  # deleted by the seller
     REMOVED = "removed"  # by admin
+    PAUSED = "paused"  # hidden by the seller for now
 
 
 class Fulfillment(S):

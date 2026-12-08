@@ -136,7 +136,8 @@ async def test_digest_and_purge_are_idempotent(client, totp_clock):
         await db.commit()
     await twice(scheduled.notification_digest, {"digests": 2}, {"digests": 0})  # one email + one push
     assert await total(NotificationDelivery, NotificationDelivery.kind == "message_digest") == 2
-    await twice(scheduled.purge, {"idempotency_keys": 1, "webhook_events": 1}, {"idempotency_keys": 0, "webhook_events": 0})
+    none = {"view_marks": 0, "deleted_listings": 0}
+    await twice(scheduled.purge, {"idempotency_keys": 1, "webhook_events": 1} | none, {"idempotency_keys": 0, "webhook_events": 0} | none)
     assert await total(IdempotencyKey) == 1
     assert await total(Notification) >= 1
 

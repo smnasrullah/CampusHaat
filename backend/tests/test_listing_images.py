@@ -185,16 +185,16 @@ async def test_reorder_and_delete(client, world):
     assert len(stored_files()) == 4
 
 
-async def test_deleting_listing_removes_files(client, world):
+async def test_deleting_listing_hides_it_and_keeps_the_photos_for_restore(client, world):
     owner, _, lid = world
     img = (await upload(client, owner, lid, picture())).json()
     await upload(client, owner, lid, picture())
     assert len(stored_files()) == 4
     assert (await client.delete(f"/listings/{lid}", headers=owner["headers"])).status_code == 204
-    assert stored_files() == []
-    assert (await client.get(media_path(img["url"]))).status_code == 404
+    assert len(stored_files()) == 4  # removed 30 days later by services/listings.purge_deleted
+    assert (await client.get(media_path(img["url"]))).status_code == 200
     assert (await client.get(f"/listings/{lid}")).status_code == 404  # gone for visitors
-    assert (await client.get(f"/listings/{lid}", headers=owner["headers"])).json()["images"] == []
+    assert (await client.get(f"/listings/{lid}", headers=owner["headers"])).status_code == 404
     r = await upload(client, owner, lid, picture())
     assert r.status_code == 400 and r.json()["detail"]["code"] == "listing_unavailable"
 

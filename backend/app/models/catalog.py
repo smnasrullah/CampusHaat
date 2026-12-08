@@ -1,10 +1,11 @@
 import uuid
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, Date, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, IdMixin, TimestampMixin, enum_type
+from app.models.base import Base, IdMixin, TimestampMixin, UTCDateTime, enum_type
 from app.models.enums import Condition, ListingKind, ListingStatus
 from app.models.search import SearchColumns, searchable
 from app.services.search_text import compact
@@ -25,6 +26,7 @@ class Listing(Base, IdMixin, TimestampMixin, SearchColumns):
     """A book or instrument for sale (new or used). Seller is a user OR a shop."""
 
     __tablename__ = "listings"
+    __table_args__ = (CheckConstraint("quantity >= 0", name="ck_listings_quantity_not_negative"),)
 
     seller_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     shop_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("shops.id"), nullable=True, index=True)
@@ -53,6 +55,12 @@ class Listing(Base, IdMixin, TimestampMixin, SearchColumns):
     attributes: Mapped[dict] = mapped_column(JSON, default=dict)
     rating: Mapped[float] = mapped_column(default=0)
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
+    # managed by services/listings.py
+    sold_marked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # the seller said "sold"
+    archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # deleted; restorable for a while
+    archived_from: Mapped[str | None] = mapped_column(String(40), nullable=True)  # the status to restore
+    removed_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)  # the admin's words, shown to the seller
+    view_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     images: Mapped[list["ListingImage"]] = relationship(order_by="ListingImage.position", cascade="all, delete-orphan", lazy="selectin")
 
 
@@ -74,6 +82,17 @@ class ListingImage(Base, IdMixin):
     key: Mapped[str] = mapped_column(String(120), unique=True)
     thumb_key: Mapped[str] = mapped_column(String(120), unique=True)
     position: Mapped[int] = mapped_column(Integer)
+
+
+class ListingViewDay(Base, IdMixin):
+    """"This visitor already counted today": a keyed hash of day + listing + visitor, deleted after a day or two."""
+
+    __tablename__ = "listing_view_days"
+    __table_args__ = (UniqueConstraint("listing_id", "day", "visitor"),)
+
+    listing_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date, index=True)
+    visitor: Mapped[str] = mapped_column(String(64))
 
 
 class CartItem(Base, IdMixin, TimestampMixin):

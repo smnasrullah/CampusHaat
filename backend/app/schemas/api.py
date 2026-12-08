@@ -478,7 +478,7 @@ class ListingUpdate(BaseModel):
     price: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     quantity: int | None = Field(default=None, ge=0, le=1000)
     condition: Condition | None = None
-    status: str | None = Field(default=None, pattern="^(active|archived)$")
+    status: str | None = Field(default=None, pattern="^(active|paused)$")
 
 
 class ListingImageOut(ORM):
@@ -528,6 +528,52 @@ class ListingOut(ORM):
     rating: float
     rating_count: int
     created_at: datetime
+
+
+class MyListingOut(ListingOut):
+    """A listing as its seller sees it."""
+
+    updated_at: datetime
+    view_count: int
+    orders_count: int
+    open_orders: int
+    wishlist_count: int
+    removed_reason: str | None = None
+    archived_at: datetime | None = None
+
+
+class MyListingsSummary(BaseModel):
+    active: int
+    stock_value: Decimal
+    orders_in_progress: int
+    needs_attention: int
+
+
+class MyListingsOut(BaseModel):
+    items: list[MyListingOut]
+    total: int
+    page: int
+    page_size: int
+    summary: MyListingsSummary
+
+
+class ListingBulkIn(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=50)
+    action: str = Field(pattern="^(pause|resume|mark_sold|delete)$")
+
+
+class ListingBulkResult(BaseModel):
+    id: uuid.UUID
+    ok: bool
+    code: str | None
+
+
+class ListingBulkOut(BaseModel):
+    results: list[ListingBulkResult]
+
+
+class ListingRemoveIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=500)
 
 
 class CartQuantityIn(BaseModel):
