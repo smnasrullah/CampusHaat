@@ -84,6 +84,24 @@ describe('Popover', () => {
   });
 });
 
+describe('Popover inside a popover', () => {
+  it('a click in the inner one keeps the outer open; Esc closes the inner first', async () => {
+    const user = userEvent.setup();
+    renderApp(
+      <Popover label="Outer" trigger={<button type="button">outer</button>}>
+        <Popover label="Inner" trigger={<button type="button">inner</button>}><button type="button">inside</button></Popover>
+      </Popover>,
+    );
+    await user.click(screen.getByRole('button', { name: 'outer' }));
+    await user.click(await screen.findByRole('button', { name: 'inner' }));
+    await user.click(await screen.findByRole('button', { name: 'inside' }));
+    expect(screen.getByRole('dialog', { name: 'Outer' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Inner' })).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Outer' })).toBeTruthy();
+  });
+});
+
 describe('Sheet', () => {
   function Nested() {
     const [sheet, setSheet] = useState(true);

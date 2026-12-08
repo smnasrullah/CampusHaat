@@ -9,6 +9,16 @@ type Filter = '' | 'user' | 'shop';
 /** Find a person by name and start a chat. A chat with a stranger begins as a message request. */
 export function PeopleSearch({ open, onClose, onOpen }: { open: boolean; onClose: () => void; onOpen: (conversationId: string) => void }) {
   const { t } = useTranslation();
+  return (
+    <Modal open={open} onClose={onClose} title={t('chat.findPeople')}>
+      {open && <PeopleFinder onOpen={(id) => { onClose(); onOpen(id); }} />}
+    </Modal>
+  );
+}
+
+/** The search itself: in the dialog above and inline in the quick messenger. */
+export function PeopleFinder({ onOpen, compact = false }: { onOpen: (conversationId: string) => void; compact?: boolean }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [type, setType] = useState<Filter>('');
@@ -17,17 +27,16 @@ export function PeopleSearch({ open, onClose, onOpen }: { open: boolean; onClose
   const enough = dq.length >= 2;
   const people = useQuery({
     queryKey: ['people', dq, type],
-    enabled: open && enough,
+    enabled: enough,
     queryFn: async () => (await api.get<Person[]>('/people', { params: { q: dq, type: type || undefined } })).data,
   });
   const start = useMutation({
     mutationFn: async (id: string) => (await api.post<Conversation>('/conversations', { other_user_id: id })).data,
-    onSuccess: (c) => { void qc.invalidateQueries({ queryKey: ['convs'] }); onClose(); onOpen(c.id); },
+    onSuccess: (c) => { void qc.invalidateQueries({ queryKey: ['convs'] }); onOpen(c.id); },
   });
   return (
-    <Modal open={open} onClose={onClose} title={t('chat.findPeople')}>
       <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+        <div className={compact ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-[1fr_auto]'}>
           <Field label={t('chat.searchName')} hint={enough ? undefined : t('chat.minChars')}><Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} maxLength={80} placeholder={t('chat.searchNamePlaceholder')} /></Field>
           <Field label={t('chat.accountType')}>
             <Select value={type} onChange={(e) => setType(e.target.value as Filter)}>
@@ -44,7 +53,7 @@ export function PeopleSearch({ open, onClose, onOpen }: { open: boolean; onClose
           {enough && people.data && !people.data.length && <p className="py-4 text-center text-sm text-muted-fg">{t('chat.noPeople')}</p>}
         </div>
         {!!people.data?.length && enough && (
-          <ul className="max-h-[50dvh] divide-y divide-border overflow-y-auto">
+          <ul className={compact ? 'divide-y divide-border' : 'max-h-[50dvh] divide-y divide-border overflow-y-auto'}>
             {people.data.map((p) => (
               <li key={p.id}>
                 <button type="button" disabled={start.isPending} onClick={() => start.mutate(p.id)} className="flex w-full items-center justify-between gap-3 px-1 py-3 text-left hover:bg-muted focus-visible:bg-muted disabled:opacity-60">
@@ -60,6 +69,5 @@ export function PeopleSearch({ open, onClose, onOpen }: { open: boolean; onClose
         )}
         <p className="text-xs text-muted-fg">{t('chat.requestExplain')}</p>
       </div>
-    </Modal>
   );
 }

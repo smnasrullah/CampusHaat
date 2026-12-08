@@ -24,7 +24,8 @@ function usePreview() {
   };
 }
 
-function Row({ c, active, onOpen }: { c: Conversation; active: boolean; onOpen: (id: string) => void }) {
+/** One conversation: avatar, name, account type, preview, time, unread. Also the quick messenger's rows. */
+export function ConversationRow({ c, active, onOpen }: { c: Conversation; active: boolean; onOpen: (id: string) => void }) {
   const { t } = useTranslation();
   const preview = usePreview();
   const online = c.kind !== 'support' && c.participants.some((p) => p.online);
@@ -40,6 +41,7 @@ function Row({ c, active, onOpen }: { c: Conversation; active: boolean; onOpen: 
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className={clsx('min-w-0 flex-1 truncate', c.unread > 0 ? 'font-bold' : 'font-medium')}>{title}</span>
+            {c.kind !== 'support' && c.participants.length === 1 && <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-medium text-muted-fg">{t(`role.${c.participants[0].account_type}`)}</span>}
             {c.last_message_at && <time dateTime={c.last_message_at} className="shrink-0 text-[11px] text-muted-fg">{listTime(c.last_message_at)}</time>}
           </span>
           {(c.kind !== 'direct' && c.kind !== 'support') && <span className="block truncate text-xs text-muted-fg">{t(`chat.kind.${c.kind}`)}{c.context_label ? ` · ${c.context_label}` : ''}</span>}
@@ -115,7 +117,7 @@ export function ConversationList(p: ListProps) {
                   : p.box === 'requests' ? <EmptyState title={t('msg.noRequests')} hint={t('msg.noRequestsHint')} />
                     : <EmptyState art={<EmptyArt kind="chat" />} title={t('msg.empty')} hint={t('msg.emptyHint')} action={<Button size="sm" onClick={p.onNew}>{t('msg.newChat')}</Button>} />}
               </div>
-            ) : <ul>{p.items.map((c) => <Row key={c.id} c={c} active={p.active === c.id} onOpen={p.onOpen} />)}</ul>}
+            ) : <ul>{p.items.map((c) => <ConversationRow key={c.id} c={c} active={p.active === c.id} onOpen={p.onOpen} />)}</ul>}
       </div>
       <div className="border-t border-border p-2">
         <Button variant="secondary" size="sm" className="w-full" loading={p.supportBusy} onClick={p.onSupport}><Headset className="h-4 w-4" aria-hidden />{t('msg.support')}</Button>

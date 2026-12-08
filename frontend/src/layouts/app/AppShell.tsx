@@ -20,7 +20,8 @@ import { Modal } from '@/components/ui';
 import { useArrivalHighlight } from '@/lib/arrivalHighlight';
 import { useAuth, type AccountType } from '@/store/auth';
 import { AccountMenu, AccountTypeBadge, doLogout } from '../shell/account';
-import { MessagesLink, PageFallback, SkipLink, useRoleSkin, useRouteFocus } from '../console/parts';
+import { MessagesButton } from '@/features/messenger/MessagesButton';
+import { PageFallback, SkipLink, useRoleSkin, useRouteFocus } from '../console/parts';
 import { openPalette, PaletteHost } from '../console/PaletteHost';
 import { Crumbs } from './Crumbs';
 import { FeatureNav } from './FeatureNav';
@@ -89,7 +90,7 @@ export function AppShell({ type }: { type: AccountType }) {
           <div className="flex min-w-0 items-center gap-0.5 sm:gap-1.5 lg:ml-auto">
             <LangToggle />
             <ThemeToggle className="max-sm:hidden" />
-            <MessagesLink />
+            <MessagesButton />
             <NotificationBell />
             <div className="max-lg:hidden"><AccountMenu /></div>
             <button type="button" className="icon-btn lg:hidden" onClick={() => setMore(true)} aria-label={t('nav.allFeatures')} aria-haspopup="dialog"><Menu className="h-5 w-5" aria-hidden /></button>

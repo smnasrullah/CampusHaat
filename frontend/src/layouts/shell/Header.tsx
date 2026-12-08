@@ -6,6 +6,7 @@ import { NavLink } from 'react-router-dom';
 import { Logo } from '@/components/brand/Logo';
 import { useHere } from '@/components/guest';
 import { NotificationBell } from '@/components/NotificationBell';
+import { MessagesButton } from '@/features/messenger/MessagesButton';
 import { LangToggle, ThemeToggle } from '@/components/shared';
 import { IconButton, LinkButton } from '@/components/ui';
 import { useCart } from '@/lib/saved';
@@ -77,6 +78,7 @@ export function Header() {
             <span className="inline-flex max-sm:hidden"><ThemeToggle /></span>
             {(!me || isMember(me)) && <IconButton label={t('nav.wishlist')} icon={Heart} to={me ? '/app/wishlist' : withNext('/login', here)} className="max-sm:hidden" />}
             <CartButton />
+            {me && <MessagesButton className="inline-flex max-sm:hidden" />}
             {me && <NotificationBell />}
             {/* members reach their pages from the tab bar on phones; guests keep Log in at hand */}
             {me && <AccountTypeBadge className="max-md:hidden" />}

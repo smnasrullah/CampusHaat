@@ -51,7 +51,8 @@ function MuteMenu({ conv }: { conv: Conversation }) {
 
 /** One conversation: header, the message log, the request banner and the composer. `admin` reads and answers a support chat
  *  through the admin endpoints (no edit, delete, attachments or receipts). */
-export function Thread({ conv, admin = false, onBack, quickReplies }: { conv: Conversation; admin?: boolean; onBack: () => void; quickReplies?: ComposerProps['quickReplies'] }) {
+/** `compact`: inside the quick messenger (a narrow panel): the back button is always there. */
+export function Thread({ conv, admin = false, onBack, quickReplies, compact = false }: { conv: Conversation; admin?: boolean; onBack: () => void; quickReplies?: ComposerProps['quickReplies']; compact?: boolean }) {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me)!;
   const qc = useQueryClient();
@@ -218,7 +219,7 @@ export function Thread({ conv, admin = false, onBack, quickReplies }: { conv: Co
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <div className="flex items-center gap-1 border-b border-border px-2 py-2">
-        <button type="button" className="icon-btn md:hidden" onClick={onBack} aria-label={t('common.back')}><ArrowLeft className="h-5 w-5" aria-hidden /></button>
+        <button type="button" className={clsx('icon-btn', !compact && 'md:hidden')} onClick={onBack} aria-label={t('common.back')}><ArrowLeft className="h-5 w-5" aria-hidden /></button>
         <Avatar name={title} size={40} className="ml-1" />
         <div className="min-w-0 flex-1 px-2">
           <h2 className="truncate font-semibold">{title}</h2>

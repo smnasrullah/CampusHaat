@@ -600,6 +600,10 @@
     "proposalCount": "Proposals: {{n}}"
   },
   "msg": {
+    "openFull": "Open full messenger",
+    "recent": "Recent conversations",
+    "requestsWaiting_one": "{{n}} message request waiting",
+    "requestsWaiting_other": "{{n}} message requests waiting",
     "title": "Messages",
     "type": "Write a message…",
     "send": "Send",

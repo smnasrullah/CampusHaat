@@ -16,7 +16,7 @@ export function MessagesPage() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const [box, setBox] = useState<Box>('chats');
+  const [box, setBox] = useState<Box>(() => (params.get('box') === 'requests' ? 'requests' : 'chats'));
   const [q, setQ] = useState('');
   const [dq, setDq] = useState('');
   const [finding, setFinding] = useState(false);

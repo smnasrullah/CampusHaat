@@ -1,13 +1,18 @@
 /** The bell: unread count on the icon; opens the notification list at the bell on wide screens, as a sheet on phones. */
 import { Bell } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CountBadge } from '@/components/CountBadge';
-import { Modal, Popover } from '@/components/ui';
+import { Loading, Modal, Popover } from '@/components/ui';
 import { num } from '@/i18n';
-import { NoticeLinks, NotificationList } from '@/features/notifications/NotificationList';
 import { useUnreadNotifications } from '@/lib/realtime';
 import { useIsWide } from '@/lib/useIsWide';
+
+// the list (and its date and paging code) is fetched the first time the bell opens
+const NoticePanel = lazy(() => import('@/features/notifications/NoticePanel'));
+const Panel = ({ onLeave, unread, compact }: { onLeave: () => void; unread: number; compact?: boolean }) => (
+  <Suspense fallback={<Loading className="h-24" />}><NoticePanel onLeave={onLeave} unreadCount={unread} compact={compact} /></Suspense>
+);
 
 function BellIcon({ unread, ...rest }: { unread: number; ref?: React.Ref<HTMLButtonElement> } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const { t } = useTranslation();
@@ -32,8 +37,7 @@ export function NotificationBell() {
         {(close) => (
           <div className="space-y-2">
             <h2 className="px-1 text-base font-semibold">{t('nav.notifications')}</h2>
-            <NotificationList compact onLeave={close} unreadCount={unread} />
-            <NoticeLinks onLeave={close} />
+            <Panel compact onLeave={close} unread={unread} />
           </div>
         )}
       </Popover>
@@ -43,7 +47,7 @@ export function NotificationBell() {
     <>
       <BellIcon unread={unread} onClick={() => setOpen(true)} />
       <Modal variant="sheet" open={open} onClose={() => setOpen(false)} title={t('nav.notifications')}>
-        {open && <div className="space-y-2"><NotificationList onLeave={() => setOpen(false)} unreadCount={unread} /><NoticeLinks onLeave={() => setOpen(false)} /></div>}
+        {open && <Panel onLeave={() => setOpen(false)} unread={unread} />}
       </Modal>
     </>
   );

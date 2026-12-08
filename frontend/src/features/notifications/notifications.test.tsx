@@ -177,7 +177,7 @@ describe('the bell', () => {
       expect(within(bell).getByText('99+')).toBeTruthy();
       await user.click(bell);
       const panel = await screen.findByRole('dialog', { name: 'Notifications' });
-      expect(within(panel).getByRole('link', { name: 'See all notifications' }).getAttribute('href')).toBe('/app/notifications');
+      expect((await within(panel).findByRole('link', { name: 'See all notifications' })).getAttribute('href')).toBe('/app/notifications'); // the panel is a lazy chunk
       expect(await within(panel).findByRole('button', { name: /CH-1\b/ })).toBeTruthy();
     } finally {
       window.matchMedia = mm;
