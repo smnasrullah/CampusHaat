@@ -2,6 +2,7 @@
  * One account per type (docs/03 "Account types"): the Join chooser, the sign-up and sign-in page of each type, and the
  * onboarding screen a delivery / shop account sees until its NID and the admin's approval are through.
  */
+import '@/i18n/later';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, GraduationCap, LogOut, ShieldCheck, Store, Truck } from 'lucide-react';
 import { useState } from 'react';

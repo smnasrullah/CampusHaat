@@ -1,3 +1,4 @@
+import '@/i18n/later';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { useState } from 'react';

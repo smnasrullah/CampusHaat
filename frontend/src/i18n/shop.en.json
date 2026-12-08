@@ -115,7 +115,7 @@
       "checked": "What this file will do",
       "rule": {
         "change": "A row with an id changes that item. Blank cells are left as they are.",
-        "add": "A row without an id adds a new item. It needs kind (book or accessory), title, condition, price and quantity.",
+        "add": "A row without an id adds a new item. It needs kind (book or instrument), title, condition, price and quantity.",
         "columns": "Keep the column names in the first row.",
         "stock": "Keep the stock_at_export column: it stops an old file undoing sales made since.",
         "limit": "Up to 500 rows and 1 MB. All rows are imported, or none."
@@ -273,5 +273,18 @@
         "a": "Their first name and the order. Talk to them in the order chat; do not ask for their phone number or NID."
       }
     }
+  },
+  "store": {
+    "items": "On sale ({{n}})",
+    "empty": "Nothing on sale right now"
+  },
+  "errors": {
+    "csv_unreadable": "This file could not be read. Save it as “CSV UTF-8” and try again.",
+    "csv_empty": "The file has no items in it.",
+    "csv_unknown_column": "A column name is not recognised. Download your items and keep the first row as it is.",
+    "csv_too_many_rows": "The file has more than 500 items. Split it into smaller files.",
+    "csv_too_large": "The file is larger than 1 MB.",
+    "csv_has_errors": "Nothing was imported. Fix the listed rows and try again.",
+    "shop_not_found": "This shop page is not available."
   }
 }

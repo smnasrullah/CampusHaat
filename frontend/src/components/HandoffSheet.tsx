@@ -1,5 +1,6 @@
 /** Proof of handoff: the buyer's 4-digit code, or why there is none. The courier at the door and the shop at its counter
  *  use the same sheet with their own words. */
+import '@/i18n/later';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Field, Input, Modal, Textarea } from '@/components/ui';

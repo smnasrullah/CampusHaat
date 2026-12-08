@@ -322,25 +322,6 @@
     },
     "nidOnlyCourierShop": "Delivery and shop accounts only. Leave it empty for a student / teacher account."
   },
-  "kyc": {
-    "title": "Verify your NID",
-    "sub": "An admin checks your National ID before you can trade. Unverified accounts are closed.",
-    "nid": "NID number",
-    "nameOnNid": "Name on NID",
-    "dob": "Date of birth",
-    "front": "NID front photo",
-    "back": "NID back photo",
-    "selfie": "Selfie holding NID (optional)",
-    "submitted": "Submitted — waiting for admin review",
-    "approved": "Your account is verified",
-    "rejected": "Rejected",
-    "banner": "Your account is limited: you can browse, chat and read public jobs, but not buy, sell, post or apply until your NID is verified.",
-    "bannerCta": "Verify now",
-    "deadline": "Complete before {{date}}",
-    "privacy": "Your NID is encrypted and visible only to admins.",
-    "bannerWaiting": "Your NID is waiting for review. Until then you can browse, chat and read public jobs, but not buy, sell, post or apply.",
-    "send": "Send for verification"
-  },
   "listing": {
     "book": "Book",
     "instrument": "Instrument",
@@ -404,26 +385,6 @@
     "deletedBanner": "You deleted this item: only you can see this page.",
     "openDeleted": "Open deleted items",
     "viewShop": "See the shop"
-  },
-  "checkout": {
-    "title": "Checkout",
-    "fulfillment": "How do you want to receive it?",
-    "delivery": "Home delivery",
-    "deliveryHint": "Pick a courier after the seller accepts",
-    "pickup": "Pick up myself",
-    "pickupHint": "Seller prepares it and messages you when ready",
-    "dropArea": "Delivery district",
-    "dropAddress": "Full delivery address",
-    "payment": "Item payment",
-    "cod": "Cash on delivery",
-    "cash_at_pickup": "Cash at pickup",
-    "note": "Note to seller",
-    "place": "Place order",
-    "placed": "Order placed!",
-    "total": "Items total",
-    "escrow": "Pay CampusHaat now (held until you receive it)",
-    "escrowHint": "You pay the item price with the delivery fee. The seller is paid only after you confirm receipt.",
-    "addressSeenBy": "Only the delivery partner you choose sees this, after your fee is verified and until delivery."
   },
   "order": {
     "title": "Order",
@@ -555,24 +516,6 @@
       "refundApproved": "Refund of {{amount}} approved",
       "handoffCode": "Handed over with the buyer's code",
       "handoffNoCode": "Handed over without a code: {{reason}}"
-    },
-    "counter": {
-      "title": "Hand over the order",
-      "code": "Buyer's pickup code",
-      "codeHint": "The buyer sees 4 digits on their order.",
-      "badCode": "Type the 4 digits.",
-      "reason": "Why is there no code?",
-      "reasonHint": "Written on the order's timeline.",
-      "badReason": "Write a short reason.",
-      "confirm": "Confirm handover",
-      "useCode": "Use the buyer's code",
-      "noCode": "Hand over without a code",
-      "buyerTitle": "Your pickup code",
-      "buyerHint": "Show it at the counter once you have your items.",
-      "rejectTitle": "Reject this order",
-      "rejectReason": "Reason (the buyer sees it)",
-      "rejectShort": "Write a short reason.",
-      "rejectYes": "Reject order"
     },
     "code": {
       "title": "Your delivery code",
@@ -1295,14 +1238,7 @@
     "handoff_code_not_available": "The delivery code shows only while the delivery is running.",
     "handoff_proof_required": "Enter the buyer's code, or say why there is none.",
     "wrong_handoff_code": "That code does not match. Ask the buyer to read it again.",
-    "handoff_code_locked": "Too many wrong codes. Deliver without a code and say why.",
-    "csv_unreadable": "This file could not be read. Save it as “CSV UTF-8” and try again.",
-    "csv_empty": "The file has no items in it.",
-    "csv_unknown_column": "A column name is not recognised. Download your items and keep the first row as it is.",
-    "csv_too_many_rows": "The file has more than 500 items. Split it into smaller files.",
-    "csv_too_large": "The file is larger than 1 MB.",
-    "csv_has_errors": "Nothing was imported. Fix the listed rows and try again.",
-    "shop_not_found": "This shop page is not available."
+    "handoff_code_locked": "Too many wrong codes. Deliver without a code and say why."
   },
   "photos": {
     "title": "Photos",
@@ -1543,76 +1479,6 @@
     "desktopUnsupported": "This browser does not support desktop alerts.",
     "blockedList": "Blocked people",
     "noBlocked": "You have not blocked anyone."
-  },
-  "notify": {
-    "language": "Language of emails and notifications",
-    "title": "Notifications",
-    "sub": "Choose what reaches your email and this device.",
-    "deviceTitle": "Notifications on this device",
-    "deviceSub": "Your browser shows an alert even when CampusHaat is closed. Switch it on separately on each device.",
-    "turnOn": "Turn on for this device",
-    "turnOff": "Turn off for this device",
-    "isOn": "On for this device",
-    "unsupported": "This browser does not support push notifications.",
-    "serverOff": "Browser notifications are not available yet.",
-    "denied": "Notifications are blocked. Allow them for this site in your browser settings.",
-    "what": "What to send",
-    "digestHelp": "Chat messages are grouped: one summary for what you have not read, never one email per message.",
-    "event": "Event",
-    "email": "Email",
-    "push": "Push",
-    "always": "Notifications inside the app and security emails are always sent.",
-    "events": {
-      "offer_new": {
-        "title": "New delivery offer",
-        "hint": "A courier bids on your order."
-      },
-      "offer_selected": {
-        "title": "Your offer was chosen",
-        "hint": "For delivery partners."
-      },
-      "fee_verified": {
-        "title": "Payment verified",
-        "hint": "The delivery payment is confirmed."
-      },
-      "delivered": {
-        "title": "Delivered",
-        "hint": "An order reaches the buyer."
-      },
-      "message": {
-        "title": "Unread messages",
-        "hint": "A summary, only if you have not read them."
-      },
-      "kyc": {
-        "title": "NID result",
-        "hint": "Your NID is approved or rejected."
-      },
-      "invite": {
-        "title": "Job invitations",
-        "hint": "Someone invites you to a job post."
-      },
-      "new_request": {
-        "title": "New delivery requests",
-        "hint": "An order in your service areas needs a courier. Not sent by email."
-      }
-    }
-  },
-  "profile": {
-    "username": "Username",
-    "usernameHint": "Optional. Others can invite you by it. 3 to 30 small letters, numbers or _, starting with a letter.",
-    "bio": "About you",
-    "skills": "Skills (comma separated)",
-    "saved": "Profile saved",
-    "reduceEffects": "Reduce effects",
-    "reduceEffectsHint": "Turns off animation and the effects that follow the mouse, on this device.",
-    "photo": "Profile photo",
-    "photoHint": "Shown to people you chat with. JPG, PNG or WEBP up to 5 MB.",
-    "photoAdd": "Add photo",
-    "photoChange": "Change photo",
-    "photoRemove": "Remove photo",
-    "university": "University or medical college",
-    "universityHint": "It decides which university-only posts you see. You can change it once in 30 days.",
-    "department": "Department"
   },
   "contract": {
     "empty": "No contracts yet",
@@ -2264,31 +2130,6 @@
     "nidApproved": "NID approved",
     "finishOrders": "You still have accepted orders to finish."
   },
-  "report": {
-    "title": "Report to admin",
-    "intro": "Tell the CampusHaat team about a problem. Only the admins can read it, and their reply arrives in your messages.",
-    "category": "What is it about?",
-    "categories": {
-      "bug": "Bug",
-      "payment": "Payment",
-      "delivery": "Delivery",
-      "account": "Account",
-      "abuse": "Abuse",
-      "other": "Other"
-    },
-    "text": "Your message",
-    "placeholder": "What happened? What did you expect?",
-    "counter": "{{n}} / {{max}}",
-    "min": "Write at least {{n}} characters.",
-    "link": "Screenshot link",
-    "linkHint": "Optional. An https:// link to the picture.",
-    "send": "Send to admin",
-    "sent": "Sent. The admins' reply will arrive in your messages.",
-    "openChat": "Open messages",
-    "guestTitle": "Log in to report",
-    "guestText": "A report goes to the admins from your account, so they can answer you. Anonymous messages are not accepted.",
-    "adminNote": "Admins answer reports from the Inbox."
-  },
   "palette": {
     "title": "Search and jump",
     "placeholder": "Search pages and actions…",
@@ -2555,23 +2396,6 @@
     "aboutMe": "About me",
     "emptyReceived": "Nobody has reviewed you yet"
   },
-  "leave": {
-    "title": "Leave CampusHaat",
-    "intro": "Take a break, or ask us to delete your account.",
-    "deactivate": "Deactivate account",
-    "deactivateExplain": "Your listings are hidden and every device is signed out. Sign in again to bring everything back.",
-    "deactivateYes": "Deactivate now",
-    "delete": "Ask to delete account",
-    "deleteExplain": "This sends a request to the admin team. They answer in your support chat. Nothing changes until then.",
-    "deleteYes": "Send request",
-    "requested": "Request sent. The admin team will answer in your support chat.",
-    "open": {
-      "orders": "Finish or cancel your open orders.",
-      "contracts": "Finish or close your running contracts.",
-      "posts": "Close your job posts that are still hiring.",
-      "money": "Wait until the money owed to you has been paid out."
-    }
-  },
   "draft": {
     "discard": "Discard draft",
     "saved": "Your draft is saved on this device.",
@@ -2587,9 +2411,5 @@
   },
   "help": {
     "title": "Help centre"
-  },
-  "store": {
-    "items": "On sale ({{n}})",
-    "empty": "Nothing on sale right now"
   }
 }

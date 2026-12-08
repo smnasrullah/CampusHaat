@@ -1,13 +1,16 @@
 """CSV in and out of a shop's catalogue: all rows or none, nothing a spreadsheet would run, no sale overwritten."""
 import csv
 import io
+import json
 import uuid
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select
 
 from app.core.db import SessionLocal
 from app.models import Listing, StockMovement
+from app.models.enums import ListingKind
 from tests import helpers as h
 from tests.test_my_listings import buy
 
@@ -159,3 +162,11 @@ async def test_only_an_approved_shop_imports_or_exports(client, world, totp_cloc
     assert (await send(client, student, sheet(",book,Atlas,new,5,1,"))).status_code == 403
     await client.post(f"/admin/applications/{world['shop']['id']}/suspend", headers=world["admin"]["headers"], json={"reason": "checking"})
     assert (await send(client, world["shop"], sheet(",book,Atlas,new,5,1,"))).status_code == 403
+
+
+def test_the_import_instructions_name_the_kinds_the_server_accepts():
+    for lang in ("en", "bn"):
+        words = json.loads((Path(__file__).parents[2] / "frontend" / "src" / "i18n" / f"shop.{lang}.json").read_text(encoding="utf-8"))
+        rule = words["shop"]["imp"]["rule"]["add"]
+        for kind in ListingKind:
+            assert kind.value in rule, (lang, kind.value)

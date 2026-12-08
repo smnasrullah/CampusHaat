@@ -1,4 +1,5 @@
 /** My profile photo: pick, replace or remove. The server strips EXIF and re-encodes it. */
+import '@/i18n/later';
 import { useMutation } from '@tanstack/react-query';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +30,7 @@ export function ProfilePhoto() {
       </div>
       {failed && <Alert tone="danger">{errorMessage(failed, t)}</Alert>}
       <div className="flex flex-wrap gap-2">
-        <label htmlFor={input} className="btn btn-secondary cursor-pointer focus-within:ring-2 focus-within:ring-primary">
+        <label htmlFor={input} className="btn btn-secondary btn-md cursor-pointer focus-within:ring-2 focus-within:ring-primary">
           {t(upload.isPending ? 'common.loading' : url ? 'profile.photoChange' : 'profile.photoAdd')}
           <input id={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-describedby={`${input}-hint`} disabled={upload.isPending}
             onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) upload.mutate(file); }} />

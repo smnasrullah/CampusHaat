@@ -1,3 +1,4 @@
+import '@/i18n/later';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, Mail } from 'lucide-react';
 import { useTranslation } from 'react-i18next';

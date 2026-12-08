@@ -1,4 +1,5 @@
 /** A shop's page that anyone can open (/store/:slug): name, district, hours, rating and what is on sale. */
+import '@/i18n/shop';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Clock, MapPin, Store } from 'lucide-react';
 import { useState } from 'react';

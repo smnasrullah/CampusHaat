@@ -1,4 +1,5 @@
 /** Refusing an order as a shop: the buyer is owed a reason. */
+import '@/i18n/later';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Field, Modal, Textarea } from '@/components/ui';

@@ -1,4 +1,5 @@
 /** Deactivate (reversible) or ask the admins to delete. Both need the password and a fresh code. */
+import '@/i18n/later';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';

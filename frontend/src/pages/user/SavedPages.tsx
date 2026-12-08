@@ -1,3 +1,4 @@
+import '@/i18n/later';
 import { Heart, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';

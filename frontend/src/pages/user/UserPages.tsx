@@ -1,3 +1,4 @@
+import '@/i18n/later';
 import { useState } from 'react';
 import { ProfilePhoto } from '@/components/ProfilePhoto';
 import { InstitutionPicker } from '@/components/shared';
