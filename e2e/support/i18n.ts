@@ -12,7 +12,7 @@ const merge = (a: Tree, b: Tree): Tree => {
   return out;
 };
 // the words of a few screens live in their own files so that the main bundle stays small (frontend/src/i18n/*.ts)
-const load = (l: Lang): Tree => [`audit.${l}`, `policies.${l}`, `courier.${l}`].map(file).reduce(merge, file(l));
+const load = (l: Lang): Tree => [`audit.${l}`, `policies.${l}`, `courier.${l}`, `shop.${l}`].map(file).reduce(merge, file(l));
 const dict: Record<Lang, Tree> = { en: load('en'), bn: load('bn') };
 
 export function tr(lang: Lang, key: string, vars: Record<string, string | number> = {}): string {

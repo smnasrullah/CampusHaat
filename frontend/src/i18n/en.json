@@ -100,7 +100,6 @@
     "account": "My account",
     "more": "More",
     "quick": "Quick links",
-    "queue": "Order queue",
     "shopOrders": "All orders",
     "emailClaims": "Gmail claims",
     "accountShort": "Account",
@@ -134,7 +133,9 @@
       "help": "Help & legal",
       "money": "Money",
       "profile": "Profile",
-      "verification": "Verification"
+      "verification": "Verification",
+      "orders": "Orders",
+      "catalogue": "Catalogue"
     },
     "sellItem": "Sell an item",
     "myListings": "My listings",
@@ -160,7 +161,13 @@
     "availability": "Availability",
     "nidStatus": "NID and approval status",
     "rulesShort": "Rules",
-    "courierHelp": "Courier help"
+    "courierHelp": "Courier help",
+    "incoming": "Incoming",
+    "preparing": "Preparing",
+    "readyPickup": "Ready for pickup",
+    "deliveryOrders": "Delivery orders",
+    "orderHistory": "Order history",
+    "addItem": "Add item"
   },
   "role": {
     "user": "Student / Teacher",
@@ -532,8 +539,26 @@
       "gatewayConfirmed": "{{method}} payment confirmed",
       "paymentRejected": "Payment rejected: {{reason}}",
       "refundApproved": "Refund of {{amount}} approved",
-      "handoffCode": "Delivered with the buyer's code",
-      "handoffNoCode": "Delivered without a code: {{reason}}"
+      "handoffCode": "Handed over with the buyer's code",
+      "handoffNoCode": "Handed over without a code: {{reason}}"
+    },
+    "counter": {
+      "title": "Hand over the order",
+      "code": "Buyer's pickup code",
+      "codeHint": "The buyer sees 4 digits on their order.",
+      "badCode": "Type the 4 digits.",
+      "reason": "Why is there no code?",
+      "reasonHint": "Written on the order's timeline.",
+      "badReason": "Write a short reason.",
+      "confirm": "Confirm handover",
+      "useCode": "Use the buyer's code",
+      "noCode": "Hand over without a code",
+      "buyerTitle": "Your pickup code",
+      "buyerHint": "Show it at the counter once you have your items.",
+      "rejectTitle": "Reject this order",
+      "rejectReason": "Reason (the buyer sees it)",
+      "rejectShort": "Write a short reason.",
+      "rejectYes": "Reject order"
     },
     "code": {
       "title": "Your delivery code",
@@ -590,19 +615,8 @@
     "address": "Shop address",
     "license": "Trade licence no.",
     "applied": "Shop application sent.",
-    "incoming": "Incoming orders",
     "applySub": "Sell from a shop near campus. An admin approves it first.",
-    "queue": "Order queue",
-    "addListing": "Add a listing",
-    "queueEmpty": "No orders waiting",
-    "queueEmptyHint": "New orders appear here by themselves.",
-    "columnEmpty": "Nothing here",
-    "column": {
-      "new": "New",
-      "prepare": "To prepare",
-      "waiting": "Waiting",
-      "moving": "On the way"
-    }
+    "addListing": "Add a listing"
   },
   "jobs": {
     "title": "Jobs, tasks & projects",
@@ -2226,7 +2240,8 @@
     "reason": "Reason: {{reason}}",
     "askReopen": "Ask the admin to reopen it",
     "registered": "Account created",
-    "nidApproved": "NID approved"
+    "nidApproved": "NID approved",
+    "finishOrders": "You still have accepted orders to finish."
   },
   "report": {
     "title": "Report to admin",

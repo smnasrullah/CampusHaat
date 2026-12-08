@@ -19,7 +19,7 @@ function Body({ d }: { d: ShopDashboard }) {
   return (
     <div className="mb-6 space-y-4">
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <li><KpiCard className="h-full" icon={ClipboardList} label={t('dash.shop.kpiNew')} value={d.orders_by_status.placed ?? 0} tone={(d.orders_by_status.placed ?? 0) ? 'warn' : 'default'} hint={t('dash.shop.inProgress', { n: num(inProgress) })} to="/shop/orders" /></li>
+        <li><KpiCard className="h-full" icon={ClipboardList} label={t('dash.shop.kpiNew')} value={d.orders_by_status.placed ?? 0} tone={(d.orders_by_status.placed ?? 0) ? 'warn' : 'default'} hint={t('dash.shop.inProgress', { n: num(inProgress) })} to="/shop/orders/incoming" /></li>
         <li><KpiCard className="h-full" icon={Wallet} label={t('dash.shop.kpiSales')} value={taka(d.sales_30d)} hint={t('dash.shop.orders30', { n: num(d.orders_30d) })} series={sales.map((s) => s.sales)} trendLabel={t('dash.shop.salesTrend')} /></li>
         <li><KpiCard className="h-full" icon={AlertTriangle} label={t('dash.shop.kpiLow')} value={d.low_stock.length} tone={d.low_stock.length ? 'danger' : 'default'} hint={t('dash.shop.lowHint', { n: num(d.low_stock_limit) })} to="/shop/listings" /></li>
         <li><KpiCard className="h-full" icon={MessageSquare} label={t('dash.shop.kpiMessages')} value={unread} tone={unread ? 'warn' : 'default'} to="/app/messages" /></li>
@@ -50,7 +50,7 @@ function Body({ d }: { d: ShopDashboard }) {
   );
 }
 
-/** Numbers above the shop's order board: what needs the counter, what sold, what is running out. */
+/** The shop's first screen: what needs the counter, what sold, what is running out. */
 export function ShopOverview() {
   const query = useShopDashboard();
   return <QueryState query={query} compact loading={<ul className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <li key={i}><KpiCard label="" loading /></li>)}</ul>}>{(d) => <Body d={d} />}</QueryState>;

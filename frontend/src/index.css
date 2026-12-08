@@ -203,3 +203,13 @@
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 /* the same, when the person chose "reduce effects" in their profile */
 html[data-effects='off'] *, html[data-effects='off'] *::before, html[data-effects='off'] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+
+/* ------------------------------------------------ paper (pages/shop/Print.tsx) */
+.print-sheet { display: none; }
+@media print {
+  body:has(> .print-sheet) > *:not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; color-scheme: light; color: CanvasText; background: Canvas; font-size: 12pt; }
+  .print-sheet h1 { font-size: 18pt; font-weight: 700; margin-bottom: 8pt; }
+  .print-sheet table { width: 100%; border-collapse: collapse; margin: 8pt 0; }
+  .print-sheet th, .print-sheet td { border: 1px solid currentColor; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+}

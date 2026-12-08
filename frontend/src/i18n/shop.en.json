@@ -1,0 +1,54 @@
+{
+  "shop": {
+    "q": {
+      "title": "Orders",
+      "stages": "Order stages",
+      "stage": {
+        "all": "All open",
+        "new": "New",
+        "preparing": "Preparing",
+        "ready": "Ready for pickup",
+        "delivery": "Delivery",
+        "history": "History"
+      },
+      "empty": "No orders waiting",
+      "emptyHint": "New orders appear here by themselves.",
+      "columnEmpty": "Nothing here",
+      "left": "Accept within {{n}} min",
+      "late": "Late by {{n}} min",
+      "for": "For {{name}}",
+      "accept": "Accept",
+      "reject": "Reject",
+      "ready": "Ready",
+      "handover": "Hand over",
+      "acceptTitle": "Accept this order?",
+      "acceptBody": "The buyer is told you will prepare it.",
+      "readyTitle": "Tell the buyer it is ready?",
+      "readyBody": "The buyer gets a message and a notification, and a pickup code to show at your counter.",
+      "chat": "Chat with the buyer about {{no}}",
+      "slip": "Print packing slip for {{no}}",
+      "pickList": "Print pick list",
+      "historyEmpty": "No finished orders yet",
+      "historyEmptyHint": "Completed, cancelled and rejected orders are kept here."
+    },
+    "print": {
+      "pickTitle": "Pick list",
+      "slipTitle": "Packing slip",
+      "item": "Item",
+      "quantity": "Quantity",
+      "orders": "Orders",
+      "order": "Order",
+      "buyer": "Buyer",
+      "total": "To collect",
+      "price": "Price",
+      "paid": "Cash at pickup",
+      "delivery": "For delivery"
+    },
+    "quick": {
+      "ready": "Ready for pickup",
+      "alt": "Offer an alternative",
+      "readyText": "Your order is ready for pickup. Please bring your pickup code.",
+      "altText": "Sorry, that item is out of stock. Can I offer you an alternative?"
+    }
+  }
+}

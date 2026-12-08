@@ -20,12 +20,13 @@ test('pickup order at a shop', async ({ actors }) => {
   const orderId = buyer.page.url().split('/').pop()!;
   const { order_no } = await buyer.api.order(orderId);
 
-  await shop.page.goto('/shop');
+  await shop.page.goto('/shop/orders');
   const card = shop.page.getByRole('listitem').filter({ hasText: order_no });
-  await button(card, 'order.accept').click();
-  await expect(card.getByText(t('order.status.seller_accepted'))).toBeVisible();
-  await button(card, 'order.ready').click();
-  await expect(card.getByText(t('order.status.ready_for_pickup'))).toBeVisible();
+  await button(card, 'shop.q.accept').click();
+  await button(shop.page.getByRole('dialog'), 'shop.q.accept').click();
+  await button(card, 'shop.q.ready').click();
+  await button(shop.page.getByRole('dialog'), 'shop.q.ready').click();
+  await expect(card.getByRole('button', { name: t('shop.q.handover') })).toBeVisible();
 
   // the buyer is told: a message in the order chat and a notification
   await buyer.page.goto(`/app/messages?context=${orderId}`);
@@ -33,8 +34,15 @@ test('pickup order at a shop', async ({ actors }) => {
   const notices = await json<{ type: string; payload: { order_no?: string; status?: string } }[]>(buyer.api.get('/notifications'));
   expect(notices).toContainEqual(expect.objectContaining({ payload: expect.objectContaining({ order_no, status: 'ready_for_pickup' }) }));
 
+  // at the counter the buyer shows the code; the shop types it
+  await buyer.page.goto(`/app/orders/${orderId}`);
+  const code = (await buyer.page.getByRole('region', { name: t('order.counter.buyerTitle') }).locator('p').first().innerText()).trim();
+  expect(code).toMatch(/^\d{4}$/);
   await shop.page.goto(`/shop/orders/${orderId}`);
   await button(shop.page, 'order.handover').click();
+  const sheet = shop.page.getByRole('dialog');
+  await sheet.getByRole('textbox').fill(code);
+  await button(sheet, 'order.counter.confirm').click();
   await expect(button(shop.page, 'order.handover')).toHaveCount(0);
 
   await buyer.page.goto(`/app/orders/${orderId}`);

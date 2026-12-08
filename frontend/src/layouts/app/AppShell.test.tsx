@@ -120,7 +120,7 @@ describe('every account type draws from its config', () => {
   it.each([
     ['user', SignedInLayout, '/app', 'My account', ['Cart', 'My posts', 'Messages']],
     ['delivery', DeliveryLayout, '/delivery', 'Delivery console', ['Requests in my areas', 'Earnings', 'Messages']],
-    ['shop', ShopLayout, '/shop', 'Shop console', ['Order queue', 'Listings', 'Messages']],
+    ['shop', ShopLayout, '/shop', 'Shop console', ['Delivery orders', 'Listings', 'Messages']],
   ] as const)('%s', (type, Layout, path, title, labels) => {
     as(type);
     at(path, Layout);

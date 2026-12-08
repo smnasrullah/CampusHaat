@@ -2,10 +2,11 @@
 import '@/i18n/courier';
 import { useQuery } from '@tanstack/react-query';
 import { MapPin, MessageSquare } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
-import { Alert, Button, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Stepper, Textarea } from '@/components/ui';
+import { HandoffSheet } from '@/components/HandoffSheet';
+import { Alert, Button, LinkButton, Loading, OrderStatusBadge, PageHeader, QueryState, Stepper, Textarea } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { num, taka } from '@/i18n';
 import { api, errorMessage, type Order } from '@/lib/api';
@@ -39,32 +40,6 @@ function Address({ id }: { id: string }) {
       <Button variant="secondary" size="lg" className="min-h-14 w-full" loading={query.isFetching} onClick={() => (asked ? void query.refetch() : setAsked(true))}><MapPin className="h-5 w-5" aria-hidden />{t('courier.job.showAddress')}</Button>
       {query.isError && <Alert tone="danger">{errorMessage(query.error, t)}</Alert>}
     </div>
-  );
-}
-
-/** Marking delivered: the buyer's code, or why there is none. */
-function Handoff({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (proof: { code?: string; reason?: string }) => void }) {
-  const { t } = useTranslation();
-  const [without, setWithout] = useState(false);
-  const [code, setCode] = useState('');
-  const [reason, setReason] = useState('');
-  const [checked, setChecked] = useState(false);
-  const ok = without ? reason.trim().length >= 3 : /^\d{4}$/.test(code);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setChecked(true);
-    if (ok) onDone(without ? { reason: reason.trim() } : { code });
-  };
-  return (
-    <Modal open={open} onClose={onClose} title={t('courier.handoff.title')} variant="sheet">
-      <form onSubmit={submit} noValidate className="space-y-4">
-        {without
-          ? <Field label={t('courier.handoff.reason')} hint={t('courier.handoff.reasonHint')} error={checked && !ok ? t('courier.handoff.badReason') : undefined}><Textarea rows={3} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-          : <Field label={t('courier.handoff.code')} hint={t('courier.handoff.codeHint')} error={checked && !ok ? t('courier.handoff.badCode') : undefined}><Input inputMode="numeric" autoComplete="off" maxLength={4} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className="min-h-14 text-center font-mono !text-3xl tracking-[0.4em]" /></Field>}
-        <Button size="lg" className="min-h-14 w-full">{t('courier.handoff.confirm')}</Button>
-        <Button type="button" variant="ghost" className="min-h-12 w-full" onClick={() => { setWithout(!without); setChecked(false); }}>{t(without ? 'courier.handoff.useCode' : 'courier.handoff.noCode')}</Button>
-      </form>
-    </Modal>
   );
 }
 
@@ -128,7 +103,7 @@ export function DeliveryJob() {
       <ConfirmDialog open={asking === 'picked-up' || asking === 'out-for-delivery'} onClose={() => setAsking(null)}
         title={t(`courier.job.confirm${sheet}`)} body={t(`courier.job.confirm${sheet}Body`)} confirmLabel={t('courier.job.yes')}
         onConfirm={() => { if (asking) send(asking); }} />
-      {asking === 'delivered' && <Handoff open onClose={() => setAsking(null)} onDone={(proof) => send('delivered', proof)} />}
+      {asking === 'delivered' && <HandoffSheet at="door" open onClose={() => setAsking(null)} onDone={(proof) => send('delivered', proof)} />}
     </div>
   );
 }

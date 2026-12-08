@@ -136,6 +136,20 @@ function Step({ n, state, title, children }: { n: number; state: StepState; titl
 }
 
 /** Delivery / shop: account verified -> NID -> admin approval (-> rules, for couriers) -> console. */
+/** A shop the admin stopped can still finish the orders it had accepted. */
+function OrdersToFinish() {
+  const { t } = useTranslation();
+  const query = useQuery({ queryKey: ['shop', 'queue'], queryFn: async () => (await api.get<{ orders: { id: string; order_no: string; status: string }[] }>('/shop/queue')).data });
+  const accepted = (query.data?.orders ?? []).filter((o) => o.status !== 'placed');
+  if (!accepted.length) return null;
+  return (
+    <Alert>
+      {t('onboarding.finishOrders')}
+      <span className="mt-2 flex flex-wrap gap-2">{accepted.map((o) => <Link key={o.id} to={`/shop/orders/${o.id}`} className="chip font-mono">{o.order_no}</Link>)}</span>
+    </Alert>
+  );
+}
+
 export function OnboardingPage() {
   const { t } = useTranslation();
   const me = useAuth((s) => s.me);
@@ -172,6 +186,7 @@ export function OnboardingPage() {
         </Step>
         {type === 'delivery' && <Step n={6} state="later" title={t('onboarding.rules')}><p className="text-sm text-muted-fg">{t('onboarding.rulesText')}</p></Step>}
       </ol>
+      {type === 'shop' && approval === 'blocked' && <OrdersToFinish />}
       <div className="flex flex-wrap gap-3 border-t border-border pt-4">
         <LinkButton to="/app/settings/security" variant="secondary"><ShieldCheck className="h-4 w-4" aria-hidden />{t('nav.security')}</LinkButton>
         <Button variant="ghost" onClick={doLogout}><LogOut className="h-4 w-4" aria-hidden />{t('nav.logout')}</Button>

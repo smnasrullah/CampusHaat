@@ -44,8 +44,8 @@ test('user console', async ({ actors }) => {
 
 test('shop console', async ({ actors }) => {
   const shop = await actors.shopkeeper('Visual', person('Visual Shopkeeper'));
-  await stub(shop.page, { '/orders': [] });
-  await shoot(shop.page, 'shop', '/shop', tr('bn', 'shop.queue'));
+  await stub(shop.page, { '/shop/queue': { orders: [], accept_within_minutes: 60 } });
+  await shoot(shop.page, 'shop', '/shop', tr('bn', 'shop.console'));
 });
 
 test('delivery console', async ({ actors }) => {

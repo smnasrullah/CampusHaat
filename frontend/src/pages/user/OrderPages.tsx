@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, MessageSquare, Package, Star, Truck } from 'lucide-react';
+import { HandoffSheet } from '@/components/HandoffSheet';
+import { RejectDialog } from '@/components/RejectDialog';
 import { StarsGiven } from '@/components/StarsGiven';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -298,15 +300,15 @@ function DisputeWindow({ o, since }: { o: Order; since: string }) {
   return <Alert tone="warn">{t('order.disputeUntil', { date: dateFmt(until) })}</Alert>;
 }
 
-/** The buyer's proof at the door: read out only once the parcel is in hand. */
-function HandoffCode({ id }: { id: string }) {
+/** The buyer's proof at the door or at a shop's counter: given only once the parcel is in hand. */
+function HandoffCode({ id, counter }: { id: string; counter?: boolean }) {
   const { t } = useTranslation();
   const query = useQuery({ queryKey: ['handoff-code', id], queryFn: async () => (await api.get<{ code: string }>(`/orders/${id}/handoff-code`)).data, gcTime: 0, staleTime: Infinity });
   return (
     <section aria-labelledby="code-h" className="card space-y-1 border-2 border-primary p-4 text-center">
-      <h2 id="code-h" className="font-semibold">{t('order.code.title')}</h2>
+      <h2 id="code-h" className="font-semibold">{t(counter ? 'order.counter.buyerTitle' : 'order.code.title')}</h2>
       <QueryState query={query} loading={<Loading rows={1} className="h-12" />} compact>{(d) => <p className="font-mono text-4xl font-bold tracking-[0.4em]">{d.code}</p>}</QueryState>
-      <p className="text-sm text-muted-fg">{t('order.code.hint')}</p>
+      <p className="text-sm text-muted-fg">{t(counter ? 'order.counter.buyerHint' : 'order.code.hint')}</p>
     </section>
   );
 }
@@ -321,12 +323,13 @@ export function OrderDetailPage() {
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [ending, setEnding] = useState<'cancel' | 'reject' | null>(null);
+  const [counter, setCounter] = useState(false); // the shop's handover sheet
   const query = useQuery({ queryKey: ['order', id], queryFn: async () => (await api.get<Order>(`/orders/${id}`)).data, refetchInterval: 10000 });
   const o = query.data;
   const act = useMutation({
     mutationFn: async ({ path, body }: { path: string; body?: object }) => (await api.post(`/orders/${id}/${path}`, body)).data,
-    onSuccess: () => { setErr(''); qc.invalidateQueries({ queryKey: ['order', id] }); qc.invalidateQueries({ queryKey: ['orders'] }); },
-    onError: (e) => setErr(errorMessage(e, t)),
+    onSuccess: () => { setErr(''); setCounter(false); for (const key of [['order', id], ['orders'], ['shop']]) void qc.invalidateQueries({ queryKey: key }); },
+    onError: (e) => { setCounter(false); setErr(errorMessage(e, t)); },
   });
   if (!o) return <QueryState query={query} loading={<Loading rows={2} className="h-48" />}>{() => null}</QueryState>;
   const isBuyer = o.buyer_id === me.id, isSeller = o.seller_id === me.id, isCourier = o.courier_id === me.id;
@@ -358,13 +361,14 @@ export function OrderDetailPage() {
             <div className="flex flex-wrap gap-2">
               {o.status === 'placed' && <>{btn('accept', t('order.accept'))}<Button variant="danger" loading={act.isPending && act.variables?.path === 'reject'} onClick={() => setEnding('reject')}>{t('order.reject')}</Button></>}
               {o.status === 'seller_accepted' && btn('ready', t('order.ready'))}
-              {o.status === 'ready_for_pickup' && btn('handover', t('order.handover'))}
+              {o.status === 'ready_for_pickup' && (o.shop_id ? <Button onClick={() => setCounter(true)}>{t('order.handover')}</Button> : btn('handover', t('order.handover')))}
             </div>
           )}
           {/* ---- buyer actions ---- */}
           {isBuyer && (
             <div className="space-y-4">
               {o.fulfillment === 'delivery' && ['courier_assigned', 'picked_up_by_courier', 'out_for_delivery'].includes(o.status) && <HandoffCode id={o.id} />}
+              {o.shop_id && o.status === 'ready_for_pickup' && <HandoffCode id={o.id} counter />}
               {o.status === 'awaiting_courier_selection' && <section data-section="offers" className="space-y-3"><h2 className="text-lg font-semibold">{t('order.offers')}</h2><OfferList o={o} canSelect /></section>}
               {o.status === 'awaiting_fee_payment' && <><FeePayment o={o} /><Button variant="ghost" onClick={() => act.mutate({ path: 'change-courier' })}>{t('order.changeCourier')}</Button></>}
               {o.status === 'fee_verifying' && <PaymentWaiting o={o} />}
@@ -379,7 +383,9 @@ export function OrderDetailPage() {
         </div>
         <div className="h-fit space-y-6"><MoneyPanel o={o} /><div className="card p-5"><h2 className="mb-4 font-semibold">{t('order.timeline')}</h2><Timeline o={o} /></div></div>
       </div>
-      <ConfirmDialog open={ending !== null} onClose={() => setEnding(null)} danger
+      {counter && <HandoffSheet at="counter" open busy={act.isPending} onClose={() => setCounter(false)} onDone={({ code, reason }) => act.mutate({ path: 'handover', body: code ? { code } : { no_code_reason: reason } })} />}
+      {ending === 'reject' && o.shop_id && <RejectDialog open onClose={() => setEnding(null)} onReject={(why) => { act.mutate({ path: 'reject', body: { reason: why } }); setEnding(null); }} />}
+      <ConfirmDialog open={ending !== null && !(ending === 'reject' && !!o.shop_id)} onClose={() => setEnding(null)} danger
         title={t(`order.confirm.${ending ?? 'cancel'}Title`)} body={t(`order.confirm.${ending ?? 'cancel'}Body`)} confirmLabel={t(`order.confirm.${ending ?? 'cancel'}Yes`)}
         onConfirm={() => { if (ending) act.mutate({ path: ending, body: { reason: null } }); setEnding(null); }} />
       <Modal open={disputeOpen} onClose={() => setDisputeOpen(false)} title={t('order.dispute')}>

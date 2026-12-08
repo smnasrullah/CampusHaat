@@ -206,6 +206,9 @@
     },
     "delivery": {
       "profile_updated": "Courier changed vehicle, areas or hours"
+    },
+    "shop": {
+      "profile_update": "Shop profile changed"
     }
   }
 }
