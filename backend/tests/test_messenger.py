@@ -257,7 +257,7 @@ async def test_read_and_delivered_ticks_and_hidden_receipts_work_both_ways(clien
     assert (await conversation(client, a, conv))["others_read_seq"] == m["seq"]
     # b hides read receipts: a no longer sees them, and b sees nobody's
     assert (await client.put("/me/chat-settings", headers=b["headers"], json={"read_receipts": False, "show_online": True})).status_code == 200
-    assert (await client.get("/me/chat-settings", headers=b["headers"])).json() == {"read_receipts": False, "show_online": True}
+    assert (await client.get("/me/chat-settings", headers=b["headers"])).json() == {"read_receipts": False, "show_online": True, "show_typing": True, "show_last_seen": True}
     assert (await conversation(client, a, conv))["others_read_seq"] is None
     await say(client, b, conv, "pong")
     await client.post(f"/conversations/{conv}/read", headers=a["headers"])

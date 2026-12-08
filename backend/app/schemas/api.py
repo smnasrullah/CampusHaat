@@ -1142,6 +1142,7 @@ class ParticipantOut(BaseModel):
     account_type: AccountType
     online: bool
     blocked_by_me: bool
+    last_seen_at: datetime | None = None  # only when both sides show "last seen" and they are offline
 
 
 class ConversationOut(BaseModel):
@@ -1194,6 +1195,21 @@ class MuteIn(BaseModel):
 class ChatSettingsIO(BaseModel):
     read_receipts: bool
     show_online: bool
+    show_typing: bool = True
+    show_last_seen: bool = True
+
+
+class ChatSettingsIn(BaseModel):
+    """Any of the switches; the ones left out stay as they are."""
+    read_receipts: bool | None = None
+    show_online: bool | None = None
+    show_typing: bool | None = None
+    show_last_seen: bool | None = None
+
+
+class MessageReceiptOut(BaseModel):
+    delivered_at: datetime | None
+    read_at: datetime | None
 
 
 class PersonOut(BaseModel):

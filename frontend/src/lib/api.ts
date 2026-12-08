@@ -142,7 +142,11 @@ export interface PublicPosting {
 }
 export interface CategorySection { category: Category; total: number; items: Listing[] }
 export interface CartLine { quantity: number; listing: Listing }
-export interface Participant { id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; online: boolean; blocked_by_me: boolean }
+export interface Participant {
+  id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; online: boolean; blocked_by_me: boolean;
+  /** only when both sides show "last seen" and they are offline */
+  last_seen_at?: string | null;
+}
 export interface Conversation {
   id: string; kind: 'direct' | 'listing' | 'order' | 'posting' | 'contract' | 'support'; context_id: string | null; last_message_at: string | null;
   title: string | null; context_label: string | null; unread: number; last_message: ChatMessage | null; participants: Participant[]; can_send: boolean;
@@ -152,7 +156,8 @@ export interface Conversation {
   others_read_seq: number | null;
 }
 export interface Person { id: string; name: string; account_type: 'user' | 'delivery' | 'shop' | 'admin'; institution: string | null }
-export interface ChatSettings { read_receipts: boolean; show_online: boolean }
+export interface ChatSettings { read_receipts: boolean; show_online: boolean; show_typing: boolean; show_last_seen: boolean }
+export interface MessageReceipt { delivered_at: string | null; read_at: string | null }
 export interface SupportRow { id: string; account_id: string; account_name: string; account_type: Participant['account_type']; last_message_at: string | null; waiting: boolean }
 export type SupportReportStatus = 'open' | 'in_progress' | 'resolved';
 /** A line of the admin Inbox -> Reports queue (GET /admin/support/reports). Never carries the report's text. */

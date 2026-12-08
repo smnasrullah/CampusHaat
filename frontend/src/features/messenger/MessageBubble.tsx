@@ -1,9 +1,11 @@
 import { clsx } from 'clsx';
 import { AlertCircle, Check, CheckCheck, Clock, Pencil, Reply, Trash2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PrivateImage } from '@/components/PrivateImage';
-import type { Conversation } from '@/lib/api';
+import { Popover } from '@/components/ui';
+import { api, type Conversation, type MessageReceipt } from '@/lib/api';
 import type { ChatMessage, Quote } from '@/lib/socket';
 import { timeFmt } from './fmt';
 import { tickState, type Tick } from './util';
@@ -26,6 +28,37 @@ export function Ticks({ state }: { state: Tick }) {
       <Icon className={clsx('h-3.5 w-3.5', state === 'seen' ? 'text-info' : 'text-muted-fg')} aria-hidden />
       <span className="sr-only">{label}</span>
     </span>
+  );
+}
+
+/** Tap the ticks of a sent message: when it was delivered and seen ("Seen 14:32"). Seen stays hidden when either
+ *  side has read receipts off. Sending / failed messages have nothing to show. */
+function ReceiptTicks({ m, state }: { m: ChatMessage; state: Tick }) {
+  const { t } = useTranslation();
+  if (state === 'sending' || state === 'failed') return <Ticks state={state} />;
+  return (
+    <Popover label={t('chat.receiptTitle')} placement="top-end"
+      trigger={<button type="button" className="-m-1 inline-flex rounded-full p-1 hover:bg-fg/10" aria-haspopup="dialog"><Ticks state={state} /><span className="sr-only">{t('chat.receiptTitle')}</span></button>}>
+      <ReceiptInfo m={m} />
+    </Popover>
+  );
+}
+
+function ReceiptInfo({ m }: { m: ChatMessage }) {
+  const { t } = useTranslation();
+  const q = useQuery({ queryKey: ['receipt', m.conversation_id, m.id], queryFn: async () => (await api.get<MessageReceipt>(`/conversations/${m.conversation_id}/messages/${m.id}/receipt`)).data });
+  const r = q.data;
+  return (
+    <div className="min-w-44 space-y-1 px-2 py-1.5 text-sm" role="status">
+      <p className="text-xs font-semibold text-muted-fg">{t('chat.receiptTitle')}</p>
+      {q.isError ? <p>{t('errors.generic')}</p> : !r ? <p className="text-muted-fg">{t('common.loading')}</p> : (
+        <>
+          <p className="flex items-center gap-2"><Check className="h-4 w-4 text-muted-fg" aria-hidden />{t('chat.receiptSent', { time: timeFmt(m.created_at) })}</p>
+          <p className="flex items-center gap-2"><CheckCheck className="h-4 w-4 text-muted-fg" aria-hidden />{r.delivered_at ? t('chat.receiptDelivered', { time: timeFmt(r.delivered_at) }) : t('chat.receiptNotDelivered')}</p>
+          <p className="flex items-center gap-2"><CheckCheck className="h-4 w-4 text-info" aria-hidden />{r.read_at ? t('chat.receiptSeen', { time: timeFmt(r.read_at) }) : t('chat.receiptNotSeen')}</p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -95,7 +128,7 @@ function Bubble(p: BubbleProps) {
         <p className={clsx('flex items-center justify-end gap-1.5 text-[10px]', !mine && 'text-muted-fg')}>
           {m.edited_at && !m.deleted && <span>{t('chat.edited')}</span>}
           <time dateTime={m.created_at}>{timeFmt(m.created_at)}</time>
-          {mine && <Ticks state={tickState(m, p.conv)} />}
+          {mine && <ReceiptTicks m={m} state={tickState(m, p.conv)} />}
         </p>
         {failed && (
           <p className="flex flex-wrap items-center gap-x-2 text-xs font-medium" role="alert">

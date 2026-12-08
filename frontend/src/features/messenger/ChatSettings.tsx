@@ -62,7 +62,7 @@ function Blocked() {
   );
 }
 
-/** Privacy works both ways: hiding my read receipts / online status also hides the other person's from me. */
+/** Privacy works both ways: hiding my read receipts / online status / typing / last seen also hides the other person's from me. */
 export function ChatSettings({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -82,6 +82,8 @@ export function ChatSettings({ open, onClose }: { open: boolean; onClose: () => 
           <section className="space-y-4">
             <Switch checked={s.read_receipts} busy={save.isPending} label={t('chat.readReceipts')} help={t('chat.readReceiptsHelp')} onChange={(v) => save.mutate({ ...s, read_receipts: v })} />
             <Switch checked={s.show_online} busy={save.isPending} label={t('chat.showOnline')} help={t('chat.showOnlineHelp')} onChange={(v) => save.mutate({ ...s, show_online: v })} />
+            <Switch checked={s.show_typing} busy={save.isPending} label={t('chat.showTyping')} help={t('chat.showTypingHelp')} onChange={(v) => save.mutate({ ...s, show_typing: v })} />
+            <Switch checked={s.show_last_seen} busy={save.isPending} label={t('chat.showLastSeen')} help={t('chat.showLastSeenHelp')} onChange={(v) => save.mutate({ ...s, show_last_seen: v })} />
           </section>
         )}
         <DesktopAlerts />

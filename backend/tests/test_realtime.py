@@ -124,9 +124,10 @@ async def test_delivered_frames_need_membership_and_move_the_ticks(client, totp_
     wb, _ = await open_socket(client, live_server, b)
     wc, _ = await open_socket(client, live_server, c)
     await wc.send(json.dumps({"type": "delivered", "conversation_id": conv, "seq": sent["seq"]}))  # not a member
-    await nothing(wa, "receipt")
+    await nothing(wa, "message.delivered")
     await wb.send(json.dumps({"type": "delivered", "conversation_id": conv, "seq": sent["seq"]}))
-    assert (await receive(wa, "receipt"))["conversation_id"] == conv
+    got = await receive(wa, "message.delivered")
+    assert got["conversation_id"] == conv and got["seq"] == sent["seq"] and set(got) <= {"type", "conversation_id", "seq", "at"}
     row = next(x for x in (await client.get("/conversations", headers=a["headers"])).json() if x["id"] == conv)
     assert row["others_delivered_seq"] == sent["seq"] and row["others_read_seq"] == 0
     for ws in (wa, wb, wc):

@@ -434,9 +434,9 @@ sequenceDiagram
   R-->>W2: event
   W2-->>B: message
   B->>W2: delivered {conversation_id, seq} (membership checked)
-  W2->>R: receipt
-  R-->>W1: receipt
-  W1-->>A: receipt (refetch ticks)
+  W2->>R: message.delivered {conversation_id, seq, at}
+  R-->>W1: message.delivered
+  W1-->>A: message.delivered (refetch ticks)
 ```
 | Chat | Created by | Members | Request? |
 |---|---|---|---|
@@ -459,7 +459,8 @@ stateDiagram-v2
 ```
 
 - **Ordering:** every message takes the next `seq` of its conversation; history pages with `before_seq` (or `before=<message id>`), a reconnecting app catches up with `after_seq`. Unread counts compare `seq` with the member's `last_read_seq`.
-- **Ticks:** `last_delivered_seq` / `last_read_seq` per member. Sent = the 201; delivered = every other member's `last_delivered_seq` ≥ seq; seen = every other member's `last_read_seq` ≥ seq, shown only if nobody involved hid read receipts.
+- **Ticks:** `last_delivered_seq` / `last_read_seq` per member. Sending (clock, the outbox) → sent ✓ (the 201) → delivered ✓✓ (every other member's `last_delivered_seq` ≥ seq) → seen ✓✓ in the accent colour (every other member's `last_read_seq` ≥ seq, shown only if nobody involved hid read receipts) → failed ⚠ (Retry / Delete). Points only move forward; `POST /conversations/{id}/read {seq}` is the mark-range-read (everything up to seq, default all) and also counts as delivered. Each forward move writes a `chat_receipt_marks` row and sends `message.delivered` / `message.read` `{conversation_id, seq, at}` (never text) to the other members; `message.read` only to members who share read receipts, and only from a reader who does. Tapping the ticks of my message calls `GET /conversations/{id}/messages/{mid}/receipt` (sender only): "Delivered 14:31 · Seen 14:32".
+- **Privacy switches** (`/me/chat-settings`, each reciprocal: off = you neither send nor see): read receipts, online, typing (`typing_audience` is empty if the typist has it off and skips members who have it off), last seen (`users.last_seen_at`, stamped when the last live connection closes; shown in the chat header only when both sides allow it and the person is offline).
 - **Replies** quote a message of the same chat that the writer can see (the courier cannot quote what was written before it joined).
 - **Edit / delete:** own messages; edit within 15 minutes (the old text is kept for reports); delete shows "message removed" at once and is purged after 30 days unless reported.
 - **Mute:** no notifications for that chat until the time chosen; unread still counts.

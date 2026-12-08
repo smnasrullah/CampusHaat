@@ -110,6 +110,7 @@ Messenger (Phase 19-2, migration 0013; encryption in `06-SECURITY.md` "Chat encr
 - `message_revisions`: `message_id`, `revision`, `body_ct`, `nonce`, `key_version` (the text before each edit; admins see it only on a report; purged with the message).
 - `report_messages`: (`report_id`, `message_id`) unique: the messages a report covers (copied from old message reports by the migration).
 - `users.chat_read_receipts`, `users.chat_show_online` (both default true).
+- Phase 23-0 (migration 0016): `chat_receipt_marks` (`conversation_id`, `user_id`, `kind` delivered / read, `seq`, `at`; index on all four but `at`): one row per forward move of a member's point, so "seen at" is the first mark at or past a message's seq. `users.chat_show_typing`, `users.chat_show_last_seen` (default true), `users.last_seen_at`.
 
 Notification targets (Phase 23-0, migration 0015):
 - `notifications.target_kind` (a kind of `services/notification_targets.REGISTRY`, default `home`) and `target_id` (the entity's UUID or NULL): where the notification leads, never a URL. Old rows backfilled in batches from type + payload. Index (`user_id`, `created_at`) for newest-first pages.

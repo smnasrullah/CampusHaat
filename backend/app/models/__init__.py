@@ -34,6 +34,7 @@ from app.models.order import (  # noqa: F401
 )
 from app.models.social import (  # noqa: F401
     AuditLog,
+    ChatReceiptMark,
     Conversation,
     ConversationKey,
     ConversationMember,

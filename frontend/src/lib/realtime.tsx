@@ -123,8 +123,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
           qc.invalidateQueries({ queryKey: ['convs'] });
           qc.invalidateQueries({ queryKey: ['unread'] });
           break;
-        case 'receipt':
+        case 'message.delivered':
+        case 'message.read':
           qc.invalidateQueries({ queryKey: ['convs'] }); // the ticks come with the conversation
+          qc.invalidateQueries({ queryKey: ['receipt', e.conversation_id] }); // an open "Seen 14:32"
           break;
         case 'conversation':
           qc.invalidateQueries({ queryKey: ['convs'] });

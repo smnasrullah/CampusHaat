@@ -3,17 +3,19 @@ chat privacy settings and WebSocket tickets. Live events: routers/realtime.py.
 Rules and authorisation (membership) live in services/chat.py; the routes are HTTP only."""
 import uuid
 
-from fastapi import APIRouter, File, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import Response
 
 from app.core import wsticket
 from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser, audit
+from app.core.ratelimit import RateLimit
 from app.models.enums import AccountType
 from app.schemas.api import (
     CLIENT_MSG_ID,
     BlockedUserOut,
     BlockUserIn,
+    ChatSettingsIn,
     ChatSettingsIO,
     ConversationOut,
     MessageEditIn,
@@ -21,6 +23,7 @@ from app.schemas.api import (
     MessageOut,
     MuteIn,
     PersonOut,
+    MessageReceiptOut,
     ReceiptIn,
     StartConversationIn,
     SupportReportIn,
@@ -99,6 +102,12 @@ async def read_conversation(conv_id: uuid.UUID, db: DB, user: CurrentUser, body:
     await chat.mark_read(db, await chat.get_member(db, conv_id, user.id), body.seq if body else None, user)
 
 
+@router.get("/conversations/{conv_id}/messages/{message_id}/receipt", response_model=MessageReceiptOut, dependencies=[Depends(RateLimit(120, 60, scope="chat_receipt"))])
+async def message_receipt(conv_id: uuid.UUID, message_id: uuid.UUID, db: DB, user: CurrentUser):
+    """When my message was delivered and seen ("Seen 14:32"). Members only; only the sender's own message."""
+    return await chat.receipt(db, user, conv_id, message_id)
+
+
 @router.post("/conversations/{conv_id}/delivered", status_code=204)
 async def delivered(conv_id: uuid.UUID, body: ReceiptIn, db: DB, user: CurrentUser):
     await chat.mark_delivered(db, await chat.get_member(db, conv_id, user.id), body.seq)
@@ -142,16 +151,19 @@ async def people(
     return await chat.search_people(db, user, q, type, institution_id)
 
 
+def _settings(user) -> ChatSettingsIO:
+    return ChatSettingsIO(read_receipts=user.chat_read_receipts, show_online=user.chat_show_online, show_typing=user.chat_show_typing, show_last_seen=user.chat_show_last_seen)
+
+
 @router.get("/me/chat-settings", response_model=ChatSettingsIO)
 async def get_chat_settings(user: CurrentUser):
-    return ChatSettingsIO(read_receipts=user.chat_read_receipts, show_online=user.chat_show_online)
+    return _settings(user)
 
 
-@router.put("/me/chat-settings", response_model=ChatSettingsIO)
-async def put_chat_settings(body: ChatSettingsIO, db: DB, user: CurrentUser):
-    user.chat_read_receipts, user.chat_show_online = body.read_receipts, body.show_online
-    await db.commit()
-    return body
+@router.put("/me/chat-settings", response_model=ChatSettingsIO, dependencies=[Depends(RateLimit(30, 60, scope="chat_settings"))])
+async def put_chat_settings(body: ChatSettingsIn, db: DB, user: CurrentUser):
+    await chat.set_privacy(db, user, **body.model_dump(exclude_none=True))
+    return _settings(user)
 
 
 @router.post("/ws/ticket", response_model=WsTicketOut)

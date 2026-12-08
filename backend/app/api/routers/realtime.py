@@ -201,4 +201,6 @@ async def live(ws: WebSocket):
     finally:
         broker.hub.remove(sock.conn)
         if await broker.presence_drop(uid, sock.conn.id):
+            async with SessionLocal() as db:
+                await chat.note_offline(db, sock.user_id)
             await _announce(sock.user_id, False)

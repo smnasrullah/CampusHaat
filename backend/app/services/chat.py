@@ -33,7 +33,7 @@ import logging
 import re
 import uuid
 from collections.abc import Iterable
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from fastapi import UploadFile
 from sqlalchemy import and_, func, or_, select, update
@@ -50,6 +50,7 @@ from app.core.kv import get_kv
 from app.core.ratelimit import check_limit
 from app.core.storage import get_private_storage
 from app.models import (
+    ChatReceiptMark,
     Contract,
     Conversation,
     ConversationMember,
@@ -682,12 +683,37 @@ def _is_request(conv: Conversation) -> bool:
     return conv.request_state not in _KNOWN
 
 
+async def _receipt_audience(db: AsyncSession, conv: Conversation, member_id: uuid.UUID, *, read: bool) -> list[uuid.UUID]:
+    """Who hears that `member_id` received / read: the other members; for "read" only those who share read receipts
+    themselves (off = you neither send nor see). Nobody while the chat is a request."""
+    if _is_request(conv):
+        return []
+    others = [u for u in await member_ids(db, conv.id) if u != member_id]
+    if read and others:
+        others = list((await db.execute(select(User.id).where(User.id.in_(others), User.chat_read_receipts.is_(True)))).scalars())
+    return others
+
+
+def _advance(db: AsyncSession, member: ConversationMember, kind: str, old: int, new: int) -> dict | None:
+    """Record a forward move of a member's delivered / read point; the event to send, or None if nothing moved."""
+    if new <= old:
+        return None
+    now = utcnow()
+    db.add(ChatReceiptMark(conversation_id=member.conversation_id, user_id=member.user_id, kind=kind, seq=new, at=now))
+    return {"type": f"message.{kind}", "conversation_id": str(member.conversation_id), "seq": new, "at": now.isoformat()}
+
+
 async def mark_read(db: AsyncSession, member: ConversationMember, seq: int | None, user: User | None = None) -> None:
+    """Read everything up to `seq` (default: all): the mark-range-read. Points only move forward (an older tab
+    cannot move them back); reading also counts as delivered."""
     conv = (await db.execute(select(Conversation).where(Conversation.id == member.conversation_id))).scalar_one()
     upto = conv.last_seq if seq is None else min(seq, conv.last_seq)
+    old_read, old_delivered = member.last_read_seq or 0, member.last_delivered_seq or 0
     member.last_read_at = utcnow()
-    member.last_read_seq = max(member.last_read_seq or 0, upto)
-    member.last_delivered_seq = max(member.last_delivered_seq or 0, member.last_read_seq)
+    member.last_read_seq = max(old_read, upto)
+    member.last_delivered_seq = max(old_delivered, member.last_read_seq)
+    delivered_event = _advance(db, member, "delivered", old_delivered, member.last_delivered_seq)
+    read_event = _advance(db, member, "read", old_read, member.last_read_seq)
     notes = (await db.execute(select(Notification).where(Notification.user_id == member.user_id, Notification.type.in_(("message", "message_request")), Notification.read_at.is_(None)))).scalars()
     for n in notes:
         if n.payload.get("conversation_id") == str(member.conversation_id):
@@ -695,21 +721,61 @@ async def mark_read(db: AsyncSession, member: ConversationMember, seq: int | Non
     events.queue(db, [member.user_id], {"type": "read", "conversation_id": str(member.conversation_id), "seq": member.last_read_seq})  # my other tabs
     if user is None:
         user = (await db.execute(select(User).where(User.id == member.user_id))).scalar_one()
-    if user.chat_read_receipts and not _is_request(conv):
-        others = [u for u in await member_ids(db, conv.id) if u != user.id]
-        events.queue(db, others, {"type": "receipt", "conversation_id": str(conv.id)})
+    if delivered_event:
+        events.queue(db, await _receipt_audience(db, conv, user.id, read=False), delivered_event)
+    if read_event and user.chat_read_receipts:
+        events.queue(db, await _receipt_audience(db, conv, user.id, read=True), read_event)
     await db.commit()
 
 
 async def mark_delivered(db: AsyncSession, member: ConversationMember, seq: int) -> None:
     conv = (await db.execute(select(Conversation).where(Conversation.id == member.conversation_id))).scalar_one()
     upto = min(seq, conv.last_seq)
-    if upto <= (member.last_delivered_seq or 0):
+    event = _advance(db, member, "delivered", member.last_delivered_seq or 0, upto)
+    if event is None:
         return
     member.last_delivered_seq = upto
-    if not _is_request(conv):
-        others = [u for u in await member_ids(db, conv.id) if u != member.user_id]
-        events.queue(db, others, {"type": "receipt", "conversation_id": str(conv.id)})
+    events.queue(db, await _receipt_audience(db, conv, member.user_id, read=False), event)
+    await db.commit()
+
+
+async def receipt(db: AsyncSession, user: User, conv_id: uuid.UUID, message_id: uuid.UUID) -> dict:
+    """When my message reached / was seen by everyone else in the chat (None until all have). "Seen" only when
+    both sides share read receipts, as for the ticks. Only for my own message (someone else's: not found)."""
+    await get_member(db, conv_id, user.id)
+    msg = (await db.execute(select(Message).where(Message.id == message_id, Message.conversation_id == conv_id, Message.sender_id == user.id))).scalar_one_or_none()
+    if msg is None:
+        raise not_found("message_not_found")
+    conv = (await db.execute(select(Conversation).where(Conversation.id == conv_id))).scalar_one()
+    others = [u for u in await member_ids(db, conv_id) if u != user.id]
+    if _is_request(conv) or not others:
+        return {"delivered_at": None, "read_at": None}
+
+    async def when(kind: str) -> datetime | None:
+        R = ChatReceiptMark
+        rows = dict((await db.execute(
+            select(R.user_id, func.min(R.at)).where(R.conversation_id == conv_id, R.user_id.in_(others), R.kind == kind, R.seq >= msg.seq).group_by(R.user_id)
+        )).all())
+        return max(rows.values()) if len(rows) == len(others) else None
+
+    flags = (await db.execute(select(User.chat_read_receipts).where(User.id.in_(others)))).scalars().all()
+    shared = user.chat_read_receipts and all(flags)
+    return {"delivered_at": await when("delivered"), "read_at": await when("read") if shared else None}
+
+
+_PRIVACY = {"read_receipts": "chat_read_receipts", "show_online": "chat_show_online", "show_typing": "chat_show_typing", "show_last_seen": "chat_show_last_seen"}
+
+
+async def set_privacy(db: AsyncSession, user: User, **switches: bool) -> None:
+    """Change any of the chat privacy switches; each is reciprocal (off = neither send nor see)."""
+    for key, on in switches.items():
+        setattr(user, _PRIVACY[key], bool(on))
+    await db.commit()
+
+
+async def note_offline(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """The person's last live connection closed: "last seen" (shown only to whom both sides allow)."""
+    await db.execute(update(User).where(User.id == user_id).values(last_seen_at=utcnow()))
     await db.commit()
 
 
@@ -824,6 +890,10 @@ async def list_conversations(db: AsyncSession, user: User, limit: int = 100, *, 
     mine, theirs = await blocks_of(db, user.id)
     running = await _running(db, convs)
     online = await realtime.get_broker().online(str(u) for u in await presence_audience(db, user.id))
+    last_seen_ok = set(await presence_audience(db, user.id, User.chat_show_last_seen))
+    last_seen: dict = {}
+    if last_seen_ok:
+        last_seen = {uid: at for uid, at in (await db.execute(select(User.id, User.last_seen_at).where(User.id.in_(last_seen_ok)))).all()}
 
     out = []
     for c in convs:
@@ -841,7 +911,8 @@ async def list_conversations(db: AsyncSession, user: User, limit: int = 100, *, 
             last_message=last.get(c.id),
             participants=[
                 ParticipantOut(id=m.user_id, name=names.get(m.user_id, ("—", AccountType.USER))[0], account_type=names.get(m.user_id, ("—", AccountType.USER))[1],
-                               online=str(m.user_id) in online, blocked_by_me=m.user_id in mine)
+                               online=str(m.user_id) in online, blocked_by_me=m.user_id in mine,
+                               last_seen_at=None if str(m.user_id) in online else last_seen.get(m.user_id))
                 for m in ms
             ],
             can_send=not (who & gone) and (not blocked or c.id in running),
@@ -899,15 +970,16 @@ async def search_people(db: AsyncSession, user: User, q: str, account_type: Acco
 
 
 # ----------------------------------------------------------------- realtime
-async def presence_audience(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+async def presence_audience(db: AsyncSession, user_id: uuid.UUID, flag=User.chat_show_online) -> list[uuid.UUID]:
     """Who may learn that I am online, and whose "online" I may see (it works both ways): people I share a chat with
-    that is not a request, minus blocked pairs, minus anyone (me included) who turned "show online" off."""
-    if not (await db.execute(select(User.chat_show_online).where(User.id == user_id))).scalar_one_or_none():
+    that is not a request, minus blocked pairs, minus anyone (me included) who turned "show online" off.
+    With `flag=User.chat_show_last_seen`: the same for "last seen"."""
+    if not (await db.execute(select(flag).where(User.id == user_id))).scalar_one_or_none():
         return []
     M = ConversationMember
     mine = select(M.conversation_id).join(Conversation, Conversation.id == M.conversation_id).where(M.user_id == user_id, Conversation.request_state.in_(_KNOWN))
     partners = set((await db.execute(
-        select(M.user_id).join(User, User.id == M.user_id).where(M.conversation_id.in_(mine), M.user_id != user_id, User.chat_show_online.is_(True)).distinct()
+        select(M.user_id).join(User, User.id == M.user_id).where(M.conversation_id.in_(mine), M.user_id != user_id, flag.is_(True)).distinct()
     )).scalars())
     a, b = await blocks_of(db, user_id)
     return list(partners - a - b)
@@ -922,7 +994,13 @@ async def typing_audience(db: AsyncSession, conv_id: uuid.UUID, user_id: uuid.UU
     if state not in _KNOWN:
         return []
     a, b = await blocks_of(db, user_id)
-    return list(members - a - b - {user_id})
+    audience = members - a - b - {user_id}
+    if not audience:
+        return []
+    shown = set((await db.execute(select(User.id).where(User.id.in_(audience | {user_id}), User.chat_show_typing.is_(True)))).scalars())
+    if user_id not in shown:  # off: my typing goes nowhere (and I see nobody's: they are filtered the same way)
+        return []
+    return sorted(audience & shown)
 
 
 # ------------------------------------------------------------- block/report

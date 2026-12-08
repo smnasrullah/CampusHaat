@@ -16,7 +16,7 @@ import { setOpenConversation, useLive } from '@/lib/realtime';
 import type { ChatMessage, Quote } from '@/lib/socket';
 import { useAuth } from '@/store/auth';
 import { Composer, type ComposerProps } from './Composer';
-import { dayLabel } from './fmt';
+import { dayLabel, timeFmt } from './fmt';
 import { MessageBubble } from './MessageBubble';
 import { PeopleDialog } from './PeopleDialog';
 import { ReportDialog, type ReportTarget } from './ReportDialog';
@@ -207,10 +207,13 @@ export function Thread({ conv, admin = false, onBack, quickReplies }: { conv: Co
   const attachmentPath = (m: ChatMessage, i: number, thumb: boolean) => `${base}/messages/${m.id}/attachments/${i}${thumb ? '?thumb=true' : ''}`;
   const typers = admin ? [] : typingIn(conv.id).map((id) => names.get(id)).filter(Boolean);
   const link = conv.context_id ? contextPath[conv.kind]?.(conv.context_id) : undefined;
+  const multi = conv.participants.length > 2;
   const online = conv.kind !== 'support' && conv.participants.some((p) => p.online);
+  // one person, offline, who shares "last seen" (the server leaves it out otherwise)
+  const seenAt = !online && conv.participants.length === 1 && conv.kind !== 'support' ? conv.participants[0].last_seen_at : null;
+  const status = typers.length ? t('chat.typing', { name: typers.join(', ') }) : online ? t('chat.online') : seenAt ? t('chat.lastSeen', { time: `${dayLabel(seenAt, t)} ${timeFmt(seenAt)}` }) : conv.kind === 'support' ? t('chat.supportSub') : '';
   const title = conv.kind === 'support' && !admin ? t('chat.adminName') : conv.title ?? '—';
   const awaitingMyAnswer = conv.request_state === 'pending' && !conv.requested_by_me;
-  const multi = conv.participants.length > 2;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
@@ -220,8 +223,8 @@ export function Thread({ conv, admin = false, onBack, quickReplies }: { conv: Co
         <div className="min-w-0 flex-1 px-2">
           <h2 className="truncate font-semibold">{title}</h2>
           <p className="truncate text-xs text-muted-fg" aria-live="polite">
-            {typers.length ? t('chat.typing', { name: typers.join(', ') }) : online ? t('chat.online') : conv.kind === 'support' ? t('chat.supportSub') : ''}
-            {conv.context_label && <>{online || typers.length ? ' · ' : ''}{link ? <Link to={link} className="text-primary underline-offset-2 hover:underline">{conv.context_label}</Link> : conv.context_label}</>}
+            {status}
+            {conv.context_label && <>{status ? ' · ' : ''}{link ? <Link to={link} className="text-primary underline-offset-2 hover:underline">{conv.context_label}</Link> : conv.context_label}</>}
           </p>
         </div>
         {!admin && (

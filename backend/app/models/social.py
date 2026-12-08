@@ -55,6 +55,20 @@ class ConversationMember(Base, IdMixin):
     muted_until: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
+class ChatReceiptMark(Base, IdMixin):
+    """One row each time a member's delivered or read point moves forward: when message `seq` was delivered / seen is
+    the first mark of that kind at or past it ("Seen 14:32"). A range per row, not a row per message. No text."""
+
+    __tablename__ = "chat_receipt_marks"
+    __table_args__ = (Index("ix_chat_receipt_marks_lookup", "conversation_id", "user_id", "kind", "seq"),)
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(10))  # delivered | read
+    seq: Mapped[int] = mapped_column(BigInteger)
+    at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
 class Message(Base, IdMixin):
     """The body is never stored in plain text: body_ct is AES-256-GCM under the conversation's data key
     (key_version), with conversation + message + sender as associated data (core/msgcrypto.py).

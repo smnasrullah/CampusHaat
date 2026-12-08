@@ -62,6 +62,9 @@ class User(Base, IdMixin, TimestampMixin):
     # --- chat privacy (reciprocal: who hides theirs does not see other people's either) ---
     chat_read_receipts: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     chat_show_online: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    chat_show_typing: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    chat_show_last_seen: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # when the last live connection closed
 
     # --- reputation caches (recomputed on each review) ---
     rating_as_seller: Mapped[float] = mapped_column(Float, default=0)

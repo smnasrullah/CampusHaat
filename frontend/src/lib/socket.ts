@@ -9,7 +9,7 @@ export type LiveEvent =
   | { type: 'message'; conversation_id: string; message: ChatMessage }
   | { type: 'message_edited'; conversation_id: string; message: ChatMessage }
   | { type: 'message_deleted'; conversation_id: string; message_id: string; seq: number }
-  | { type: 'receipt'; conversation_id: string }
+  | { type: 'message.delivered' | 'message.read'; conversation_id: string; seq: number; at: string }
   | { type: 'conversation'; conversation_id: string }
   | { type: 'support'; conversation_id: string }
   | { type: 'typing'; conversation_id: string; user_id: string }
