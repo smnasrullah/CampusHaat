@@ -13,15 +13,18 @@ type As = 'buyer' | 'seller' | 'courier';
 
 export function OrdersList({ as: initial = 'buyer', basePath = '/app/orders', allow = ['buyer', 'seller'] }: { as?: As; basePath?: string; allow?: As[] }) {
   const { t } = useTranslation();
+  const nav = useNavigate();
   const [as, setAs] = useState<As>(initial);
+  // a student's two lists have their own addresses; a shop only switches the view
+  const choose = (a: As) => (basePath === '/app/orders' && allow.includes('buyer') ? nav(a === 'seller' ? '/app/sales' : '/app/orders') : setAs(a));
   const query = useQuery({ queryKey: ['orders', as], queryFn: async () => (await api.get<Order[]>('/orders', { params: { as } })).data, refetchInterval: 20000 });
   const next = as === 'buyer' ? { to: '/browse', label: t('nav.browse') } : as === 'seller' ? { to: basePath.startsWith('/shop') ? '/shop/sell' : '/app/sell', label: t('nav.sell') } : { to: '/delivery/requests', label: t('nav.requests') };
   return (
     <div>
-      <PageHeader title={t(as === 'courier' ? 'nav.myJobs' : 'nav.orders')} />
+      <PageHeader title={t(as === 'courier' ? 'nav.myJobs' : as === 'seller' && basePath === '/app/orders' ? 'nav.salesOrders' : 'nav.orders')} />
       {allow.length > 1 && (
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('nav.orders')}>
-          {allow.map((a) => <button type="button" key={a} aria-pressed={as === a} onClick={() => setAs(a)} className="chip min-h-11">{t(`order.tab.${a}`)}</button>)}
+          {allow.map((a) => <button type="button" key={a} aria-pressed={as === a} onClick={() => choose(a)} className="chip min-h-11">{t(`order.tab.${a}`)}</button>)}
         </div>
       )}
       <QueryState query={query} loading={<Loading rows={4} className="h-24" />} empty={<EmptyState icon={<Package className="h-7 w-7" />} title={t('order.empty')} action={<LinkButton to={next.to}>{next.label}</LinkButton>} />}>

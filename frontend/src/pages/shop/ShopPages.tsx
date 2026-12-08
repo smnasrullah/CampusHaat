@@ -79,42 +79,4 @@ export function ShopHome() {
 
 export const ShopOrders = () => <OrdersList as="seller" basePath="/shop/orders" allow={['seller']} />;
 
-export function ShopListings() {
-  const { t } = useTranslation();
-  const me = useAuth((s) => s.me)!;
-  const [q, setQ] = useState('');
-  const query = useQuery({ queryKey: ['my-listings', me.id], queryFn: async () => (await api.get<Page<Listing>>('/listings', { params: { seller_id: me.id, page_size: 100 } })).data });
-  return (
-    <div>
-      <PageHeader title={t('nav.listings')} actions={<LinkButton to="/shop/sell"><PlusCircle className="h-4 w-4" aria-hidden />{t('shop.addListing')}</LinkButton>} />
-      {!query.data && query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : (
-        <QueryState query={query} isEmpty={(d) => !d.items.length} loading={<Loading rows={5} />}
-          empty={<EmptyState icon={<Store className="h-7 w-7" />} title={t('shop.noListings')} action={<LinkButton to="/shop/sell">{t('shop.addListing')}</LinkButton>} />}>
-          {(d) => {
-            const rows = d.items.filter((l) => `${l.title} ${l.author ?? ''} ${l.isbn ?? ''}`.toLowerCase().includes(q.toLowerCase()));
-            return (
-              <div className="space-y-3">
-                <div className="relative max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-fg" aria-hidden /><Input type="search" className="!pl-9" aria-label={t('shop.findListing')} placeholder={t('shop.findListing')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
-                {d.total > d.items.length && <p className="text-sm text-muted-fg">{t('common.showingFirst', { n: num(d.items.length), total: num(d.total) })}</p>}
-                {rows.length ? (
-                  <DataTable label={t('nav.listings')} actionsLabel={t('common.actions')} rows={rows} rowKey={(l) => l.id}
-                    columns={[
-                      { header: t('listing.title'), cell: (l) => {
-                        const Icon = l.kind === 'book' ? BookOpen : Wrench;
-                        return <span className="flex items-center gap-3">{l.images[0] ? <img src={l.images[0].thumb_url} alt="" width={48} height={48} loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-muted"><Icon className="h-5 w-5 text-muted-fg" aria-hidden /></span>}<span className="min-w-0"><span className="block break-words font-semibold">{l.title}</span>{l.author && <span className="block text-xs font-normal text-muted-fg">{l.author}</span>}</span></span>;
-                      } },
-                      { header: t('listing.condition'), cell: (l) => t(`listing.conditions.${l.condition}`) },
-                      { header: t('listing.price'), numeric: true, cell: (l) => taka(l.price) },
-                      { header: t('listing.stock'), numeric: true, cell: (l) => (l.quantity > 0 ? num(l.quantity) : <Badge tone="danger">{t('listing.soldOut')}</Badge>) },
-                    ]}
-                    actions={(l) => <LinkButton to={`/listing/${l.id}`} size="sm" variant="secondary">{t('common.view')}</LinkButton>} />
-                ) : <EmptyState title={t('common.noResults')} action={<Button variant="secondary" onClick={() => setQ('')}>{t('listing.clear')}</Button>} />}
-              </div>
-            );
-          }}
-        </QueryState>
-      )}
-    </div>
-  );
-}
 export const ShopSell = SellForm;

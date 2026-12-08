@@ -262,6 +262,9 @@ export function ListingDetailPage() {
   const local = useLocalName();
   const seller = useQuery({ queryKey: ['seller', member?.seller_id], enabled: !!member && !!me, queryFn: async () => (await api.get<{ display_name: string; rating_as_seller: number; rating_count: number }>(`/users/${member!.seller_id}`)).data });
   usePageMeta({ title: l?.title, description: l && (l.description || l.title), image: l?.images[0]?.url });
+  // one count per visitor per day is the server's job; a failure here is nobody's concern
+  const seen = l && !(member && member.seller_id === me?.id) ? l.id : null;
+  useEffect(() => { if (seen) api.post(`/listings/${seen}/view`).catch(() => {}); }, [seen]);
 
   const chat = useMutation({
     mutationFn: async (x: Listing) => (await api.post<{ id: string }>('/conversations', { other_user_id: x.seller_id, kind: 'listing', context_id: x.id })).data,
@@ -296,6 +299,11 @@ export function ListingDetailPage() {
               <p className="price-tag text-2xl sm:text-3xl">{taka(l.price)}</p>
               <div className="flex flex-wrap gap-2"><Badge tone={l.condition === 'new' ? 'success' : 'muted'}>{t(`listing.conditions.${l.condition}`)}</Badge><Badge>{t(`listing.${l.kind}`)}</Badge>{inst && <Badge tone="primary">{local(inst)}</Badge>}{!own && l.district && <Badge>{local(l.district)}</Badge>}</div>
               <p className="text-sm text-muted-fg">{l.quantity > 0 ? t('listing.inStock', { n: num(l.quantity) }) : t('listing.soldOut')}</p>
+              {mine && own && (
+                <Alert tone={own.status === 'paused' ? 'warn' : 'primary'} action={<LinkButton size="sm" variant="secondary" to={`${me?.account_type === 'shop' ? '/shop' : '/app'}/listings/${l.id}/edit`}>{t('mine.edit')}</LinkButton>}>
+                  {t(own.status === 'paused' ? 'listing.pausedBanner' : 'listing.yours')}
+                </Alert>
+              )}
               {!mine && (
                 <div className="flex flex-wrap gap-3">
                   {own && isMember(me) ? (

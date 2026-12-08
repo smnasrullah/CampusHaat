@@ -9,6 +9,7 @@ import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { CountBadge } from '@/components/CountBadge';
+import { usePublicConfig } from '@/lib/publicConfig';
 import type { AccountType } from '@/store/auth';
 import type { NavConfig, NavItem } from './navConfig';
 
@@ -20,7 +21,7 @@ function readFolded(type: AccountType): string[] {
 /** Letters only, case and Bangla vowel signs kept: "পেমেন্ট" finds "পেমেন্ট যাচাই". */
 const norm = (s: string) => s.toLocaleLowerCase().normalize('NFC').trim();
 
-export function FeatureNav({ type, config, counts, collapsed = false, label, onPick, autoFocusFilter = false }: {
+export function FeatureNav({ type, config, counts, collapsed = false, label, onPick, onReport, autoFocusFilter = false }: {
   type: AccountType;
   config: NavConfig;
   counts: Record<string, number>;
@@ -29,6 +30,8 @@ export function FeatureNav({ type, config, counts, collapsed = false, label, onP
   label: string;
   /** after following a link (the phone sheet closes) */
   onPick?: () => void;
+  /** "Report to admin" was chosen */
+  onReport?: () => void;
   autoFocusFilter?: boolean;
 }) {
   const { t } = useTranslation();
@@ -37,6 +40,7 @@ export function FeatureNav({ type, config, counts, collapsed = false, label, onP
   const [folded, setFolded] = useState<string[]>(() => readFolded(type));
   const list = useRef<HTMLDivElement>(null);
   const big = type === 'delivery';
+  const form = usePublicConfig().data?.feedback_form_url;
 
   const fold = (id: string) => setFolded((f) => {
     const next = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
@@ -47,14 +51,14 @@ export function FeatureNav({ type, config, counts, collapsed = false, label, onP
   const groups = useMemo(() => {
     const needle = norm(q);
     return config.groups
-      .map((g) => ({ ...g, items: needle ? g.items.filter((i) => norm(t(i.label)).includes(needle) || (g.title && norm(t(g.title)).includes(needle))) : g.items }))
+      .map((g) => ({ ...g, items: g.items.filter((i) => (i.kind !== 'feedback' || form) && (!needle || norm(t(i.label)).includes(needle) || (g.title && norm(t(g.title)).includes(needle)))) }))
       .filter((g) => g.items.length > 0);
-  }, [config, q, t]);
+  }, [config, q, t, form]);
 
   /** ↑ ↓ Home End between the entries (links and group headings), as in a menu; Tab still leaves the list. */
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-    const all = [...(list.current?.querySelectorAll<HTMLElement>('a[href], button[aria-expanded]') ?? [])];
+    const all = [...(list.current?.querySelectorAll<HTMLElement>('a[href], button') ?? [])];
     if (!all.length) return;
     const at = all.indexOf(document.activeElement as HTMLElement);
     const to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : e.key === 'ArrowDown' ? (at + 1) % all.length : at <= 0 ? all.length - 1 : at - 1;
@@ -62,18 +66,26 @@ export function FeatureNav({ type, config, counts, collapsed = false, label, onP
     all[to].focus();
   };
 
-  const row = (i: NavItem) => (
-    <li key={i.to}>
-      <NavLink to={i.to} end={i.end} onClick={onPick} title={collapsed ? t(i.label) : undefined}
-        className={({ isActive }) => clsx('relative flex items-center gap-3 rounded-ui-md px-3 text-sm font-medium outline-offset-[-2px]',
-          big ? 'min-h-12' : type === 'admin' ? 'min-h-10' : 'min-h-11', collapsed && 'justify-center px-0',
-          isActive ? 'bg-primary text-primary-fg' : 'hover:bg-muted')}>
-        <i.icon className={clsx('shrink-0', big ? 'h-5 w-5' : 'h-[18px] w-[18px]')} aria-hidden />
-        <span className={clsx('min-w-0 flex-1 truncate', collapsed && 'sr-only')}>{t(i.label)}</span>
-        <CountBadge n={i.badge ? counts[i.badge] ?? 0 : 0} size={collapsed ? 'sm' : 'md'} className={collapsed ? 'absolute -right-0.5 -top-0.5' : undefined} />
-      </NavLink>
-    </li>
+  const rowClass = (active: boolean) => clsx('relative flex w-full items-center gap-3 rounded-ui-md px-3 text-left text-sm font-medium outline-offset-[-2px]',
+    big ? 'min-h-12' : type === 'admin' ? 'min-h-10' : 'min-h-11', collapsed && 'justify-center px-0',
+    active ? 'bg-primary text-primary-fg' : 'hover:bg-muted');
+  const inside = (i: NavItem) => (
+    <>
+      <i.icon className={clsx('shrink-0', big ? 'h-5 w-5' : 'h-[18px] w-[18px]')} aria-hidden />
+      <span className={clsx('min-w-0 flex-1 truncate', collapsed && 'sr-only')}>{t(i.label)}</span>
+      <CountBadge n={i.badge ? counts[i.badge] ?? 0 : 0} size={collapsed ? 'sm' : 'md'} className={collapsed ? 'absolute -right-0.5 -top-0.5' : undefined} />
+    </>
   );
+  const row = (i: NavItem) => {
+    const title = collapsed ? t(i.label) : undefined;
+    return (
+      <li key={i.to}>
+        {i.kind === 'report' ? <button type="button" title={title} className={rowClass(false)} onClick={() => { onPick?.(); onReport?.(); }}>{inside(i)}</button>
+          : i.kind === 'feedback' ? <a href={form ?? undefined} target="_blank" rel="noopener noreferrer" title={title} className={rowClass(false)} onClick={onPick}>{inside(i)}</a>
+            : <NavLink to={i.to} end={i.end ?? i.to === '/app/posts'} onClick={onPick} title={title} className={({ isActive }) => rowClass(isActive)}>{inside(i)}</NavLink>}
+      </li>
+    );
+  };
 
   return (
     <nav aria-label={label} onKeyDown={onKey} className="flex min-h-0 flex-col">

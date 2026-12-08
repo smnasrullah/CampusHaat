@@ -32,6 +32,7 @@ VIEWS_PER_ADDRESS = 20  # counted views of one listing from one address in a day
 ON_SHOW = (S.ACTIVE, S.SOLD)
 
 _LIVE_ORDER = Order.status.notin_(list(TERMINAL))
+_REQUIRED = {"title", "description", "price", "quantity", "condition", "status"}  # null means "leave it"
 
 
 async def _editable(db: AsyncSession, listing_id: uuid.UUID, user: User) -> Listing:
@@ -56,6 +57,7 @@ def _resume(row: Listing) -> None:
 
 async def update_listing(db: AsyncSession, listing_id: uuid.UUID, user: User, changes: dict) -> Listing:
     row = await _editable(db, listing_id, user)
+    changes = {k: v for k, v in changes.items() if v is not None or k not in _REQUIRED}
     status = changes.pop("status", None)
     for k, v in changes.items():
         setattr(row, k, v)
@@ -209,10 +211,14 @@ SORTS = {
 _SEARCHED = (Listing.title, Listing.author, Listing.isbn, Listing.course_code, Listing.brand)
 
 
-async def overview(db: AsyncSession, user: User, *, status: str | None, q: str | None, sort: str, attention: bool, page: int, page_size: int) -> dict:
+async def overview(
+    db: AsyncSession, user: User, *, status: str | None, q: str | None, sort: str, attention: bool, page: int, page_size: int, item: uuid.UUID | None = None
+) -> dict:
     mine = Listing.seller_id == user.id
     where = [mine]
-    if status == "deleted":
+    if item is not None:  # arriving from a notification: that one, whatever its status
+        where.append(Listing.id == item)
+    elif status == "deleted":
         where += [Listing.status == S.ARCHIVED, Listing.archived_at >= utcnow() - RESTORE_FOR]
     else:
         where.append(Listing.status == S(status) if status else Listing.status != S.ARCHIVED)

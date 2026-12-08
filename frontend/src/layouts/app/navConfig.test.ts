@@ -52,3 +52,24 @@ describe('navConfig', () => {
     expect(itemFor(navConfig.delivery, '/nowhere')).toBeUndefined();
   });
 });
+
+describe('the student / teacher menu (Phase 23-1)', () => {
+  const c = navConfig.user;
+  const group = (id: string) => c.groups.find((g) => g.id === id)?.items.map((i) => i.to);
+
+  it('top bar: Browse, Jobs, Sell, My orders, in that order', () => {
+    expect(primaryItems(c).map((i) => i.to)).toEqual(['/browse', '/jobs', '/app/sell', '/app/orders']);
+  });
+
+  it('groups what a person does: buying, selling, jobs, help', () => {
+    expect(group('buy')).toEqual(expect.arrayContaining(['/browse', '/app/cart', '/app/wishlist', '/app/orders']));
+    expect(group('sell')).toEqual(['/app/listings', '/app/sell', '/app/sales', '/app/wallet']);
+    expect(group('jobs')).toEqual(expect.arrayContaining(['/jobs', '/app/posts/new', '/app/posts', '/app/contracts']));
+    expect(group('help')).toEqual(expect.arrayContaining(['/terms', '/privacy', '#report', '#feedback']));
+  });
+
+  it('lights up the deepest page: posting a job is not "My posts"', () => {
+    expect(itemFor(c, '/app/posts/new')?.to).toBe('/app/posts/new');
+    expect(itemFor(c, '/app/listings/abc/edit')?.to).toBe('/app/listings');
+  });
+});

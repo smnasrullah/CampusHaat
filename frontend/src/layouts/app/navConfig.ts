@@ -4,8 +4,8 @@
  * the sidebar, the phone bar, the "More" sheet and the palette never disagree. Phase 23 role prompts edit only this.
  */
 import {
-  BadgeCheck, Bell, Briefcase, ClipboardList, Compass, CreditCard, FileClock, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
-  MessageSquare, Package, PlusCircle, Scale, ScrollText, ShieldCheck, ShoppingCart, Store, Truck, Undo2, Users, Wallet,
+  BadgeCheck, Bell, Briefcase, ClipboardList, Compass, CreditCard, FileClock, FileText, Flag, Gavel, Handshake, Heart, KeyRound, LayoutDashboard, LifeBuoy, Mail,
+  MessageSquare, MessageSquareText, Package, PencilLine, PlusCircle, Receipt, Scale, ScrollText, ShieldCheck, ShoppingCart, Store, Truck, Undo2, Users, Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { SETTINGS_TABS, settingsPath } from '@/pages/settings/tabs';
@@ -22,6 +22,10 @@ export interface NavItem {
   badge?: string;
   /** one of the (at most four) items of the phone's bottom bar; the rest open from "More" */
   bar?: boolean;
+  /** a shorter label for the top bar */
+  short?: string;
+  /** not a page: opens the report dialog, or the feedback form in a new tab (`to` is then just a unique key) */
+  kind?: 'report' | 'feedback';
 }
 export interface NavGroup { id: string; title?: string; items: NavItem[] }
 export interface QuickAction { to: string; label: string; icon: LucideIcon }
@@ -39,39 +43,57 @@ export interface NavConfig {
 
 const item = (to: string, label: string, icon: LucideIcon, extra: Partial<NavItem> = {}): NavItem => ({ to, label, icon, ...extra });
 
-/** Every account type: its messages, its wallet, and each Settings tab (so the drawer's filter finds "Privacy"). */
+const settings = (): NavGroup => ({ id: 'settings', title: 'nav.group.settings', items: SETTINGS_TABS.map((s) => item(settingsPath(s.slug), s.label, s.icon)) });
+
+/** Delivery, shop and admin: their messages, wallet, and each Settings tab (so the drawer's filter finds "Privacy"). */
 const account = (): NavGroup[] => [
   { id: 'account', title: 'nav.group.account', items: [
     item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages' }),
     item('/app/notifications', 'nav.notifications', Bell, { badge: 'notifications' }),
     item('/app/wallet', 'nav.wallet', Wallet),
   ] },
-  { id: 'settings', title: 'nav.group.settings', items: SETTINGS_TABS.map((s) => item(settingsPath(s.slug), s.label, s.icon)) },
+  settings(),
 ];
 
 export const navConfig: Record<AccountType, NavConfig> = {
   user: {
     home: '/app',
     title: 'nav.account',
-    primary: ['/browse', '/jobs', '/app/orders', '/app/sell'],
+    primary: ['/browse', '/jobs', '/app/sell', '/app/orders'],
     groups: [
       { id: 'main', items: [item('/app', 'nav.dashboard', LayoutDashboard, { end: true, bar: true })] },
-      { id: 'shopping', title: 'nav.group.shopping', items: [
+      { id: 'buy', title: 'nav.group.buy', items: [
         item('/browse', 'nav.browse', Compass),
-        item('/app/orders', 'nav.orders', Package, { badge: 'orders', bar: true }),
         item('/app/cart', 'nav.cart', ShoppingCart),
         item('/app/wishlist', 'nav.wishlist', Heart),
-        item('/app/sell', 'nav.sell', PlusCircle, { bar: true }),
+        item('/app/orders', 'nav.myOrdersTracking', Package, { badge: 'orders', bar: true, short: 'nav.orders' }),
       ] },
-      { id: 'work', title: 'nav.group.work', items: [
-        item('/jobs', 'nav.jobs', Briefcase),
+      { id: 'sell', title: 'nav.group.sell', items: [
+        item('/app/listings', 'nav.myListings', Store, { bar: true }),
+        item('/app/sell', 'nav.sellItem', PlusCircle, { bar: true, short: 'nav.sell' }),
+        item('/app/sales', 'nav.salesOrders', Receipt),
+        item('/app/wallet', 'nav.earnings', Wallet),
+      ] },
+      { id: 'jobs', title: 'nav.group.jobs', items: [
+        item('/jobs', 'nav.jobBoard', Briefcase, { short: 'nav.jobs' }),
+        item('/app/posts/new', 'nav.postJob', PencilLine),
         item('/app/posts', 'nav.myPosts', ClipboardList),
         item('/app/contracts', 'nav.contracts', Handshake),
       ] },
-      ...account(),
+      { id: 'messages', title: 'nav.group.messages', items: [
+        item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages' }),
+        item('/app/notifications', 'nav.notifications', Bell, { badge: 'notifications' }),
+      ] },
+      settings(),
+      { id: 'help', title: 'nav.group.help', items: [
+        item('/terms', 'nav.terms', FileText),
+        item('/privacy', 'nav.privacyPolicy', ShieldCheck),
+        item('#report', 'nav.reportAdmin', Flag, { kind: 'report' }),
+        item('#feedback', 'nav.feedbackForm', MessageSquareText, { kind: 'feedback' }),
+      ] },
     ],
     actions: [
-      { to: '/app/sell', label: 'nav.sell', icon: PlusCircle },
+      { to: '/app/sell', label: 'nav.sellItem', icon: PlusCircle },
       { to: '/app/posts/new', label: 'dash.user.postJob', icon: Briefcase },
       { to: '/browse', label: 'nav.browse', icon: ShoppingCart },
     ],

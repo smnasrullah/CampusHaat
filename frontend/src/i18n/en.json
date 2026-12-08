@@ -126,8 +126,22 @@
       "shopping": "Shopping",
       "work": "Work",
       "account": "Account",
-      "settings": "Settings"
-    }
+      "settings": "Settings",
+      "buy": "Buy",
+      "sell": "Sell",
+      "jobs": "Jobs",
+      "messages": "Messages & notifications",
+      "help": "Help & legal"
+    },
+    "sellItem": "Sell an item",
+    "myListings": "My listings",
+    "salesOrders": "Sales orders",
+    "myOrdersTracking": "My orders & tracking",
+    "jobBoard": "Job board",
+    "feedbackForm": "Feedback form (Google Form)",
+    "reportAdmin": "Report to admin",
+    "terms": "Terms",
+    "privacyPolicy": "Privacy policy"
   },
   "role": {
     "user": "Student / Teacher",
@@ -334,7 +348,13 @@
     "noMatch": "Nothing matches",
     "noMatchHint": "Try fewer filters or a shorter search.",
     "noRating": "No ratings yet",
-    "sellerRating": "Rated {{rating}} from {{n}} reviews"
+    "sellerRating": "Rated {{rating}} from {{n}} reviews",
+    "editTitle": "Edit item",
+    "saveChanges": "Save changes",
+    "saved": "Changes saved.",
+    "stockZeroHint": "Zero means sold out.",
+    "pausedBanner": "This item is paused: only you can see this page.",
+    "yours": "This is your item."
   },
   "checkout": {
     "title": "Checkout",
@@ -509,9 +529,7 @@
       "prepare": "To prepare",
       "waiting": "Waiting",
       "moving": "On the way"
-    },
-    "findListing": "Find by title, author or ISBN",
-    "noListings": "Your catalogue is empty"
+    }
   },
   "jobs": {
     "title": "Jobs, tasks & projects",
@@ -1180,7 +1198,8 @@
     "position": "Photo {{n}} of {{total}}",
     "previous": "Previous photo",
     "next": "Next photo",
-    "show": "Show photo {{n}}"
+    "show": "Show photo {{n}}",
+    "coverFirst": "The first photo is the cover."
   },
   "security": {
     "title": "Security",
@@ -2473,5 +2492,94 @@
       "newer": "Newer",
       "older": "Older"
     }
+  },
+  "mine": {
+    "title": "My listings",
+    "sub": "Everything you have posted for sale.",
+    "all": "All",
+    "filter": "Show",
+    "search": "Search your items",
+    "layout": "Layout",
+    "grid": "Cards",
+    "table": "Table",
+    "statusLabel": "Status",
+    "status": {
+      "active": "Active",
+      "paused": "Paused",
+      "sold": "Sold out",
+      "removed": "Removed by admin",
+      "archived": "Deleted"
+    },
+    "sort": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "updated": "Recently changed",
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low",
+      "views": "Most viewed"
+    },
+    "kpi": {
+      "active": "Active items",
+      "value": "Stock value",
+      "orders": "Orders in progress",
+      "attention": "Needs attention",
+      "attentionHint": "Removed, sold out or without a photo"
+    },
+    "stock": "In stock: {{n}}",
+    "views_one": "{{n}} view",
+    "views_other": "{{n}} views",
+    "orders_one": "{{n}} order",
+    "orders_other": "{{n}} orders",
+    "saved": "{{n}} saved",
+    "listed": "Posted {{date}}",
+    "updated": "Changed {{date}}",
+    "col": {
+      "views": "Views",
+      "orders": "Orders",
+      "saved": "Saved",
+      "listed": "Posted",
+      "updated": "Changed"
+    },
+    "reason": "Admin's reason: {{reason}}",
+    "noPhoto": "No photo yet. Items with photos sell faster.",
+    "edit": "Edit",
+    "pause": "Pause",
+    "resume": "Resume",
+    "markSold": "Mark sold",
+    "duplicate": "Duplicate",
+    "share": "Copy link",
+    "view": "Open public page",
+    "preview": "Preview (only you see it)",
+    "delete": "Delete",
+    "restore": "Restore",
+    "more": "More actions for {{title}}",
+    "select": "Select {{title}}",
+    "selected": "{{n}} selected",
+    "clearSelection": "Clear selection",
+    "undo": "Undo",
+    "linkCopied": "Link copied.",
+    "linkFailed": "Could not copy the link.",
+    "done": {
+      "pause": "Paused. Buyers no longer see it.",
+      "resume": "Back on sale.",
+      "mark_sold": "Marked sold.",
+      "delete": "Deleted. You can restore it for 30 days.",
+      "restore": "Restored.",
+      "duplicate": "Copy created. It is paused until you resume it."
+    },
+    "bulkDone": "Items changed: {{n}}",
+    "bulkPartly": "Changed: {{done}}. Not changed: {{failed}}. {{why}}",
+    "ask": {
+      "delete_one": "Delete this item?",
+      "delete_other": "Delete {{n}} items?",
+      "deleteBody": "Buyers will no longer see it. You can restore it for 30 days.",
+      "mark_sold_one": "Mark this item sold?",
+      "mark_sold_other": "Mark {{n}} items sold?",
+      "mark_soldBody": "The stock becomes zero and nobody can order it."
+    },
+    "showAll": "Show all my items",
+    "oneOnly": "Showing the item from your notification.",
+    "empty": "You have not posted anything for sale",
+    "emptyHint": "Post a book or an instrument. It shows up here with its views and orders."
   }
 }

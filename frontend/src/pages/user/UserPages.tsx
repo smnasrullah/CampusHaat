@@ -12,7 +12,8 @@ import { OrdersList } from './OrderPages';
 
 export { UserDashboard } from './UserDashboard';
 
-export const UserOrders = () => <OrdersList />;
+export const UserOrders = () => <OrdersList key="buyer" />;
+export const UserSales = () => <OrdersList key="seller" as="seller" />;
 
 // --------------------------------------------------------------- Profile
 function EffectsSwitch() {

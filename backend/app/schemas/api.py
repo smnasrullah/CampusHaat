@@ -461,14 +461,14 @@ class ListingIn(BaseModel):
     price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     quantity: int = Field(default=1, ge=1, le=1000)
     institution_id: uuid.UUID | None = None
-    department: str | None = None
-    course_code: str | None = None
+    department: str | None = Field(default=None, max_length=120)
+    course_code: str | None = Field(default=None, max_length=40)
     area_id: uuid.UUID | None = None
-    author: str | None = None
-    isbn: str | None = None
-    edition: str | None = None
-    publisher: str | None = None
-    brand: str | None = None
+    author: str | None = Field(default=None, max_length=200)
+    isbn: str | None = Field(default=None, max_length=20)
+    edition: str | None = Field(default=None, max_length=60)
+    publisher: str | None = Field(default=None, max_length=160)
+    brand: str | None = Field(default=None, max_length=120)
     attributes: dict = Field(default_factory=dict)
 
 
@@ -479,6 +479,17 @@ class ListingUpdate(BaseModel):
     quantity: int | None = Field(default=None, ge=0, le=1000)
     condition: Condition | None = None
     status: str | None = Field(default=None, pattern="^(active|paused)$")
+    # optional details: sending null clears them
+    category_id: uuid.UUID | None = None
+    institution_id: uuid.UUID | None = None
+    department: str | None = Field(default=None, max_length=120)
+    course_code: str | None = Field(default=None, max_length=40)
+    area_id: uuid.UUID | None = None
+    author: str | None = Field(default=None, max_length=200)
+    isbn: str | None = Field(default=None, max_length=20)
+    edition: str | None = Field(default=None, max_length=60)
+    publisher: str | None = Field(default=None, max_length=160)
+    brand: str | None = Field(default=None, max_length=120)
 
 
 class ListingImageOut(ORM):

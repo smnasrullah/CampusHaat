@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { num } from '@/i18n';
-import type { ListingImage } from '@/lib/api';
+import { api, errorMessage, type ListingImage } from '@/lib/api';
 import { addPhotos, moveItem, PHOTO_TYPES, MAX_PHOTOS } from '@/lib/photos';
 import { Alert } from './ui';
 
@@ -79,6 +79,68 @@ export function PhotoPicker({ photos, onChange, disabled }: { photos: PickedPhot
           </ul>
         </>
       )}
+    </div>
+  );
+}
+
+/** The photos of an item already posted: add, reorder, remove. Each change is saved at once. */
+export function ListingPhotos({ listingId, initial }: { listingId: string; initial: ListingImage[] }) {
+  const { t } = useTranslation();
+  const [images, setImages] = useState(initial);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const url = `/listings/${listingId}/images`;
+  const change = async (work: () => Promise<void>) => {
+    setProblem('');
+    setBusy(true);
+    try { await work(); } catch (x) { setProblem(errorMessage(x, t)); } finally { setBusy(false); }
+  };
+  const add = (files: FileList | null) => {
+    if (!files?.length) return;
+    const { accepted, error } = addPhotos(Array.from(files), images.length);
+    void change(async () => {
+      for (const file of accepted) {
+        const form = new FormData();
+        form.set('file', file);
+        const { data } = await api.post<ListingImage>(url, form, { timeout: 120_000 });
+        setImages((old) => [...old, data]);
+      }
+      if (error) setProblem(t(`errors.${error}`));
+    });
+  };
+  const move = (from: number, to: number) => change(async () => {
+    setImages((await api.patch<ListingImage[]>(`${url}/order`, { image_ids: moveItem(images, from, to).map((i) => i.id) })).data);
+  });
+  const remove = (image: ListingImage) => change(async () => {
+    await api.delete(`${url}/${image.id}`);
+    setImages((old) => old.filter((i) => i.id !== image.id));
+  });
+  const full = images.length >= MAX_PHOTOS;
+  return (
+    <div className="space-y-3">
+      {problem && <Alert tone="danger">{problem}</Alert>}
+      {images.length > 0 && (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-busy={busy}>
+          {images.map((image, i) => (
+            <li key={image.id} className="overflow-hidden rounded-xl border border-border bg-card">
+              <div className="relative aspect-[4/3] bg-muted">
+                <img src={image.thumb_url} alt={t('photos.alt', { n: num(i + 1) })} width={480} height={360} className="h-full w-full object-contain" />
+                {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-fg">{t('photos.cover')}</span>}
+              </div>
+              <div className="flex justify-between p-1">
+                <button type="button" className={iconButton} disabled={busy || i === 0} onClick={() => void move(i, i - 1)} aria-label={t('photos.moveEarlier', { n: num(i + 1) })}><ChevronLeft className="h-4 w-4" /></button>
+                <button type="button" className={clsx(iconButton, 'text-danger')} disabled={busy} onClick={() => void remove(image)} aria-label={t('photos.remove', { n: num(i + 1) })}><X className="h-4 w-4" /></button>
+                <button type="button" className={iconButton} disabled={busy || i === images.length - 1} onClick={() => void move(i, i + 1)} aria-label={t('photos.moveLater', { n: num(i + 1) })}><ChevronRight className="h-4 w-4" /></button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label className={clsx('btn btn-secondary cursor-pointer', (busy || full) && 'pointer-events-none opacity-55')}>
+        <ImagePlus className="h-4 w-4" aria-hidden />{t('photos.drop')}
+        <input type="file" multiple accept={PHOTO_TYPES.join(',')} className="sr-only" disabled={busy || full} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
+      </label>
+      <p className="text-xs text-muted-fg">{t('photos.hint', { max: num(MAX_PHOTOS) })} {t('photos.coverFirst')}</p>
     </div>
   );
 }

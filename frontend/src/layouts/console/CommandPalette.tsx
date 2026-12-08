@@ -27,7 +27,7 @@ export default function CommandPalette({ open, onClose, groups, actions }: { ope
             </Command.Group>
           )}
           <Command.Group heading={t('palette.go')}>
-            {flat(groups).map((i) => <Command.Item key={i.to} value={`go ${t(i.label)}`} onSelect={pick(i.to)} className={row}><i.icon className="h-4 w-4" aria-hidden />{t(i.label)}</Command.Item>)}
+            {flat(groups).filter((i) => !i.kind).map((i) => <Command.Item key={i.to} value={`go ${t(i.label)}`} onSelect={pick(i.to)} className={row}><i.icon className="h-4 w-4" aria-hidden />{t(i.label)}</Command.Item>)}
           </Command.Group>
         </Command.List>
         <p className="mt-2 border-t border-border pt-2 text-xs text-muted-fg">{t('palette.hint')}</p>

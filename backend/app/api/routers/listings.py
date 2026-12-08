@@ -115,10 +115,11 @@ async def my_listings(
     q: str | None = Query(default=None, max_length=100),
     sort: str = Query(default="newest", pattern="^(newest|oldest|updated|price_asc|price_desc|views)$"),
     attention: bool = False,
+    item: uuid.UUID | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=24, ge=1, le=100),
 ):
-    found = await listings.overview(db, user, status=status, q=q, sort=sort, attention=attention, page=page, page_size=page_size)
+    found = await listings.overview(db, user, status=status, q=q, sort=sort, attention=attention, page=page, page_size=page_size, item=item)
     items = [
         MyListingOut(
             **dict(ListingOut.model_validate(row)), updated_at=row.updated_at, view_count=row.view_count, removed_reason=row.removed_reason,
@@ -175,7 +176,7 @@ _CHANGES = Depends(RateLimit(60, 60, scope="listing_change"))
 
 @router.patch("/{listing_id}", response_model=ListingOut, dependencies=[_CHANGES])
 async def update_listing(listing_id: uuid.UUID, body: ListingUpdate, db: DB, user: SellerUser, request: Request):
-    row = await listings.update_listing(db, listing_id, user, body.model_dump(exclude_unset=True, exclude_none=True))
+    row = await listings.update_listing(db, listing_id, user, body.model_dump(exclude_unset=True))
     await audit(db, "listing.update", user, "listing", listing_id, request)
     return row
 

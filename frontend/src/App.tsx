@@ -37,8 +37,10 @@ const Legal = { Terms: pick(legalM, 'TermsPage'), Privacy: pick(legalM, 'Privacy
 const NotFound = pick(() => import('@/pages/public/NotFoundPage'), 'NotFoundPage');
 const How = pick(() => import('@/pages/public/HowItWorksPage'), 'HowItWorksPage');
 const Credits = pick(() => import('@/pages/public/CreditsPage'), 'CreditsPage');
-const User = { Home: pick(userM, 'UserDashboard'), Orders: pick(userM, 'UserOrders'), Profile: pick(userM, 'ProfilePage') };
+const User = { Home: pick(userM, 'UserDashboard'), Orders: pick(userM, 'UserOrders'), Sales: pick(userM, 'UserSales'), Profile: pick(userM, 'ProfilePage') };
 const Sell = pick(() => import('@/pages/user/SellForm'), 'SellForm');
+const EditListing = pick(() => import('@/pages/user/SellForm'), 'EditListing');
+const MyListings = lazy(() => import('@/pages/user/MyListings').then((m) => ({ default: m.MyListingsPage })));
 const Saved = { Wishlist: pick(savedM, 'WishlistPage'), Cart: pick(savedM, 'CartPage') };
 const Contracts = { List: pick(contractM, 'ContractsPage'), One: pick(contractM, 'ContractPage') };
 const Order = { One: pick(orderM, 'OrderDetailPage'), Return: pick(orderM, 'GatewayReturnPage') };
@@ -61,7 +63,7 @@ const Admin = {
   Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
 };
 const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules') };
-const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Listings: pick(shopM, 'ShopListings'), Sell: pick(shopM, 'ShopSell') };
+const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Sell: pick(shopM, 'ShopSell') };
 
 // /dev/ui: development builds only. import.meta.env.DEV is false in production, so the route and its chunk are dropped.
 const UiGallery = import.meta.env.DEV ? lazy(() => import('@/pages/dev/UiGallery')) : null;
@@ -125,6 +127,9 @@ export default function App() {
             <Route path="cart" element={<Saved.Cart />} />
             <Route path="wishlist" element={<Saved.Wishlist />} />
             <Route path="sell" element={<Sell />} />
+            <Route path="sales" element={<User.Sales />} />
+            <Route path="listings" element={<MyListings />} />
+            <Route path="listings/:id/edit" element={<EditListing />} />
             <Route path="posts" element={<Jobs.Mine />} />
             <Route path="posts/new" element={<Jobs.New />} />
             <Route path="contracts" element={<Contracts.List />} />
@@ -190,7 +195,8 @@ export default function App() {
             <Route index element={<Shop.Home />} />
             <Route path="orders" element={<Shop.Orders />} />
             <Route path="orders/:id" element={<Order.One />} />
-            <Route path="listings" element={<Shop.Listings />} />
+            <Route path="listings" element={<MyListings base="/shop" />} />
+            <Route path="listings/:id/edit" element={<EditListing />} />
             <Route path="sell" element={<Shop.Sell />} />
           </Route>
         </Route>

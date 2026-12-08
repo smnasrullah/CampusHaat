@@ -29,6 +29,7 @@ import { allItems, navConfig, primaryItems } from './navConfig';
 import { useNavCounts } from './useNavCounts';
 
 const AdminShortcuts = lazy(() => import('@/pages/admin/AdminShortcuts'));
+const ReportToAdminDialog = lazy(() => import('@/components/ReportToAdminDialog').then((m) => ({ default: m.ReportToAdminDialog })));
 
 const KEY = 'ch-sidebar';
 const readCollapsed = () => { try { return localStorage.getItem(KEY) === 'collapsed'; } catch { return false; } };
@@ -44,6 +45,7 @@ export function AppShell({ type }: { type: AccountType }) {
   const counts = useNavCounts(type);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [more, setMore] = useState(false);
+  const [report, setReport] = useState(false);
   useRoleSkin(type);
   useRouteFocus(main);
   useArrivalHighlight(main);
@@ -67,7 +69,7 @@ export function AppShell({ type }: { type: AccountType }) {
         <div className={clsx('flex h-16 shrink-0 items-center border-b border-border', collapsed ? 'justify-center' : 'px-5')}>{collapsed ? <Logo to={config.home} compact /> : <Logo to={config.home} />}</div>
         {!collapsed && <p className="px-5 pb-2 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-fg">{t('nav.allFeatures')}</p>}
         <div className={clsx('min-h-0 flex-1 overflow-y-auto px-3 pb-3', collapsed && 'pt-3')}>
-          <FeatureNav type={type} config={config} counts={counts} collapsed={collapsed} label={title} />
+          <FeatureNav type={type} config={config} counts={counts} collapsed={collapsed} label={title} onReport={() => setReport(true)} />
         </div>
         <div className={clsx('border-t border-border p-3 text-sm', collapsed && 'flex flex-col items-center gap-2')}>
           {!collapsed && <><p className="truncate px-1 font-medium">{me?.full_name}</p><AccountTypeBadge className="ml-1 mt-1" /></>}
@@ -89,7 +91,7 @@ export function AppShell({ type }: { type: AccountType }) {
             <kbd className="ml-auto rounded border border-border px-1.5 text-[11px] max-lg:hidden" aria-hidden>Ctrl K</kbd>
           </button>
           <nav aria-label={t('nav.primary')} className="hidden min-w-0 items-center gap-0.5 xl:flex">
-            {primaryItems(config).map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={link}>{t(i.label)}<CountBadge n={i.badge ? counts[i.badge] ?? 0 : 0} size="sm" /></NavLink>)}
+            {primaryItems(config).map((i) => <NavLink key={i.to} to={i.to} end={i.end} className={link}>{t(i.short ?? i.label)}<CountBadge n={i.badge ? counts[i.badge] ?? 0 : 0} size="sm" /></NavLink>)}
           </nav>
           <div className="flex min-w-0 items-center gap-0.5 sm:gap-1.5 lg:ml-auto">
             <LangToggle />
@@ -109,7 +111,7 @@ export function AppShell({ type }: { type: AccountType }) {
         <nav aria-label={t('nav.quick')} className="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden" style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}>
           {bar.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.end} className={({ isActive }) => clsx('relative flex flex-col items-center justify-center gap-1 border-t-2 px-1 text-center text-xs font-medium leading-tight', big ? 'min-h-[4.5rem]' : 'min-h-16', isActive ? 'border-primary bg-primary/12 text-primary' : 'border-transparent text-muted-fg')}>
-              <i.icon className={big ? 'h-7 w-7' : 'h-5 w-5'} aria-hidden /><span className="line-clamp-2">{t(i.label)}</span>
+              <i.icon className={big ? 'h-7 w-7' : 'h-5 w-5'} aria-hidden /><span className="line-clamp-2">{t(i.short ?? i.label)}</span>
               <CountBadge n={i.badge ? counts[i.badge] ?? 0 : 0} size="sm" className="absolute right-3 top-1.5" />
             </NavLink>
           ))}
@@ -121,7 +123,7 @@ export function AppShell({ type }: { type: AccountType }) {
       </div>
 
       <Modal variant="sheet" open={more} onClose={() => setMore(false)} title={t('nav.allFeatures')}>
-        <FeatureNav type={type} config={config} counts={counts} label={title} onPick={() => setMore(false)} />
+        <FeatureNav type={type} config={config} counts={counts} label={title} onPick={() => setMore(false)} onReport={() => setReport(true)} />
         <div className="mt-3 space-y-1 border-t border-border pt-3">
           <NavLink to="/" end className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-muted"><Home className="h-5 w-5" aria-hidden />{t('nav.home')}</NavLink>
           <div className="flex flex-wrap items-center gap-2 px-1 py-1"><AccountTypeBadge /><ThemeToggle /></div>
@@ -129,6 +131,7 @@ export function AppShell({ type }: { type: AccountType }) {
         </div>
       </Modal>
       <PaletteHost groups={config.groups} actions={config.actions} />
+      {report && <Suspense fallback={null}><ReportToAdminDialog open onClose={() => setReport(false)} /></Suspense>}
       {type === 'admin' && <Suspense fallback={null}><AdminShortcuts /></Suspense>}
     </div>
   );

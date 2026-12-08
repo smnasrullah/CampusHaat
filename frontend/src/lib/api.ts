@@ -140,6 +140,10 @@ export interface PublicPosting {
   id: string; post_type: 'job' | 'task' | 'project'; title: string; description_excerpt: string; skills: string[]; budget_min: string | null;
   budget_max: string | null; institution_name: LocalName | null; created_at: string; proposal_count: '0' | '1–5' | '5+';
 }
+export interface MyListing extends Listing {
+  updated_at: string; view_count: number; orders_count: number; open_orders: number; wishlist_count: number; removed_reason: string | null; archived_at: string | null;
+}
+export interface MyListings { items: MyListing[]; total: number; page: number; page_size: number; summary: { active: number; stock_value: string; orders_in_progress: number; needs_attention: number } }
 export interface CategorySection { category: Category; total: number; items: Listing[] }
 export interface CartLine { quantity: number; listing: Listing }
 export interface Participant {

@@ -267,3 +267,32 @@ async def test_stock_cannot_go_negative_in_the_database(client, world):
         row.quantity = -1
         with pytest.raises(IntegrityError):
             await db.commit()
+
+
+async def test_every_detail_can_be_edited_and_optional_ones_cleared(client, world):
+    seller, lid = world["seller"], world["id"]
+    patch = lambda body: client.patch(f"/listings/{lid}", headers=seller["headers"], json=body)  # noqa: E731
+    r = await patch({"publisher": "Kamrul", "course_code": "MATH 101", "department": "EEE", "edition": "3rd"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["publisher"], r.json()["course_code"], r.json()["department"], r.json()["edition"]) == ("Kamrul", "MATH 101", "EEE", "3rd")
+    r = await patch({"author": None, "publisher": None})
+    assert r.json()["author"] is None and r.json()["publisher"] is None and r.json()["course_code"] == "MATH 101"
+    r = await patch({"title": None, "price": None})  # these cannot be cleared: left as they were
+    assert r.status_code == 200 and r.json()["title"] == "Engineering Mathematics Vol 1" and r.json()["price"] == "450.00"
+
+
+@pytest.mark.parametrize("field,length", [("department", 121), ("course_code", 41), ("author", 201), ("isbn", 21), ("edition", 61), ("publisher", 161), ("brand", 121)])
+async def test_over_long_details_are_refused_not_stored(client, world, field, length):
+    seller, lid = world["seller"], world["id"]
+    long = "x" * length
+    assert (await client.patch(f"/listings/{lid}", headers=seller["headers"], json={field: long})).status_code == 422
+    body = {"kind": "book", "title": "Physics", "condition": "good", "price": "10", field: long}
+    assert (await client.post("/listings", headers=seller["headers"], json=body)).status_code == 422
+
+
+async def test_mine_can_show_one_item_and_never_someone_elses(client, world):
+    seller, lid = world["seller"], world["id"]
+    await h.make_listing(client, seller, world["uni"])
+    theirs = (await h.make_listing(client, world["buyer"], world["uni"]))["id"]
+    assert [r["id"] for r in (await mine(client, seller, item=lid))["items"]] == [lid]
+    assert (await mine(client, seller, item=theirs))["items"] == []
