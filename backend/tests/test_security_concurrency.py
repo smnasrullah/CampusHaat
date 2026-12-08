@@ -94,7 +94,8 @@ async def test_sa09_a_recovery_link_gets_one_try_even_in_parallel(client, totp_c
 
 
 async def test_sa13_one_nid_cannot_verify_two_accounts_in_parallel(client, totp_clock):
-    users = [await h.register(client, totp_clock) for _ in range(4)]
+    # NIDs are for delivery and shop accounts only (Phase 19); a student account is refused before any NID check
+    users = [await h.register(client, totp_clock, account_type="delivery") for _ in range(4)]
     rs = await asyncio.gather(*(h.submit_kyc(client, u, "1990123456789") for u in users))
     assert codes(rs) == [201, 409, 409, 409], [r.text for r in rs]
     async with SessionLocal() as db:

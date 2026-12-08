@@ -86,7 +86,7 @@ test('the member menu has the feedback link too', async ({ actors }) => {
   await stubForm(g.context);
   await g.page.goto('/app');
   await g.page.getByRole('button', { name: t('nav.account') }).click();
-  const menu = g.page.getByRole('navigation', { name: t('nav.account') });
+  const menu = g.page.getByRole('dialog', { name: t('nav.account') });
   const link = menu.getByRole('link', { name: /Google Form/ });
   await expect(link).toHaveAttribute('href', FORM);
   await expect(link).toHaveAttribute('target', '_blank');

@@ -26,7 +26,7 @@ test('a notification opens the order it is about, which is highlighted, and is t
 
   await seller.page.goto('/app/notifications');
   await seller.page.getByRole('button', { name: new RegExp(order.order_no) }).first().click();
-  await expect(seller.page).toHaveURL(new RegExp(`/app/orders/${order.id}$`));
+  await expect(seller.page).toHaveURL(new RegExp(`/app/sales/${order.id}$`)); // what I sold lives under Sales orders
   await expect(seller.page.locator('.arrival-highlight')).toHaveCount(1);
   await expect.poll(async () => (await mine())?.read).toBe(true);
 });
@@ -49,7 +49,7 @@ test('the quick messenger: a new message is waiting on the icon; the reply goes 
   expect((await mina.api.post(`/conversations/${conv.id}/request/accept`, {})).ok()).toBe(true);
 
   await mina.page.goto('/app');
-  await mina.page.getByRole('button', { name: new RegExp(`^${t('nav.messages')}`) }).first().click();
+  await mina.page.locator('header').getByRole('button', { name: new RegExp(`^${t('nav.messages')}`) }).first().click(); // the top bar's icon, not the menu group
   const panel = mina.page.getByRole('dialog', { name: t('nav.messages') });
   await panel.getByText(rafi.fullName).first().click();
   await expect(log(mina.page).getByText('Is the chemistry kit still there?')).toBeVisible();
@@ -115,7 +115,7 @@ test('screenshots of the shared core at 390 / 768 / 1280, bn / en, light / dark;
         await expect(page.getByRole('switch').first()).toBeVisible();
         await shot('settings-privacy');
         await page.goto('/app');
-        await page.getByRole('button', { name: new RegExp(`^${tr(lang, 'nav.messages')}`) }).first().click();
+        await page.locator('header').getByRole('button', { name: new RegExp(`^${tr(lang, 'nav.messages')}`) }).first().click();
         await expect(page.getByRole('dialog', { name: tr(lang, 'nav.messages') }).getByText(buyer.fullName).first()).toBeVisible();
         await shot('quick-messenger');
         await page.keyboard.press('Escape');

@@ -15,7 +15,7 @@ export const KNOWN_PATHS: RegExp[] = [
   '/join', '/login', '/register', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login',
   '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel', '/change-password',
   '/delivery/onboarding', '/shop/onboarding',
-  '/app', '/app/orders', '/app/orders/:id', '/app/orders/:id/pay/:method', '/app/sales', '/app/reviews', '/app/proposals', '/app/listings', '/app/listings/:id/edit', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new',
+  '/app', '/app/orders', '/app/orders/:id', '/app/orders/:id/pay/:method', '/app/sales', '/app/sales/:id', '/app/reviews', '/app/proposals', '/app/listings', '/app/listings/:id/edit', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new',
   '/app/contracts', '/app/contracts/:id', '/app/messages', '/app/notifications', '/app/notifications/gone', '/app/profile', '/app/settings', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance', '/app/wallet',
   '/app/kyc', '/app/apply-delivery', '/app/apply-shop',
   '/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/jobs/:id', '/delivery/earnings', '/delivery/rules',

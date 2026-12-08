@@ -64,7 +64,7 @@ test('a member reports, an admin takes it from the Inbox and answers, and the an
 
   // take it, answer with a quick reply (it fills the box; the admin sends it), resolve
   await admin.page.getByRole('button', { name: t('admin.support.reports.assignToMe') }).click();
-  await expect(admin.page.getByText(t('admin.support.reports.updated'))).toBeVisible();
+  await expect(admin.page.getByText(t('admin.support.reports.updated')).first()).toBeVisible();
   await admin.page.getByRole('group', { name: t('admin.support.quick.label') }).getByRole('button', { name: t('admin.support.quick.items.received.title') }).click();
   await expect(composer(admin.page)).toHaveValue(t('admin.support.quick.items.received.text'));
   await composer(admin.page).press('Enter');

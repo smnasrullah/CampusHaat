@@ -11,6 +11,6 @@ export function Crumbs({ config, title }: { config: NavConfig; title: string }) 
   if (!current || pathname === config.home) return null;
   const deeper = pathname.slice(current.to.length).split('/').some(Boolean);
   const trail = [{ label: title, to: config.home }, deeper ? { label: t(current.label), to: current.to } : { label: t(current.label) }];
-  if (deeper) trail.push({ label: t('nav.details') });
+  if (deeper) trail.push({ label: t(pathname.endsWith('/edit') ? 'nav.edit' : 'nav.details') });
   return <div className="mb-3"><Breadcrumb items={trail} /></div>;
 }

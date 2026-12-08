@@ -53,7 +53,7 @@ test('dispute, then an admin refund', async ({ actors, admin }) => {
 
   await buyer.page.reload();
   await expectTimeline(buyer.page, ['placed', 'awaiting_courier_selection', 'awaiting_fee_payment', 'fee_verifying', 'courier_assigned', 'picked_up_by_courier', 'out_for_delivery', 'delivered', 'disputed', 'refunded']);
-  await expect(buyer.page.getByText(t('order.refundStatus.paid'))).toBeVisible();
+  await expect(buyer.page.getByText(t('order.refundStatus.paid'), { exact: true })).toBeVisible();
 
   const money = await json<{ held: string; refunds: { buyer_amount: string; status: string }[] }>(buyer.api.get(`/orders/${order.id}/money`));
   expect(money.refunds).toEqual([expect.objectContaining({ buyer_amount: '530.00', status: 'paid' })]); // item + fee

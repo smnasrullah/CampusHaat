@@ -134,6 +134,7 @@ export default function App() {
             <Route path="wishlist" element={<Saved.Wishlist />} />
             <Route path="sell" element={<Sell />} />
             <Route path="sales" element={<User.Sales />} />
+            <Route path="sales/:id" element={<Order.One />} />
             <Route path="reviews" element={<MyReviews />} />
             <Route path="proposals" element={<MyProposals />} />
             <Route path="listings" element={<MyListings />} />

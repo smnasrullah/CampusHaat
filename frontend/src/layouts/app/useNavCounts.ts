@@ -18,6 +18,10 @@ export function useNavCounts(type: AccountType): Record<string, number> {
   if (type === 'admin') return { messages, notifications, ...(admin.data ?? {}), support_open: adminDash.data?.support_open ?? 0 };
   if (type === 'shop') return { messages, notifications, new: shop.data?.orders_by_status?.placed ?? 0, lowStock: shop.data?.low_stock?.length ?? 0 };
   if (type === 'delivery') return { messages, notifications, requests: requests.data?.length ?? 0, rules: courier.data && !courier.data.rules_acknowledged ? 1 : 0 };
-  const c = user.data?.counts;
-  return { messages, notifications, orders: (c?.to_accept ?? 0) + (c?.to_pay ?? 0) + (c?.to_choose_courier ?? 0) };
+  return { messages, notifications, ...userBadges(user.data?.counts) };
+}
+
+/** A student is buyer and seller: what waits on the buyer goes on My orders, what waits on the seller on Sales orders. */
+export function userBadges(c: { to_accept?: number; to_pay?: number; to_choose_courier?: number } | undefined): { orders: number; sales: number } {
+  return { orders: (c?.to_pay ?? 0) + (c?.to_choose_courier ?? 0), sales: c?.to_accept ?? 0 };
 }

@@ -68,7 +68,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
       { id: 'sell', title: 'nav.group.sell', items: [
         item('/app/listings', 'nav.myListings', Store, { bar: true }),
         item('/app/sell', 'nav.sellItem', PlusCircle, { bar: true, short: 'nav.sell' }),
-        item('/app/sales', 'nav.salesOrders', Receipt),
+        item('/app/sales', 'nav.salesOrders', Receipt, { badge: 'sales' }),
         item('/app/wallet', 'nav.earnings', Wallet),
       ] },
       { id: 'jobs', title: 'nav.group.jobs', items: [

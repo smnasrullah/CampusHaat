@@ -61,3 +61,31 @@ describe('my orders', () => {
     await vi.waitFor(() => expect(cancelled).toBe(1));
   });
 });
+
+describe('an order I sold', () => {
+  it('lives under Sales orders: the list links there and the buyer-side address moves there, keeping the part asked for', async () => {
+    const sold = { ...order('5', 'placed', 'Microscope'), buyer_id: 'u9', seller_id: 'u1' };
+    server.use(http.get('*/api/v1/orders', () => HttpResponse.json([sold])), http.get('*/api/v1/orders/5', () => HttpResponse.json(sold)));
+    const view = renderApp(<OrdersList as="seller" />);
+    expect((await screen.findByText('Microscope')).closest('a')!.getAttribute('href')).toBe('/app/sales/5');
+    view.unmount();
+    renderApp(
+      <Routes>
+        <Route path="/" element={<Navigate to="/app/orders/5#offers" replace />} />
+        <Route path="/app/orders/:id" element={<OrderDetailPage />} />
+        <Route path="/app/sales/:id" element={<p>sales page</p>} />
+      </Routes>,
+    );
+    expect(await screen.findByText('sales page')).toBeTruthy();
+  });
+});
+
+describe('the seller reviews the buyer', () => {
+  it('calls the box by the person reviewed, not "My orders"', async () => {
+    const done = { ...order('6', 'completed', 'Lamp'), buyer_id: 'u9', seller_id: 'u1' };
+    server.use(http.get('*/api/v1/orders/6', () => HttpResponse.json(done)), http.get('*/api/v1/reviews/mine', () => HttpResponse.json([])));
+    renderApp(<Routes><Route path="/" element={<Navigate to="/app/shop-test/6" replace />} /><Route path="/app/shop-test/:id" element={<OrderDetailPage />} /></Routes>);
+    expect(await screen.findByRole('radiogroup', { name: 'Buyer' })).toBeTruthy();
+    expect(screen.queryByRole('radiogroup', { name: 'My orders' })).toBeNull();
+  });
+});

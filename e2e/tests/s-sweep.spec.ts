@@ -96,7 +96,7 @@ test('sweep: screens that need data - listing, order at every step, job, contrac
   };
   const seeAll = async (step: string, orderId: string) => {
     await looks(buyer, [[`${step} buyer`, `/app/orders/${orderId}`]]);
-    await looks(seller, [[`${step} seller`, `/app/orders/${orderId}`]]);
+    await looks(seller, [[`${step} seller`, `/app/sales/${orderId}`]]);
   };
 
   // public screens with real data, for a visitor and for a member

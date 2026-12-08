@@ -3,7 +3,7 @@ import { Clock, MessageSquare, Package, Star, Truck } from 'lucide-react';
 import { StarsGiven } from '@/components/StarsGiven';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CopyButton } from '@/components/shared';
 import { Alert, Badge, Button, EmptyState, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Select, Skeleton, Stepper, Textarea } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -49,7 +49,7 @@ export function OrdersList({ as: initial = 'buyer', basePath = '/app/orders', al
               <ul className="space-y-3">
                 {shown.map((o) => (
                   <li key={o.id}>
-                    <Link to={`${basePath}/${o.id}`} className="card card-hover block space-y-3 p-4">
+                    <Link to={`${as === 'seller' && basePath === '/app/orders' ? '/app/sales' : basePath}/${o.id}`} className="card card-hover block space-y-3 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0 break-words"><p className="font-mono text-sm text-muted-fg">{o.order_no}</p><p className="font-semibold">{o.items.map((i) => i.title_snapshot).join(', ')}</p><p className="text-xs text-muted-fg">{dateFmt(o.created_at)}</p></div>
                         <div className="flex items-center gap-4"><span className="font-bold text-primary">{taka(Number(o.items_total) + Number(o.delivery_fee))}</span><OrderStatusBadge status={o.status} /></div>
@@ -301,6 +301,7 @@ function DisputeWindow({ o, since }: { o: Order; since: string }) {
 export function OrderDetailPage() {
   const { t } = useTranslation();
   const { id } = useParams();
+  const loc = useLocation();
   const me = useAuth((s) => s.me)!;
   const qc = useQueryClient();
   const [err, setErr] = useState('');
@@ -316,6 +317,8 @@ export function OrderDetailPage() {
   });
   if (!o) return <QueryState query={query} loading={<Loading rows={2} className="h-48" />}>{() => null}</QueryState>;
   const isBuyer = o.buyer_id === me.id, isSeller = o.seller_id === me.id, isCourier = o.courier_id === me.id;
+  // a notification or the dashboard names /app/orders/<id>; what I sold lives under Sales orders (menu, crumbs)
+  if (isSeller && me.account_type === 'user' && loc.pathname.startsWith('/app/orders/')) return <Navigate to={`/app/sales/${o.id}${loc.hash}`} state={loc.state} replace />;
   const courierHasStep = isCourier && ['courier_assigned', 'picked_up_by_courier', 'out_for_delivery'].includes(o.status);
   const delivered = o.events.filter((e) => e.to_status === 'delivered').at(-1);
   const btn = (path: string, label: string, variant: 'primary' | 'secondary' | 'danger' = 'primary', body?: object) => <Button variant={variant} loading={act.isPending && act.variables?.path === path} onClick={() => act.mutate({ path, body })}>{label}</Button>;
