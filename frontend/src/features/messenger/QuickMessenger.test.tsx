@@ -75,6 +75,24 @@ describe('the quick messenger', () => {
     expect(within(panel).getByRole('link', { name: '1 message request waiting' }).getAttribute('href')).toBe('/app/messages?box=requests');
   });
 
+  it('the phone sheet says "Messages" once (its own title); the new-chat button has words', async () => {
+    window.matchMedia = ((q: string) => ({ ...mm(q), matches: false })) as typeof window.matchMedia; // a phone
+    const user = userEvent.setup();
+    show();
+    const panel = await openPanel(user);
+    await within(panel).findByRole('button', { name: /Nilkhet Books/ });
+    expect(within(panel).getAllByText('Messages')).toHaveLength(1);
+    expect(within(panel).getByRole('button', { name: 'New chat' }).textContent).toContain('New chat');
+  });
+
+  it('the wide popover, which has no title bar, keeps its heading', async () => {
+    const user = userEvent.setup();
+    show();
+    const panel = await openPanel(user);
+    expect(await within(panel).findByRole('heading', { name: 'Messages' })).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'New chat' }).textContent).toBe(''); // the icon, named by its label
+  });
+
   it('opens a chat and sends a reply without leaving the page (idempotent client_msg_id)', async () => {
     const user = userEvent.setup();
     show();

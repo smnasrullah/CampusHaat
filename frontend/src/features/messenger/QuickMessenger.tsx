@@ -28,7 +28,8 @@ function OpenChat({ id, onBack }: { id: string; onBack: () => void }) {
   return <Thread conv={one.data} onBack={onBack} compact />;
 }
 
-export function QuickMessenger({ onLeave }: { onLeave?: () => void }) {
+/** titled: the container (the phone's sheet) already shows "Messages" as its title, so the list does not repeat it. */
+export function QuickMessenger({ onLeave, titled }: { onLeave?: () => void; titled?: boolean }) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>({ kind: 'list' });
   const { requests } = useUnreadCounts();
@@ -63,8 +64,12 @@ export function QuickMessenger({ onLeave }: { onLeave?: () => void }) {
   return (
     <div className="flex max-h-[min(34rem,calc(100dvh-8rem))] flex-col">
       <div className="flex items-center gap-1 border-b border-border px-2 py-2">
-        <h2 className="flex-1 px-2 font-semibold">{t('msg.title')}</h2>
-        <button type="button" className="icon-btn" onClick={() => setView({ kind: 'find' })} aria-label={t('msg.newChat')} title={t('msg.newChat')}><SquarePen className="h-5 w-5" aria-hidden /></button>
+        {titled
+          ? <Button variant="ghost" size="sm" onClick={() => setView({ kind: 'find' })}><SquarePen className="h-4 w-4" aria-hidden />{t('msg.newChat')}</Button>
+          : <>
+            <h2 className="flex-1 px-2 font-semibold">{t('msg.title')}</h2>
+            <button type="button" className="icon-btn" onClick={() => setView({ kind: 'find' })} aria-label={t('msg.newChat')} title={t('msg.newChat')}><SquarePen className="h-5 w-5" aria-hidden /></button>
+          </>}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {list.isError ? <div className="p-3"><ErrorState compact error={list.error} onRetry={() => void list.refetch()} /></div>

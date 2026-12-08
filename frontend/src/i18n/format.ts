@@ -23,7 +23,7 @@ const valid = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.
 
 export function formatDateTime(iso: string, lang: Lang): string {
   const d = valid(iso);
-  return d ? new Intl.DateTimeFormat(dateLocale(lang), { dateStyle: 'medium', timeStyle: 'short', timeZone: TZ }).format(d) : '—';
+  return d ? new Intl.DateTimeFormat(dateLocale(lang), { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: TZ }).format(d) : '—';
 }
 
 export function formatDate(iso: string, lang: Lang): string {

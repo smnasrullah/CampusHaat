@@ -4,8 +4,8 @@ import { dayKey } from './util';
 const TZ = 'Asia/Dhaka';
 const locale = () => (currentLang() === 'bn' ? 'bn-BD' : 'en-GB');
 
-/** 3:42 pm: the time of a message, in Bangladesh time. */
-export const timeFmt = (iso: string): string => new Intl.DateTimeFormat(locale(), { timeStyle: 'short', timeZone: TZ }).format(new Date(iso));
+/** 15:42: the time of a message, 24-hour Bangladesh time (bn-BD's 12-hour style puts a Latin "AM" after Bangla digits). */
+export const timeFmt = (iso: string): string => new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TZ }).format(new Date(iso));
 
 /** The time for today, otherwise the date: the stamp of a conversation in the list. */
 export const listTime = (iso: string): string => (dayKey(iso) === dayKey(new Date().toISOString()) ? timeFmt(iso) : dayFmt(iso));

@@ -30,5 +30,11 @@ describe('dates', () => {
     expect(formatDateTime(iso, 'en')).toContain('02:30');
     expect(formatDate(iso, 'bn')).toContain('২৮');
   });
+  it('24-hour time in both languages: no Latin AM / PM next to Bangla digits', () => {
+    const afternoon = '2026-12-08T08:32:00Z'; // 14:32 in Dhaka
+    expect(formatDateTime(afternoon, 'bn')).toContain('১৪:৩২');
+    expect(formatDateTime(afternoon, 'en')).toContain('14:32');
+    for (const lang of ['bn', 'en'] as const) expect(formatDateTime(afternoon, lang)).not.toMatch(/AM|PM|am|pm/);
+  });
   it('survives a bad value', () => expect(formatDate('nope', 'en')).toBe('—'));
 });

@@ -10,7 +10,7 @@ import { useUnreadCounts } from '@/lib/realtime';
 import { useIsWide } from '@/lib/useIsWide';
 
 const QuickMessenger = lazy(() => import('./QuickMessenger'));
-const Panel = ({ onLeave }: { onLeave: () => void }) => <Suspense fallback={<div className="p-3"><Loading rows={4} className="h-14" /></div>}><QuickMessenger onLeave={onLeave} /></Suspense>;
+const Panel = ({ onLeave, titled }: { onLeave: () => void; titled?: boolean }) => <Suspense fallback={<div className="p-3"><Loading rows={4} className="h-14" /></div>}><QuickMessenger onLeave={onLeave} titled={titled} /></Suspense>;
 
 function Icon({ unread, ...rest }: { unread: number; ref?: React.Ref<HTMLButtonElement> } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const { t } = useTranslation();
@@ -42,7 +42,7 @@ export function MessagesButton({ className }: { className?: string }) {
     <span className={className}>
       <Icon unread={messages} onClick={() => setOpen(true)} />
       <Modal variant="sheet" open={open} onClose={() => setOpen(false)} title={t('nav.messages')}>
-        {open && <Panel onLeave={() => setOpen(false)} />}
+        {open && <Panel titled onLeave={() => setOpen(false)} />}
       </Modal>
     </span>
   );
