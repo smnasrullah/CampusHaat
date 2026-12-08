@@ -226,14 +226,16 @@ async def my_offers(db: AsyncSession, courier: User) -> list[MyOfferRowOut]:
 
 # ------------------------------------------------------------ proof of handoff
 def handoff_code(order_id: uuid.UUID) -> str:
-    """Four digits the buyer reads to the courier at the door. Derived with the server key: nothing is stored."""
+    """Four digits the buyer reads to the courier at the door, or to the shop at its counter. Derived with the server
+    key: nothing is stored."""
     return f"{int(blind_index(f'handoff:{order_id}')[:12], 16) % 10000:04d}"
 
 
 def buyer_code(order: Order, user: User) -> str:
     if order.buyer_id != user.id:
         raise not_found("order_not_found")
-    if order.status not in ON_THE_ROAD:
+    at_the_counter = order.shop_id is not None and order.status == S.READY_FOR_PICKUP
+    if order.status not in ON_THE_ROAD and not at_the_counter:
         raise conflict("handoff_code_not_available")
     return handoff_code(order.id)
 

@@ -23,6 +23,9 @@ HOME = {AccountType.USER: "/app", AccountType.DELIVERY: "/delivery", AccountType
 LISTINGS = {AccountType.USER: "/app/listings", AccountType.SHOP: "/shop/listings"}
 # a courier reads these in their own console
 COURIER_ROUTES = {"order": "/delivery/jobs/{id}", "wallet": "/delivery/earnings"}
+# so does a shop
+SHOP_ROUTES = {"order": "/shop/orders/{id}"}
+OWN_ROUTES = {AccountType.DELIVERY: COURIER_ROUTES, AccountType.SHOP: SHOP_ROUTES}
 
 Check = Callable[[AsyncSession, User, uuid.UUID | None], Awaitable[bool]]
 
@@ -188,7 +191,7 @@ def route_of(kind: str, target_id: uuid.UUID | None, account_type: AccountType) 
     t = REGISTRY.get(kind)
     if t is None or (t.needs_id and target_id is None):
         return HOME[account_type]
-    route = COURIER_ROUTES.get(kind, t.route) if account_type == AccountType.DELIVERY else t.route
+    route = OWN_ROUTES.get(account_type, {}).get(kind, t.route)
     path = route.replace("{home}", HOME[account_type]).replace("{listings}", LISTINGS.get(account_type, HOME[account_type])).replace("{id}", str(target_id) if target_id else "")
     assert path.startswith("/") and not path.startswith("//")  # noqa: S101  same-origin, always
     return path

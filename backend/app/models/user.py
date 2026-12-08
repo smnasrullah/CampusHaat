@@ -170,6 +170,8 @@ class Shop(Base, IdMixin, TimestampMixin):
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)
     logo_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     opening_hours: Mapped[dict] = mapped_column(JSON, default=dict)
+    # a new order older than this is shown as late on the shop's board (a warning only)
+    accept_within_minutes: Mapped[int] = mapped_column(Integer, default=60, server_default="60")
     rating: Mapped[float] = mapped_column(Float, default=0)
     rating_count: Mapped[int] = mapped_column(Integer, default=0)
 

@@ -25,6 +25,7 @@ from app.models.enums import Condition, ListingKind, ListingStatus, PostStatus, 
 from app.services import postings
 from app.services.geo import area_with_descendants
 from app.services.search_text import normalize, tokens
+from app.services.visibility import SELLER_MAY_SELL
 
 MIN_FUZZY = 3  # shorter words have too few trigrams to compare
 
@@ -91,7 +92,7 @@ async def _page(db: AsyncSession, stmt, order: list, page: int, page_size: int) 
 
 async def _filtered_listings(db: AsyncSession, f: ListingFilters) -> tuple[Any, list]:
     """(what is for sale and matches every filter, best-first ordering of the text query)."""
-    stmt = select(Listing).where(Listing.status == ListingStatus.ACTIVE, Listing.quantity > 0)
+    stmt = select(Listing).where(Listing.status == ListingStatus.ACTIVE, Listing.quantity > 0, SELLER_MAY_SELL)
     relevance: list = []
     if f.q and f.q.strip():
         cond, relevance = await _match(db, Listing, f.q)

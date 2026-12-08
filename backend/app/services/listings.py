@@ -26,6 +26,7 @@ from app.services import money_rules as mr, stock
 from app.services.common import notify
 from app.services.listing_images import owned_listing, remove_files
 from app.services.order_state import TERMINAL
+from app.services.visibility import SELLER_MAY_SELL
 
 RESTORE_FOR = timedelta(days=30)
 VIEWS_PER_ADDRESS = 20  # counted views of one listing from one address in a day (a campus shares addresses)
@@ -56,6 +57,10 @@ def _resume(row: Listing) -> None:
 
 
 _REFERENCES = (("category_id", Category, "unknown_category"), ("institution_id", Institution, "unknown_institution"), ("area_id", Area, "unknown_area"))
+
+
+async def seller_may_sell(db: AsyncSession, listing_id: uuid.UUID) -> bool:
+    return (await db.execute(select(Listing.id).where(Listing.id == listing_id, SELLER_MAY_SELL))).first() is not None
 
 
 async def check_references(db: AsyncSession, data: dict) -> None:
@@ -275,7 +280,7 @@ async def overview(
 # ------------------------------------------------------------------ views
 async def record_view(db: AsyncSession, listing_id: uuid.UUID, viewer: User | None, address: str, browser: str) -> None:
     """Counts a visit once per visitor per day. Silent about everything it does not count."""
-    row = (await db.execute(select(Listing.seller_id).where(Listing.id == listing_id, Listing.status.in_(ON_SHOW)))).first()
+    row = (await db.execute(select(Listing.seller_id).where(Listing.id == listing_id, Listing.status.in_(ON_SHOW), SELLER_MAY_SELL))).first()
     if row is None or (viewer is not None and (viewer.id == row.seller_id or viewer.account_type == AccountType.ADMIN)):
         return
     day = utcnow().date()

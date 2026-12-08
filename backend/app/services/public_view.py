@@ -17,6 +17,7 @@ from app.models.enums import ListingStatus, PostStatus, ProposalStatus, Visibili
 from app.schemas.api import ListingImageOut, NameOut
 from app.schemas.public import ListingPublicDetailOut, ListingPublicOut, PostingPublicDetailOut, PostingPublicOut, SellerPublicOut
 from app.services import places
+from app.services.visibility import SELLER_MAY_SELL
 
 # against copying the whole catalogue: small pages, and only so far down
 PAGE_SIZE = 24
@@ -132,7 +133,7 @@ async def listing_cards(db: AsyncSession, rows: Iterable[Listing]) -> list[Listi
 
 
 async def listing_detail(db: AsyncSession, listing_id: uuid.UUID) -> ListingPublicDetailOut:
-    row = (await db.execute(select(Listing).where(Listing.id == listing_id, Listing.status.in_(ON_SHOW)))).scalar_one_or_none()
+    row = (await db.execute(select(Listing).where(Listing.id == listing_id, Listing.status.in_(ON_SHOW), SELLER_MAY_SELL))).scalar_one_or_none()
     if row is None:
         raise not_found("listing_not_found")
     card = (await listing_cards(db, [row]))[0]
@@ -149,7 +150,7 @@ async def sitemap(db: AsyncSession) -> str:
     base = get_settings().frontend_base_url.rstrip("/")
     stmt = (
         select(Listing.id, Listing.updated_at)
-        .where(Listing.status == ListingStatus.ACTIVE, Listing.quantity > 0)
+        .where(Listing.status == ListingStatus.ACTIVE, Listing.quantity > 0, SELLER_MAY_SELL)
         .order_by(Listing.created_at.desc())
         .limit(SITEMAP_LIMIT)
     )

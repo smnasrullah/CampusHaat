@@ -32,6 +32,7 @@ from app.models.enums import (
 )
 from app.services import chat, ledger, money_rules as mr, order_state, stock
 from app.services.common import notify
+from app.services.visibility import SELLER_MAY_SELL
 
 log = logging.getLogger("campushaat.orders")
 
@@ -96,6 +97,10 @@ async def apply_transition(
 ) -> Order:
     order_state.check_transition(order.status, to, actor, order.fulfillment)
     prev = order.status
+    if prev == S.PLACED and to in (S.SELLER_ACCEPTED, S.AWAITING_COURIER_SELECTION):
+        from app.services.shop import queue as shop_queue  # local import: it reads orders through these rules
+
+        await shop_queue.require_may_accept(db, order)
     order.status = to
     order.events.append(OrderEvent(order_id=order.id, actor_id=actor_id, from_status=prev.value, to_status=to.value, note=note))
     now = utcnow()
@@ -191,6 +196,9 @@ async def place_order(
     if len(sellers) != 1:
         raise bad_request("multi_seller_not_supported", "Create one order per seller")
     seller_id = sellers.pop()
+    allowed = select(Listing.id).where(Listing.id.in_(listings), SELLER_MAY_SELL)
+    if len((await db.execute(allowed)).all()) != len(listings):
+        raise bad_request("listing_unavailable")
     if seller_id == buyer.id:
         raise bad_request("cannot_buy_own_listing")
     if fulfillment == Fulfillment.DELIVERY and (drop_area_id is None or not drop_address_enc):

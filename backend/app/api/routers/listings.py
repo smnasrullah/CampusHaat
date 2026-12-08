@@ -154,6 +154,9 @@ async def get_listing(listing_id: uuid.UUID, db: DB, request: Request, viewer: O
     # taken-down listings are gone for everyone; a paused or deleted one is still its seller's to look at
     if row is None or (row.status not in listings.ON_SHOW and not (row.status in (ListingStatus.PAUSED, ListingStatus.ARCHIVED) and row.seller_id == viewer.id)):
         raise not_found("listing_not_found")
+    # a stopped shop's items are gone for everyone but the shop itself and the admin
+    if row.seller_id != viewer.id and viewer.account_type != AccountType.ADMIN and not await listings.seller_may_sell(db, row.id):
+        raise not_found("listing_not_found")
     return ListingOut.model_validate(row)
 
 

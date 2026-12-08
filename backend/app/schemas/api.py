@@ -741,6 +741,54 @@ class HandoffCodeOut(BaseModel):
     code: str
 
 
+class OpeningHours(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    days: list[Annotated[int, Field(ge=0, le=6)]] = Field(min_length=1, max_length=7)  # 0 = Monday
+    open: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    close: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class ShopProfileIn(BaseModel):
+    """What a shop may change by itself; anything else sent is refused, not ignored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    description: str | None = Field(default=None, max_length=2000)
+    opening_hours: OpeningHours | None = None  # null clears them
+    accept_within_minutes: int | None = Field(default=None, ge=5, le=1440)
+
+
+class ShopProfileOut(BaseModel):
+    name: str
+    slug: str
+    description: str | None
+    address: str
+    area_id: uuid.UUID | None
+    has_trade_license: bool
+    approval_status: str
+    approval_reason: str | None
+    opening_hours: OpeningHours | None
+    accept_within_minutes: int
+    rating: float
+
+
+class ShopOrderOut(OrderOut):
+    buyer_first_name: str = ""
+
+
+class ShopQueueOut(BaseModel):
+    orders: list[ShopOrderOut]
+    accept_within_minutes: int
+
+
+class ShopHistoryOut(BaseModel):
+    items: list[ShopOrderOut]
+    total: int
+    page: int
+    page_size: int
+
+
 class LocalNameOut(ORM):
     name_en: str
     name_bn: str | None = None

@@ -18,6 +18,7 @@ from app.models.enums import (
     PaymentMethod,
 )
 from app.schemas.api import (
+    DeliveredIn,
     FeePaymentIn,
     HandoffCodeOut,
     GatewayCheckoutIn,
@@ -40,6 +41,7 @@ from app.services import gateway_payments as gateway
 from app.services import money_view, payments, payouts
 from app.services import order_service as svc
 from app.services.payment_providers import channel_for
+from app.services.shop import queue as shop_queue
 from app.services import order_state as st
 
 router = APIRouter(tags=["orders"])
@@ -119,9 +121,12 @@ async def ready_for_pickup(order_id: uuid.UUID, db: DB, user: ActiveUser, reques
     return await _act(order_id, S.READY_FOR_PICKUP, db, user, request, must_be=st.SELLER)
 
 
-@router.post("/orders/{order_id}/handover", response_model=OrderOut)
-async def pickup_handover(order_id: uuid.UUID, db: DB, user: ActiveUser, request: Request):
-    return await _act(order_id, S.COMPLETED, db, user, request)
+@router.post("/orders/{order_id}/handover", response_model=OrderOut, dependencies=[Depends(RateLimit(60, 60, "handover"))])
+async def pickup_handover(order_id: uuid.UUID, db: DB, user: ActiveUser, request: Request, body: DeliveredIn | None = None):
+    """A shop sends the buyer's pickup code (or why there is none); others hand over without a body."""
+    order = await svc.get_order(db, order_id)
+    note = await shop_queue.handover_note(order, svc.actor_for(order, user), body)
+    return await _act(order_id, S.COMPLETED, db, user, request, note)
 
 
 @router.post("/orders/{order_id}/confirm-received", response_model=OrderOut)

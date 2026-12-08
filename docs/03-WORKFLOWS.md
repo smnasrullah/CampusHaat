@@ -272,6 +272,14 @@ stateDiagram-v2
   READY_FOR_PICKUP --> COMPLETED: handover confirmed
 ```
 
+**A shop's pickup (Phase 23-3).** When a shop hands over (`POST /orders/{id}/handover`) it sends the buyer's
+4-digit code (`GET /orders/{id}/handoff-code`, buyer only, while the order is ready) or `no_code_reason`; which of the
+two is written on the timeline. Five wrong codes lock code entry. The buyer's own confirmation and a student seller
+need neither. Pickup holds no money, so the code is evidence, not a gate.
+
+**A shop the admin rejected or suspended** (`services/visibility.py`): its items are not shown, searched or ordered, and
+it can accept nothing new; orders it had already accepted can still be finished (`GET /shop/queue` stays readable).
+
 ## 6. Courier bidding + money flow (decisions in `09-ROADMAP-AND-OPEN-DECISIONS.md` items 1–5b)
 ```mermaid
 sequenceDiagram

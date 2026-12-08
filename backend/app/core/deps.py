@@ -167,6 +167,8 @@ MemberUser = Annotated[User, Depends(require_account_type(AccountType.USER))]
 SellerUser = Annotated[User, Depends(require_account_type(AccountType.USER, AccountType.SHOP, approved=True))]
 CourierUser = Annotated[User, Depends(require_account_type(AccountType.DELIVERY, approved=True))]
 ShopUser = Annotated[User, Depends(require_account_type(AccountType.SHOP, approved=True))]
+# a shop account whatever the admin's decision: reading its own counter, so accepted orders can still be finished
+ShopAccount = Annotated[User, Depends(require_account_type(AccountType.SHOP))]
 AdminUser = Annotated[User, Depends(require_account_type(AccountType.ADMIN))]
 
 

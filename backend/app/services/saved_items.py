@@ -12,12 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import bad_request, not_found
 from app.models import CartItem, Listing, User, Wishlist
 from app.models.enums import ListingStatus
+from app.services.visibility import SELLER_MAY_SELL
 
 MAX_WISHLIST = 200
 MAX_CART = 50
 
 # a deleted or taken-down listing disappears from both lists; sold-out or paused ones stay so the user can see why
-_VISIBLE = Listing.status.notin_([ListingStatus.REMOVED, ListingStatus.ARCHIVED])
+_VISIBLE = Listing.status.notin_([ListingStatus.REMOVED, ListingStatus.ARCHIVED]) & SELLER_MAY_SELL
 
 
 async def _listing(db: AsyncSession, listing_id: uuid.UUID) -> Listing:

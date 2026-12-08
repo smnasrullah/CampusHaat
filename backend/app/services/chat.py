@@ -72,6 +72,7 @@ from app.models.base import utcnow
 from app.models.enums import AccountStatus, AccountType, ContractStatus, ConversationKind, ListingStatus, OrderStatus, ReportStatus, RequestState
 from app.schemas.api import ConversationOut, MessageOut, ParticipantOut, PersonOut, QuoteOut, StartConversationIn, SupportConversationOut
 from app.services import chat_keys, notification_targets, order_state, postings
+from app.services.visibility import SELLER_MAY_SELL
 
 log = logging.getLogger("campushaat")
 
@@ -241,7 +242,7 @@ async def start_conversation(db: AsyncSession, user: User, body: StartConversati
         raise not_found("user_not_found")  # couriers are not findable outside their orders
     pair = {user.id, other.id}
     if body.kind == ConversationKind.LISTING:
-        listing = (await db.execute(select(Listing).where(Listing.id == body.context_id, Listing.status.in_([ListingStatus.ACTIVE, ListingStatus.SOLD])))).scalar_one_or_none()
+        listing = (await db.execute(select(Listing).where(Listing.id == body.context_id, Listing.status.in_([ListingStatus.ACTIVE, ListingStatus.SOLD]), SELLER_MAY_SELL))).scalar_one_or_none()
         if listing is None:
             raise not_found("listing_not_found")
         if listing.seller_id not in pair:
