@@ -2100,23 +2100,6 @@
       }
     }
   },
-  "tour": {
-    "offer": "New here? Take a short tour of the main buttons.",
-    "start": "Take a tour",
-    "label": "Site tour",
-    "skip": "Skip",
-    "next": "Next",
-    "back": "Back",
-    "done": "Done",
-    "of": "{{n}} of {{total}}",
-    "steps": {
-      "search": { "t": "Search", "d": "Type a title, author or ISBN. Suggestions appear as you type." },
-      "categories": { "t": "Categories", "d": "Open the list of categories to jump straight to books, instruments and more." },
-      "cart": { "t": "Your cart", "d": "Whatever you add waits here until you check out." },
-      "theme": { "t": "Light or dark", "d": "Choose a light or dark look, or follow your phone." },
-      "messages": { "t": "Messages and account", "d": "Chats with buyers, sellers and couriers, your orders and settings. Sign in to use them." }
-    }
-  },
   "footer": {
     "trustNid": "Checked couriers and shops",
     "trustNidText": "Every account signs in with an authenticator. Couriers and shops start only after an admin checks their NID.",

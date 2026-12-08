@@ -9,6 +9,7 @@ import { CursorFX } from './components/fx/CursorFX';
 import { i18nReady } from './i18n';
 import './index.css';
 import { RealtimeProvider } from './lib/realtime';
+import { clearRetiredStorage } from './lib/retiredStorage';
 import { bootstrapSession } from './lib/session';
 import { ThemeProvider } from './theme/ThemeProvider';
 
@@ -19,6 +20,7 @@ const qc = new QueryClient({
   },
 });
 void bootstrapSession();
+clearRetiredStorage();
 
 void i18nReady.then(() => {
   createRoot(document.getElementById('root')!).render(

@@ -36,11 +36,11 @@ export function TabBar() {
               style={{ width: `${100 / SLOTS}%`, transform: `translateX(${active * 100}%) scaleX(0.5)` }} />
           )}
           <Link to="/" className={item} aria-current={active === 0 ? 'page' : undefined}><Home className={clsx('h-5 w-5', tone(0))} aria-hidden />{label(0, t('nav.home'))}</Link>
-          <button type="button" className={item} onClick={() => setCats(true)} aria-haspopup="dialog" data-tour="categories"><LayoutGrid className={clsx('h-5 w-5', tone(1))} aria-hidden />{label(1, t('megaMenu.title'))}</button>
+          <button type="button" className={item} onClick={() => setCats(true)} aria-haspopup="dialog"><LayoutGrid className={clsx('h-5 w-5', tone(1))} aria-hidden />{label(1, t('megaMenu.title'))}</button>
           <Link to={gate('/app/sell')} className={item} aria-current={active === 2 ? 'page' : undefined}>
             <span className="grid h-8 w-11 place-items-center rounded-ui-md bg-primary text-primary-fg"><Plus className="h-5 w-5" aria-hidden /></span>{label(2, t('nav.sell'))}
           </Link>
-          <Link to={gate('/app/messages')} className={item} aria-current={active === 3 ? 'page' : undefined} data-tour="messages">
+          <Link to={gate('/app/messages')} className={item} aria-current={active === 3 ? 'page' : undefined}>
             <MessageSquare className={clsx('h-5 w-5', tone(3))} aria-hidden />{label(3, t('nav.messages'))}
             {unread > 0 && <><span className="absolute right-[calc(50%-1.25rem)] top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-fg" aria-hidden>{num(unread)}</span><span className="sr-only">({num(unread)})</span></>}
           </Link>

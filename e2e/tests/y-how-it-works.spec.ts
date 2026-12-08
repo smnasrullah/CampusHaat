@@ -1,7 +1,7 @@
 /**
  * Phase 20, task 1 in real browsers: the animated "How CampusHaat works" for each kind of account (scroll, buttons, keys),
- * the same story as plain cards with reduced motion, the compact version on the home page, and the guided tour.
- * Screenshots (3 scroll positions per role, the reduced-motion cards, the tour) go to E2E_SHOTS when it is set.
+ * the same story as plain cards with reduced motion and the compact version on the home page.
+ * Screenshots (3 scroll positions per role, the reduced-motion cards) go to E2E_SHOTS when it is set.
  */
 import type { Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -116,53 +116,4 @@ test('the home page tells the short story in place and links to the full one', a
   await expect(section.getByRole('heading', { level: 3, name: title('shop', 'main', 'signup') })).toBeVisible();
   await section.getByRole('link', { name: t('how.seeAll') }).click();
   await expect(g.page).toHaveURL(/\/how-it-works$/);
-});
-
-test('the guided tour: opened from the header, Next / Back, Esc, remembered', async ({ actors }) => {
-  const g = await actors.guest({ lang: 'en', viewport: DESKTOP, ...MOVING });
-  await g.page.goto('/');
-  await g.page.getByRole('button', { name: t('tour.start') }).first().click();
-  const card = g.page.getByRole('dialog', { name: t('tour.steps.search.t') });
-  await expect(card).toBeVisible();
-  await expect(card.getByText(t('tour.of', { n: '1', total: '5' }))).toBeVisible();
-  await shot(g.page, 'tour-1-search');
-  await card.getByRole('button', { name: t('tour.next'), exact: true }).click();
-  await expect(g.page.getByRole('dialog', { name: t('tour.steps.categories.t') })).toBeVisible();
-  await g.page.keyboard.press('ArrowRight');
-  await expect(g.page.getByRole('dialog', { name: t('tour.steps.cart.t') })).toBeVisible();
-  await shot(g.page, 'tour-3-cart');
-  await g.page.getByRole('button', { name: t('tour.back'), exact: true }).click();
-  await expect(g.page.getByRole('dialog', { name: t('tour.steps.categories.t') })).toBeVisible();
-  await g.page.keyboard.press('Escape');
-  await expect(g.page.getByRole('dialog')).toHaveCount(0);
-  expect(await g.page.evaluate(() => localStorage.getItem('ch-tour-seen'))).toBe('1');
-  // it can be taken again, and the last step says Done
-  await g.page.getByRole('button', { name: t('tour.start') }).first().click();
-  for (let i = 0; i < 4; i++) await g.page.getByRole('button', { name: t('tour.next'), exact: true }).click();
-  await g.page.getByRole('button', { name: t('tour.done'), exact: true }).click();
-  await expect(g.page.getByRole('dialog')).toHaveCount(0);
-});
-
-test('the tour on a phone skips what is not there (no theme button) and ends on Messages', async ({ actors }) => {
-  const g = await actors.guest({ lang: 'en', viewport: PHONE, ...MOVING });
-  await g.page.goto('/');
-  await g.page.getByRole('contentinfo').getByRole('button', { name: t('tour.start') }).click();
-  await expect(g.page.getByRole('dialog', { name: t('tour.steps.search.t') })).toBeVisible();
-  await expect(g.page.getByText(t('tour.of', { n: '1', total: '4' }))).toBeVisible();
-  for (let i = 0; i < 3; i++) await g.page.getByRole('button', { name: t('tour.next'), exact: true }).click();
-  await expect(g.page.getByRole('dialog', { name: t('tour.steps.messages.t') })).toBeVisible();
-  await shot(g.page, 'tour-phone-last');
-  await g.page.keyboard.press('Escape');
-});
-
-test('first visit: the tour is offered once, and never again', async ({ actors }) => {
-  const g = await actors.guest({ lang: null, viewport: DESKTOP, ...MOVING }); // lang null: nothing is pre-set, so this is a first visit
-  await g.page.goto('/');
-  await expect(g.page.getByText(tr('bn', 'tour.offer'))).toBeVisible({ timeout: 15_000 });
-  await g.page.getByRole('button', { name: tr('bn', 'tour.start'), exact: true }).last().click();
-  await expect(g.page.getByRole('dialog')).toBeVisible();
-  await g.page.keyboard.press('Escape');
-  await g.page.reload();
-  await g.page.waitForTimeout(5000);
-  await expect(g.page.getByText(tr('bn', 'tour.offer'))).toHaveCount(0);
 });

@@ -233,5 +233,5 @@ e2e/visual/    (console screenshots and their baselines)
 | `frontend/src/components/fx/` | cursor and motion effects |
 | `frontend/src/i18n/` | `bn.json`, `en.json` (keys must exist in both) |
 | `docs/`, `prompts/`, `infra/` | documentation (`BRAND.md` logo rules, `CREDITS.md` image ledger), Claude Code prompt pack, deployment notes |
-| `frontend/src/features/howItWorks/`, `features/tour/`, `components/art/` | the animated story (`flows.json`, scenes, storyboard), the guided tour, original SVG illustrations |
+| `frontend/src/features/howItWorks/`, `components/art/` | the animated story (`flows.json`, scenes, storyboard), original SVG illustrations |
 | `frontend/public/credits.json`, `frontend/public/images/`, `scripts/make-images.py` | photo ledger, the served photos (AVIF/WebP), the converter |
