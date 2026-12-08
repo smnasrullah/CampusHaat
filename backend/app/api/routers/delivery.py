@@ -9,8 +9,9 @@ from app.core.errors import bad_request, forbidden, not_found
 from app.core.ratelimit import check_limit
 from app.models import DeliveryOffer, Order, Payout, User
 from app.models.enums import OfferStatus, OrderStatus as S, PayeeKind
-from app.schemas.api import AddressOut, CourierMeOut, CourierProfileIn, CourierRequestOut, DeliveredIn, DeliveryRuleOut, MyOfferRowOut, OfferIn, OfferOut, OrderOut, PayoutOut
+from app.schemas.api import AddressOut, CourierEarningsOut, CourierMeOut, CourierProfileIn, CourierRequestOut, DeliveredIn, DeliveryRuleOut, MyOfferRowOut, OfferIn, OfferOut, OrderOut, PayoutOut
 from app.services import courier as courier_service
+from app.services import courier_earnings
 from app.services import order_service as svc
 from app.services import order_state as st
 
@@ -97,6 +98,17 @@ async def job_address(order_id: uuid.UUID, db: DB, courier: CourierUser, request
 async def my_payouts(db: DB, courier: CourierUser):
     stmt = select(Payout).where(Payout.payee_id == courier.id, Payout.payee_kind == PayeeKind.COURIER).order_by(Payout.paid_at.desc())
     return (await db.execute(stmt)).scalars().all()
+
+
+@router.get("/delivery/earnings", response_model=CourierEarningsOut, dependencies=[limit("earnings", 60)])
+async def earnings(db: DB, courier: CourierUser):
+    return await courier_earnings.summary(db, courier)
+
+
+@router.get("/delivery/earnings.csv", response_class=Response, dependencies=[limit("earnings_csv", 10)])
+async def earnings_csv(db: DB, courier: CourierUser):
+    body = courier_earnings.to_csv(await courier_earnings.summary(db, courier))
+    return Response(body, media_type="text/csv; charset=utf-8", headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="campushaat-earnings.csv"'})
 
 
 async def _courier_act(order_id: uuid.UUID, to: S, db, courier: User, request: Request, proof: DeliveredIn | None = None) -> OrderOut:

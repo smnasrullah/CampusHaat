@@ -66,7 +66,7 @@ from app.schemas.dashboards import (
     UserDashboard,
     WeekValue,
 )
-from app.services import jobs as jobs_service
+from app.services import courier_earnings, jobs as jobs_service
 from app.services import ledger, listings as listings_service, money_rules as mr
 from app.services.order_state import TERMINAL
 
@@ -228,10 +228,9 @@ async def courier_summary(db: AsyncSession, courier: User) -> CourierDashboard:
     ).scalar_one_or_none()
     days = _last_days(WEEKS * 7)
     weeks = sorted({_monday(d) for d in days})[-WEEKS:]
-    done = (await db.execute(select(Order.completed_at, Order.delivery_fee).where(Order.courier_id == courier.id, Order.status == S.COMPLETED, Order.completed_at.is_not(None)))).all()
     per_week: dict[date, Decimal] = defaultdict(lambda: Z)
-    for at, fee in done:
-        per_week[_monday(_day(at))] += fee
+    for order, net in await courier_earnings.per_order(db, courier.id):  # net: the same figures as pending and paid
+        per_week[_monday(_day(order.completed_at or order.created_at))] += net
     paid = (await db.execute(select(func.coalesce(func.sum(Payout.amount), 0)).where(Payout.payee_id == courier.id, Payout.payee_kind == PayeeKind.COURIER, Payout.status == PayoutStatus.PAID))).scalar_one()
     return CourierDashboard(
         available=dp.available,

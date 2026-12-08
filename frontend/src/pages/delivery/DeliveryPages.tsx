@@ -13,13 +13,13 @@ import { dayLabel } from '@/lib/chartFormat';
 import { useCourierDashboard } from '@/lib/dashboards';
 import { toast } from '@/lib/toast';
 import { OrdersList } from '@/pages/user/OrderPages';
-import { WalletPage } from '@/pages/user/WalletPage';
 import { rulesPending, useAvailability, useCourier, useRequests, type CourierMe } from './common';
 import { RequestCard } from './Requests';
 
 export { DeliveryRequests } from './Requests';
 export { DeliveryOffers } from './Offers';
 export { DeliveryJob } from './Job';
+export { DeliveryEarnings, DeliveryPaidPayouts, DeliveryPendingPayouts } from './Earnings';
 
 /** On / off for new requests: the biggest control on the screen, reachable with a thumb. */
 function Availability({ me }: { me: CourierMe }) {
@@ -110,7 +110,6 @@ export function DeliveryHome() {
 
 export const DeliveryJobs = () => <OrdersList as="courier" basePath="/delivery/jobs" allow={['courier']} />;
 
-export const DeliveryEarnings = () => <WalletPage />;
 
 export function DeliveryRules() {
   const { t, i18n } = useTranslation();

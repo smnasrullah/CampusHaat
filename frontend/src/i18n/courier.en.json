@@ -72,6 +72,25 @@
     "conflict": {
       "order_changed": "This order changed while you were away, so your step was not saved. Check it before going on.",
       "dismiss": "Got it"
+    },
+    "earn": {
+      "title": "Earnings",
+      "all": "Overview",
+      "pendingTab": "Pending",
+      "paidTab": "Paid",
+      "pending": "Waiting for payout",
+      "held": "Held until confirmed",
+      "paid": "Paid to you",
+      "earned": "Earned in all",
+      "rating": "Rating {{rating}} · deliveries: {{n}}",
+      "how": "The admin pays out once a week, when at least {{min}} is waiting. Held money moves to waiting when the buyer confirms or the dispute time ends.",
+      "jobs": "Delivery by delivery",
+      "line": "Fee {{fee}} · platform {{cut}}",
+      "noJobs": "No finished deliveries yet",
+      "noJobsHint": "Each completed delivery appears here with what you received.",
+      "noPayouts": "No payouts yet",
+      "noPayoutsHint": "When the admin sends money, the transaction ID and date appear here.",
+      "csv": "Download CSV"
     }
   }
 }

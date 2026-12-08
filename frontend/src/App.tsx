@@ -65,7 +65,7 @@ const Admin = {
   Rules: pick(adminM, 'AdminRules'), Audit: pick(adminM, 'AdminAudit'), CreateAdmin: pick(adminM, 'AdminCreateAdmin'), Recovery: pick(adminM, 'AdminRecovery'), EmailClaims: pick(adminM, 'AdminEmailClaims'),
   Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
 };
-const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules'), Offers: pick(delivM, 'DeliveryOffers'), Job: pick(delivM, 'DeliveryJob') };
+const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules'), Offers: pick(delivM, 'DeliveryOffers'), Job: pick(delivM, 'DeliveryJob'), Pending: pick(delivM, 'DeliveryPendingPayouts'), Paid: pick(delivM, 'DeliveryPaidPayouts') };
 const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Sell: pick(shopM, 'ShopSell') };
 
 // /dev/ui: development builds only. import.meta.env.DEV is false in production, so the route and its chunk are dropped.
@@ -197,6 +197,8 @@ export default function App() {
             <Route path="jobs" element={<Delivery.Jobs />} />
             <Route path="jobs/:id" element={<Delivery.Job />} />
             <Route path="earnings" element={<Delivery.Earnings />} />
+            <Route path="earnings/pending" element={<Delivery.Pending />} />
+            <Route path="earnings/paid" element={<Delivery.Paid />} />
             <Route path="rules" element={<Delivery.Rules />} />
           </Route>
         </Route>

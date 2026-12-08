@@ -903,6 +903,26 @@ class PayoutAccountOut(BaseModel):
     confirmed_at: datetime
 
 
+class EarningJobOut(BaseModel):
+    order_id: uuid.UUID
+    order_no: str
+    completed_at: datetime | None
+    fee: Decimal
+    platform_cut: Decimal
+    net: Decimal
+
+
+class CourierEarningsOut(BaseModel):
+    earned: Decimal  # everything released to me, net
+    pending: Decimal  # released, not yet paid out
+    held: Decimal  # delivered, waiting for confirmation or the dispute window
+    paid: Decimal
+    rating: float
+    completed_count: int
+    jobs: list[EarningJobOut]
+    payouts: list[PayoutOut]
+
+
 class WalletOut(BaseModel):
     courier_balance: Decimal
     seller_balance: Decimal

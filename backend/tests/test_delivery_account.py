@@ -377,3 +377,46 @@ async def test_a_courier_sees_what_the_job_earns_them(client, totp_clock, settin
     oid, _ = await mf.paid(client, w, fee="60")
     assert (await client.get(f"/orders/{oid}", headers=w["courier"]["headers"])).json()["courier_net"] == "54.00"
     assert (await client.get(f"/orders/{oid}", headers=w["buyer"]["headers"])).json()["courier_net"] is None
+
+
+# ------------------------------------------------------------ earnings
+async def test_earnings_are_what_the_ledger_says_net_of_the_platforms_share(client, totp_clock, settings):
+    settings(delivery_commission_percent=10)
+    w = await mf.world(client, totp_clock)
+    c = w["courier"]["headers"]
+    empty = (await client.get("/delivery/earnings", headers=c)).json()
+    assert (empty["earned"], empty["pending"], empty["held"], empty["paid"], empty["jobs"], empty["payouts"]) == ("0.00", "0.00", "0.00", "0.00", [], [])
+    await mf.completed(client, w, fee="600")
+    await mf.delivered(client, w, fee="100")
+    e = (await client.get("/delivery/earnings", headers=c)).json()
+    assert (e["earned"], e["pending"], e["held"], e["paid"]) == ("540.00", "540.00", "90.00", "0.00")
+    (job,) = e["jobs"]
+    assert (job["fee"], job["platform_cut"], job["net"]) == ("600.00", "60.00", "540.00") and job["order_no"] and job["completed_at"]
+    dash = (await client.get("/dashboard/delivery", headers=c)).json()
+    assert dash["earned"] == "540.00" and sum(float(x["value"]) for x in dash["earnings_by_week"]) == 540.0
+
+    r = await client.post("/wallet/payout-account", headers=c, json={"method": "bkash", "number": "01712345678", "totp_code": h.next_code(totp_clock, w["courier"]["secret"])})
+    assert r.status_code == 200, r.text
+    r = await client.post("/admin/payouts", headers=h.ik(w["admin"]["headers"]), json={"payee_id": w["courier"]["id"], "payee_kind": "courier", "amount": "540.00", "trx_id": "PAYOUT0001"})
+    assert r.status_code in (200, 201), r.text
+    e = (await client.get("/delivery/earnings", headers=c)).json()
+    assert (e["earned"], e["pending"], e["paid"]) == ("540.00", "0.00", "540.00")
+    assert [(p["amount"], p["trx_id"]) for p in e["payouts"]] == [("540.00", "PAYOUT0001")]
+
+    r = await client.get("/delivery/earnings.csv", headers=c)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv") and r.headers["cache-control"] == "no-store"
+    lines = r.text.splitlines()
+    assert lines[0] == "type,date,reference,fee,platform_share,amount" and len(lines) == 3
+    assert lines[1].startswith("delivery,") and lines[1].endswith(",600.00,60.00,540.00")
+    assert lines[2].startswith("payout,") and lines[2].endswith("bKash PAYOUT0001,,,540.00")
+    assert "01712345678" not in r.text
+
+
+async def test_nobody_reads_another_couriers_earnings(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    other = await _other_courier(client, totp_clock, w)
+    await mf.completed(client, w)
+    assert (await client.get("/delivery/earnings", headers=other["headers"])).json()["jobs"] == []
+    assert len((await client.get("/delivery/earnings.csv", headers=other["headers"])).text.splitlines()) == 1
+    for url in ("/delivery/earnings", "/delivery/earnings.csv"):
+        assert (await client.get(url, headers=w["buyer"]["headers"])).status_code == 403
