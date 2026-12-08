@@ -69,8 +69,8 @@ test('delivery order from listing to courier payout', async ({ actors }) => {
     await page.goto('/delivery/requests');
     const card = page.getByRole('listitem').filter({ has: heading(page, title) });
     await button(card, 'delivery.makeOffer').click();
-    await card.getByRole('spinbutton', { name: t('delivery.yourFee') }).fill(fee);
-    await card.getByRole('spinbutton', { name: t('delivery.yourEta') }).fill(minutes);
+    await card.getByRole('textbox', { name: t('courier.offer.fee') }).fill(fee);
+    await card.getByRole('textbox', { name: t('courier.offer.eta') }).fill(minutes);
     await button(card, 'delivery.sendOffer').click();
     await expect(page.getByText(t('delivery.offerSent')).first()).toBeVisible();
   };
@@ -99,13 +99,19 @@ test('delivery order from listing to courier payout', async ({ actors }) => {
   await reached('courier_assigned');
   expect((await buyer.api.order(orderId)).courier_id).toBe(chosen.id);
 
-  // ---- the courier delivers
+  // ---- the courier delivers: each step asks first; the last one takes the code the buyer reads out
   await chosen.page.goto(`/delivery/jobs/${orderId}`);
-  await button(chosen.page, 'order.pickedUp').click();
-  await reached('picked_up_by_courier');
-  await button(chosen.page, 'order.outForDelivery').click();
-  await reached('out_for_delivery');
+  for (const [step, status] of [['order.pickedUp', 'picked_up_by_courier'], ['order.outForDelivery', 'out_for_delivery']] as const) {
+    await button(chosen.page, step).click();
+    await chosen.page.getByRole('dialog').getByRole('button', { name: t('courier.job.yes'), exact: true }).click();
+    await reached(status);
+  }
+  const code = (await buyer.page.getByRole('region', { name: t('order.code.title') }).locator('p.font-mono').innerText()).trim();
+  expect(code).toMatch(/^\d{4}$/);
   await button(chosen.page, 'order.delivered').click();
+  const sheet = chosen.page.getByRole('dialog');
+  await field(sheet, 'courier.handoff.code').fill(code);
+  await button(sheet, 'courier.handoff.confirm').click();
   await reached('delivered');
 
   await button(buyer.page, 'order.confirmReceived').click();
@@ -133,8 +139,8 @@ test('delivery order from listing to courier payout', async ({ actors }) => {
   await expect(dialog).toBeHidden();
   await expect(row(admin.page, payoutTrx)).toBeVisible();
 
-  await chosen.page.reload();
-  await expect(chosen.page.getByText(payoutTrx)).toBeVisible();
+  await chosen.page.goto('/delivery/earnings/paid'); // payouts and their TrxIDs are on the Paid tab
+  await expect(chosen.page.getByText(payoutTrx, { exact: false })).toBeVisible();
 
   // the same history from the API, and the books still balance
   const final: OrderData = await buyer.api.order(orderId);

@@ -105,7 +105,7 @@ export function DeliveryRequests() {
   const blocked = rulesPending(me.data);
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <PageHeader title={t('delivery.requests')} />
+      <PageHeader title={t('nav.requestsArea')} />
       {blocked && <Alert tone="warn" action={<LinkButton to="/delivery/rules">{t('delivery.readRules')}</LinkButton>}>{t('courier.rulesBlock')}</Alert>}
       {me.data && !me.data.on_duty ? <OffDuty me={me.data} /> : (
         <QueryState query={query} loading={<Loading rows={2} grid="grid gap-4 md:grid-cols-2" className="h-56" />}

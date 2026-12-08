@@ -119,6 +119,12 @@ export class Api {
     await json(this.post(`/delivery/requests/${orderId}/offer`, { fee, eta_minutes: minutes }));
   }
 
+  /** The courier's three steps. Without the buyer's code the last one needs a reason (it is written on the timeline). */
+  async deliver(orderId: string, code?: string): Promise<void> {
+    for (const step of ['picked-up', 'out-for-delivery']) await json(this.post(`/orders/${orderId}/courier/${step}`));
+    await json(this.post(`/orders/${orderId}/courier/delivered`, code ? { code } : { no_code_reason: 'buyer was not at home, left with the hall guard' }));
+  }
+
   payFee(orderId: string, from: string, trx = newTrxId()) {
     return this.money(`/orders/${orderId}/fee-payment`, { method: 'bkash', sender_number: from, trx_id: trx });
   }

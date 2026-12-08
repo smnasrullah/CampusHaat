@@ -111,6 +111,16 @@
 
 ## Known gaps / risks
 
+- Phase 23-2 (delivery account, 2026-12-08), left open:
+  - **Existing couriers start switched off.** Availability now takes effect, and the default is off: tell current couriers to switch on (Availability page) or they see no requests.
+  - A **closed** courier or shop account has no in-app way to reach the admin: the sign-in screen gives the reason and points to Help, whose only channel is the optional feedback form. Decide on an appeal channel that needs no sign-in.
+  - Accepted risks from `SECURITY-AUDIT-DELIVERY.md`: the handoff code is evidence, not a gate ("without a code" stays possible); service areas change without re-approval; a queued code or reason sits on the phone until sent; rotating `HMAC_KEY` changes running orders' codes; the new-request notice walks every approved courier per order (query by district when couriers grow).
+  - The offline queue survives a reload, but after a reload without signal the job screen has no order data (nothing about the order is stored on the phone, by design).
+  - No maps, GPS, voice calls or per-order payouts (out of scope); no stored pickup address (the courier asks the seller in the order chat).
+  - Native Bangla review of the courier words (`frontend/src/i18n/courier.bn.json`, the new `notice.*` lines and templates).
+  - First-load JavaScript is 249.4 of 250 kB: the next phase must make room (e.g. move `delivery.*` words into the courier bundle) before adding to the main bundle.
+  - Lighthouse mobile performance was 70–76 before this phase (under the 90 target); this phase promises no regression only.
+
 - Phase 19-5 (bug sweep), what is left (`docs/BUGFIX-LOG.md` has the 11 defects found and fixed, each with its test):
   - **Done from the 19-4 list:** the 360 px theme-menu spec (the public footer is one landmark now), the money property test (decision 41), the 29-minute backend run (now about 8 minutes), the missing admin stats label.
   - **Not reproducible, left as is:** the `a-signup` "rejected" test (10 of 10 runs passed), the user sub-navigation's active tab out of view (the bar scrolls it into view), disabled buttons in dark mode (axe serious / critical is 0 on every screen; disabled controls are exempt from WCAG contrast).

@@ -18,7 +18,8 @@ export const KNOWN_PATHS: RegExp[] = [
   '/app', '/app/orders', '/app/orders/:id', '/app/orders/:id/pay/:method', '/app/sales', '/app/sales/:id', '/app/reviews', '/app/proposals', '/app/listings', '/app/listings/:id/edit', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new',
   '/app/contracts', '/app/contracts/:id', '/app/messages', '/app/notifications', '/app/notifications/gone', '/app/profile', '/app/settings', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance', '/app/wallet',
   '/app/kyc', '/app/apply-delivery', '/app/apply-shop',
-  '/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/jobs/:id', '/delivery/earnings', '/delivery/rules',
+  '/delivery', '/delivery/requests', '/delivery/offers', '/delivery/jobs', '/delivery/jobs/:id', '/delivery/history', '/delivery/earnings', '/delivery/earnings/pending', '/delivery/earnings/paid',
+  '/delivery/rules', '/delivery/profile', '/delivery/availability', '/delivery/status', '/delivery/help',
   '/shop', '/shop/orders', '/shop/orders/:id', '/shop/listings', '/shop/listings/:id/edit', '/shop/sell',
   '/admin', '/admin/kyc', '/admin/recovery', '/admin/email-claims', '/admin/applications', '/admin/payments', '/admin/payouts', '/admin/refunds',
   '/admin/reconciliation', '/admin/orders', '/admin/users', '/admin/reports', '/admin/support', '/admin/contracts', '/admin/rules', '/admin/audit', '/admin/admins',
@@ -28,12 +29,12 @@ export const KNOWN_PATHS: RegExp[] = [
 export const PAGES: Record<'guest' | 'user' | 'delivery' | 'shop' | 'admin', string[]> = {
   guest: ['/', '/browse', '/universities', '/jobs', '/terms', '/privacy', '/help', '/community', '/refunds', '/join', '/login', '/register', '/delivery/login', '/delivery/register', '/shop/login', '/shop/register', '/admin/login', '/forgot', '/claim-email', '/recover', '/recover/verify', '/recover/complete', '/recover/cancel'],
   user: ['/', '/browse', '/jobs', '/app', '/app/orders', '/app/sales', '/app/reviews', '/app/proposals', '/app/listings', '/app/cart', '/app/wishlist', '/app/sell', '/app/posts', '/app/posts/new', '/app/contracts', '/app/messages', '/app/notifications', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance', '/app/wallet', '/change-password'],
-  delivery: ['/delivery', '/delivery/requests', '/delivery/jobs', '/delivery/earnings', '/delivery/rules', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
+  delivery: ['/delivery', '/delivery/requests', '/delivery/offers', '/delivery/jobs', '/delivery/history', '/delivery/earnings', '/delivery/earnings/pending', '/delivery/earnings/paid', '/delivery/rules', '/delivery/profile', '/delivery/availability', '/delivery/status', '/delivery/help', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
   shop: ['/shop', '/shop/orders', '/shop/listings', '/shop/sell', '/app/messages', '/app/notifications', '/app/wallet', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
   admin: ['/admin', '/admin/kyc', '/admin/recovery', '/admin/email-claims', '/admin/applications', '/admin/payments', '/admin/payouts', '/admin/refunds', '/admin/reconciliation', '/admin/orders', '/admin/users', '/admin/reports', '/admin/support', '/admin/contracts', '/admin/rules', '/admin/audit', '/admin/admins', '/app/messages', '/app/notifications', '/app/settings/profile', '/app/settings/security', '/app/settings/sessions', '/app/settings/notifications', '/app/settings/privacy', '/app/settings/appearance'],
 };
 
-const namespaces = (): string[] => ['en', 'audit.en', 'policies.en'].flatMap((f) => Object.keys(JSON.parse(readFileSync(path.join(ROOT, 'frontend', 'src', 'i18n', `${f}.json`), 'utf-8'))));
+const namespaces = (): string[] => ['en', 'audit.en', 'policies.en', 'courier.en'].flatMap((f) => Object.keys(JSON.parse(readFileSync(path.join(ROOT, 'frontend', 'src', 'i18n', `${f}.json`), 'utf-8'))));
 
 export interface Finding { where: string; what: string }
 

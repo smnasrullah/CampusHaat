@@ -120,9 +120,7 @@ test('sweep: screens that need data - listing, order at every step, job, contrac
   const payments = await json<{ id: string; order_id: string }[]>((await admin.api.get('/admin/payments')));
   await json(admin.api.money(`/admin/payments/${payments.find((p) => p.order_id === order.id)!.id}/verify`));
   await looks(courier, [['assigned courier', `/delivery/jobs/${order.id}`]]);
-  await json(courier.api.post(`/orders/${order.id}/courier/picked-up`));
-  await json(courier.api.post(`/orders/${order.id}/courier/out-for-delivery`));
-  await json(courier.api.post(`/orders/${order.id}/courier/delivered`));
+  await courier.api.deliver(order.id, (await json<{ code: string }>(buyer.api.get(`/orders/${order.id}/handoff-code`))).code);
   await seeAll('delivered', order.id);
   await looks(courier, [['courier delivered', `/delivery/jobs/${order.id}`]]);
   await json(buyer.api.post(`/orders/${order.id}/confirm-received`));

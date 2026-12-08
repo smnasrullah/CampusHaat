@@ -81,3 +81,39 @@ each looked at). Same columns as above.
 - Backend: SQLite 924 passed / 29 skipped; `make test-pg` (throwaway PostgreSQL) 950 passed, 1 failed (row 23-17, fixed; that file then 12 / 12), including the 23-1 view-count and stock races. Frontend: 632 / 632.
 - Browser, full `flows` run: 77 passed, 6 failed; after rows 23-16 and the re-run of the failed specs, 2 remained, both older than 23-1: `i-home-theme` (fixed, row 23-18) and `x-cursor-contrast` light (row 23-19). `make e2e-visual`: all 7 differed (the user console by the 23-1 menu; the other consoles and the verification screens still showed the logo and shell from before Phases 20 and 23-0); each new image was looked at, baselines updated in the Linux image, 7 / 7 pass.
 - Migrations 0017 and 0018 on a throwaway PostgreSQL 16: up, `alembic check` (no drift), down to 0016 and up again.
+
+# Bug-fix log — Phase 23-2 (delivery account)
+
+Found by reading the code before building (P1–P9 of the design, `docs/superpowers/specs/2026-12-08-delivery-account-design.md`),
+in the security pass (`SECURITY-AUDIT-DELIVERY.md`, D1) and in the browser sweep (`e2e/tests/zb-delivery-account.spec.ts` on a
+390 px phone with a slow network and an offline stretch, the updated `c-delivery-order` / `f-dispute-refund` / `s-sweep`, and
+144 screenshots in `docs/phase-23-2-screenshots/`, sampled by eye). Same columns as above.
+
+| # | Area | Symptom | Cause | Fix | Regression test |
+|---|------|---------|-------|-----|-----------------|
+| 23-2-1 | Delivery | The courier never got the delivery address: it was stored encrypted and never read back | No endpoint decrypted it for anyone | `GET /delivery/jobs/{id}/address`: assigned courier, only while the job runs, `no-store`, audited, shown on demand | `test_the_assigned_courier_reads_the_address_only_while_the_job_runs`, `test_nobody_else_reads_the_address` |
+| 23-2-2 | Delivery / privacy | A courier could offer on any open order whose id they had, also outside their districts | `make_offer` checked status only | `404 order_not_found` outside the served districts | `test_no_offer_outside_my_service_areas` |
+| 23-2-3 | Delivery / privacy | A chosen but unpaid courier read the buyer's note and everyone's timeline notes | `OrderOut` was the same for every member | `courier.order_out`: no buyer note until the fee is verified, never other people's notes | `test_a_courier_never_reads_other_peoples_notes` |
+| 23-2-4 | Delivery | "Available" changed nothing | Requests and offers ignored it | Off (or outside working hours) = no requests, `400 courier_unavailable` on offer, no request notices; auto-off after 4 idle hours | `test_off_means_no_requests_and_no_offers_but_running_jobs_go_on`, `test_idle_couriers_are_switched_off_but_never_mid_job` |
+| 23-2-5 | Onboarding | A courier reopened after a rejected NID saw no upload form | The onboarding page offered the form only for "no NID yet" | Reopened = form again, with the old reason | `pages/auth/Onboarding.test.tsx` |
+| 23-2-6 | Sign-in | A closed or refused account was told no reason | The reason was not passed on | The reason (only after the correct password) and where to ask | `Onboarding.test.tsx` ("a closed delivery account at sign-in"), `test_a_rejected_application_shows_the_admins_reason_…` |
+| 23-2-7 | Money | Dashboard "earned" was before the platform's share, "pending" and "paid" after it | Two sources | Earnings and the dashboard come from the ledger, net | `test_earnings_are_what_the_ledger_says_net_of_the_platforms_share` |
+| 23-2-8 | Notifications | Order and wallet notices took a courier to `/app/...` pages | One route per kind for every account type | Courier routes `/delivery/jobs/{id}`, `/delivery/earnings`, plus request / rules / availability kinds | `test_every_courier_notice_opens_a_delivery_page`, `test_push_and_email_links_…`, `test_notification_places.py` |
+| 23-2-9 | Abuse | Courier write routes had no rate limit; four read routes neither (D1) | Not added when the routes were written | Per-account limits on every courier route | `test_courier_writes_are_rate_limited`, `test_every_courier_read_is_rate_limited_too` |
+| 23-2-10 | UI copy | The requests page was titled "Open requests" while the menu and breadcrumb said "Requests in my areas" (seen in the screenshots) | The page kept its old heading | The heading uses the menu's words | e2e `h-role-guards` (heading), screenshots |
+
+Test-side problems met in the sweep (no product change):
+- Two specs that both publish delivery rules raced: one courier accepted the rules, then the other spec published newer ones before the offer (`rules_not_acknowledged`). `zb-delivery-account` now publishes rules only on an empty database.
+- On a throttled line the availability switch shows "on" at once (optimistic) while the request is still travelling; the spec now waits for the server before creating the order whose notice it expects.
+- A notification row's accessible name also holds "New:" and the time: the spec finds it by role and name, not by exact text.
+- Payout TrxIDs moved to Earnings → Paid; `c-delivery-order` looks there.
+
+Not reproduced (left as is): in the full browser run the admin sweep saw four `502` answers from the preview proxy and one lost WebSocket handshake, and `za-user-account` "help, policies and the shortcut list" landed on the sign-in page. Both specs passed when run again alone (with `zb` and `s-sweep`, 13 / 13). The courier spec's offline step once reached the server: `context.setOffline()` and the throttling opened two CDP sessions that fought over the page's network conditions; the spec now takes the signal away through the same session that throttles it and waits for `navigator.onLine` to be false.
+
+## Phase 23-2 final run (2026-12-08, this Windows machine)
+- `make lint`: ruff, tsc, i18n (2504 keys in both languages), credits, e2e typecheck: exit 0.
+- Backend: 962 passed, 29 skipped, 4 deselected (14 min, SQLite).
+- Frontend: 741 passed in 76 files with `--maxWorkers=4`. With the default worker count, while other containers were busy, one slow test timed out per run (a different one each time: the command palette, the shop dashboard), and each passed alone: the known timing issue of row 10, not a change in behaviour.
+- Build: exit 0; first-load JavaScript 249.4 kB gzipped (budget 250).
+- Browser: `zb-delivery-account` (390 px, slow network, offline step), `c-delivery-order`, `f-dispute-refund`, `s-sweep` (every new courier screen: no sideways scroll, no raw keys, no dead links, axe serious / critical 0, guard clean), `za-user-account`; full run 81 passed before the fixes above. Visual: the delivery console's baselines were regenerated (new menu, availability switch); the other consoles and the verification screens are unchanged.
+- Screenshots: 144 in `docs/phase-23-2-screenshots/` (12 courier screens × 390 / 768 / 1280 × bn / en × light / dark).

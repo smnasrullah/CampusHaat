@@ -77,6 +77,7 @@ export class Actors {
     await json(u.api.submitKyc(u.fullName));
     await this.admin.approveKyc(u.id);
     await this.admin.approveApplication(u.id);
+    await json(u.api.post('/delivery/availability?available=true')); // a new courier starts switched off
     return u;
   }
 

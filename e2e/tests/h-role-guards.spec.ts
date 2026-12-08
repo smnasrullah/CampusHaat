@@ -33,7 +33,7 @@ test("a courier sees only their own areas and the work inside them", async ({ ac
   expect(await requests(dhaka)).toContain(order.id);
   expect(await requests(chattogram)).not.toContain(order.id);
   await chattogram.page.goto('/delivery/requests');
-  await expect(heading(chattogram.page, t('delivery.requests'))).toBeVisible();
+  await expect(heading(chattogram.page, t('nav.requestsArea'))).toBeVisible();
   await expect(chattogram.page.getByText(listing.title)).toHaveCount(0);
 
   const areas = async (c: typeof dhaka) => (await json<{ service_area_ids: string[] }>(c.api.get('/delivery/me'))).service_area_ids;

@@ -18,7 +18,7 @@ test('dispute, then an admin refund', async ({ actors, admin }) => {
   const sender = newPhone();
   const payment = await json(buyer.api.payFee(order.id, sender));
   await json((await admin.api()).money(`/admin/payments/${payment.id}/verify`));
-  for (const step of ['picked-up', 'out-for-delivery', 'delivered']) await json(courier.api.post(`/orders/${order.id}/courier/${step}`));
+  await courier.api.deliver(order.id);
 
   // ---- the buyer reports a problem
   await buyer.page.goto(`/app/orders/${order.id}`);
