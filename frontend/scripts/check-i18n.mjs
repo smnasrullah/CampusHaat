@@ -18,10 +18,10 @@ const flatten = (o, prefix = '', out = new Map()) => {
   }
   return out;
 };
-// policies.*.json and audit.*.json are loaded only by the screens that show them (src/i18n/policies.ts, audit.ts)
+// policies.*, audit.* and courier.*.json are loaded only by the screens that show them (src/i18n/policies.ts, audit.ts, courier.ts)
 const language = (lang) => {
   const out = new Map();
-  for (const name of [lang, `policies.${lang}`, `audit.${lang}`]) flatten(JSON.parse(read(join(front, `src/i18n/${name}.json`))), '', out);
+  for (const name of [lang, `policies.${lang}`, `audit.${lang}`, `courier.${lang}`]) flatten(JSON.parse(read(join(front, `src/i18n/${name}.json`))), '', out);
   return out;
 };
 const en = language('en');

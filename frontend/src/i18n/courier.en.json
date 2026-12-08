@@ -1,0 +1,37 @@
+{
+  "courier": {
+    "cat": "Kind",
+    "hint": "Usually {{low}}–{{high}} between these areas",
+    "offer": {
+      "change": "Change offer",
+      "withdraw": "Withdraw",
+      "withdrawn": "Offer withdrawn",
+      "line": "{{fee}} · {{eta}} min",
+      "badFee": "Enter a fee above ৳0, with at most two decimals.",
+      "badEta": "Enter whole minutes, from 1 to 10080 (7 days).",
+      "fee": "Your fee (৳)",
+      "eta": "Time needed (minutes)"
+    },
+    "state": {
+      "sent": "Offer sent",
+      "selected": "Chosen",
+      "not_picked": "Not chosen",
+      "withdrawn": "Withdrawn",
+      "closed": "Order closed"
+    },
+    "offers": {
+      "title": "My offers",
+      "empty": "No offers yet",
+      "emptyHint": "Offers you send on requests show here with their outcome."
+    },
+    "off": {
+      "title": "You are unavailable",
+      "hint": "Switch on to see requests in your areas and send offers.",
+      "on": "Switch me on",
+      "hours": "Outside your working hours",
+      "hoursHint": "Requests show from {{start}} to {{end}} on your working days.",
+      "editHours": "Change hours"
+    },
+    "rulesBlock": "Accept the latest delivery rules before sending offers."
+  }
+}
