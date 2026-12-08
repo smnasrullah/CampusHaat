@@ -21,7 +21,7 @@ function Body({ d }: { d: ShopDashboard }) {
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <li><KpiCard className="h-full" icon={ClipboardList} label={t('dash.shop.kpiNew')} value={d.orders_by_status.placed ?? 0} tone={(d.orders_by_status.placed ?? 0) ? 'warn' : 'default'} hint={t('dash.shop.inProgress', { n: num(inProgress) })} to="/shop/orders/incoming" /></li>
         <li><KpiCard className="h-full" icon={Wallet} label={t('dash.shop.kpiSales')} value={taka(d.sales_30d)} hint={t('dash.shop.orders30', { n: num(d.orders_30d) })} series={sales.map((s) => s.sales)} trendLabel={t('dash.shop.salesTrend')} /></li>
-        <li><KpiCard className="h-full" icon={AlertTriangle} label={t('dash.shop.kpiLow')} value={d.low_stock.length} tone={d.low_stock.length ? 'danger' : 'default'} hint={t('dash.shop.lowHint', { n: num(d.low_stock_limit) })} to="/shop/listings" /></li>
+        <li><KpiCard className="h-full" icon={AlertTriangle} label={t('dash.shop.kpiLow')} value={d.low_stock_count} tone={d.low_stock_count ? 'danger' : 'default'} hint={t('dash.shop.lowHint', { n: num(d.low_stock_limit) })} to="/shop/inventory/low" /></li>
         <li><KpiCard className="h-full" icon={MessageSquare} label={t('dash.shop.kpiMessages')} value={unread} tone={unread ? 'warn' : 'default'} to="/app/messages" /></li>
       </ul>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -34,7 +34,7 @@ function Body({ d }: { d: ShopDashboard }) {
             <h2 id="low-h" className="mb-3 text-base font-semibold">{t('dash.shop.low')}</h2>
             {d.low_stock.length ? (
               <ul className="divide-y divide-border">
-                {d.low_stock.map((l) => <li key={l.id} className="flex items-center justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0"><Link to={`/listing/${l.id}`} className="min-w-0 truncate font-medium hover:underline">{l.title}</Link><b className={l.quantity === 0 ? 'text-danger' : 'text-warn'}>{l.quantity === 0 ? t('listing.soldOut') : t('dash.shop.left', { n: num(l.quantity) })}</b></li>)}
+                {d.low_stock.map((l) => <li key={l.id} className="flex items-center justify-between gap-3 py-2 text-sm first:pt-0 last:pb-0"><Link to={`/shop/inventory/${l.id}`} className="min-w-0 truncate font-medium hover:underline">{l.title}</Link><b className={l.quantity === 0 ? 'text-danger' : 'text-warn'}>{l.quantity === 0 ? t('listing.soldOut') : t('dash.shop.left', { n: num(l.quantity) })}</b></li>)}
               </ul>
             ) : <EmptyState icon={<PackageCheck className="h-7 w-7" />} title={t('dash.shop.lowEmpty')} />}
           </section>

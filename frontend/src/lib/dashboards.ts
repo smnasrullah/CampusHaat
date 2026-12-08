@@ -15,6 +15,7 @@ export interface ShopDashboard {
   orders_by_status: Record<string, number>;
   low_stock_limit: number;
   low_stock: { id: string; title: string; quantity: number }[];
+  low_stock_count: number;
   listings_active: number;
   sales_by_day: DayValue[];
   sales_30d: string;

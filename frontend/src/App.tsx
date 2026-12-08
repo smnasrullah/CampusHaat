@@ -66,7 +66,7 @@ const Admin = {
   Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
 };
 const Delivery = { Home: pick(delivM, 'DeliveryHome'), Requests: pick(delivM, 'DeliveryRequests'), Jobs: pick(delivM, 'DeliveryJobs'), Earnings: pick(delivM, 'DeliveryEarnings'), Rules: pick(delivM, 'DeliveryRules'), Offers: pick(delivM, 'DeliveryOffers'), Job: pick(delivM, 'DeliveryJob'), Pending: pick(delivM, 'DeliveryPendingPayouts'), Paid: pick(delivM, 'DeliveryPaidPayouts'), History: pick(delivM, 'DeliveryHistory'), Availability: pick(delivM, 'DeliveryAvailability'), Profile: pick(delivM, 'DeliveryProfile'), Status: pick(delivM, 'DeliveryStatus'), Help: pick(delivM, 'DeliveryHelp') };
-const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Incoming: pick(shopM, 'ShopIncoming'), Preparing: pick(shopM, 'ShopPreparing'), Ready: pick(shopM, 'ShopReady'), Delivery: pick(shopM, 'ShopDelivery'), History: pick(shopM, 'ShopHistory'), Sell: pick(shopM, 'ShopSell') };
+const Shop = { Home: pick(shopM, 'ShopHome'), Orders: pick(shopM, 'ShopOrders'), Incoming: pick(shopM, 'ShopIncoming'), Preparing: pick(shopM, 'ShopPreparing'), Ready: pick(shopM, 'ShopReady'), Delivery: pick(shopM, 'ShopDelivery'), History: pick(shopM, 'ShopHistory'), Sell: pick(shopM, 'ShopSell'), Listings: pick(shopM, 'ShopListings'), Stock: pick(shopM, 'ShopStock'), Low: pick(shopM, 'ShopLowStock'), StockHistory: pick(shopM, 'ShopStockHistory'), Import: pick(shopM, 'ShopImport'), Categories: pick(shopM, 'ShopCategories') };
 
 // /dev/ui: development builds only. import.meta.env.DEV is false in production, so the route and its chunk are dropped.
 const UiGallery = import.meta.env.DEV ? lazy(() => import('@/pages/dev/UiGallery')) : null;
@@ -222,7 +222,12 @@ export default function App() {
             <Route path="orders/ready" element={<Shop.Ready />} />
             <Route path="orders/delivery" element={<Shop.Delivery />} />
             <Route path="orders/history" element={<Shop.History />} />
-            <Route path="listings" element={<MyListings base="/shop" />} />
+            <Route path="listings" element={<Shop.Listings />} />
+            <Route path="inventory" element={<Shop.Stock />} />
+            <Route path="inventory/low" element={<Shop.Low />} />
+            <Route path="inventory/:id" element={<Shop.StockHistory />} />
+            <Route path="import" element={<Shop.Import />} />
+            <Route path="categories" element={<Shop.Categories />} />
             <Route path="listings/:id/edit" element={<EditListing />} />
             <Route path="sell" element={<Shop.Sell />} />
           </Route>

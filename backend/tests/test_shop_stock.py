@@ -58,3 +58,13 @@ async def test_categories_count_my_items(client, world):
     rows = (await get(client, shop, "/shop/categories")).json()
     assert [(r["category_id"], r["total"], r["on_sale"]) for r in rows] == [(category["id"], 1, 1), (None, 1, 1)]
     assert (await get(client, shop, "/listings/mine", category_id=category["id"])).json()["total"] == 1
+
+
+async def test_the_dashboard_counts_every_low_item_though_it_names_only_a_few(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    shop = await h.make_shop(client, totp_clock, admin)
+    uni = await h.first_institution_id()
+    for _ in range(10):  # each starts with stock 2, below the level of 3
+        await h.make_listing(client, shop, uni)
+    d = (await client.get("/dashboard/shop", headers=shop["headers"])).json()
+    assert (len(d["low_stock"]), d["low_stock_count"]) == (8, 10)

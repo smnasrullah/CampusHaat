@@ -135,7 +135,8 @@
       "profile": "Profile",
       "verification": "Verification",
       "orders": "Orders",
-      "catalogue": "Catalogue"
+      "catalogue": "Catalogue",
+      "inventory": "Inventory"
     },
     "sellItem": "Sell an item",
     "myListings": "My listings",
@@ -167,7 +168,11 @@
     "readyPickup": "Ready for pickup",
     "deliveryOrders": "Delivery orders",
     "orderHistory": "Order history",
-    "addItem": "Add item"
+    "addItem": "Add item",
+    "inventory": "Inventory",
+    "lowStock": "Low-stock alerts",
+    "importItems": "Bulk edit / import",
+    "categories": "Categories"
   },
   "role": {
     "user": "Student / Teacher",
@@ -2528,7 +2533,8 @@
     "showAll": "Show all my items",
     "oneOnly": "Showing the item from your notification.",
     "empty": "You have not posted anything for sale",
-    "emptyHint": "Post a book or an instrument. It shows up here with its views and orders."
+    "emptyHint": "Post a book or an instrument. It shows up here with its views and orders.",
+    "inCategory": "Category: {{name}}"
   },
   "review": {
     "empty": "You have not reviewed anyone yet",

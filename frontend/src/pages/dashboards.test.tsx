@@ -70,7 +70,7 @@ describe('the student overview', () => {
 });
 
 describe('the shop overview', () => {
-  const body = { orders_by_status: { placed: 2, seller_accepted: 1 }, low_stock_limit: 3, low_stock: [{ id: 'l1', title: 'Gray Anatomy', quantity: 1 }, { id: 'l2', title: 'Stethoscope', quantity: 0 }], listings_active: 5,
+  const body = { orders_by_status: { placed: 2, seller_accepted: 1 }, low_stock_limit: 3, low_stock_count: 2, low_stock: [{ id: 'l1', title: 'Gray Anatomy', quantity: 1 }, { id: 'l2', title: 'Stethoscope', quantity: 0 }], listings_active: 5,
     sales_by_day: days(30, (i) => ({ value: i === 29 ? '900.00' : '0.00' })), sales_30d: '900.00', orders_30d: 1, top_listings: [{ id: 'l1', title: 'Gray Anatomy', units: 2, revenue: '900.00' }] };
   it('shows the queue count, sales, what is running low and the best seller', async () => {
     as('shop');
@@ -84,7 +84,7 @@ describe('the shop overview', () => {
   });
   it('shows an empty chart state when nothing sold', async () => {
     as('shop');
-    server.use(http.get('*/api/v1/dashboard/shop', () => HttpResponse.json({ ...body, orders_by_status: {}, low_stock: [], sales_by_day: days(30, () => ({ value: '0.00' })), sales_30d: '0.00', orders_30d: 0, top_listings: [] })));
+    server.use(http.get('*/api/v1/dashboard/shop', () => HttpResponse.json({ ...body, orders_by_status: {}, low_stock: [], low_stock_count: 0, sales_by_day: days(30, () => ({ value: '0.00' })), sales_30d: '0.00', orders_30d: 0, top_listings: [] })));
     renderApp(<ShopOverview />);
     expect(await screen.findByText('No sales in 30 days', {}, { timeout: 14000 })).toBeTruthy();
     expect(screen.getByText('Every listing has enough stock')).toBeTruthy();

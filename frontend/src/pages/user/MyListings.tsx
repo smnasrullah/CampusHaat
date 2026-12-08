@@ -4,22 +4,27 @@
  */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, Copy, ExternalLink, LayoutGrid, Link2, MoreVertical, PackageCheck, Pause, Pencil, Play, PlusCircle, Rows3, Search, ShoppingBag, Store, Trash2, TriangleAlert, Undo2, Wallet, Wrench } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { KpiCard } from '@/components/dash/KpiCard';
+import { SavedViews } from '@/components/dash/SavedViews';
 import { Alert, Badge, Button, EmptyState, Input, LinkButton, Loading, PageHeader, Pagination, Popover, QueryState, Select, type Tone } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DataTable } from '@/components/ui/DataTable';
 import { dateFmt, num, taka } from '@/i18n';
 import { api, errorMessage, type MyListing, type MyListings } from '@/lib/api';
+import { useCategories } from '@/lib/hooks';
 import { toast } from '@/lib/toast';
 
 const STATUSES = ['', 'active', 'paused', 'sold', 'removed', 'deleted'] as const;
 const SORTS = ['newest', 'oldest', 'updated', 'price_asc', 'price_desc', 'views'] as const;
 const TONE: Record<string, Tone> = { active: 'success', paused: 'warn', sold: 'primary', removed: 'danger', archived: 'muted' };
 const VIEW_KEY = 'ch-my-listings-view';
-const readView = (): 'grid' | 'table' => { try { return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'grid'; } catch { return 'grid'; } };
+const readView = (fallback: 'grid' | 'table'): 'grid' | 'table' => { try { const v = localStorage.getItem(VIEW_KEY); return v === 'table' || v === 'grid' ? v : fallback; } catch { return fallback; } };
+
+/** What the shop console adds (pages/shop/Listings.tsx): stock edited in place, a link in each menu, header buttons. */
+export interface ShopExtras { stock: (l: MyListing) => ReactNode; menu: (l: MyListing, className: string) => ReactNode; header: ReactNode }
 
 type Action = 'pause' | 'resume' | 'mark_sold' | 'delete' | 'restore' | 'duplicate';
 type Ask = { action: 'mark_sold' | 'delete'; ids: string[] };
@@ -72,7 +77,7 @@ function Status({ l }: { l: MyListing }) {
   return <Badge tone={TONE[l.status] ?? 'muted'}>{t(`mine.status.${l.status}`)}</Badge>;
 }
 
-function Actions({ l, base, busy, run, ask }: { l: MyListing; base: string; busy: boolean; run: (a: Action) => void; ask: (a: Ask['action']) => void }) {
+function Actions({ l, base, busy, run, ask, extra }: { l: MyListing; base: string; busy: boolean; run: (a: Action) => void; ask: (a: Ask['action']) => void; extra?: ShopExtras['menu'] }) {
   const { t } = useTranslation();
   if (l.status === 'archived') return <Button size="sm" variant="secondary" loading={busy} onClick={() => run('restore')}><Undo2 className="h-4 w-4" aria-hidden />{t('mine.restore')}</Button>;
   if (l.status === 'removed') return null; // only an admin can bring it back
@@ -88,6 +93,7 @@ function Actions({ l, base, busy, run, ask }: { l: MyListing; base: string; busy
       <Popover label={t('mine.more', { title: l.title })} trigger={<button type="button" className="icon-btn" aria-label={t('mine.more', { title: l.title })}><MoreVertical className="h-5 w-5" aria-hidden /></button>}>
         {(close) => (
           <div onClick={close}>
+            {extra?.(l, item)}
             {l.status !== 'sold' && <button type="button" className={item} onClick={() => ask('mark_sold')}><PackageCheck className="h-4 w-4" aria-hidden />{t('mine.markSold')}</button>}
             <button type="button" className={item} onClick={() => run('duplicate')}><Copy className="h-4 w-4" aria-hidden />{t('mine.duplicate')}</button>
             {l.status !== 'paused' && <button type="button" className={item} onClick={() => void share()}><Link2 className="h-4 w-4" aria-hidden />{t('mine.share')}</button>}
@@ -100,17 +106,29 @@ function Actions({ l, base, busy, run, ask }: { l: MyListing; base: string; busy
   );
 }
 
-export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
+/** Said when the list is narrowed to one category (the shop's Categories page links here). */
+function CategoryNote({ id, onClear }: { id: string; onClear: () => void }) {
+  const { t, i18n } = useTranslation();
+  const found = useCategories().data?.find((c) => c.id === id);
+  return (
+    <Alert tone="primary" action={<Button size="sm" variant="secondary" onClick={onClear}>{t('mine.showAll')}</Button>}>
+      {t('mine.inCategory', { name: (i18n.language === 'bn' ? found?.name_bn : found?.name_en) ?? '…' })}
+    </Alert>
+  );
+}
+
+export function MyListingsPage({ base = '/app', shop }: { base?: '/app' | '/shop'; shop?: ShopExtras }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
   const sort = params.get('sort') ?? 'newest';
   const attention = params.get('attention') === '1';
   const item = params.get('item');
+  const category = params.get('category');
   const page = Math.max(1, Number(params.get('page')) || 1);
   const [q, setQ] = useState(params.get('q') ?? '');
   const [sent, setSent] = useState(q);
-  const [view, setView] = useState(readView);
+  const [view, setView] = useState(() => readView(shop ? 'table' : 'grid'));
   const [selected, setSelected] = useState<string[]>([]);
   const [asking, setAsking] = useState<Ask | null>(null);
   const sellPath = `${base}/sell`;
@@ -129,7 +147,7 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
   useEffect(() => { const timer = setTimeout(() => setSent(q.trim()), 300); return () => clearTimeout(timer); }, [q]);
   useEffect(() => { if (sent !== (params.get('q') ?? '')) set({ q: sent }); }, [sent]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const request = item ? { item } : { status: status || undefined, q: sent || undefined, sort, attention: attention || undefined, page };
+  const request = item ? { item } : { status: status || undefined, q: sent || undefined, sort, attention: attention || undefined, category_id: category || undefined, page };
   const query = useQuery({
     queryKey: ['my-listings', request],
     queryFn: async () => (await api.get<MyListings>('/listings/mine', { params: request })).data,
@@ -137,7 +155,7 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
   });
   const { one, many } = useListingActions(() => { setAsking(null); setSelected([]); });
   const run = (action: Action, id: string) => one.mutate({ action, id });
-  const filtered = !!(status || sent || attention || item);
+  const filtered = !!(status || sent || attention || item || category);
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const check = (l: MyListing) => (l.status === 'removed' || l.status === 'archived' ? null : (
@@ -145,7 +163,8 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
       <input type="checkbox" className="h-5 w-5 accent-[hsl(var(--primary))]" checked={selected.includes(l.id)} onChange={() => toggle(l.id)} aria-label={t('mine.select', { title: l.title })} />
     </label>
   ));
-  const actions = (l: MyListing) => <Actions l={l} base={base} busy={one.isPending && one.variables?.id === l.id} run={(a) => run(a, l.id)} ask={(a) => setAsking({ action: a, ids: [l.id] })} />;
+  const actions = (l: MyListing) => <Actions l={l} base={base} busy={one.isPending && one.variables?.id === l.id} run={(a) => run(a, l.id)} ask={(a) => setAsking({ action: a, ids: [l.id] })} extra={shop?.menu} />;
+  const editable = (l: MyListing) => l.status !== 'removed' && l.status !== 'archived';
 
   const confirm = () => {
     if (!asking) return;
@@ -155,7 +174,7 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t('mine.title')} sub={t('mine.sub')} actions={<LinkButton to={sellPath}><PlusCircle className="h-4 w-4" aria-hidden />{t('nav.sellItem')}</LinkButton>} />
+      <PageHeader title={t('mine.title')} sub={t('mine.sub')} actions={<div className="flex flex-wrap gap-2">{shop?.header}<LinkButton to={sellPath}><PlusCircle className="h-4 w-4" aria-hidden />{t('nav.sellItem')}</LinkButton></div>} />
 
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <li><KpiCard className="h-full" icon={Store} label={t('mine.kpi.active')} value={query.data?.summary.active} loading={!query.data} /></li>
@@ -180,6 +199,8 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
             <Select className="!w-auto" aria-label={t('ui.sortBy')} value={sort} onChange={(e) => set({ sort: e.target.value === 'newest' ? null : e.target.value })}>
               {SORTS.map((s) => <option key={s} value={s}>{t(`mine.sort.${s}`)}</option>)}
             </Select>
+            {shop && <SavedViews storageKey="shop-listings" current={{ status, sort, attention, q: sent }}
+              onApply={(v) => { setQ(v.q); setSent(v.q); set({ q: v.q, status: v.status, sort: v.sort === 'newest' ? null : v.sort, attention: v.attention ? '1' : null }); }} />}
             <div className="ml-auto flex" role="group" aria-label={t('mine.layout')}>
               {([['grid', LayoutGrid], ['table', Rows3]] as const).map(([v, Icon]) => (
                 <button type="button" key={v} className={`icon-btn ${view === v ? 'bg-primary/12 text-primary' : ''}`} aria-pressed={view === v} aria-label={t(`mine.${v}`)} title={t(`mine.${v}`)}
@@ -189,6 +210,8 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
           </div>
         </div>
       )}
+
+      {category && !item && <CategoryNote id={category} onClear={() => set({ category: null })} />}
 
       {selected.length > 0 && (
         <div className="card sticky top-[calc(var(--header-h,4rem)+0.5rem)] z-20 flex flex-wrap items-center gap-2 border-primary p-3" role="group" aria-label={t('mine.selected', { n: num(selected.length) })}>
@@ -203,7 +226,7 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
 
       <QueryState query={query} isEmpty={(d) => !d.items.length} loading={<Loading rows={3} className="h-32" />}
         empty={filtered
-          ? <EmptyState title={t('common.noResults')} action={<Button variant="secondary" onClick={() => { setQ(''); setSent(''); set({ q: null, status: null, attention: null }); }}>{t('listing.clear')}</Button>} />
+          ? <EmptyState title={t('common.noResults')} action={<Button variant="secondary" onClick={() => { setQ(''); setSent(''); set({ q: null, status: null, attention: null, category: null }); }}>{t('listing.clear')}</Button>} />
           : <EmptyState icon={<Store className="h-7 w-7" />} title={t('mine.empty')} hint={t('mine.emptyHint')} action={<LinkButton to={sellPath}>{t('nav.sellItem')}</LinkButton>} />}>
         {(d) => (
           <div className="space-y-4">
@@ -212,7 +235,7 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
                 columns={[
                   { header: t('listing.title'), cell: (l) => <span className="flex items-center gap-2" data-entity-id={l.id}>{check(l)}<Thumb l={l} /><span className="min-w-0 break-words font-semibold">{l.title}</span></span> },
                   { header: t('listing.price'), numeric: true, cell: (l) => taka(l.price) },
-                  { header: t('listing.stock'), numeric: true, cell: (l) => num(l.quantity) },
+                  { header: t('listing.stock'), numeric: !shop, cell: (l) => (shop && editable(l) ? shop.stock(l) : num(l.quantity)) },
                   { header: t('mine.statusLabel'), cell: (l) => <><Status l={l} />{l.removed_reason && <span className="mt-1 block text-xs text-danger">{t('mine.reason', { reason: l.removed_reason })}</span>}</> },
                   { header: t('mine.col.views'), numeric: true, cell: (l) => num(l.view_count) },
                   { header: t('mine.col.orders'), numeric: true, cell: (l) => num(l.orders_count) },
@@ -229,11 +252,12 @@ export function MyListingsPage({ base = '/app' }: { base?: '/app' | '/shop' }) {
                       <Thumb l={l} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="min-w-0 break-words font-semibold">{l.title}</h2><Status l={l} /></div>
-                        <p className="flex flex-wrap items-baseline gap-x-3 text-sm"><span className="text-base font-bold text-primary">{taka(l.price)}</span><span className="text-muted-fg">{t('mine.stock', { n: num(l.quantity) })}</span></p>
+                        <p className="flex flex-wrap items-baseline gap-x-3 text-sm"><span className="text-base font-bold text-primary">{taka(l.price)}</span>{!(shop && editable(l)) && <span className="text-muted-fg">{t('mine.stock', { n: num(l.quantity) })}</span>}</p>
                         <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-fg"><span>{t('mine.views', { count: l.view_count, n: num(l.view_count) })}</span><span>{t('mine.orders', { count: l.orders_count, n: num(l.orders_count) })}</span><span>{t('mine.saved', { n: num(l.wishlist_count) })}</span></p>
                         <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-fg"><span>{t('mine.listed', { date: dateFmt(l.created_at) })}</span><span>{t('mine.updated', { date: dateFmt(l.updated_at) })}</span></p>
                       </div>
                     </div>
+                    {shop && editable(l) && <div className="flex items-center gap-2 text-sm"><span className="text-muted-fg" aria-hidden>{t('listing.stock')}</span>{shop.stock(l)}</div>}
                     {l.removed_reason && <Alert tone="danger">{t('mine.reason', { reason: l.removed_reason })}</Alert>}
                     {l.status === 'active' && !l.images.length && <p className="text-sm text-warn">{t('mine.noPhoto')}</p>}
                     <div className="mt-auto flex flex-wrap items-center justify-end gap-2 empty:hidden">{actions(l)}</div>

@@ -95,7 +95,8 @@ class TopListing(BaseModel):
 class ShopDashboard(BaseModel):
     orders_by_status: dict[str, int]  # orders still in progress
     low_stock_limit: int
-    low_stock: list[LowStock]
+    low_stock: list[LowStock]  # the first few
+    low_stock_count: int
     listings_active: int
     sales_by_day: list[DayValue]
     sales_30d: Decimal

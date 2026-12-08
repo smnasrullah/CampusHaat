@@ -16,7 +16,7 @@ export function useNavCounts(type: AccountType): Record<string, number> {
   const user = useUserDashboard({ enabled: type === 'user' });
   const requests = useQuery({ queryKey: ['d-requests'], enabled: type === 'delivery', refetchInterval: 15000, queryFn: async () => (await api.get<unknown[]>('/delivery/requests')).data });
   if (type === 'admin') return { messages, notifications, ...(admin.data ?? {}), support_open: adminDash.data?.support_open ?? 0 };
-  if (type === 'shop') return { messages, notifications, new: shop.data?.orders_by_status?.placed ?? 0, lowStock: shop.data?.low_stock?.length ?? 0 };
+  if (type === 'shop') return { messages, notifications, new: shop.data?.orders_by_status?.placed ?? 0, lowStock: shop.data?.low_stock_count ?? 0 };
   if (type === 'delivery') return { messages, notifications, requests: requests.data?.length ?? 0, rules: courier.data && !courier.data.rules_acknowledged ? 1 : 0 };
   return { messages, notifications, ...userBadges(user.data?.counts) };
 }

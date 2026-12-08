@@ -207,6 +207,7 @@ async def shop_summary(db: AsyncSession, shop: User) -> ShopDashboard:
         orders_by_status={s.value: n for s, n in by_status.items()},
         low_stock_limit=stock.LOW_AT,
         low_stock=[LowStock(id=i, title=t, quantity=q) for i, t, q in low],
+        low_stock_count=await _count(db, Listing, Listing.seller_id == shop.id, stock.IS_LOW),
         listings_active=await _count(db, Listing, Listing.seller_id == shop.id, Listing.status == ListingStatus.ACTIVE),
         sales_by_day=_day_series(sums, days),
         sales_30d=mr.q(sum(sums.values(), Z)),

@@ -49,6 +49,108 @@
       "alt": "Offer an alternative",
       "readyText": "Your order is ready for pickup. Please bring your pickup code.",
       "altText": "Sorry, that item is out of stock. Can I offer you an alternative?"
+    },
+    "inv": {
+      "title": "Inventory",
+      "sub": "Type a new number and press Enter.",
+      "views": "Stock views",
+      "all": "All stock",
+      "low": "Low stock",
+      "lowBadge": "Low",
+      "search": "Search your items",
+      "inStock": "In stock",
+      "warnAt": "Warn at",
+      "stockOf": "Stock of {{title}}",
+      "levelOf": "Warn level of {{title}}",
+      "saved": "{{title}}: stock is now {{n}}",
+      "levelSaved": "{{title}}: warn level saved",
+      "defaultNote": "You are told when an item reaches its warn level. A blank level means {{n}}.",
+      "empty": "No items yet",
+      "emptyHint": "Add an item and its stock shows here.",
+      "lowEmpty": "Nothing is running low",
+      "lowEmptyHint": "Items at or below their warn level appear here.",
+      "history": "History",
+      "historyTitle": "Stock history",
+      "historyOf": "Stock history of {{title}}",
+      "now": "In stock now: {{n}}",
+      "back": "All stock",
+      "historyEmpty": "No changes recorded yet",
+      "historyEmptyHint": "Sales, returns and edits are listed here from now on.",
+      "why": "What happened",
+      "change": "Change",
+      "after": "Stock after",
+      "who": "Who",
+      "reason": {
+        "created": "Item added",
+        "order": "Sold in an order",
+        "restock": "Returned to stock",
+        "edit": "Edited by hand",
+        "import": "Imported from a file",
+        "sold": "Marked as sold"
+      },
+      "by": {
+        "you": "You",
+        "buyer": "Buyer",
+        "admin": "CampusHaat admin",
+        "system": "Automatic"
+      }
+    },
+    "cat": {
+      "title": "Categories",
+      "sub": "Your items in each category. Set an item’s category when you edit it.",
+      "none": "No category",
+      "counts": "{{total}} items, {{onSale}} on sale"
+    },
+    "imp": {
+      "link": "Import or export",
+      "title": "Import and export",
+      "sub": "Change many prices and stock numbers at once in a spreadsheet, or add many items.",
+      "outTitle": "Download your items",
+      "outText": "A CSV file of everything you have listed. Open it in Excel or Google Sheets.",
+      "download": "Download CSV",
+      "inTitle": "Upload a file",
+      "choose": "Choose a CSV file",
+      "file": "CSV file",
+      "checking": "Checking the file…",
+      "checked": "What this file will do",
+      "rule": {
+        "change": "A row with an id changes that item. Blank cells are left as they are.",
+        "add": "A row without an id adds a new item. It needs kind (book or accessory), title, condition, price and quantity.",
+        "columns": "Keep the column names in the first row.",
+        "stock": "Keep the stock_at_export column: it stops an old file undoing sales made since.",
+        "limit": "Up to 500 rows and 1 MB. All rows are imported, or none."
+      },
+      "new_one": "{{n}} new item",
+      "new_other": "{{n}} new items",
+      "changed_one": "{{n}} item changed",
+      "changed_other": "{{n}} items changed",
+      "same_one": "{{n}} unchanged",
+      "same_other": "{{n}} unchanged",
+      "fix_one": "{{n}} problem. Fix it in the file and choose the file again.",
+      "fix_other": "{{n}} problems. Fix them in the file and choose the file again.",
+      "problems": "Problems in the file",
+      "go_one": "Import {{n}} item",
+      "go_other": "Import {{n}} items",
+      "nothing": "The file matches your items. There is nothing to change.",
+      "errorReport": "Download error report",
+      "done": "Done: {{created}} added, {{updated}} changed. New items are paused: add photos, then resume them to put them on sale.",
+      "seeItems": "My listings",
+      "col": {
+        "row": "Row",
+        "column": "Column",
+        "problem": "Problem"
+      },
+      "row": {
+        "required": "This is needed for a new item.",
+        "too_long": "This is too long.",
+        "invalid": "This value is not accepted.",
+        "unknown_category": "There is no such category. Use the name from a downloaded file.",
+        "unknown_item": "You have no item with this id.",
+        "duplicate_id": "This item is in the file twice.",
+        "unavailable": "This item was deleted or removed and cannot be changed.",
+        "kind_fixed": "The kind of an item cannot be changed.",
+        "stock_changed": "Sold or returned since you downloaded the file. Download it again."
+      }
     }
   }
 }

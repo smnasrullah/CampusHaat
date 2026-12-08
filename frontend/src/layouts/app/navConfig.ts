@@ -3,7 +3,7 @@
  * bottom bar and the command palette's actions. One object per account type; the shell (AppShell) only draws it, so
  * the sidebar, the phone bar, the "More" sheet and the palette never disagree. Phase 23 role prompts edit only this.
  */
-import { BadgeCheck, Bell, Briefcase, CircleHelp, ClipboardList, Compass, CreditCard, FileClock, FileText, Flag, Gavel, Handshake, Heart, Inbox, KeyRound, LayoutDashboard, LifeBuoy, Mail, MessageSquare, MessageSquareText, Package, PackageCheck, PackageOpen, PencilLine, PlusCircle, Power, Receipt, Scale, ScrollText, Send, ShieldCheck, ShoppingCart, Star, Store, Truck, Undo2, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Bell, Boxes, Briefcase, CircleHelp, ClipboardList, Compass, CreditCard, FileClock, FileSpreadsheet, FileText, Flag, Gavel, Handshake, Heart, Inbox, KeyRound, LayoutDashboard, LifeBuoy, Mail, MessageSquare, MessageSquareText, Package, PackageCheck, PackageOpen, PencilLine, PlusCircle, Power, Receipt, Scale, ScrollText, Send, ShieldCheck, ShoppingCart, Star, Store, Tags, TriangleAlert, Truck, Undo2, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { SETTINGS_TABS, settingsPath } from '@/pages/settings/tabs';
 import type { AccountType } from '@/store/auth';
 
@@ -136,7 +136,7 @@ export const navConfig: Record<AccountType, NavConfig> = {
   shop: {
     home: '/shop',
     title: 'shop.console',
-    primary: ['/shop/orders', '/shop/listings', '/app/messages'],
+    primary: ['/shop/orders', '/shop/listings', '/shop/inventory', '/app/messages'],
     groups: [
       { id: 'main', items: [item('/shop', 'nav.dashboard', LayoutDashboard, { end: true })] },
       { id: 'orders', title: 'nav.group.orders', items: [
@@ -148,8 +148,14 @@ export const navConfig: Record<AccountType, NavConfig> = {
         item('/shop/orders/history', 'nav.orderHistory', FileClock),
       ] },
       { id: 'catalogue', title: 'nav.group.catalogue', items: [
-        item('/shop/listings', 'nav.listings', Store, { badge: 'lowStock', bar: true }),
-        item('/shop/sell', 'nav.addItem', PlusCircle, { bar: true }),
+        item('/shop/listings', 'nav.listings', Store, { bar: true }),
+        item('/shop/sell', 'nav.addItem', PlusCircle),
+        item('/shop/import', 'nav.importItems', FileSpreadsheet),
+        item('/shop/categories', 'nav.categories', Tags),
+      ] },
+      { id: 'inventory', title: 'nav.group.inventory', items: [
+        item('/shop/inventory', 'nav.inventory', Boxes, { end: true, bar: true }),
+        item('/shop/inventory/low', 'nav.lowStock', TriangleAlert, { badge: 'lowStock' }),
       ] },
       { id: 'messages', title: 'nav.group.messages', items: [
         item('/app/messages', 'nav.messages', MessageSquare, { badge: 'messages', bar: true }),

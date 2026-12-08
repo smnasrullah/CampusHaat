@@ -2,9 +2,11 @@
 import '@/i18n/shop';
 import { ClipboardList, PlusCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useParams } from 'react-router-dom';
 import { LinkButton, PageHeader } from '@/components/ui';
 import { SellForm } from '@/pages/user/SellForm';
 import { ShopOverview } from './ShopOverview';
+import { StockHistory, StockLevels } from './Inventory';
 import { ShopQueue } from './Queue';
 
 export function ShopHome() {
@@ -28,3 +30,9 @@ export const ShopDelivery = () => <ShopQueue key="delivery" stage="delivery" />;
 export { ShopHistory } from './History';
 
 export const ShopSell = SellForm;
+export { ShopCategories } from './Categories';
+export { ShopImport } from './Import';
+export { ShopListings } from './Listings';
+export const ShopStock = () => <StockLevels key="all" />;
+export const ShopLowStock = () => <StockLevels key="low" low />;
+export const ShopStockHistory = () => <StockHistory id={useParams().id!} />;
