@@ -62,7 +62,7 @@ export function ShopImport() {
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-fg">
           {['change', 'add', 'columns', 'stock', 'limit'].map((k) => <li key={k}>{t(`shop.imp.rule.${k}`)}</li>)}
         </ul>
-        <label className="btn btn-primary cursor-pointer focus-within:ring-2 focus-within:ring-primary/40">
+        <label className="btn btn-primary btn-md cursor-pointer focus-within:ring-2 focus-within:ring-primary/40">
           <Upload className="h-4 w-4" aria-hidden />{t('shop.imp.choose')}
           <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" aria-label={t('shop.imp.file')} onChange={(e) => choose(e.target.files?.[0])} />
         </label>

@@ -15,7 +15,7 @@ function Crashed({ reference }: { reference: string }) {
       {!offline && <p className="text-sm text-muted-fg">{t('crash.ref')} <code className="select-all font-mono" data-testid="error-ref">{reference}</code></p>}
       <div className="flex flex-wrap justify-center gap-2 pt-2">
         <Button type="button" onClick={() => location.reload()}>{t('crash.reload')}</Button>
-        <a className="btn btn-secondary" href="/">{t('nav.home')}</a>
+        <a className="btn btn-secondary btn-md" href="/">{t('nav.home')}</a>
       </div>
     </div>
   );

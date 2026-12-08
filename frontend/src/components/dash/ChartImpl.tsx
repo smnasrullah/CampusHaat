@@ -1,5 +1,6 @@
 /** The one file that imports the chart library (recharts). It is loaded on its own, only when a chart scrolls into view. */
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { num } from '@/i18n';
 import { useEffectsEnabled } from '@/lib/effects';
 import type { ChartProps } from './chartTypes';
 
@@ -23,7 +24,7 @@ export default function ChartImpl({ data, xKey, series, kind, stacked, format = 
   const parts = [
     <CartesianGrid key="g" stroke="hsl(var(--border))" strokeDasharray="3 4" vertical={false} />,
     <XAxis key="x" dataKey={xKey} {...axis} tickFormatter={xFormat} minTickGap={24} />,
-    <YAxis key="y" {...axis} width={44} tickFormatter={(v: number) => (Math.abs(v) >= 1000 ? `${Math.round(v / 100) / 10}k` : String(v))} allowDecimals={false} />,
+    <YAxis key="y" {...axis} width={44} tickFormatter={(v: number) => num(v, { notation: 'compact', maximumFractionDigits: 1 })} allowDecimals={false} />,
     <Tooltip key="t" cursor={{ stroke: 'hsl(var(--border))' }} content={<Tip format={format} xFormat={xFormat} />} />,
   ];
   return (

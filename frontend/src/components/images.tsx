@@ -136,7 +136,7 @@ export function ListingPhotos({ listingId, initial }: { listingId: string; initi
           ))}
         </ul>
       )}
-      <label className={clsx('btn btn-secondary cursor-pointer', (busy || full) && 'pointer-events-none opacity-55')}>
+      <label className={clsx('btn btn-secondary btn-md cursor-pointer', (busy || full) && 'pointer-events-none opacity-55')}>
         <ImagePlus className="h-4 w-4" aria-hidden />{t('photos.drop')}
         <input type="file" multiple accept={PHOTO_TYPES.join(',')} className="sr-only" disabled={busy || full} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
       </label>

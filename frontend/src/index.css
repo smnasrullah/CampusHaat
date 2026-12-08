@@ -117,7 +117,7 @@
   @media (pointer: coarse) { .btn-sm { min-height: 2.75rem; } }
 
   .icon-btn { @apply relative grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-muted; }
-  .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-field-border/50 px-4 text-sm transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg; }
+  .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-field-border/50 px-4 text-sm transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-fg; }
 
   .input { min-height: var(--control-h); @apply w-full rounded-[calc(var(--radius)*0.75)] border border-field-border bg-card px-3.5 py-2 text-base outline-none placeholder:text-muted-fg focus:border-primary focus:ring-2 focus:ring-primary/40 disabled:opacity-60 aria-[invalid=true]:border-danger sm:text-sm; }
   .label { @apply mb-1.5 block text-sm font-medium; }

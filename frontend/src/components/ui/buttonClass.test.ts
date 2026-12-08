@@ -8,11 +8,28 @@ import css from '../../index.css?raw';
 import { SIZE, VARIANT } from './buttonClass';
 
 describe('button styles', () => {
+  const build = async () => (await postcss([tailwind(config)]).process(css.replace(/@import[^;]+;/g, ''), { from: undefined })).css; // fonts are not needed here
+
+  it('a chip that is a link to the current page looks selected', async () => {
+    expect(await build()).toMatch(/\.chip\[aria-current="?page"?\]/);
+  }, 30_000);
+
   it('are all in the built CSS', async () => {
-    const own = css.replace(/@import[^;]+;/g, ''); // fonts are not needed here
-    const built = (await postcss([tailwind(config)]).process(own, { from: undefined })).css;
+    const built = await build();
     for (const name of ['btn', ...Object.values(VARIANT), ...Object.values(SIZE)]) {
       expect([' ', ',', ':', '{'].some((after) => built.includes(`.${name}${after}`)), name).toBe(true);
     }
   }, 30_000);
+});
+
+const sources = import.meta.glob('/src/**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+
+describe('buttons written by hand', () => {
+  // `.btn` has no height or padding of its own: without a size class the text touches the edges.
+  it('every `btn` has a size class', () => {
+    const bare = Object.entries(sources)
+      .filter(([file]) => !file.endsWith('.test.tsx'))
+      .flatMap(([file, text]) => text.split('\n').filter((line) => /['"`]btn btn-/.test(line) && !/\bbtn-(sm|md|lg)\b/.test(line)).map((line) => `${file}: ${line.trim()}`));
+    expect(bare).toEqual([]);
+  });
 });
