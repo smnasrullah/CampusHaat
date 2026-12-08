@@ -20,6 +20,7 @@ from app.models import Message, SupportReport, User
 from app.models.base import utcnow
 from app.models.enums import AccountType, SupportReportCategory, SupportReportStatus
 from app.schemas.api import SupportReportCounts, SupportReportRow
+from app.services.common import notify
 from app.services import chat
 
 MIN_LENGTH = 10
@@ -141,6 +142,8 @@ async def update(db: AsyncSession, admin: User, report_id: uuid.UUID, fields: se
                 report.status = SupportReportStatus.IN_PROGRESS
         report.assignee_id = assignee_id
     if "status" in fields and status is not None:
+        if status == SupportReportStatus.RESOLVED and report.status != status:
+            await notify(db, report.account_id, "support_resolved", target=("conversation", report.conversation_id))
         report.status = status
         report.resolved_at, report.resolved_by = (utcnow(), admin.id) if status == SupportReportStatus.RESOLVED else (None, None)
     await db.flush()

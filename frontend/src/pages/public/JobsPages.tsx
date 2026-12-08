@@ -219,7 +219,7 @@ function OwnerPanel({ p, refresh }: { p: PostingDetail; refresh: () => void }) {
           ))}
         </div>
       )}
-      <div className="space-y-3">
+      <div className="space-y-3" data-section="proposals">
         <h2 className="text-lg font-semibold">{t('jobs.proposals')}</h2>
         <QueryState query={proposals} empty={<p className="text-sm text-muted-fg">{t('jobs.noProposals')}</p>}>
         {(rows) => <div className="space-y-3">{[...rows].sort((a, b) => rank(a.status) - rank(b.status)).map((x) => (

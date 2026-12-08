@@ -1768,7 +1768,10 @@
     "recoveryCancelYes": "Yes, cancel it",
     "recoveryCancelNo": "No, keep it",
     "recoveryCancelled": "The recovery was cancelled.",
-    "listing_removed": "An admin removed your item \"{{title}}\". Open it to see why."
+    "listing_removed": "An admin removed your item \"{{title}}\". Open it to see why.",
+    "report_resolved": "We reviewed your report and acted on it.",
+    "report_dismissed": "We reviewed your report and found no rule was broken.",
+    "support_resolved": "Your report to the admin was marked resolved. Open the chat to read the answers."
   },
   "shortcuts": {
     "title": "Shortcuts",
@@ -2432,7 +2435,13 @@
       },
       "recent": "Recent activity",
       "recentEmpty": "Nothing yet",
-      "postJob": "Post a job"
+      "postJob": "Post a job",
+      "nextProposals": "Proposals waiting for your answer: {{n}}",
+      "nextListings": "Listings that need attention: {{n}}",
+      "sellingNow": "Items you are selling",
+      "sellingEmpty": "Nothing on sale right now",
+      "hiringNow": "Your posts still hiring",
+      "hiringEmpty": "You have no open post"
     },
     "shop": {
       "kpiNew": "New orders",
@@ -2636,6 +2645,10 @@
   "review": {
     "empty": "You have not reviewed anyone yet",
     "emptyHint": "You can review after an order or a job is completed.",
-    "yours": "Your review: {{name}}"
+    "yours": "Your review: {{name}}",
+    "which": "Which reviews",
+    "byMe": "I wrote",
+    "aboutMe": "About me",
+    "emptyReceived": "Nobody has reviewed you yet"
   }
 }

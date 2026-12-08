@@ -11,7 +11,6 @@ from app.models import Contract, Order, Report, Review, User
 from app.models.enums import AccountStatus, OrderStatus, ReportTarget, ReviewContext
 from app.schemas.api import MyReviewOut, PublicUserOut, ReportIn, ReportOut, ReviewIn, ReviewOut
 from app.services import chat, reviews
-from app.services.common import notify
 
 router = APIRouter(tags=["social"])
 
@@ -63,15 +62,14 @@ async def create_review(body: ReviewIn, db: DB, user: ActiveUser, request: Reque
     else:
         target.rating_as_seller = float(avg or 0)
     target.rating_count = (await db.execute(select(func.count()).select_from(Review).where(Review.reviewee_id == reviewee_id))).scalar_one()
-    contract_ref = {"contract_id": body.context_id} if body.context == ReviewContext.CONTRACT else {}
-    await notify(db, reviewee_id, "review_new", rating=body.rating, **contract_ref)
+    await reviews.tell_reviewee(db, rev, target)
     await audit(db, "review.create", user, "review", rev.id, request)
     return rev
 
 
 @router.get("/reviews/mine", response_model=list[MyReviewOut], dependencies=[Depends(RateLimit(120, 60, scope="my_reviews"))])
-async def my_reviews(db: DB, user: ActiveUser):
-    return await reviews.written_by(db, user)
+async def my_reviews(db: DB, user: ActiveUser, received: bool = False):
+    return await reviews.listed(db, user, received=received)
 
 
 @router.get("/users/{user_id}", response_model=PublicUserOut)

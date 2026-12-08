@@ -15,7 +15,7 @@ async def test_reviews_i_wrote_name_the_person_and_the_order(client, totp_clock)
     [row] = r.json()
     assert (row["context"], row["context_id"], row["rating"], row["comment"], row["reviewee_role"]) == ("order", oid, 4, "On time", "seller")
     assert row["about"] == order_no
-    assert row["reviewee_name"].startswith("Test User")
+    assert row["other_name"].startswith("Test User")
     assert (await client.get("/reviews/mine", headers=seller["headers"])).json() == []  # received, not written
     assert (await client.get("/reviews/mine")).status_code == 401
 

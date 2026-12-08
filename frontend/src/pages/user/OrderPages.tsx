@@ -347,7 +347,7 @@ export function OrderDetailPage() {
           {/* ---- buyer actions ---- */}
           {isBuyer && (
             <div className="space-y-4">
-              {o.status === 'awaiting_courier_selection' && <><h2 className="text-lg font-semibold">{t('order.offers')}</h2><OfferList o={o} canSelect /></>}
+              {o.status === 'awaiting_courier_selection' && <section data-section="offers" className="space-y-3"><h2 className="text-lg font-semibold">{t('order.offers')}</h2><OfferList o={o} canSelect /></section>}
               {o.status === 'awaiting_fee_payment' && <><FeePayment o={o} /><Button variant="ghost" onClick={() => act.mutate({ path: 'change-courier' })}>{t('order.changeCourier')}</Button></>}
               {o.status === 'fee_verifying' && <PaymentWaiting o={o} />}
               {o.status === 'ready_for_pickup' && <div className="flex gap-2">{btn('handover', t('order.handover'))}</div>}

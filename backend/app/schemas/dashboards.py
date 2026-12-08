@@ -32,6 +32,23 @@ class UserCounts(BaseModel):
     to_accept: int  # my sales waiting for my answer
     to_pay: int  # my purchases waiting for the courier fee
     to_choose_courier: int  # my purchases with offers to compare
+    proposals_waiting: int  # applications on my open posts that I have not answered
+    listings_attention: int  # my listings taken down, sold out or without a photo
+
+
+class SellingItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    price: Decimal
+    quantity: int
+    views: int
+
+
+class MyJob(BaseModel):
+    id: uuid.UUID
+    title: str
+    proposals: int
+    new_proposals: int
 
 
 class ActiveOrder(BaseModel):
@@ -55,6 +72,8 @@ class RecentEvent(BaseModel):
 class UserDashboard(BaseModel):
     counts: UserCounts
     active_orders: list[ActiveOrder]
+    selling: list[SellingItem]  # newest items on sale
+    jobs: list[MyJob]  # my posts still hiring, newest first
     money_by_month: list[MonthMoney]
     recent: list[RecentEvent]
 

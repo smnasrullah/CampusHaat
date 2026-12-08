@@ -4,7 +4,9 @@ import { api } from './api';
 
 export interface DayValue { date: string; value: string }
 export interface UserDashboard {
-  counts: { active_orders: number; listings_active: number; posts_open: number; contracts_active: number; to_accept: number; to_pay: number; to_choose_courier: number };
+  counts: { active_orders: number; listings_active: number; posts_open: number; contracts_active: number; to_accept: number; to_pay: number; to_choose_courier: number; proposals_waiting: number; listings_attention: number };
+  selling: { id: string; title: string; price: string; quantity: number; views: number }[];
+  jobs: { id: string; title: string; proposals: number; new_proposals: number }[];
   active_orders: { id: string; order_no: string; status: string; as: 'buyer' | 'seller'; items_total: string; created_at: string }[];
   money_by_month: { month: string; bought: string; sold: string }[];
   recent: { order_id: string; order_no: string; status: string; at: string }[];

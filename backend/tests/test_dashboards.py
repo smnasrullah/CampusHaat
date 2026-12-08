@@ -48,8 +48,8 @@ async def test_each_dashboard_belongs_to_one_account_type(client, totp_clock):
 async def test_a_new_platform_answers_zeros_and_empty_series(client, totp_clock):
     who = await people(client, totp_clock)
     user = (await client.get(URLS["user"], headers=who["user"]["headers"])).json()
-    assert user["counts"] == {"active_orders": 0, "listings_active": 0, "posts_open": 0, "contracts_active": 0, "to_accept": 0, "to_pay": 0, "to_choose_courier": 0}
-    assert user["active_orders"] == [] and user["recent"] == []
+    assert user["counts"] == {"active_orders": 0, "listings_active": 0, "posts_open": 0, "contracts_active": 0, "to_accept": 0, "to_pay": 0, "to_choose_courier": 0, "proposals_waiting": 0, "listings_attention": 0}
+    assert user["active_orders"] == [] and user["recent"] == [] and user["selling"] == [] and user["jobs"] == []
     assert len(user["money_by_month"]) == 6 and all(m["bought"] == "0.00" and m["sold"] == "0.00" for m in user["money_by_month"])
 
     shop = (await client.get(URLS["shop"], headers=who["shop"]["headers"])).json()

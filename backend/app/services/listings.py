@@ -194,7 +194,7 @@ async def restore_by_admin(db: AsyncSession, listing_id: uuid.UUID) -> None:
 
 
 # ------------------------------------------------------------------ overview
-def _needs_attention():
+def needs_attention():
     """Something the seller should do: taken down, sold out, or on sale without a photo."""
     has_photo = select(ListingImage.id).where(ListingImage.listing_id == Listing.id).exists()
     return or_(Listing.status.in_([S.REMOVED, S.SOLD]), (Listing.status == S.ACTIVE) & ~has_photo)
@@ -225,7 +225,7 @@ async def overview(
     if q and q.strip():
         where.append(or_(*(c.icontains(q.strip(), autoescape=True) for c in _SEARCHED)))
     if attention:
-        where.append(_needs_attention())
+        where.append(needs_attention())
 
     total = (await db.execute(select(func.count()).select_from(Listing).where(*where))).scalar_one()
     stmt = select(Listing).where(*where).order_by(*SORTS[sort], Listing.id).offset((page - 1) * page_size).limit(page_size)
@@ -243,7 +243,7 @@ async def overview(
 
     active, value = (await db.execute(select(func.count(), func.sum(Listing.price * Listing.quantity)).where(mine, Listing.status == S.ACTIVE))).one()
     running = (await db.execute(select(func.count()).select_from(Order).where(Order.seller_id == user.id, _LIVE_ORDER))).scalar_one()
-    attention_count = (await db.execute(select(func.count()).select_from(Listing).where(mine, _needs_attention()))).scalar_one()
+    attention_count = (await db.execute(select(func.count()).select_from(Listing).where(mine, needs_attention()))).scalar_one()
     return {
         "rows": [(r, *ordered.get(r.id, (0, 0)), wished.get(r.id, 0)) for r in rows],
         "total": total,

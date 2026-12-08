@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Chart } from '@/components/dash/Chart';
 import { ChartCard } from '@/components/dash/ChartCard';
 import { KpiCard } from '@/components/dash/KpiCard';
-import { EmptyState, LinkButton, OrderStatusBadge, PageHeader, QueryState, Stepper } from '@/components/ui';
+import { Badge, EmptyState, LinkButton, OrderStatusBadge, PageHeader, QueryState, Stepper } from '@/components/ui';
 import { dateFmt, num, taka } from '@/i18n';
 import { monthLabel } from '@/lib/chartFormat';
 import { useUserDashboard, type UserDashboard } from '@/lib/dashboards';
@@ -20,6 +20,8 @@ function NextUp({ d, unread }: { d: UserDashboard; unread: number }) {
     { n: c.to_accept, icon: Store, to: '/app/orders', text: t('dash.user.nextAccept', { n: num(c.to_accept) }) },
     { n: c.to_pay, icon: CreditCard, to: '/app/orders', text: t('dash.user.nextPay', { n: num(c.to_pay) }) },
     { n: c.to_choose_courier, icon: Truck, to: '/app/orders', text: t('dash.user.nextChoose', { n: num(c.to_choose_courier) }) },
+    { n: c.proposals_waiting, icon: Briefcase, to: '/app/posts', text: t('dash.user.nextProposals', { n: num(c.proposals_waiting) }) },
+    { n: c.listings_attention, icon: ShoppingBag, to: '/app/listings?attention=1', text: t('dash.user.nextListings', { n: num(c.listings_attention) }) },
     { n: unread, icon: MessageSquare, to: '/app/messages', text: t('dash.user.nextMessages', { n: num(unread) }) },
   ].filter((x) => x.n > 0);
   return (
@@ -48,7 +50,7 @@ function Overview({ d }: { d: UserDashboard }) {
     <div className="space-y-4">
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <li><KpiCard className="h-full" icon={Package} label={t('dash.user.kpiActive')} value={c.active_orders} to="/app/orders" /></li>
-        <li><KpiCard className="h-full" icon={ShoppingBag} label={t('dash.user.kpiSelling')} value={c.listings_active} to="/app/sell" /></li>
+        <li><KpiCard className="h-full" icon={ShoppingBag} label={t('dash.user.kpiSelling')} value={c.listings_active} to="/app/listings" /></li>
         <li><KpiCard className="h-full" icon={Briefcase} label={t('dash.user.kpiJobs')} value={c.posts_open} hint={c.contracts_active ? t('dash.user.contracts', { n: num(c.contracts_active) }) : undefined} to="/app/posts" /></li>
         <li><KpiCard className="h-full" icon={MessageSquare} label={t('dash.user.kpiMessages')} value={unread} tone={unread ? 'warn' : 'default'} to="/app/messages" /></li>
       </ul>
@@ -76,6 +78,28 @@ function Overview({ d }: { d: UserDashboard }) {
           </ul>
         ) : <EmptyState icon={<Package className="h-7 w-7" />} title={t('dash.user.activeEmpty')} hint={t('dash.user.activeEmptyHint')} action={<LinkButton to="/browse">{t('nav.browse')}</LinkButton>} />}
       </section>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section aria-labelledby="selling-h" className="card p-4">
+          <div className="mb-3 flex items-center justify-between gap-2"><h2 id="selling-h" className="text-base font-semibold">{t('dash.user.sellingNow')}</h2><Link to="/app/listings" className="text-sm font-medium text-primary underline-offset-4 hover:underline">{t('dash.viewAll')}</Link></div>
+          {d.selling.length ? (
+            <ul className="divide-y divide-border">
+              {d.selling.map((x) => (
+                <li key={x.id}><Link to={`/listing/${x.id}`} className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{x.title}</span><span className="text-xs text-muted-fg">{t('mine.stock', { n: num(x.quantity) })} · {t('mine.views', { count: x.views, n: num(x.views) })}</span></span><span className="shrink-0 font-bold text-primary">{taka(x.price)}</span></Link></li>
+              ))}
+            </ul>
+          ) : <EmptyState icon={<ShoppingBag className="h-7 w-7" />} title={t('dash.user.sellingEmpty')} action={<LinkButton to="/app/sell">{t('nav.sellItem')}</LinkButton>} />}
+        </section>
+        <section aria-labelledby="jobs-h" className="card p-4">
+          <div className="mb-3 flex items-center justify-between gap-2"><h2 id="jobs-h" className="text-base font-semibold">{t('dash.user.hiringNow')}</h2><Link to="/app/posts" className="text-sm font-medium text-primary underline-offset-4 hover:underline">{t('dash.viewAll')}</Link></div>
+          {d.jobs.length ? (
+            <ul className="divide-y divide-border">
+              {d.jobs.map((x) => (
+                <li key={x.id}><Link to={`/jobs/${x.id}`} className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm"><span className="min-w-0"><span className="block truncate font-medium">{x.title}</span><span className="text-xs text-muted-fg">{t('jobs.proposalCount', { n: num(x.proposals) })}</span></span>{x.new_proposals > 0 && <Badge tone="warn">{t('jobs.newProposals', { n: num(x.new_proposals) })}</Badge>}</Link></li>
+              ))}
+            </ul>
+          ) : <EmptyState icon={<Briefcase className="h-7 w-7" />} title={t('dash.user.hiringEmpty')} action={<LinkButton to="/app/posts/new">{t('dash.user.postJob')}</LinkButton>} />}
+        </section>
+      </div>
       <section aria-labelledby="recent-h" className="card p-4">
         <h2 id="recent-h" className="mb-3 text-base font-semibold">{t('dash.user.recent')}</h2>
         {d.recent.length ? (

@@ -1454,10 +1454,10 @@ class ReviewOut(ORM):
 
 
 class MyReviewOut(ReviewOut):
-    """A review I wrote, with what it was about (an order number or a job's title)."""
+    """A review of mine (written or received), with what it was about (an order number or a job's title)."""
 
     context_id: uuid.UUID
-    reviewee_name: str
+    other_name: str  # the other person: who was reviewed, or (received) who wrote it
     about: str
 
 

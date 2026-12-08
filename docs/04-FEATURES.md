@@ -79,6 +79,8 @@ mindmap
       Browser push
       Message digest
       Preferences
+      Each notice opens the exact offer list, proposal, review or chat
+      Report and support outcomes
     Search
       Bangla and English
       Typo tolerant

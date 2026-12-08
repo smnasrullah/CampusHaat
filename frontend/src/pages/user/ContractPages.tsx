@@ -167,7 +167,7 @@ function Reviews({ w, onDone }: { w: ContractWorkspace; onDone: () => void }) {
   const mine = w.reviews.some((r) => r.mine);
   const other = w.my_role === 'client' ? w.freelancer_name : w.client_name;
   return (
-    <div className="card space-y-4 p-4 sm:p-5">
+    <div className="card space-y-4 p-4 sm:p-5" data-section="reviews">
       <h2 className="font-semibold">{t('contract.reviews')}</h2>
       {w.reviews.map((r, i) => (
         <div key={i} className="text-sm">

@@ -79,9 +79,28 @@ async def _listing(db: AsyncSession, user: User, lid: uuid.UUID | None) -> bool:
     return (await db.execute(select(Listing.id).where(Listing.id == lid, Listing.seller_id == user.id))).first() is not None
 
 
+async def _my_posting(db: AsyncSession, user: User, pid: uuid.UUID | None) -> bool:
+    from app.models import Posting
+
+    return (await db.execute(select(Posting.id).where(Posting.id == pid, Posting.poster_id == user.id))).first() is not None
+
+
+async def _my_proposal(db: AsyncSession, user: User, pid: uuid.UUID | None) -> bool:
+    """`pid` is the posting I applied to."""
+    from app.models import Proposal
+
+    return (await db.execute(select(Proposal.id).where(Proposal.posting_id == pid, Proposal.freelancer_id == user.id))).first() is not None
+
+
+async def _review_of_me(db: AsyncSession, user: User, rid: uuid.UUID | None) -> bool:
+    from app.models import Review
+
+    return (await db.execute(select(Review.id).where(Review.id == rid, Review.reviewee_id == user.id))).first() is not None
+
+
 @dataclass(frozen=True)
 class Target:
-    route: str  # "{id}" is replaced by the entity id; "{home}" / "{listings}" by the reader's own page
+    route: str  # "{id}" is replaced by the entity id; "{home}" / "{listings}" by the reader's own page. "#x" is the part of the page.
     check: Check
     needs_id: bool = False
 
@@ -93,6 +112,12 @@ REGISTRY: dict[str, Target] = {
     "posting": Target("/jobs/{id}", _posting, needs_id=True),
     "conversation": Target("/app/messages?c={id}", _conversation, needs_id=True),
     "listing": Target("{listings}?item={id}", _listing, needs_id=True),
+    "order_offers": Target("/app/orders/{id}#offers", _order, needs_id=True),
+    "proposals_received": Target("/jobs/{id}#proposals", _my_posting, needs_id=True),
+    # in the two below the id says which row of the list to point at, and is access-checked like any other
+    "proposal_sent": Target("/app/proposals?item={id}", _my_proposal, needs_id=True),
+    "review_received": Target("/app/reviews?tab=received&item={id}", _review_of_me, needs_id=True),
+    "contract_reviews": Target("/app/contracts/{id}#reviews", _contract, needs_id=True),
     "wallet": Target("/app/wallet", _anyone),
     "kyc": Target("/app/kyc", _anyone),
     "console": Target("{home}", _console),
@@ -129,6 +154,11 @@ def target_for(type_: str, payload: dict) -> tuple[str, uuid.UUID | None]:
         return "security", None
     if type_ in ("message", "message_request") and (cid := _uuid(payload.get("conversation_id"))):
         return "conversation", cid
+    by_type = {"delivery_offer": ("order_offers", "order_id"), "proposal_new": ("proposals_received", "posting_id"), "proposal_rejected": ("proposal_sent", "posting_id")}
+    if type_ in by_type:
+        kind, key = by_type[type_]
+        if eid := _uuid(payload.get(key)):
+            return kind, eid
     for key, kind in (("listing_id", "listing"), ("order_id", "order"), ("contract_id", "contract"), ("posting_id", "posting")):
         if eid := _uuid(payload.get(key)):
             return kind, eid

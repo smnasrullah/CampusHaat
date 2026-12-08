@@ -25,6 +25,7 @@ from app.models import (
     Payment,
     Payout,
     Posting,
+    Proposal,
     Report,
     SupportReport,
     User,
@@ -41,6 +42,7 @@ from app.models.enums import (
     PaymentStatus,
     PayoutStatus,
     PostStatus,
+    ProposalStatus,
     ReportStatus,
     SupportReportStatus,
 )
@@ -57,12 +59,15 @@ from app.schemas.dashboards import (
     RecentEvent,
     ShopDashboard,
     SignupDay,
+    MyJob,
+    SellingItem,
     TopListing,
     UserCounts,
     UserDashboard,
     WeekValue,
 )
-from app.services import ledger, money_rules as mr
+from app.services import jobs as jobs_service
+from app.services import ledger, listings as listings_service, money_rules as mr
 from app.services.order_state import TERMINAL
 
 LOW_STOCK_LIMIT = 3
@@ -128,7 +133,18 @@ async def user_summary(db: AsyncSession, user: User) -> UserDashboard:
         to_accept=await _count(db, Order, Order.seller_id == user.id, Order.status == S.PLACED),
         to_pay=await _count(db, Order, Order.buyer_id == user.id, Order.status == S.AWAITING_FEE_PAYMENT),
         to_choose_courier=await _count(db, Order, Order.buyer_id == user.id, Order.status == S.AWAITING_COURIER_SELECTION),
+        proposals_waiting=await _count(
+            db, Proposal, Proposal.status == ProposalStatus.SUBMITTED,
+            Proposal.posting_id.in_(select(Posting.id).where(Posting.poster_id == user.id, Posting.status == PostStatus.OPEN)),
+        ),
+        listings_attention=await _count(db, Listing, Listing.seller_id == user.id, listings_service.needs_attention()),
     )
+    on_sale = select(Listing).where(Listing.seller_id == user.id, Listing.status == ListingStatus.ACTIVE).order_by(Listing.created_at.desc()).limit(4)
+    selling = [SellingItem(id=x.id, title=x.title, price=x.price, quantity=x.quantity, views=x.view_count) for x in (await db.execute(on_sale)).scalars()]
+    hiring = select(Posting.id, Posting.title).where(Posting.poster_id == user.id, Posting.status == PostStatus.OPEN).order_by(Posting.created_at.desc()).limit(4)
+    posts = (await db.execute(hiring)).all()
+    applied = await jobs_service.proposal_counts(db, [p.id for p in posts])
+    jobs = [MyJob(id=p.id, title=p.title, proposals=applied.get(p.id, (0, 0))[0], new_proposals=applied.get(p.id, (0, 0))[1]) for p in posts]
     months = _last_months()
     start = datetime(int(months[0][:4]), int(months[0][5:]), 1, tzinfo=UTC)
     done = (
@@ -153,6 +169,8 @@ async def user_summary(db: AsyncSession, user: User) -> UserDashboard:
     ).all()
     return UserDashboard(
         counts=counts,
+        selling=selling,
+        jobs=jobs,
         active_orders=[ActiveOrder(id=o.id, order_no=o.order_no, status=o.status.value, as_="buyer" if o.buyer_id == user.id else "seller", items_total=o.items_total, created_at=o.created_at) for o in active],
         money_by_month=[MonthMoney(month=m, bought=mr.q(bought[m]), sold=mr.q(sold[m])) for m in months],
         recent=[RecentEvent(order_id=oid, order_no=no, status=st, at=at) for oid, no, st, at in recent],

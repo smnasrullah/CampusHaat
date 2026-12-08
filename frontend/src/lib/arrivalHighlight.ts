@@ -1,18 +1,27 @@
 /**
  * Arriving from a notification (router state `highlight`): outline the thing it was about for a moment, so the eye
- * finds it. The page marks it with `data-entity-id="<id>"`; without one, the page's heading. Waits up to 4 s for the
- * page to load it. A static outline, no animation, so it also shows with reduced motion.
+ * finds it. The page marks a part with `data-section="<hash>"` (the address names it) or a row with
+ * `data-entity-id="<id>"`; without either, the page's heading, but only after the page has had time to load them.
+ * A static outline, no animation, so it also shows with reduced motion.
  */
 import { useEffect, type RefObject } from 'react';
 import { useLocation } from 'react-router-dom';
 
 const WAIT_MS = 4000;
+const HEADING_AFTER_MS = 1500;
 const SHOW_MS = 2400;
 export const HIGHLIGHT_CLASS = 'arrival-highlight';
 
-export function findTarget(root: ParentNode, id: string | true): HTMLElement | null {
-  const byId = typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id) ? root.querySelector<HTMLElement>(`[data-entity-id="${id}"]`) : null;
-  return byId ?? root.querySelector<HTMLElement>('h1');
+const isId = (id: string | true): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
+
+function exact(root: ParentNode, id: string | true, hash: string): HTMLElement | null {
+  const part = /^#([a-z-]+)$/.exec(hash)?.[1]; // never a selector from outside
+  const section = part ? root.querySelector<HTMLElement>(`[data-section="${part}"]`) : null;
+  return section ?? (isId(id) ? root.querySelector<HTMLElement>(`[data-entity-id="${id}"]`) : null);
+}
+
+export function findTarget(root: ParentNode, id: string | true, hash = ''): HTMLElement | null {
+  return exact(root, id, hash) ?? root.querySelector<HTMLElement>('h1');
 }
 
 export function useArrivalHighlight(main: RefObject<HTMLElement | null>): void {
@@ -25,8 +34,9 @@ export function useArrivalHighlight(main: RefObject<HTMLElement | null>): void {
     let off = 0;
     const started = Date.now();
     const timer = window.setInterval(() => {
-      const el = findTarget(root, want);
-      if (!el && Date.now() - started < WAIT_MS) return;
+      const waited = Date.now() - started;
+      const el = exact(root, want, loc.hash) ?? (!isId(want) || waited >= HEADING_AFTER_MS ? root.querySelector<HTMLElement>('h1') : null);
+      if (!el && waited < WAIT_MS) return;
       clearInterval(timer);
       if (!el) return;
       shown = el;
@@ -35,5 +45,5 @@ export function useArrivalHighlight(main: RefObject<HTMLElement | null>): void {
       off = window.setTimeout(() => el.classList.remove(HIGHLIGHT_CLASS), SHOW_MS);
     }, 100);
     return () => { clearInterval(timer); clearTimeout(off); shown?.classList.remove(HIGHLIGHT_CLASS); };
-  }, [want, loc.key, main]);
+  }, [want, loc.key, loc.hash, main]);
 }

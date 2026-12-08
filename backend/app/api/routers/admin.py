@@ -777,7 +777,11 @@ async def resolve_report(report_id: uuid.UUID, body: ReportResolveIn, db: DB, ad
     r = (await db.execute(select(Report).where(Report.id == report_id))).scalar_one_or_none()
     if r is None:
         raise not_found()
+    before = r.status
     r.status, r.admin_id, r.admin_note, r.action_taken = ReportStatus(body.status), admin.id, body.admin_note, body.action_taken
+    if r.status != before and r.status in (ReportStatus.RESOLVED, ReportStatus.DISMISSED):
+        # only the outcome: the admin's note is internal, and the reported person is told nothing here
+        await notify(db, r.reporter_id, f"report_{r.status.value}")
     await audit(db, "admin.report_resolve", admin, "report", r.id, request, status=body.status)
     return r
 

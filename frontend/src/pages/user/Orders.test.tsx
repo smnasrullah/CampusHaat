@@ -18,7 +18,7 @@ const order = (id: string, status: string, title: string) => ({
 const server = setupServer(
   http.get('*/api/v1/orders', () => HttpResponse.json([order('1', 'ready_for_pickup', 'Atlas'), order('2', 'completed', 'Stethoscope'), order('3', 'cancelled', 'Calculator')])),
   http.get('*/api/v1/orders/2', () => HttpResponse.json(order('2', 'completed', 'Stethoscope'))),
-  http.get('*/api/v1/reviews/mine', () => HttpResponse.json([{ id: 'r1', context: 'order', context_id: '2', rating: 4, comment: 'Quick', reviewee_name: 'Rafi', reviewee_role: 'seller', about: 'CH-2', created_at: '2026-12-02T10:00:00Z' }])),
+  http.get('*/api/v1/reviews/mine', () => HttpResponse.json([{ id: 'r1', context: 'order', context_id: '2', rating: 4, comment: 'Quick', other_name: 'Rafi', reviewee_role: 'seller', about: 'CH-2', created_at: '2026-12-02T10:00:00Z' }])),
   http.all('*/api/v1/*', () => HttpResponse.json({ amount_due: '0', refunds: [], payments: [] })),
 );
 const detail = (id: string) => <Routes><Route path="/" element={<Navigate to={`/app/orders/${id}`} replace />} /><Route path="/app/orders/:id" element={<OrderDetailPage />} /></Routes>;

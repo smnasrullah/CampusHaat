@@ -26,7 +26,7 @@ afterAll(() => server.close());
 const as = (type: AccountType) => useAuth.setState({ me: me(type), token: 't', ready: true });
 
 describe('the student overview', () => {
-  const quiet = { counts: { active_orders: 0, listings_active: 0, posts_open: 0, contracts_active: 0, to_accept: 0, to_pay: 0, to_choose_courier: 0 }, active_orders: [], money_by_month: [], recent: [] };
+  const quiet = { counts: { active_orders: 0, listings_active: 0, posts_open: 0, contracts_active: 0, to_accept: 0, to_pay: 0, to_choose_courier: 0, proposals_waiting: 0, listings_attention: 0 }, active_orders: [], money_by_month: [], recent: [], selling: [], jobs: [] };
   it('says everything is done, and shows empty states, for a quiet account', async () => {
     as('user');
     server.use(http.get('*/api/v1/dashboard/user', () => HttpResponse.json(quiet)));
@@ -35,6 +35,20 @@ describe('the student overview', () => {
     expect(screen.getByText('Nothing finished yet')).toBeTruthy();
     expect(screen.getByText('No orders in progress')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sell' })).toBeTruthy();
+  });
+
+  it('points at waiting proposals and lists what is on sale and hiring', async () => {
+    as('user');
+    server.use(http.get('*/api/v1/dashboard/user', () => HttpResponse.json({
+      ...quiet, counts: { ...quiet.counts, proposals_waiting: 2, listings_attention: 1 },
+      selling: [{ id: 'l1', title: 'Atlas of Anatomy', price: '450.00', quantity: 1, views: 3 }],
+      jobs: [{ id: 'p1', title: 'Thesis typesetting', proposals: 4, new_proposals: 2 }],
+    })));
+    renderApp(<UserDashboard />);
+    expect((await screen.findByRole('link', { name: 'Proposals waiting for your answer: 2' })).getAttribute('href')).toBe('/app/posts');
+    expect(screen.getByRole('link', { name: 'Listings that need attention: 1' }).getAttribute('href')).toBe('/app/listings?attention=1');
+    expect(screen.getByRole('link', { name: /Atlas of Anatomy/ }).getAttribute('href')).toBe('/listing/l1');
+    expect(screen.getByRole('link', { name: /Thesis typesetting/ }).getAttribute('href')).toBe('/jobs/p1');
   });
 
   it('turns real counts into next steps and shows an order with its progress', async () => {
