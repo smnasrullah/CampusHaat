@@ -141,7 +141,7 @@ export interface PublicPosting {
   budget_max: string | null; institution_name: LocalName | null; created_at: string; proposal_count: '0' | '1–5' | '5+';
 }
 export interface MyListing extends Listing {
-  updated_at: string; view_count: number; orders_count: number; open_orders: number; wishlist_count: number; removed_reason: string | null; archived_at: string | null;
+  updated_at: string; view_count: number; orders_count: number; open_orders: number; wishlist_count: number; removed_reason: string | null; archived_at: string | null; low_stock_at: number | null;
 }
 export interface MyListings { items: MyListing[]; total: number; page: number; page_size: number; summary: { active: number; stock_value: string; orders_in_progress: number; needs_attention: number } }
 export interface CategorySection { category: Category; total: number; items: Listing[] }

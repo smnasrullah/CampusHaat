@@ -67,10 +67,9 @@ from app.schemas.dashboards import (
     WeekValue,
 )
 from app.services import courier_earnings, jobs as jobs_service
-from app.services import ledger, listings as listings_service, money_rules as mr
+from app.services import ledger, listings as listings_service, money_rules as mr, stock
 from app.services.order_state import TERMINAL
 
-LOW_STOCK_LIMIT = 3
 DAYS, WEEKS, MONTHS = 30, 8, 6
 Z = mr.ZERO
 
@@ -183,7 +182,7 @@ async def shop_summary(db: AsyncSession, shop: User) -> ShopDashboard:
     low = (
         await db.execute(
             select(Listing.id, Listing.title, Listing.quantity)
-            .where(Listing.seller_id == shop.id, Listing.status == ListingStatus.ACTIVE, Listing.quantity <= LOW_STOCK_LIMIT)
+            .where(Listing.seller_id == shop.id, Listing.status == ListingStatus.ACTIVE, Listing.quantity <= func.coalesce(Listing.low_stock_at, stock.LOW_AT))
             .order_by(Listing.quantity, Listing.title)
             .limit(8)
         )
@@ -206,7 +205,7 @@ async def shop_summary(db: AsyncSession, shop: User) -> ShopDashboard:
     ).all()
     return ShopDashboard(
         orders_by_status={s.value: n for s, n in by_status.items()},
-        low_stock_limit=LOW_STOCK_LIMIT,
+        low_stock_limit=stock.LOW_AT,
         low_stock=[LowStock(id=i, title=t, quantity=q) for i, t, q in low],
         listings_active=await _count(db, Listing, Listing.seller_id == shop.id, Listing.status == ListingStatus.ACTIVE),
         sales_by_day=_day_series(sums, days),

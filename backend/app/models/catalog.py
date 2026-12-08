@@ -2,10 +2,10 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, CheckConstraint, Date, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, false
+from sqlalchemy import JSON, CheckConstraint, Date, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, Uuid, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.models.base import Base, IdMixin, TimestampMixin, UTCDateTime, enum_type
+from app.models.base import Base, IdMixin, TimestampMixin, UTCDateTime, enum_type, utcnow
 from app.models.enums import Condition, ListingKind, ListingStatus
 from app.models.search import SearchColumns, searchable
 from app.services.search_text import compact
@@ -62,6 +62,7 @@ class Listing(Base, IdMixin, TimestampMixin, SearchColumns):
     removed_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)  # the admin's words, shown to the seller
     view_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     hidden_with_account: Mapped[bool] = mapped_column(default=False, server_default=false())  # paused by deactivating
+    low_stock_at: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the shop's "running low" level (services/stock.py)
     images: Mapped[list["ListingImage"]] = relationship(order_by="ListingImage.position", cascade="all, delete-orphan", lazy="selectin")
 
 
@@ -94,6 +95,22 @@ class ListingViewDay(Base, IdMixin):
     listing_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"))
     day: Mapped[date] = mapped_column(Date, index=True)
     visitor: Mapped[str] = mapped_column(String(64))
+
+
+class StockMovement(Base):
+    """Append-only: every change of a listing's quantity (written only by services/stock.py). The number id orders them."""
+
+    __tablename__ = "stock_movements"
+    __table_args__ = (Index("ix_stock_movements_listing_id", "listing_id", "id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    listing_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("listings.id", ondelete="CASCADE"))
+    change: Mapped[int] = mapped_column(Integer)
+    quantity_after: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(20))
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)  # None: the system
+    order_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class CartItem(Base, IdMixin, TimestampMixin):

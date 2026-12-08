@@ -22,7 +22,7 @@ from app.models import Area, Category, Institution, Listing, ListingImage, Listi
 from app.models.base import utcnow
 from app.models.enums import AccountType
 from app.models.enums import ListingStatus as S
-from app.services import money_rules as mr
+from app.services import money_rules as mr, stock
 from app.services.common import notify
 from app.services.listing_images import owned_listing, remove_files
 from app.services.order_state import TERMINAL
@@ -70,9 +70,15 @@ async def update_listing(db: AsyncSession, listing_id: uuid.UUID, user: User, ch
     await check_references(db, changes)
     changes = {k: v for k, v in changes.items() if v is not None or k not in _REQUIRED}
     status = changes.pop("status", None)
+    expected = changes.pop("expected_quantity", None)
+    quantity = changes.pop("quantity", None)
+    # the number the seller's screen showed: if a sale (or a return) happened since, their new number is out of date
+    if quantity is not None and expected is not None and expected != row.quantity:
+        raise conflict("stock_changed", "The stock changed while you were editing.")
     for k, v in changes.items():
         setattr(row, k, v)
-    if "quantity" in changes:  # status follows stock
+    if quantity is not None:  # status follows stock
+        stock.move(db, row, quantity, stock.EDIT, user.id)
         if row.quantity == 0:
             row.status = S.SOLD
         elif row.status == S.SOLD:
@@ -99,7 +105,8 @@ async def resume(db: AsyncSession, listing_id: uuid.UUID, user: User) -> Listing
 async def mark_sold(db: AsyncSession, listing_id: uuid.UUID, user: User) -> Listing:
     """Nothing left to sell. A later cancellation returns its units but does not put the listing back on sale."""
     row = await _editable(db, listing_id, user)
-    row.status, row.quantity, row.sold_marked_at = S.SOLD, 0, utcnow()
+    stock.move(db, row, 0, stock.SOLD, user.id)
+    row.status, row.sold_marked_at = S.SOLD, utcnow()
     return row
 
 
@@ -147,6 +154,8 @@ async def duplicate(db: AsyncSession, listing_id: uuid.UUID, user: User) -> List
                 written.append(target)
             copy.images.append(ListingImage(key=keys[0], thumb_key=keys[1], position=image.position))
         db.add(copy)
+        await db.flush()
+        stock.opening(db, copy, user.id)
         await db.commit()
     except Exception:
         await remove_files(written)
@@ -158,16 +167,17 @@ BULK = {"pause": pause, "resume": resume, "mark_sold": mark_sold, "delete": arch
 
 
 async def bulk(db: AsyncSession, user: User, ids: list[uuid.UUID], action: str) -> list[dict]:
-    """The same action on each listing; one refusal does not stop the others."""
-    results = []
-    for listing_id in dict.fromkeys(ids):
+    """The same action on each listing; one refusal does not stop the others. Rows are locked in id order, as orders
+    lock them (order_service._locked_listings), so the two cannot deadlock; the answer keeps the order asked."""
+    refused: dict[uuid.UUID, str | None] = {}
+    for listing_id in sorted(set(ids)):
         try:
             async with db.begin_nested():
                 await BULK[action](db, listing_id, user)
-            results.append({"id": listing_id, "ok": True, "code": None})
+            refused[listing_id] = None
         except AppError as e:
-            results.append({"id": listing_id, "ok": False, "code": e.detail["code"]})
-    return results
+            refused[listing_id] = e.detail["code"]
+    return [{"id": i, "ok": refused[i] is None, "code": refused[i]} for i in dict.fromkeys(ids)]
 
 
 async def purge_deleted(db: AsyncSession) -> int:

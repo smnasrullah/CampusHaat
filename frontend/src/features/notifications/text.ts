@@ -15,6 +15,7 @@ export function useNoticeText(): (n: Pick<Notice, 'title_key' | 'payload'>) => s
       role: p.role ? t(`role.${p.role}`) : '',
       action: p.action ? t(`contract.event.${p.action}`) : '',
       rating: p.rating ? num(p.rating) : '',
+      quantity: p.quantity ? num(p.quantity) : '',
       defaultValue: t('notice.other'),
     });
   };

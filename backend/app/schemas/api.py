@@ -492,6 +492,8 @@ class ListingUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     price: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
     quantity: int | None = Field(default=None, ge=0, le=1000)
+    expected_quantity: int | None = Field(default=None, ge=0)  # the stock the screen showed (409 stock_changed)
+    low_stock_at: int | None = Field(default=None, ge=0, le=1000)  # null: the default level
     condition: Condition | None = None
     status: str | None = Field(default=None, pattern="^(active|paused)$")
     # optional details: sending null clears them
@@ -566,6 +568,7 @@ class MyListingOut(ListingOut):
     wishlist_count: int
     removed_reason: str | None = None
     archived_at: datetime | None = None
+    low_stock_at: int | None = None
 
 
 class MyListingsSummary(BaseModel):

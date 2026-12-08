@@ -30,7 +30,7 @@ from app.models.enums import (
     OrderStatus as S,
     PaymentMethod,
 )
-from app.services import chat, ledger, money_rules as mr, order_state
+from app.services import chat, ledger, money_rules as mr, order_state, stock
 from app.services.common import notify
 
 log = logging.getLogger("campushaat.orders")
@@ -82,11 +82,11 @@ async def _locked_listings(db: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.U
     return {row.id: row for row in (await db.execute(stmt)).scalars()}
 
 
-async def _restock(db: AsyncSession, order: Order) -> None:
+async def _restock(db: AsyncSession, order: Order, actor_id: uuid.UUID | None) -> None:
     listings = await _locked_listings(db, {it.listing_id for it in order.items})
     for it in order.items:
         listing = listings[it.listing_id]
-        listing.quantity += it.quantity
+        stock.move(db, listing, listing.quantity + it.quantity, stock.RESTOCK, actor_id, order.id)
         if listing.status == ListingStatus.SOLD and listing.sold_marked_at is None:
             listing.status = ListingStatus.ACTIVE
 
@@ -106,7 +106,7 @@ async def apply_transition(
     if to == S.READY_FOR_PICKUP:
         order.ready_at = now
     if to in order_state.RESTOCK_ON:
-        await _restock(db, order)
+        await _restock(db, order, actor_id)
 
     # --- money: same DB transaction as the status change ---
     if to == S.COMPLETED:
@@ -202,6 +202,7 @@ async def place_order(
 
     total = Decimal("0")
     order = Order(
+        id=uuid.uuid4(),  # needed by the stock history before the first flush
         order_no=new_order_no(),
         buyer_id=buyer.id,
         seller_id=seller_id,
@@ -223,7 +224,9 @@ async def place_order(
         listing = listings[lid]
         if listing.quantity < qty:
             raise bad_request("insufficient_stock", listing.title)
-        listing.quantity -= qty
+        before = listing.quantity
+        stock.move(db, listing, before - qty, stock.ORDER, buyer.id, order.id)
+        await stock.warn_if_low(db, listing, before)
         if listing.quantity == 0:
             listing.status = ListingStatus.SOLD
         total += Decimal(listing.price) * qty

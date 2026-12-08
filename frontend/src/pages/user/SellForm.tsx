@@ -78,9 +78,11 @@ export function SellForm({ listing }: { listing?: Listing } = {}) {
     setErr('');
     try {
       if (listing) {
-        const { kind: _kind, ...rest } = v; // the type of an item never changes
+        const { kind: _kind, quantity, ...rest } = v; // the type of an item never changes
+        // stock only when changed, with the number this screen showed: a sale made meanwhile is never overwritten
+        const stock = Number(quantity) === listing.quantity ? {} : { quantity: Number(quantity), expected_quantity: listing.quantity };
         const empty = Object.fromEntries((['author', 'isbn', 'edition', 'publisher', 'brand', 'department', 'course_code', 'category_id'] as const).map((k) => [k, v[k] || null]));
-        await api.patch(`/listings/${listing.id}`, { ...rest, ...empty, quantity: Number(v.quantity), institution_id: inst, area_id: area || null });
+        await api.patch(`/listings/${listing.id}`, { ...rest, ...empty, ...stock, institution_id: inst, area_id: area || null });
         for (const key of ['listing', 'my-listings', 'latest', 'by-category', 'browse']) void qc.invalidateQueries({ queryKey: [key] });
         toast.success(t('listing.saved'));
         nav(me.account_type === 'shop' ? '/shop/listings' : '/app/listings');

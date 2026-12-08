@@ -25,7 +25,7 @@ from app.schemas.api import (
     MyListingsOut,
     NameOut,
 )
-from app.services import listing_images, listings, places, public_view, search
+from app.services import listing_images, listings, places, public_view, search, stock
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 # generous: a whole campus can sit behind one address
@@ -131,7 +131,7 @@ async def my_listings(
     items = [
         MyListingOut(
             **dict(ListingOut.model_validate(row)), updated_at=row.updated_at, view_count=row.view_count, removed_reason=row.removed_reason,
-            archived_at=row.archived_at, orders_count=orders, open_orders=live, wishlist_count=wished,
+            archived_at=row.archived_at, low_stock_at=row.low_stock_at, orders_count=orders, open_orders=live, wishlist_count=wished,
         )
         for row, orders, live, wished in found["rows"]
     ]
@@ -175,6 +175,7 @@ async def create_listing(body: ListingIn, db: DB, user: SellerUser, request: Req
     listing = Listing(seller_id=user.id, shop_id=shop_id, images=[], **data)
     db.add(listing)
     await db.flush()
+    stock.opening(db, listing, user.id)
     await audit(db, "listing.create", user, "listing", listing.id, request)
     await db.commit()  # the client uploads photos right away, so the row must be visible before we answer
     return listing
