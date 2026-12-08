@@ -8,7 +8,7 @@ from app.api import guest
 from app.core.deps import DB, ActiveUser, OptionalUser, SellerUser, audit
 from app.core.errors import not_found
 from app.core.net import rate_key_ip
-from app.core.ratelimit import RateLimit
+from app.core.ratelimit import RateLimit, check_limit
 from app.models import Listing, Shop
 from app.models.enums import AccountType, Condition, ListingKind, ListingStatus
 from app.schemas.api import (
@@ -107,6 +107,14 @@ async def listings_by_category(
     return out
 
 
+NEW_LISTINGS_PER_HOUR = 30
+
+
+async def _new_listings(user: SellerUser) -> None:
+    """New listings and copies, per account (photos are stored for each): an IP limit alone does not stop one account."""
+    await check_limit("listing_new", str(user.id), NEW_LISTINGS_PER_HOUR, 3600)
+
+
 @router.get("/mine", response_model=MyListingsOut, dependencies=[Depends(RateLimit(120, 60, scope="my_listings"))])
 async def my_listings(
     db: DB,
@@ -154,13 +162,14 @@ async def view_listing(listing_id: uuid.UUID, db: DB, request: Request, viewer: 
     await listings.record_view(db, listing_id, viewer, rate_key_ip(request), request.headers.get("user-agent", ""))
 
 
-@router.post("", response_model=ListingOut, status_code=201)
+@router.post("", response_model=ListingOut, status_code=201, dependencies=[Depends(_new_listings)])
 async def create_listing(body: ListingIn, db: DB, user: SellerUser, request: Request):
     """A user account sells as a person; an approved shop account sells under its shop."""
     shop_id = None
     if user.account_type == AccountType.SHOP:
         shop_id = (await db.execute(select(Shop.id).where(Shop.owner_id == user.id))).scalar_one()
     data = body.model_dump()
+    await listings.check_references(db, data)
     if data.get("institution_id") is None and user.profile:
         data["institution_id"] = user.profile.institution_id  # default: my own university
     listing = Listing(seller_id=user.id, shop_id=shop_id, images=[], **data)
@@ -215,7 +224,7 @@ async def restore_listing(listing_id: uuid.UUID, db: DB, user: SellerUser, reque
     return row
 
 
-@router.post("/{listing_id}/duplicate", response_model=ListingOut, status_code=201, dependencies=[Depends(RateLimit(20, 600, scope="listing_duplicate"))])
+@router.post("/{listing_id}/duplicate", response_model=ListingOut, status_code=201, dependencies=[Depends(RateLimit(20, 600, scope="listing_duplicate")), Depends(_new_listings)])
 async def duplicate_listing(listing_id: uuid.UUID, db: DB, user: SellerUser, request: Request):
     row = await listings.duplicate(db, listing_id, user)
     await audit(db, "listing.duplicate", user, "listing", row.id, request)

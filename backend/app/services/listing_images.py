@@ -29,8 +29,20 @@ async def owned_listing(db: AsyncSession, listing_id: uuid.UUID, user: User, loc
     if row is None:
         raise not_found("listing_not_found")
     if row.seller_id != user.id:
+        # someone else's hidden listing answers like one that does not exist (no probing for ids)
+        if row.status not in (ListingStatus.ACTIVE, ListingStatus.SOLD):
+            raise not_found("listing_not_found")
         raise forbidden("not_your_listing")
     return row
+
+
+async def changeable_photos(db: AsyncSession, listing_id: uuid.UUID, user: User) -> Listing:
+    """Photos change only while the listing is the seller's to change: an admin's takedown keeps its evidence, and a
+    deleted listing keeps the photos it would be restored with."""
+    listing = await owned_listing(db, listing_id, user, lock=True)
+    if listing.status in (ListingStatus.ARCHIVED, ListingStatus.REMOVED):
+        raise bad_request("listing_unavailable")
+    return listing
 
 
 async def _images(db: AsyncSession, listing_id: uuid.UUID) -> list[ListingImage]:
@@ -52,9 +64,7 @@ async def add_image(db: AsyncSession, listing_id: uuid.UUID, user: User, upload:
     data, _ = await read_image_upload(upload)
     encoded = await run_in_threadpool(reencode, data)
 
-    listing = await owned_listing(db, listing_id, user, lock=True)
-    if listing.status in (ListingStatus.ARCHIVED, ListingStatus.REMOVED):
-        raise bad_request("listing_unavailable")
+    await changeable_photos(db, listing_id, user)
     existing = await _images(db, listing_id)
     if len(existing) >= MAX_IMAGES:
         raise bad_request("too_many_images", f"Max {MAX_IMAGES} photos")
@@ -74,7 +84,7 @@ async def add_image(db: AsyncSession, listing_id: uuid.UUID, user: User, upload:
 
 
 async def delete_image(db: AsyncSession, listing_id: uuid.UUID, user: User, image_id: uuid.UUID) -> None:
-    await owned_listing(db, listing_id, user, lock=True)
+    await changeable_photos(db, listing_id, user)
     images = await _images(db, listing_id)
     target = next((i for i in images if i.id == image_id), None)  # an id from another listing is "not found"
     if target is None:
@@ -87,7 +97,7 @@ async def delete_image(db: AsyncSession, listing_id: uuid.UUID, user: User, imag
 
 
 async def reorder_images(db: AsyncSession, listing_id: uuid.UUID, user: User, image_ids: list[uuid.UUID]) -> list[ListingImage]:
-    await owned_listing(db, listing_id, user, lock=True)
+    await changeable_photos(db, listing_id, user)
     by_id = {i.id: i for i in await _images(db, listing_id)}
     if len(image_ids) != len(by_id) or set(image_ids) != set(by_id):
         raise bad_request("invalid_image_order", "Send every photo id of this listing exactly once")

@@ -16,7 +16,7 @@
 - Uploads: 5 MB limit, magic-byte check, 40-megapixel limit before decoding, owner-only, rate limited. `/media` serves only server-generated listing-photo key names, so NID files are unreachable through it.
 - **Identity proof (Phase 14):** an account exists only after ONE enabled verification method proves it: the authenticator app (`totp`, default) or a Gmail code (`email_otp`, built, off until `VERIFICATION_METHODS` lists it; `ENABLE-EMAIL-OTP.md`). Unproven sign-ups reserve nothing and vanish after 48 h. **SMS is removed everywhere**: no SMS code, gateway, setting or template remains, and the phone number is collected and uniqueness-checked but never verified. Threat model: `10-IDENTITY-THREAT-MODEL.md`.
 - No enumeration: register, login, password reset and recovery start answer the same for known and unknown accounts (a locked account looks like a wrong password); mail goes out after the response.
-- Access JWT 15 min, kept **in memory** (not localStorage), bound to a `user_sessions` row (`sid`) that is checked on every request, so logout / "log out that device" / password change take effect immediately. Refresh = httpOnly + SameSite=Strict cookie, rotated every use, **reuse of an old token revokes that session**.
+- Access JWT 15 min, kept **in memory** (not localStorage), bound to a `user_sessions` row (`sid`) that is checked on every request, so logout / "log out that device" / password change take effect immediately. Refresh = httpOnly + SameSite=Strict cookie, rotated every use, **reuse of an old token revokes that session**. `/auth/refresh` and `/auth/logout`, the only routes that act on the cookie alone, also refuse a request whose `Origin` is not the web app (`core/origin.py`, `403 cross_site_request`), unless the browser marks it `Sec-Fetch-Site: same-origin`; every other route needs the in-memory bearer token, which another site cannot send.
 - Email to the owner on new-device sign-in (`ch_device` cookie), password change/reset, authenticator re-enrolment and every recovery step.
 - Lost authenticator: backup code → self-service re-enrolment; otherwise recovery = NID (admin-approved one; delivery and shop accounts only) + password + account open (+ the mailed link only while Gmail OTP is on), one try, admin approval (not one's own), 24 h cool-off with a cancel option, then re-enrolment with new backup codes and every session revoked. No SMS factor. All steps audited without PII; the mode with email off is described under "Verification methods" below.
 - TOTP replay protection (`totp_last_step`), ±1 step window, 5 failed logins → 15 min lock.
@@ -170,8 +170,10 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
   like an unknown id (IDOR tests). Rate limited (`notifications_read` 240/min, `notifications_write` 120/min per IP).
 
 ## Own listings and view counts (Phase 23-1)
-- Every change goes through `services/listings.py`, which locks the row and checks `seller_id`; a bulk action checks each id.
-- An admin takedown (`removed`) cannot be undone, deleted around or copied by the seller; only an admin restores it. Takedown and restore are audited.
+- Every change goes through `services/listings.py`, which locks the row and checks `seller_id`; a bulk action checks each id. Someone else's paused, deleted or removed listing answers `404 listing_not_found`, exactly like an id that does not exist (`403 not_your_listing` only for one on show).
+- Category, university and district ids are checked to exist before a listing is created or changed.
+- New listings and copies: at most 30 an hour per account, on top of the per-address limits (each one stores photos).
+- An admin takedown (`removed`) cannot be undone, deleted around or copied by the seller, and its photos cannot be deleted or reordered (they are the evidence); only an admin restores it. Takedown and restore are audited. A deleted listing's photos are frozen too, so a restore brings back what was deleted.
 - Paused and deleted listings are visible to their seller only; removed ones to nobody (the seller reads the takedown reason in their own list).
 - Views: one per visitor per day. Stored as an HMAC of day + listing + member id, or address + browser for guests; no id, address or browser name is kept, and rows are purged. At most 20 counted views per address, listing and day. The seller's and admins' visits do not count.
 - Photos of a deleted listing stay at their unguessable URL for 30 days (restore), then the files are removed.
@@ -251,6 +253,6 @@ This is a privacy boundary: a guest answer is built field by field (`schemas/pub
 
 ## Account self service (Phase 23-1)
 - Deactivate and delete-request need the password **and** a fresh code of an enrolled method; both are rate limited, audited and only for `user` accounts. A wrong password counts towards the account lockout.
-- Deactivating revokes every session and clears the refresh cookie. A deactivated account's chats are read-only for others and it gets no email or push.
-- Profile photos are decoded and re-encoded (EXIF, GPS and appended payloads dropped) and served, like listing photos, without sign-in at a random address that does not contain the account id. A replaced or removed photo's file is deleted.
+- Deactivating hides every listing that names the seller (on sale and sold out), revokes every session and clears the refresh cookie. A deactivated account's chats are read-only for others and it gets no email or push.
+- Profile photos are decoded and re-encoded (EXIF, GPS and appended payloads dropped) and served, like listing photos, without sign-in at a random address that does not contain the account id. A replaced or removed photo's file is deleted. Admin accounts have no profile and get `403`.
 - The university is self-declared; it can move once in 30 days and each change is audited.

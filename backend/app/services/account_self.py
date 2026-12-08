@@ -31,8 +31,14 @@ INSTITUTION_EVERY = timedelta(days=30)
 
 
 # ------------------------------------------------------------------- photo
+def _has_profile(user: User) -> None:
+    if user.profile is None:  # admins have none: nobody would see a photo
+        raise forbidden("account_type_forbidden")
+
+
 async def set_avatar(db: AsyncSession, user: User, upload: UploadFile) -> None:
     """Stored re-encoded (no EXIF, no payload) under a random address that says nothing about whose it is. Commits."""
+    _has_profile(user)
     data, _ = await read_image_upload(upload)
     encoded = await run_in_threadpool(reencode, data)
     old, key = user.profile.avatar_key, f"avatars/{uuid.uuid4().hex}/{uuid.uuid4().hex}.webp"
@@ -49,6 +55,7 @@ async def set_avatar(db: AsyncSession, user: User, upload: UploadFile) -> None:
 
 
 async def remove_avatar(db: AsyncSession, user: User) -> None:
+    _has_profile(user)
     old, user.profile.avatar_key = user.profile.avatar_key, None
     await db.commit()
     if old:
@@ -107,7 +114,8 @@ async def _prove_owner(db: AsyncSession, user: User, password: str, method: str,
 
 async def deactivate(db: AsyncSession, user: User, password: str, method: str, code: str, request: Request) -> None:
     user = await _prove_owner(db, user, password, method, code, request)
-    rows = (await db.execute(select(Listing).where(Listing.seller_id == user.id, Listing.status == ListingStatus.ACTIVE))).scalars()
+    # sold-out listings name the seller too
+    rows = (await db.execute(select(Listing).where(Listing.seller_id == user.id, Listing.status.in_([ListingStatus.ACTIVE, ListingStatus.SOLD])))).scalars()
     for row in rows:
         row.status, row.hidden_with_account = ListingStatus.PAUSED, True
     user.status = AccountStatus.DEACTIVATED

@@ -18,7 +18,7 @@ from app.core import kv
 from app.core.errors import AppError, bad_request, conflict, not_found
 from app.core.security import blind_index
 from app.core.storage import get_storage
-from app.models import Listing, ListingImage, ListingViewDay, Order, OrderItem, User, Wishlist
+from app.models import Area, Category, Institution, Listing, ListingImage, ListingViewDay, Order, OrderItem, User, Wishlist
 from app.models.base import utcnow
 from app.models.enums import AccountType
 from app.models.enums import ListingStatus as S
@@ -55,8 +55,19 @@ def _resume(row: Listing) -> None:
     row.status, row.sold_marked_at = S.ACTIVE, None
 
 
+_REFERENCES = (("category_id", Category, "unknown_category"), ("institution_id", Institution, "unknown_institution"), ("area_id", Area, "unknown_area"))
+
+
+async def check_references(db: AsyncSession, data: dict) -> None:
+    """Ids a listing points at must exist: refused with a code, not a foreign-key error."""
+    for field, model, code in _REFERENCES:
+        if data.get(field) is not None and await db.get(model, data[field]) is None:
+            raise bad_request(code)
+
+
 async def update_listing(db: AsyncSession, listing_id: uuid.UUID, user: User, changes: dict) -> Listing:
     row = await _editable(db, listing_id, user)
+    await check_references(db, changes)
     changes = {k: v for k, v in changes.items() if v is not None or k not in _REQUIRED}
     status = changes.pop("status", None)
     for k, v in changes.items():

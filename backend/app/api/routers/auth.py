@@ -10,6 +10,7 @@ from app.core.captcha import CaptchaRequired
 from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser, MemberUser, approval_status, audit, current_user_any
 from app.core.errors import bad_request, forbidden, not_found, unauthorized
+from app.core.origin import same_origin
 from app.core.ratelimit import RateLimit
 from app.core.security import (
     decode_jwt,
@@ -216,7 +217,7 @@ async def login_totp(body: TotpLoginIn, db: DB, request: Request, response: Resp
     return await signin.login_verify(db, verify, request, response, bg)
 
 
-@router.post("/refresh", response_model=TokenOut, dependencies=[Depends(RateLimit(60, 300, "refresh"))])
+@router.post("/refresh", response_model=TokenOut, dependencies=[Depends(RateLimit(60, 300, "refresh")), Depends(same_origin)])
 async def refresh(db: DB, request: Request, response: Response, bg: BackgroundTasks):
     raw = request.cookies.get(REFRESH_COOKIE)
     if not raw:  # every signed-out visit asks: "no session" is an answer, not an error in their console
@@ -244,7 +245,7 @@ async def refresh(db: DB, request: Request, response: Response, bg: BackgroundTa
     return TokenOut(access_token=access, must_change_password=user.must_change_password)
 
 
-@router.post("/logout", status_code=204)
+@router.post("/logout", status_code=204, dependencies=[Depends(same_origin)])
 async def logout(db: DB, request: Request, response: Response):
     """Public on purpose: it only ends the session named by the caller's own httpOnly refresh cookie."""
     raw = request.cookies.get(REFRESH_COOKIE)
