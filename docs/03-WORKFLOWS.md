@@ -96,6 +96,11 @@ inside them. Off duty: no open requests, no new offers (`400 courier_unavailable
 job is not affected. The scheduler job `courier_auto_off` switches off a courier with no deliberate action for
 `COURIER_IDLE_OFF_HOURS` (4) and no running job.
 
+**Proof of handoff (Phase 23-2).** `OUT_FOR_DELIVERY -> DELIVERED` needs either the buyer's 4-digit code
+(`GET /orders/{id}/handoff-code`, buyer only, while the delivery runs; derived from the order id with the server key,
+nothing stored) or a reason for going without. The timeline records which. Five wrong codes lock code entry for the
+order; the reason stays possible. The code releases no money: buyer confirmation or the dispute window still does.
+
 `PENDING_VERIFY` (formerly `PENDING_2FA`, renamed by migration 0011) means "no verification method yet": every signed-in route answers `403 verification_required`,
 and the password at login only leads to setting a method up. It is entered only by an admin method reset; a blocked, suspended or closed
 account keeps its status through a reset. An email claim closes the squatting account with `blocked_reason = email_claimed`;

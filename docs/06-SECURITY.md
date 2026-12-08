@@ -126,6 +126,7 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 - Selected, fee not verified: the order without the buyer's note or anyone else's timeline notes (`services/courier.order_out`).
 - Assigned: the buyer's note, and the delivery address through `GET /delivery/jobs/{id}/address` only (assigned courier, until delivered, `no-store`, each read audited without the text). No phone numbers: contact is the order chat.
 - Courier write routes are rate limited per account.
+- Handoff code: only the buyer can read it; the courier gets 5 tries per order (counted outside the rolled-back transaction). It is evidence of a meeting, not of the item's condition, and the courier may deliver without it by giving a reason the buyer and admin see.
 
 ## Chat encryption (Phase 19-2)
 **Goal:** a copy of the database or of the object storage (a stolen backup, a leaked dump, a curious operator with SQL access) must not reveal what people wrote to each other. **Not** a goal: protecting chats from the running server itself (that would be end-to-end encryption, see below).

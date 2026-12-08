@@ -9,7 +9,7 @@ from app.core.errors import bad_request, forbidden, not_found
 from app.core.ratelimit import check_limit
 from app.models import DeliveryOffer, Order, Payout, User
 from app.models.enums import OfferStatus, OrderStatus as S, PayeeKind
-from app.schemas.api import AddressOut, CourierMeOut, CourierProfileIn, CourierRequestOut, DeliveryRuleOut, MyOfferRowOut, OfferIn, OfferOut, OrderOut, PayoutOut
+from app.schemas.api import AddressOut, CourierMeOut, CourierProfileIn, CourierRequestOut, DeliveredIn, DeliveryRuleOut, MyOfferRowOut, OfferIn, OfferOut, OrderOut, PayoutOut
 from app.services import courier as courier_service
 from app.services import order_service as svc
 from app.services import order_state as st
@@ -99,11 +99,15 @@ async def my_payouts(db: DB, courier: CourierUser):
     return (await db.execute(stmt)).scalars().all()
 
 
-async def _courier_act(order_id: uuid.UUID, to: S, db, courier: User, request: Request) -> OrderOut:
+async def _courier_act(order_id: uuid.UUID, to: S, db, courier: User, request: Request, proof: DeliveredIn | None = None) -> OrderOut:
     order = await svc.get_order(db, order_id)
     if order.courier_id != courier.id:
         raise forbidden("not_assigned_courier")
-    await svc.apply_transition(db, order, to, st.COURIER, courier.id)
+    note = None
+    if to == S.DELIVERED:
+        st.check_transition(order.status, to, st.COURIER, order.fulfillment)  # a wrong step must not use up a code try
+        note = await courier_service.handoff_note(order, proof)
+    await svc.apply_transition(db, order, to, st.COURIER, courier.id, note)
     courier_service.touch(await courier_service.profile(db, courier))
     await audit(db, f"order.{to.value}", courier, "order", order.id, request)
     await db.flush()
@@ -121,9 +125,9 @@ async def out_for_delivery(order_id: uuid.UUID, db: DB, courier: CourierUser, re
 
 
 @router.post("/orders/{order_id}/courier/delivered", response_model=OrderOut, dependencies=[limit("step")])
-async def delivered(order_id: uuid.UUID, db: DB, courier: CourierUser, request: Request):
-    """Courier confirms delivery; the fee becomes payable when the order completes."""
-    return await _courier_act(order_id, S.DELIVERED, db, courier, request)
+async def delivered(order_id: uuid.UUID, db: DB, courier: CourierUser, request: Request, body: DeliveredIn | None = None):
+    """Courier confirms delivery with the buyer's code (or why not); the fee becomes payable when the order completes."""
+    return await _courier_act(order_id, S.DELIVERED, db, courier, request, body)
 
 
 # ------------------------------------------------- courier profile / rules

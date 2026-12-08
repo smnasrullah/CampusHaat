@@ -6,19 +6,22 @@ the delivery address come with the assignment (fee verified), and the address le
 """
 from __future__ import annotations
 
+import hmac
 import uuid
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import kv
 from app.core.config import get_settings
-from app.core.errors import bad_request, conflict, not_found
-from app.core.security import decrypt_str
+from app.core.errors import bad_request, conflict, not_found, too_many
+from app.core.security import blind_index, decrypt_str
 from app.models import Area, Category, DeliveryOffer, DeliveryProfile, DeliveryRule, Listing, Order, User
 from app.models.base import utcnow
 from app.models.enums import OfferStatus, OrderStatus as S
-from app.schemas.api import CourierProfileIn, CourierRequestOut, FeeHintOut, LocalNameOut, MyOfferOut, MyOfferRowOut, OrderOut
+from app.schemas.api import CourierProfileIn, CourierRequestOut, DeliveredIn, FeeHintOut, LocalNameOut, MyOfferOut, MyOfferRowOut, OrderOut
+from app.services import money_rules as mr
 from app.services.geo import area_with_descendants
 from app.services.notifications import notify
 
@@ -27,6 +30,8 @@ UNPAID = {S.AWAITING_FEE_PAYMENT, S.FEE_VERIFYING}
 # the job is running: the only time the delivery address is needed
 ON_THE_ROAD = {S.COURIER_ASSIGNED, S.PICKED_UP_BY_COURIER, S.OUT_FOR_DELIVERY}
 BANGLADESH = timezone(timedelta(hours=6))  # one zone, no daylight saving
+CODE_TRIES = 5  # wrong handoff codes per order, then only "without a code" is left
+CODE_TRIES_KEPT = 30 * 24 * 3600
 HINT_FROM = 5  # fewer finished deliveries than this: no fee hint (it would point at single people's prices)
 
 
@@ -112,6 +117,7 @@ def order_out(order: Order, viewer: User) -> OrderOut:
     out = OrderOut.model_validate(order)
     if order.courier_id != viewer.id or viewer.id in (order.buyer_id, order.seller_id):
         return out
+    out.courier_net = mr.settle(order.delivery_fee, mr.ZERO, order.commission_percent).courier
     if order.status in UNPAID:
         out.buyer_note = None
     out.events = [e if e.actor_id == viewer.id else e.model_copy(update={"note": None}) for e in out.events]
@@ -197,3 +203,33 @@ async def my_offers(db: AsyncSession, courier: User) -> list[MyOfferRowOut]:
                       created_at=offer.created_at)
         for offer, order in (await db.execute(stmt)).all()
     ]
+
+
+# ------------------------------------------------------------ proof of handoff
+def handoff_code(order_id: uuid.UUID) -> str:
+    """Four digits the buyer reads to the courier at the door. Derived with the server key: nothing is stored."""
+    return f"{int(blind_index(f'handoff:{order_id}')[:12], 16) % 10000:04d}"
+
+
+def buyer_code(order: Order, user: User) -> str:
+    if order.buyer_id != user.id:
+        raise not_found("order_not_found")
+    if order.status not in ON_THE_ROAD:
+        raise conflict("handoff_code_not_available")
+    return handoff_code(order.id)
+
+
+async def handoff_note(order: Order, body: DeliveredIn | None) -> str:
+    """Checks the proof and returns the timeline note that records which kind it was."""
+    code, reason = (body.code, (body.no_code_reason or "").strip()) if body else (None, "")
+    if bool(code) == bool(reason):
+        raise bad_request("handoff_proof_required", "Send the buyer's code, or why there is none.")
+    if reason:
+        return f"handoff: no code: {reason}"
+    key = f"handoff-att:{order.id}"
+    if int(await kv.get_kv().get(key) or 0) >= CODE_TRIES:
+        raise too_many("handoff_code_locked")
+    if not hmac.compare_digest(code, handoff_code(order.id)):
+        await kv.get_kv().incr(key, CODE_TRIES_KEPT)  # kept outside the transaction this error rolls back
+        raise bad_request("wrong_handoff_code")
+    return "handoff: code"

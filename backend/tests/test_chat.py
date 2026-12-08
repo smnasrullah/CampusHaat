@@ -270,7 +270,7 @@ async def test_blocking_cannot_strand_a_running_order_but_applies_afterwards(cli
     assert (await conversation(client, courier, conv))["can_send"] is True
     assert (await client.post("/conversations", headers=courier["headers"], json={"other_user_id": buyer["id"]})).status_code == 403
     for step in ("picked-up", "out-for-delivery", "delivered"):
-        assert (await client.post(f"/orders/{oid}/courier/{step}", headers=courier["headers"])).status_code == 200
+        assert (await client.post(f"/orders/{oid}/courier/{step}", headers=courier["headers"], json=h.proof(step))).status_code == 200
     assert (await client.post(f"/orders/{oid}/confirm-received", headers=buyer["headers"])).json()["status"] == "completed"
     r = await say(client, courier, conv, "hello again")
     assert r.status_code == 403 and code(r) == "chat_blocked"

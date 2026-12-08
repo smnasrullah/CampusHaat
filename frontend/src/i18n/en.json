@@ -515,7 +515,13 @@
       "gatewayFailed": "{{method}} payment was not completed",
       "gatewayConfirmed": "{{method}} payment confirmed",
       "paymentRejected": "Payment rejected: {{reason}}",
-      "refundApproved": "Refund of {{amount}} approved"
+      "refundApproved": "Refund of {{amount}} approved",
+      "handoffCode": "Delivered with the buyer's code",
+      "handoffNoCode": "Delivered without a code: {{reason}}"
+    },
+    "code": {
+      "title": "Your delivery code",
+      "hint": "Read it to the delivery partner only when the parcel is in your hands."
     }
   },
   "delivery": {
@@ -1240,7 +1246,11 @@
     "unknown_category": "That category does not exist. Choose one from the list.",
     "cross_site_request": "This request came from another website and was refused. Open CampusHaat directly.",
     "address_not_available": "The delivery address is shown only while the delivery is running.",
-    "courier_unavailable": "You are unavailable. Switch yourself on (and check your working hours) to send offers."
+    "courier_unavailable": "You are unavailable. Switch yourself on (and check your working hours) to send offers.",
+    "handoff_code_not_available": "The delivery code shows only while the delivery is running.",
+    "handoff_proof_required": "Enter the buyer's code, or say why there is none.",
+    "wrong_handoff_code": "That code does not match. Ask the buyer to read it again.",
+    "handoff_code_locked": "Too many wrong codes. Deliver without a code and say why."
   },
   "photos": {
     "title": "Photos",

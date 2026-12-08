@@ -74,7 +74,7 @@ async def test_full_delivery_pipeline_with_admin_escrow(client, totp_clock):
     # courier does the job; wrong courier can't touch it
     assert (await client.post(f"/orders/{oid}/courier/picked-up", headers=courier2["headers"])).status_code == 403
     for step in ("picked-up", "out-for-delivery", "delivered"):
-        r = await client.post(f"/orders/{oid}/courier/{step}", headers=courier["headers"])
+        r = await client.post(f"/orders/{oid}/courier/{step}", headers=courier["headers"], json=h.proof(step))
         assert r.status_code == 200, r.text
     assert r.json()["status"] == "delivered"
 
@@ -171,7 +171,7 @@ async def test_auto_complete_after_silence_releases_the_fee(client, totp_clock):
     pid = (await client.get("/admin/payments", headers=admin["headers"])).json()[0]["id"]
     assert (await client.post(f"/admin/payments/{pid}/verify", headers=h.ik(admin["headers"]))).status_code == 200
     for step in ("picked-up", "out-for-delivery", "delivered"):
-        await client.post(f"/orders/{oid}/courier/{step}", headers=courier["headers"])
+        await client.post(f"/orders/{oid}/courier/{step}", headers=courier["headers"], json=h.proof(step))
     async with SessionLocal() as db:
         assert await order_service.auto_complete_delivered(db) == 0  # too early
         o = (await db.execute(select(Order))).scalars().one()

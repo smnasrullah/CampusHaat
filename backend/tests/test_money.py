@@ -89,7 +89,7 @@ async def test_escrow_order_pays_seller_after_release(client, totp_clock):
     assert (await client.get(f"/orders/{oid}/money", headers=w["seller"]["headers"])).json()["payments"] == []
 
     for step in ("picked-up", "out-for-delivery", "delivered"):
-        await client.post(f"/orders/{oid}/courier/{step}", headers=w["courier"]["headers"])
+        await client.post(f"/orders/{oid}/courier/{step}", headers=w["courier"]["headers"], json=h.proof(step))
     assert (await m.wallet(client, w["seller"]))["seller_balance"] == "0.00"  # held during the dispute window
     await client.post(f"/orders/{oid}/confirm-received", headers=w["buyer"]["headers"])
     assert (await m.wallet(client, w["seller"]))["seller_balance"] == "450.00"

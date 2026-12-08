@@ -1,7 +1,7 @@
 """Buyer / seller order endpoints (the courier side is routers/delivery.py). State rules live in services.order_state + order_service."""
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
@@ -19,6 +19,7 @@ from app.models.enums import (
 )
 from app.schemas.api import (
     FeePaymentIn,
+    HandoffCodeOut,
     GatewayCheckoutIn,
     GatewayCheckoutOut,
     GatewayReturnIn,
@@ -75,6 +76,14 @@ async def get_order(order_id: uuid.UUID, db: DB, user: ActiveUser):
     order = await svc.get_order(db, order_id)
     svc.actor_for(order, user)  # raises if not a participant/admin
     return courier_service.order_out(order, user)
+
+
+@router.get("/orders/{order_id}/handoff-code", response_model=HandoffCodeOut, dependencies=[Depends(RateLimit(60, 60, "handoff-code"))])
+async def handoff_code(order_id: uuid.UUID, db: DB, user: MemberUser, response: Response):
+    """The buyer's 4-digit code for the door. Nobody else is ever given it."""
+    code = courier_service.buyer_code(await svc.get_order(db, order_id), user)
+    response.headers["Cache-Control"] = "no-store"
+    return HandoffCodeOut(code=code)
 
 
 async def _act(order_id: uuid.UUID, to: S, db, user, request: Request, note: str | None = None, must_be: str | None = None):

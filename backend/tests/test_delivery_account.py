@@ -27,7 +27,7 @@ async def test_the_assigned_courier_reads_the_address_only_while_the_job_runs(cl
         r = await client.get(url, headers=c)
         assert r.status_code == 200 and r.json() == {"address": ADDRESS}, r.text
         assert r.headers["cache-control"] == "no-store"
-        await client.post(f"/orders/{oid}/courier/{step}", headers=c)
+        await client.post(f"/orders/{oid}/courier/{step}", headers=c, json=h.proof(step))
     assert (await client.get(url, headers=c)).status_code == 409  # delivered: no longer needed
     log = (await client.get("/admin/audit-logs", headers=w["admin"]["headers"], params={"action": "order.address_viewed"})).text
     assert "order.address_viewed" in log and ADDRESS not in log
@@ -69,7 +69,7 @@ async def test_a_courier_never_reads_other_peoples_notes(client, totp_clock):
     await client.post(f"/admin/payments/{pay['id']}/verify", headers=h.ik(w["admin"]["headers"]))
     assert all(o["buyer_note"] == "ring twice, flat of Rahim" for o in await seen())  # assigned: the job needs it
     for step in ("picked-up", "out-for-delivery", "delivered"):
-        r = await client.post(f"/orders/{oid}/courier/{step}", headers=c)
+        r = await client.post(f"/orders/{oid}/courier/{step}", headers=c, json=h.proof(step))
         assert r.status_code == 200, r.text
     await client.post(f"/orders/{oid}/dispute", headers=w["buyer"]["headers"], json={"reason": "the box was open"})
     assert all("the box was open" not in str(o["events"]) for o in await seen())
@@ -299,3 +299,81 @@ async def test_the_fee_hint_needs_five_real_deliveries_between_the_same_areas(cl
         await db.flush()
         assert await courier.fee_hints(db, [first]) == {(first.pickup_area_id, first.drop_area_id): (50, 70)}  # the middle half: one odd fee does not show
         await db.rollback()
+
+
+# ------------------------------------------------------------ proof of handoff
+async def _at_the_door(client, w) -> str:
+    oid, _ = await mf.paid(client, w)
+    for step in ("picked-up", "out-for-delivery"):
+        assert (await client.post(f"/orders/{oid}/courier/{step}", headers=w["courier"]["headers"])).status_code == 200
+    return oid
+
+
+async def _code(client, w, oid: str) -> str:
+    r = await client.get(f"/orders/{oid}/handoff-code", headers=w["buyer"]["headers"])
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store", r.text
+    return r.json()["code"]
+
+
+def _wrong(code: str) -> str:
+    return f"{(int(code) + 1) % 10000:04d}"
+
+
+async def test_the_buyer_alone_holds_the_code_and_the_right_one_delivers(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    c = w["courier"]["headers"]
+    oid = await mf.awaiting_payment(client, w)
+    url = f"/orders/{oid}/handoff-code"
+    assert (await client.get(url, headers=w["buyer"]["headers"])).json()["detail"]["code"] == "handoff_code_not_available"
+    pay = await mf.submit_payment(client, w, oid)
+    await client.post(f"/admin/payments/{pay['id']}/verify", headers=h.ik(w["admin"]["headers"]))
+    code = await _code(client, w, oid)
+    assert len(code) == 4 and code.isdigit() and await _code(client, w, oid) == code
+    for who in ("seller", "admin"):
+        assert (await client.get(url, headers=w[who]["headers"])).status_code in (403, 404)
+    assert (await client.get(url, headers=c)).status_code == 403  # never the courier
+    for step in ("picked-up", "out-for-delivery"):
+        await client.post(f"/orders/{oid}/courier/{step}", headers=c)
+    done = f"/orders/{oid}/courier/delivered"
+    for body in (None, {}, {"code": code, "no_code_reason": "both"}):
+        assert (await client.post(done, headers=c, json=body)).json()["detail"]["code"] == "handoff_proof_required", body
+    assert (await client.post(done, headers=c, json={"code": _wrong(code)})).json()["detail"]["code"] == "wrong_handoff_code"
+    r = await client.post(done, headers=c, json={"code": code})
+    assert r.status_code == 200 and r.json()["status"] == "delivered", r.text
+    assert r.json()["events"][-1]["note"] == "handoff: code"
+    assert (await client.get(url, headers=w["buyer"]["headers"])).status_code == 409
+
+
+async def test_five_wrong_codes_lock_entry_but_a_reason_still_delivers(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    c = w["courier"]["headers"]
+    oid = await _at_the_door(client, w)
+    code = await _code(client, w, oid)
+    done = f"/orders/{oid}/courier/delivered"
+    answers = [(await client.post(done, headers=c, json={"code": _wrong(code)})).status_code for _ in range(5)]
+    assert answers == [400] * 5
+    r = await client.post(done, headers=c, json={"code": code})
+    assert (r.status_code, r.json()["detail"]["code"]) == (429, "handoff_code_locked")
+    r = await client.post(done, headers=c, json={"no_code_reason": "buyer sent a friend"})
+    assert r.status_code == 200, r.text
+    seen = (await client.get(f"/orders/{oid}", headers=w["buyer"]["headers"])).json()
+    assert seen["events"][-1]["note"] == "handoff: no code: buyer sent a friend"
+
+
+async def test_another_courier_cannot_try_codes(client, totp_clock):
+    w = await mf.world(client, totp_clock)
+    other = await _other_courier(client, totp_clock, w)
+    oid = await _at_the_door(client, w)
+    for _ in range(6):
+        r = await client.post(f"/orders/{oid}/courier/delivered", headers=other["headers"], json={"code": "0000"})
+        assert r.json()["detail"]["code"] == "not_assigned_courier"
+    code = await _code(client, w, oid)
+    assert (await client.post(f"/orders/{oid}/courier/delivered", headers=w["courier"]["headers"], json={"code": code})).status_code == 200
+
+
+async def test_a_courier_sees_what_the_job_earns_them(client, totp_clock, settings):
+    settings(delivery_commission_percent=10)
+    w = await mf.world(client, totp_clock)
+    oid, _ = await mf.paid(client, w, fee="60")
+    assert (await client.get(f"/orders/{oid}", headers=w["courier"]["headers"])).json()["courier_net"] == "54.00"
+    assert (await client.get(f"/orders/{oid}", headers=w["buyer"]["headers"])).json()["courier_net"] is None

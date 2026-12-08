@@ -74,7 +74,7 @@ async def test_order_events_reach_email_and_push_in_the_users_language(client, t
     pid = (await client.get("/admin/payments", headers=admin["headers"])).json()[0]["id"]
     assert (await client.post(f"/admin/payments/{pid}/verify", headers=h.ik(admin["headers"]))).status_code == 200
     for step in ("picked-up", "out-for-delivery", "delivered"):
-        assert (await client.post(f"/orders/{oid}/courier/{step}", headers=courier["headers"])).status_code == 200
+        assert (await client.post(f"/orders/{oid}/courier/{step}", headers=courier["headers"], json=h.proof(step))).status_code == 200
 
     counts = await send_due()
     assert counts["failed"] == 0 and counts["sent"] > 0

@@ -264,3 +264,8 @@ async def make_listing(client, u: dict, institution_id: str, price: str = "450.0
     )
     assert r.status_code == 201, r.text
     return r.json()
+
+
+def proof(step: str) -> dict | None:
+    """The body of a courier step: marking delivered needs the buyer's handoff code or a reason for going without."""
+    return {"no_code_reason": "buyer had no phone at hand"} if step == "delivered" else None

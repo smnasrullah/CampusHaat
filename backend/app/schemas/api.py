@@ -682,6 +682,7 @@ class OrderOut(ORM):
     created_at: datetime
     items: list[OrderItemOut]
     events: list[OrderEventOut]
+    courier_net: Decimal | None = None  # for the courier of the order only: the fee less the platform's cut
 
 
 Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -724,6 +725,17 @@ class CourierMeOut(BaseModel):
 
 class AddressOut(BaseModel):
     address: str
+
+
+class DeliveredIn(BaseModel):
+    """Proof of handoff: the buyer's 4-digit code, or why there is none. Exactly one."""
+
+    code: str | None = Field(default=None, pattern=r"^\d{4}$")
+    no_code_reason: str | None = Field(default=None, min_length=3, max_length=200)
+
+
+class HandoffCodeOut(BaseModel):
+    code: str
 
 
 class LocalNameOut(ORM):

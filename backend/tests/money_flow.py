@@ -65,7 +65,7 @@ async def paid(client, w, method: str = "cod", fee: str = "60") -> tuple[str, di
 async def delivered(client, w, method: str = "cod", fee: str = "60") -> tuple[str, dict]:
     oid, pay = await paid(client, w, method, fee)
     for step in ("picked-up", "out-for-delivery", "delivered"):
-        r = await client.post(f"/orders/{oid}/courier/{step}", headers=w["courier"]["headers"])
+        r = await client.post(f"/orders/{oid}/courier/{step}", headers=w["courier"]["headers"], json=h.proof(step))
         assert r.status_code == 200, r.text
     return oid, pay
 
