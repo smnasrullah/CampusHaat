@@ -92,7 +92,8 @@ describe('opening a notification', () => {
 
 describe('the list', () => {
   it('groups by day, newest first, and says which are new', async () => {
-    rows = [note(1), note(30, { read: true })];
+    // now and 24 hours ago are "today" and "yesterday" at any hour (note(1) was yesterday just after midnight)
+    rows = [note(1, { created_at: new Date(now).toISOString() }), note(30, { read: true, created_at: new Date(now - 24 * 3_600_000).toISOString() })];
     show();
     expect(await screen.findByText('Today')).toBeTruthy();
     expect(screen.getByText('Yesterday')).toBeTruthy();
