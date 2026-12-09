@@ -25,7 +25,14 @@ const server = setupServer(
 let online = true;
 const go = (on: boolean) => act(() => { online = on; dispatchEvent(new Event(on ? 'online' : 'offline')); });
 const line = () => document.querySelector('[data-connection]')?.getAttribute('data-connection') ?? 'none';
-const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const realTick = ((t) => () => new Promise<void>((r) => t(r, 0)))(globalThis.setTimeout); // taken before the fake timers
+/** Fake time in small steps, letting the (real) mocked network answer between them, as it would in a browser. */
+const wait = (ms: number) => act(async () => {
+  for (let done = 0; done < ms; done += 250) {
+    await vi.advanceTimersByTimeAsync(Math.min(250, ms - done));
+    await realTick();
+  }
+});
 const show = () => render(<QueryClientProvider client={new QueryClient()}><ConnectionBanner /></QueryClientProvider>);
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));

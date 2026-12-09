@@ -11,6 +11,7 @@ import { flushOutbox, stopOutbox } from './chatSend';
 import { showDesktop } from './desktopNotify';
 import { resyncPush } from './push';
 import { createLiveSocket, type ChatMessage, type LiveEvent } from './socket';
+import { reportDrop } from './telemetry';
 import { wsUrl } from './wsUrl';
 import { listenToOtherTabs } from '@/features/notifications/api';
 import { toast } from './toast';
@@ -171,6 +172,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       refresh: refreshSession,
       onEvent,
       onStatus: setConnected, // never the connection line: a socket that is down while HTTP works only means polling
+      onDrop: reportDrop,
     });
     void resyncPush(userId).catch(() => {});
     return () => {
