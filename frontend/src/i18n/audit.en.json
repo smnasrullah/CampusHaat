@@ -1,6 +1,7 @@
 {
   "auditAction": {
     "admin": {
+      "ip_refused": "Admin sign-in refused: network not allowed",
       "audit_export": "Downloaded the audit log",
       "applications_viewed": "Role applications viewed",
       "kyc_queue_viewed": "NID queue viewed",

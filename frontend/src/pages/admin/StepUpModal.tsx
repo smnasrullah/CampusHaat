@@ -16,7 +16,8 @@ export function StepUpModal({ act }: { act: ReturnType<typeof useAct> }) {
     submit(code);
     setCode('');
   };
-  const close = () => { setCode(''); cancel(); };
+  // while the code is on its way the action may already be done: the dialog stays until the answer comes
+  const close = () => { if (act.isPending) return; setCode(''); cancel(); };
   return (
     <Modal open={open} onClose={close} title={t('adminStepUp.title')}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); send(); }}>
@@ -24,7 +25,7 @@ export function StepUpModal({ act }: { act: ReturnType<typeof useAct> }) {
         <OtpInput value={code} onChange={setCode} autoFocus label={t('admin.yourCode')} disabled={act.isPending} />
         {error && <Alert tone="danger">{error}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={close}>{t('common.cancel')}</Button>
+          <Button type="button" variant="secondary" disabled={act.isPending} onClick={close}>{t('common.cancel')}</Button>
           <Button type="submit" loading={act.isPending} disabled={code.length !== 6}>{t('common.confirm')}</Button>
         </div>
       </form>

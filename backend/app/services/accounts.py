@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.deps import audit, check_admin_ip
-from app.core.errors import bad_request, forbidden
+from app.core.errors import AppError, bad_request, forbidden
 from app.core.messaging import send_email
 from app.core.net import client_ip
 from app.core.security import (
@@ -224,7 +224,14 @@ async def issue_session(
     """New login (session=None) or refresh rotation (existing session). Returns an access JWT bound to the session.
     An admin outside ADMIN_IP_ALLOWLIST gets neither (checked only here, after both factors: the list stays private)."""
     if user.is_admin:
-        check_admin_ip(request)
+        try:
+            check_admin_ip(request)
+        except AppError:
+            # both factors were right from a refused network: the strongest sign the credentials leaked. Kept (and
+            # committed, with whatever the sign-in already used up) although the caller's transaction rolls back.
+            await audit(db, "admin.ip_refused", user, "user", user.id, request, renewal=session is not None)
+            await db.commit()
+            raise
     s = get_settings()
     ua, ip = request.headers.get("user-agent", "")[:255], client_ip(request)
     if session is None:

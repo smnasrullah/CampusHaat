@@ -60,6 +60,8 @@ async def _load_user(db: AsyncSession, creds: HTTPAuthorizationCredentials | Non
     if creds is None:
         raise unauthorized("not_authenticated")
     user, sid = await load_session_user(db, creds.credentials)
+    if user.is_admin:  # an admin token is refused outside ADMIN_IP_ALLOWLIST on every route, not only /admin
+        check_admin_ip(request)
     request.state.session_id = sid
     return user
 

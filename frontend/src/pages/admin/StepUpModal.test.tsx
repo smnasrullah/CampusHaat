@@ -84,6 +84,25 @@ describe('StepUpModal', () => {
     expect(new Set(seen.map((s) => s.key)).size).toBe(1);
   });
 
+  it('cannot be cancelled while the code is on its way (the action may already be done)', async () => {
+    let release!: () => void;
+    server.use(http.post('*/api/v1/admin/payouts', async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      seen.push({ key: request.headers.get('Idempotency-Key'), body });
+      if (!body.totp_code) return HttpResponse.json({ detail: { code: 'step_up_required', message: '' } }, { status: 403 });
+      await new Promise<void>((r) => { release = r; });
+      return HttpResponse.json({ id: 'p1' }, { status: 201 });
+    }));
+    const { done, user, dialog } = await start();
+    await typeCode(user, dialog, '123456');
+    await waitFor(() => expect(seen).toHaveLength(2));
+    expect((within(dialog).getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    release();
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
+  });
+
   it('cancel sends nothing more', async () => {
     const { done, user, dialog } = await start();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));

@@ -359,3 +359,25 @@ async def test_the_audit_log_exports_what_the_filter_shows(client, totp_clock, s
     assert "admin.audit_export" in await _audit_actions(admin["id"])
     r = await client.get("/admin/audit-logs.csv", headers=admin["headers"])  # exports have their own limit
     assert (r.status_code, _code(r)) == (429, "rate_limited")
+
+
+# ---------------------------------------------------------------- final review fixes
+async def test_the_allow_list_covers_every_route_an_admin_token_reaches(client, totp_clock, settings):
+    admin = await make_admin(client, totp_clock)
+    settings(admin_ip_allowlist=["10.0.0.0/8"])
+    for method, path in (("GET", "/me"), ("POST", "/ws/ticket"), ("GET", f"/orders/{uuid.uuid4()}")):
+        r = await client.request(method, path, headers=admin["headers"])
+        assert (r.status_code, _code(r)) == (403, "admin_ip_not_allowed"), path
+
+
+async def test_a_refused_admin_sign_in_is_audited(client, totp_clock, settings):
+    from app.models import AuditLog
+
+    admin = await make_admin(client, totp_clock)
+    settings(admin_ip_allowlist=["10.0.0.0/8"])
+    r = await client.post("/auth/login", json={"identifier": admin["email"], "password": PASSWORD, "account_type": "admin"})
+    r = await client.post("/auth/login/totp", json={"mfa_token": r.json()["mfa_token"], "code": next_code(totp_clock, admin["secret"])})
+    assert (r.status_code, _code(r)) == (403, "admin_ip_not_allowed")
+    async with SessionLocal() as db:
+        row = (await db.execute(select(AuditLog).where(AuditLog.action == "admin.ip_refused"))).scalar_one()
+    assert str(row.actor_id) == admin["id"] and row.ip == "127.0.0.1"

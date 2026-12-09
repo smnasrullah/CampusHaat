@@ -113,6 +113,7 @@
     - **Strikes are recorded, nothing is automatic**: an upheld report or a takedown adds a strike that expires after 90 days; suspension stays an admin's decision.
     - **Appeals**: a blocked or closed account may send one appeal after its correct password and authenticator code, without a session (built in a later part of this phase).
     - Admin sessions: signed out after 15 idle minutes (the web app), signed in again after `ADMIN_SESSION_HOURS` (12), renewal refused when unused for `ACCESS_TOKEN_MINUTES` + `ADMIN_IDLE_MINUTES`; optional `ADMIN_IP_ALLOWLIST`; per-admin rate limits, tighter for exports and personal data.
+    - Left for later parts of Phase 23-4 (from the part 1 review): the personal-data limit does not yet cover the support inbox, a refund's receiver number or the user list, and the JSON lists behind the exports (`/admin/payouts/due`, `/admin/audit-logs`) have only the general limit; the audit CSV stops at 10,000 rows without saying so; the code dialog does not yet name the action it confirms; a sessions page in the console; the code for reversing a payout (comes with the reversal itself).
 
 ## Known gaps / risks
 
