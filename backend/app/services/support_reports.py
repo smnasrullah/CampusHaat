@@ -108,9 +108,21 @@ async def _rows(db: AsyncSession, admin: User, reports: list[SupportReport]) -> 
     ]
 
 
-async def queue(db: AsyncSession, admin: User, status: SupportReportStatus | None, assignee: str | None, limit: int, offset: int) -> list[SupportReportRow]:
-    """`assignee`: "me", "none", or an admin's id."""
+def like_pattern(q: str) -> str:
+    r"""`q` as a LIKE pattern matching it anywhere, its own % _ and \ taken literally (escape character: backslash)."""
+    return "%" + q.replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_") + "%"
+
+
+async def queue(
+    db: AsyncSession, admin: User, status: SupportReportStatus | None, assignee: str | None, limit: int, offset: int,
+    category: SupportReportCategory | None = None, q: str | None = None,
+) -> list[SupportReportRow]:
+    """`assignee`: "me", "none", or an admin's id. `q` looks in the reporting account's name, never in message text."""
     stmt = select(SupportReport)
+    if category is not None:
+        stmt = stmt.where(SupportReport.category == category)
+    if q and q.strip():
+        stmt = stmt.join(User, User.id == SupportReport.account_id).where(User.full_name.ilike(like_pattern(q.strip()), escape="\\"))
     if status is not None:
         stmt = stmt.where(SupportReport.status == status)
     if assignee == "me":

@@ -58,10 +58,12 @@ from app.models.enums import (
     ReportStatus,
     AccountType,
     ApprovalStatus,
+    SupportReportCategory,
     SupportReportStatus,
 )
 from app.schemas.api import (
     AdminCodeIn,
+    AdminName,
     BlockIn,
     ContractResolveIn,
     ContractSummaryOut,
@@ -886,9 +888,20 @@ async def support_inbox(db: DB, admin: AdminUser):
 async def support_reports_queue(
     db: DB, admin: AdminUser, status: SupportReportStatus | None = None,
     assignee: str | None = Query(default=None, pattern=r"^(me|none|[0-9a-fA-F-]{36})$"), limit: int = Query(default=100, ge=1, le=200), offset: int = Query(default=0, ge=0),
+    category: SupportReportCategory | None = None, q: str | None = Query(default=None, min_length=1, max_length=60),
 ):
-    """The "Report to admin" tickets: category, status, assignee. No text (opening the chat is audited)."""
-    return await support_reports.queue(db, admin, status, assignee, limit, offset)
+    """The "Report to admin" tickets: category, status, assignee; `q` searches the account's name. No text (opening the
+    chat is audited)."""
+    return await support_reports.queue(db, admin, status, assignee, limit, offset, category, q)
+
+
+@router.get("/admins", response_model=list[AdminName])
+async def admin_names(db: DB, admin: AdminUser):
+    """Active admin accounts, by name, for picking who works a report. Ids and names only."""
+    rows = (await db.execute(
+        select(User.id, User.full_name).where(User.account_type == AccountType.ADMIN, User.status == AccountStatus.ACTIVE).order_by(User.full_name, User.id)
+    )).all()
+    return [AdminName(id=i, full_name=n) for i, n in rows]
 
 
 @router.get("/support/reports/counts", response_model=SupportReportCounts)

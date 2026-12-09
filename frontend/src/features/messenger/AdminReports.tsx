@@ -5,11 +5,13 @@ import { clsx } from 'clsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Loading } from '@/components/ui';
+import { Alert, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Input, Loading, Select } from '@/components/ui';
 import { num } from '@/i18n';
 import { api, errorMessage, type SupportReportRow, type SupportReportStatus } from '@/lib/api';
 import { useLive } from '@/lib/realtime';
 import { toast } from '@/lib/toast';
+import { useDebounced } from '@/lib/hooks';
+import { ageLabel } from '@/pages/admin/shared';
 import { useAuth } from '@/store/auth';
 import { listTime } from './fmt';
 import { Thread } from './Thread';
@@ -19,11 +21,17 @@ const FILTERS = ['all', 'open', 'in_progress', 'resolved', 'mine'] as const;
 type Filter = (typeof FILTERS)[number];
 const TONE: Record<SupportReportStatus, 'warn' | 'primary' | 'success'> = { open: 'warn', in_progress: 'primary', resolved: 'success' };
 const QUICK = ['received', 'moreInfo', 'payment', 'fixed', 'closing'] as const;
+const CATEGORIES = ['bug', 'payment', 'delivery', 'account', 'abuse', 'other'] as const;
+type Category = SupportReportRow['category'];
 
 interface Counts { open: number; in_progress: number; resolved: number }
 
-/** The query string of GET /admin/support/reports for a filter. */
-const paramsOf = (f: Filter) => (f === 'mine' ? { assignee: 'me' } : f === 'all' ? {} : { status: f });
+/** The query string of GET /admin/support/reports for a filter, a category and a name search. */
+const paramsOf = (f: Filter, category: Category | null, q: string) => ({
+  ...(f === 'mine' ? { assignee: 'me' } : f === 'all' ? {} : { status: f }),
+  ...(category ? { category } : {}),
+  ...(q ? { q } : {}),
+});
 
 /**
  * Admin Inbox -> Reports: the "Report to admin" tickets. The list shows category, account, state and assignee, never the
@@ -37,17 +45,26 @@ export function AdminReports() {
   const [params, setParams] = useSearchParams();
   const filter = (FILTERS as readonly string[]).includes(params.get('f') ?? '') ? (params.get('f') as Filter) : 'open';
   const activeId = params.get('r');
+  const category = (CATEGORIES as readonly string[]).includes(params.get('c') ?? '') ? (params.get('c') as Category) : null;
+  const [typed, setTyped] = useState('');
+  const q = useDebounced(typed.trim().slice(0, 60));
   const [picked, setPicked] = useState<SupportReportRow | null>(null);
 
   const list = useQuery({
-    queryKey: ['admin', 'support', 'reports', filter],
+    queryKey: ['admin', 'support', 'reports', filter, category, q],
     refetchInterval: connected ? 60_000 : 15_000, // the 'support' socket event refreshes it at once
-    queryFn: async () => (await api.get<SupportReportRow[]>('/admin/support/reports', { params: paramsOf(filter) })).data,
+    queryFn: async () => (await api.get<SupportReportRow[]>('/admin/support/reports', { params: paramsOf(filter, category, q) })).data,
   });
   const counts = useQuery({
     queryKey: ['admin', 'support', 'reports-counts'],
     refetchInterval: connected ? 60_000 : 15_000,
     queryFn: async () => (await api.get<Counts>('/admin/support/reports/counts')).data,
+  });
+  const admins = useQuery({
+    queryKey: ['admin', 'admins'],
+    enabled: !!activeId,
+    staleTime: 5 * 60_000,
+    queryFn: async () => (await api.get<{ id: string; full_name: string }[]>('/admin/admins')).data,
   });
   const rows = list.data ?? [];
   const active = rows.find((r) => r.id === activeId) ?? (picked?.id === activeId ? picked : null);
@@ -78,6 +95,14 @@ export function AdminReports() {
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('admin.support.reports.statusLabel')}>
         {FILTERS.map((f) => <Chip key={f} selected={f === filter} onClick={() => set({ f: f === 'open' ? null : f, r: null })}>{label(f)}</Chip>)}
       </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('admin.support.reports.category')}>
+          <Chip selected={!category} onClick={() => set({ c: null, r: null })}>{t('admin.support.reports.anyCategory')}</Chip>
+          {CATEGORIES.map((c) => <Chip key={c} selected={c === category} onClick={() => set({ c, r: null })}>{t(`report.categories.${c}`)}</Chip>)}
+        </div>
+        <Input type="search" className="w-full sm:w-56" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)}
+          aria-label={t('admin.support.reports.search')} placeholder={t('admin.support.reports.search')} />
+      </div>
       <div className="card grid h-[calc(100dvh-17rem)] min-h-[26rem] grid-rows-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_minmax(0,1fr)]">
         <div className={clsx('min-h-0 overflow-y-auto border-border md:border-r', activeId && 'hidden md:block')}>
           {list.isError && !list.data ? <div className="p-3"><ErrorState compact error={list.error} onRetry={() => void list.refetch()} /></div>
@@ -95,6 +120,7 @@ export function AdminReports() {
                             <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-fg">
                               <Badge>{t(`report.categories.${r.category}`)}</Badge>
                               <span>{t(`role.${r.account_type}`)} · {listTime(r.created_at)}</span>
+                              {r.status !== 'resolved' && <Badge tone="muted">{ageLabel(r.created_at)}</Badge>}
                             </span>
                             <span className="mt-0.5 block truncate text-xs text-muted-fg">{r.assignee_name ?? t('admin.support.reports.nobody')}</span>
                           </span>
@@ -115,6 +141,11 @@ export function AdminReports() {
                 {active.assignee_id === me?.id
                   ? <Button size="sm" variant="ghost" loading={change.isPending} onClick={() => change.mutate({ assignee_id: null })}>{t('admin.support.reports.unassign')}</Button>
                   : <Button size="sm" variant="secondary" loading={change.isPending} onClick={() => change.mutate({ assignee_id: me?.id })}>{t('admin.support.reports.assignToMe')}</Button>}
+                <Select className="!h-9 w-auto max-w-[12rem] text-sm" aria-label={t('admin.support.reports.assignTo')} value="" disabled={change.isPending}
+                  onChange={(e) => { if (e.target.value) change.mutate({ assignee_id: e.target.value }); }}>
+                  <option value="">{t('admin.support.reports.assignTo')}…</option>
+                  {(admins.data ?? []).filter((a) => a.id !== me?.id && a.id !== active.assignee_id).map((a) => <option key={a.id} value={a.id}>{a.full_name}</option>)}
+                </Select>
                 {active.status === 'resolved'
                   ? <Button size="sm" variant="secondary" loading={change.isPending} onClick={() => change.mutate({ status: 'open' })}>{t('admin.support.reports.reopen')}</Button>
                   : <Button size="sm" loading={change.isPending} onClick={() => change.mutate({ status: 'resolved' })}>{t('admin.support.reports.resolve')}</Button>}

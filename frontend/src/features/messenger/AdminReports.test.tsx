@@ -33,6 +33,7 @@ const server = setupServer(
     asked.push(new URL(request.url).search);
     return HttpResponse.json(rows);
   }),
+  http.get('*/api/v1/admin/admins', () => HttpResponse.json([{ id: 'a1', full_name: 'Admin' }, { id: 'a2', full_name: 'CampusHaat Admin' }, { id: 'a3', full_name: 'Nadia Admin' }])),
   http.patch('*/api/v1/admin/support/reports/:id', async ({ params, request }) => {
     const body = (await request.json()) as Record<string, unknown>;
     patches.push({ id: params.id, ...body });
@@ -136,5 +137,32 @@ describe('in Bangla', () => {
     open();
     expect(await screen.findByRole('button', { name: /খোলা/ })).toBeTruthy();
     expect((await screen.findAllByText('পেমেন্ট')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('finding and handing out reports', () => {
+  it('filters by category and searches account names, and each row shows its age', async () => {
+    rows = [row({ created_at: new Date(Date.now() - 5 * 3600_000).toISOString() })];
+    const user = userEvent.setup();
+    open();
+    const list = await screen.findByRole('list', { name: 'Reports' });
+    expect(within(list).getByText('5 hours ago')).toBeTruthy();
+    await user.click(within(screen.getByRole('group', { name: 'Category' })).getByRole('button', { name: 'Payment' }));
+    await waitFor(() => expect(asked).toContain('?status=open&category=payment'));
+    await user.type(screen.getByRole('searchbox', { name: 'Search by name' }), 'mina');
+    await waitFor(() => expect(asked).toContain('?status=open&category=payment&q=mina'));
+    await user.click(within(screen.getByRole('group', { name: 'Category' })).getByRole('button', { name: 'Any category' }));
+    await waitFor(() => expect(asked.at(-1)).toBe('?status=open&q=mina'));
+  });
+
+  it('assigns a report to another admin picked by name', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click((await screen.findAllByRole('button', { name: /Mina Rahman/ }))[0]);
+    const picker = await screen.findByRole('combobox', { name: 'Assign to' });
+    await waitFor(() => expect(within(picker).getByRole('option', { name: 'Nadia Admin' })).toBeTruthy());
+    expect(within(picker).queryByRole('option', { name: 'Admin' })).toBeNull(); // "Assign to me" covers me
+    await user.selectOptions(picker, 'a3');
+    await waitFor(() => expect(patches).toEqual([{ id: 'r1', assignee_id: 'a3' }]));
   });
 });

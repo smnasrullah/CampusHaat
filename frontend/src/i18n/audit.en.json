@@ -470,7 +470,11 @@
         "resolve": "Mark resolved",
         "reopen": "Reopen",
         "updated": "Report updated",
-        "list": "Reports"
+        "list": "Reports",
+        "category": "Category",
+        "anyCategory": "Any category",
+        "search": "Search by name",
+        "assignTo": "Assign to"
       },
       "quick": {
         "items": {

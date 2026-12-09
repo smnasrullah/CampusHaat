@@ -1631,6 +1631,13 @@ class SupportReportOut(BaseModel):
     created_at: datetime
 
 
+class AdminName(BaseModel):
+    """An admin, for the assignee picker."""
+
+    id: uuid.UUID
+    full_name: str
+
+
 class SupportReportRow(BaseModel):
     """A line of the admin Inbox -> Reports queue. Never carries the report's text."""
 
