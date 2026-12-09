@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta
 from typing import Annotated
 
 import jwt
@@ -63,6 +64,11 @@ async def _load_user(db: AsyncSession, creds: HTTPAuthorizationCredentials | Non
     return user
 
 
+def admin_session_expired(session_created_at: datetime) -> bool:
+    """An admin signs in again after ADMIN_SESSION_HOURS, however active the session was."""
+    return session_created_at <= utcnow() - timedelta(hours=get_settings().admin_session_hours)
+
+
 async def load_session_user(db: AsyncSession, token: str) -> tuple[User, uuid.UUID]:
     """The user of a live session for this access token, or 401 / 403. Used by HTTP routes and the WebSocket."""
     try:
@@ -77,6 +83,8 @@ async def load_session_user(db: AsyncSession, token: str) -> tuple[User, uuid.UU
     user = (await db.execute(select(User).where(User.id == uid))).scalar_one_or_none()
     if user is None:
         raise unauthorized("invalid_token")
+    if user.is_admin and admin_session_expired(session.created_at):
+        raise unauthorized("session_expired")
     await close_if_kyc_expired(db, user)
     if user.status in _BLOCKING:
         raise forbidden(_BLOCKING[user.status])
@@ -89,12 +97,14 @@ async def session_still_valid(db: AsyncSession, user_id: uuid.UUID, session_id: 
     """For long-lived connections: the login was not revoked and the account may still use the app."""
     row = (
         await db.execute(
-            select(User.status, User.must_change_password)
+            select(User.status, User.must_change_password, User.account_type, UserSession.created_at)
             .join(UserSession, UserSession.user_id == User.id)
             .where(User.id == user_id, UserSession.id == session_id, UserSession.revoked_at.is_(None))
         )
     ).first()
-    return row is not None and row[0] not in _BLOCKING and row[0] != AccountStatus.PENDING_VERIFY and not row[1]
+    if row is None or row[0] in _BLOCKING or row[0] == AccountStatus.PENDING_VERIFY or row[1]:
+        return False
+    return not (row[2] == AccountType.ADMIN and admin_session_expired(row[3]))
 
 
 async def current_user_any(db: DB, request: Request, creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> User:

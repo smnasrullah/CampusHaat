@@ -3,11 +3,21 @@
 Every route under /admin answers 401 to a guest and 403 to every account type but admin."""
 import re
 import uuid
+from datetime import timedelta
 
+import pytest
 from fastapi.routing import APIRoute
+from pydantic import ValidationError
+from sqlalchemy import select
 
+from app.core.config import Settings
+from app.core.db import SessionLocal
+from app.core.deps import session_still_valid
+from app.core.net import ip_in
 from app.main import app
-from tests.helpers import register
+from app.models import UserSession
+from app.models.base import utcnow
+from tests.helpers import PASSWORD, login, make_admin, next_code, register
 
 PREFIX = "/api/v1"
 
@@ -67,8 +77,6 @@ async def test_no_one_but_an_admin_gets_in(client, totp_clock):
 
 # ---------------------------------------------------------------- Task 2: IP allow-list and rate limits
 def test_ip_in_unwraps_ipv4_mapped_addresses():
-    from app.core.net import ip_in
-
     assert ip_in("::ffff:10.1.2.3", ["10.0.0.0/8"]) is True
     assert ip_in("10.1.2.3", ["10.0.0.0/8"]) is True
     assert ip_in("11.0.0.1", ["10.0.0.0/8"]) is False
@@ -76,11 +84,6 @@ def test_ip_in_unwraps_ipv4_mapped_addresses():
 
 
 def test_a_bad_allow_list_entry_stops_startup():
-    import pytest
-    from pydantic import ValidationError
-
-    from app.core.config import Settings
-
     with pytest.raises(ValidationError):
         Settings(admin_ip_allowlist=["10.0.0.0/33"])
     assert Settings(admin_ip_allowlist=["10.0.0.0/8", "2001:db8::/32"]).admin_ip_allowlist == ["10.0.0.0/8", "2001:db8::/32"]
@@ -91,8 +94,6 @@ def _code(r) -> str | None:
 
 
 async def test_an_admin_outside_the_allow_list_is_refused(client, totp_clock, settings):
-    from tests.helpers import PASSWORD, login, make_admin
-
     member = await register(client, totp_clock)
     admin = await make_admin(client, totp_clock)  # signs in last: this browser's cookie is the admin's
     settings(admin_ip_allowlist=["10.0.0.0/8"])  # the test client is 127.0.0.1
@@ -107,8 +108,6 @@ async def test_an_admin_outside_the_allow_list_is_refused(client, totp_clock, se
     assert r.status_code == 401 and _code(r) != "admin_ip_not_allowed"
     r = await client.post("/auth/login", json={"identifier": admin["email"], "password": PASSWORD, "account_type": "admin"})
     assert r.status_code == 200
-    from tests.helpers import next_code
-
     r = await client.post("/auth/login/totp", json={"mfa_token": r.json()["mfa_token"], "code": next_code(totp_clock, admin["secret"])})
     assert (r.status_code, _code(r)) == (403, "admin_ip_not_allowed")
     # other account types are not affected
@@ -117,8 +116,6 @@ async def test_an_admin_outside_the_allow_list_is_refused(client, totp_clock, se
 
 
 async def test_an_admin_inside_the_allow_list_gets_in(client, totp_clock, settings):
-    from tests.helpers import login, make_admin
-
     admin = await make_admin(client, totp_clock)
     settings(admin_ip_allowlist=["127.0.0.0/8"])
     assert (await client.get("/admin/stats", headers=admin["headers"])).status_code == 200
@@ -129,8 +126,6 @@ async def test_an_admin_inside_the_allow_list_gets_in(client, totp_clock, settin
 
 
 async def test_admin_requests_are_rate_limited(client, totp_clock, settings):
-    from tests.helpers import make_admin
-
     admin = await make_admin(client, totp_clock)
     settings(rate_limit_enabled=True, admin_requests_per_minute=3)
     for _ in range(3):
@@ -140,8 +135,6 @@ async def test_admin_requests_are_rate_limited(client, totp_clock, settings):
 
 
 async def test_exports_have_their_own_tighter_limit(client, totp_clock, settings):
-    from tests.helpers import make_admin
-
     admin = await make_admin(client, totp_clock)
     settings(rate_limit_enabled=True, admin_exports_per_hour=1)
     assert (await client.get("/admin/payouts/due.csv", headers=admin["headers"])).status_code == 200
@@ -150,8 +143,6 @@ async def test_exports_have_their_own_tighter_limit(client, totp_clock, settings
 
 
 async def test_personal_data_reads_have_their_own_tighter_limit(client, totp_clock, settings):
-    from tests.helpers import make_admin
-
     admin = await make_admin(client, totp_clock)
     member = await register(client, totp_clock)
     settings(rate_limit_enabled=True, admin_pii_reads_per_hour=1)
@@ -159,3 +150,57 @@ async def test_personal_data_reads_have_their_own_tighter_limit(client, totp_clo
     assert (await client.get(path, headers=admin["headers"])).status_code == 200
     r = await client.get(path, headers=admin["headers"])
     assert (r.status_code, _code(r)) == (429, "rate_limited")
+
+
+# ---------------------------------------------------------------- Task 3: admin sessions end
+async def _age_sessions(user_id: str, *, created: timedelta | None = None, seen: timedelta | None = None) -> list:
+    async with SessionLocal() as db:
+        rows = (await db.execute(select(UserSession).where(UserSession.user_id == uuid.UUID(user_id)))).scalars().all()
+        for s in rows:
+            if created is not None:
+                s.created_at = utcnow() - created
+            if seen is not None:
+                s.last_seen_at = utcnow() - seen
+        await db.commit()
+        return [(s.user_id, s.id) for s in rows]
+
+
+async def _revoked_reasons(user_id: str) -> list:
+    async with SessionLocal() as db:
+        return list((await db.execute(select(UserSession.revoked_reason).where(UserSession.user_id == uuid.UUID(user_id)))).scalars())
+
+
+async def test_an_admin_session_ends_after_12_hours(client, totp_clock):
+    admin = await make_admin(client, totp_clock)
+    ids = await _age_sessions(admin["id"], created=timedelta(hours=11, minutes=59))
+    assert (await client.get("/admin/stats", headers=admin["headers"])).status_code == 200
+    async with SessionLocal() as db:
+        assert await session_still_valid(db, *ids[0]) is True
+    ids = await _age_sessions(admin["id"], created=timedelta(hours=12, minutes=1))
+    r = await client.get("/admin/stats", headers=admin["headers"])
+    assert (r.status_code, _code(r)) == (401, "session_expired")
+    async with SessionLocal() as db:
+        assert await session_still_valid(db, *ids[0]) is False
+    r = await client.post("/auth/refresh")
+    assert (r.status_code, _code(r)) == (401, "session_expired")
+    assert "admin_expired" in await _revoked_reasons(admin["id"])
+
+
+async def test_an_admin_session_left_unused_cannot_be_renewed(client, totp_clock):
+    admin = await make_admin(client, totp_clock)
+    await _age_sessions(admin["id"], seen=timedelta(minutes=29))
+    assert (await client.post("/auth/refresh")).status_code == 200
+    await _age_sessions(admin["id"], seen=timedelta(minutes=31))
+    r = await client.post("/auth/refresh")
+    assert (r.status_code, _code(r)) == (401, "session_expired")
+    assert "admin_idle" in await _revoked_reasons(admin["id"])
+    assert (await client.get("/admin/stats", headers=admin["headers"])).status_code == 401
+
+
+async def test_other_accounts_keep_long_sessions(client, totp_clock):
+    member = await register(client, totp_clock)
+    ids = await _age_sessions(member["id"], created=timedelta(hours=13), seen=timedelta(minutes=31))
+    assert (await client.get("/me", headers=member["headers"])).status_code == 200
+    async with SessionLocal() as db:
+        assert await session_still_valid(db, *ids[0]) is True
+    assert (await client.post("/auth/refresh")).status_code == 200

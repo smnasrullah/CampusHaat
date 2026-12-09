@@ -81,6 +81,8 @@ class Settings(BaseSettings):
     mfa_token_minutes: int = 5
 
     # --- admin accounts (docs/06-SECURITY.md "Admin console") ---
+    admin_session_hours: int = Field(default=12, ge=1)  # an admin signs in again after this, however active
+    admin_idle_minutes: int = Field(default=15, ge=1)  # the web app signs an idle admin out; refresh refuses past this
     admin_ip_allowlist: list[str] = Field(default_factory=list)  # CIDRs an admin may work from; empty = any address
     admin_requests_per_minute: int = Field(default=240, ge=1)  # per admin, every /admin route
     admin_exports_per_hour: int = Field(default=20, ge=1)  # per admin, CSV exports

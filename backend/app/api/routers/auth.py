@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, UploadFile
@@ -8,7 +9,7 @@ from sqlalchemy import select
 from app.core import kv
 from app.core.captcha import CaptchaRequired
 from app.core.config import get_settings
-from app.core.deps import DB, CurrentUser, MemberUser, approval_status, audit, current_user_any
+from app.core.deps import DB, CurrentUser, MemberUser, admin_session_expired, approval_status, audit, current_user_any
 from app.core.errors import bad_request, forbidden, not_found, unauthorized
 from app.core.origin import same_origin
 from app.core.ratelimit import RateLimit
@@ -240,6 +241,14 @@ async def refresh(db: DB, request: Request, response: Response, bg: BackgroundTa
         raise unauthorized("session_revoked")
     user = (await db.execute(select(User).where(User.id == tok.user_id))).scalar_one()
     check_account_open(user)
+    if user.is_admin:
+        # an admin's browser renews every few minutes while open: a long gap means it was closed or asleep
+        s = get_settings()
+        idle = session.last_seen_at <= utcnow() - timedelta(minutes=s.access_token_minutes + s.admin_idle_minutes)
+        if idle or admin_session_expired(session.created_at):
+            await revoke_session(db, session.id, "admin_expired" if not idle else "admin_idle")
+            await db.commit()
+            raise unauthorized("session_expired")
     tok.revoked_at = utcnow()
     access = await issue_session(db, user, request, response, bg, session=session)
     return TokenOut(access_token=access, must_change_password=user.must_change_password)

@@ -1014,6 +1014,7 @@
     "trx_already_used": "This transaction ID was already used.",
     "invalid_transition": "That action isn't possible right now.",
     "rate_limited": "Too many requests. Slow down.",
+    "session_expired": "Your admin session ended. Please sign in again.",
     "password_change_required": "Please change your password first.",
     "verification_required": "Verify your account first.",
     "account_exists": "An account with this email or phone already exists.",
