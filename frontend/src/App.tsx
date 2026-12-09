@@ -62,7 +62,7 @@ const Settings = {
 const Wallet = pick(() => import('@/pages/user/WalletPage'), 'WalletPage');
 const Admin = {
   Home: pick(adminM, 'AdminHome'), Kyc: pick(adminM, 'AdminKyc'), Applications: pick(adminM, 'AdminApplications'), Payments: pick(adminM, 'AdminPayments'),
-  Payouts: pick(adminM, 'AdminPayouts'), Orders: pick(adminM, 'AdminOrders'), Users: pick(adminM, 'AdminUsers'), Reports: pick(adminM, 'AdminReports'), Support: pick(adminM, 'AdminSupport'),
+  Payouts: pick(adminM, 'AdminPayouts'), Orders: pick(adminM, 'AdminOrders'), OrderDetail: pick(adminM, 'AdminOrderDetail'), Users: pick(adminM, 'AdminUsers'), Reports: pick(adminM, 'AdminReports'), Support: pick(adminM, 'AdminSupport'),
   Rules: pick(adminM, 'AdminRules'), Audit: pick(adminM, 'AdminAudit'), CreateAdmin: pick(adminM, 'AdminCreateAdmin'), Recovery: pick(adminM, 'AdminRecovery'), EmailClaims: pick(adminM, 'AdminEmailClaims'),
   Refunds: pick(adminM, 'AdminRefunds'), Reconciliation: pick(adminM, 'AdminReconciliation'), Contracts: pick(adminM, 'AdminContracts'),
 };
@@ -252,6 +252,7 @@ export default function App() {
             <Route path="refunds" element={<Admin.Refunds />} />
             <Route path="reconciliation" element={<Admin.Reconciliation />} />
             <Route path="orders" element={<Admin.Orders />} />
+            <Route path="orders/:id" element={<Admin.OrderDetail />} />
             <Route path="users" element={<Admin.Users />} />
             <Route path="reports" element={<Admin.Reports />} />
             <Route path="support" element={<Admin.Support />} />

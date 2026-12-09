@@ -1,7 +1,8 @@
 import '@/i18n/later';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock, MessageSquare, Package, Star, Truck } from 'lucide-react';
+import { MessageSquare, Package, Star, Truck } from 'lucide-react';
 import { HandoffSheet } from '@/components/HandoffSheet';
+import { OrderTimeline } from '@/components/OrderTimeline';
 import { RejectDialog } from '@/components/RejectDialog';
 import { StarsGiven } from '@/components/StarsGiven';
 import { useEffect, useRef, useState } from 'react';
@@ -14,7 +15,6 @@ import { api, errorMessage, idem, newIdemKey, type Offer, type Order, type Order
 import { dateFmt, num, rating, taka } from '@/i18n';
 import { useMyReviews } from '@/lib/myReviews';
 import { isClosed, matchesFilter, ORDER_FILTERS, type OrderFilter } from '@/lib/orderFilters';
-import { noteText } from '@/lib/orderNotes';
 import { ORDER_STEPS, orderStep } from '@/lib/orderProgress';
 import { useAuth } from '@/store/auth';
 
@@ -67,22 +67,6 @@ export function OrdersList({ as: initial = 'buyer', basePath = '/app/orders', al
         }}
       </QueryState>
     </div>
-  );
-}
-
-export function Timeline({ o }: { o: Order }) {
-  const { t } = useTranslation();
-  return (
-    <ol className="relative space-y-5 border-l border-border pl-6">
-      {o.events.map((e, i) => (
-        <li key={i} className="relative">
-          <span className="absolute -left-[31px] top-1 h-4 w-4 rounded-full bg-primary ring-4 ring-card" aria-hidden />
-          <p className="text-sm font-semibold">{t(`order.status.${e.to_status}`, { defaultValue: e.to_status })}</p>
-          <p className="flex items-center gap-1 text-xs text-muted-fg"><Clock className="h-3 w-3" aria-hidden />{dateFmt(e.created_at)}</p>
-          {noteText(e.note, t) && <p className="mt-0.5 break-words text-xs text-muted-fg">{noteText(e.note, t)}</p>}
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -382,7 +366,7 @@ export function OrderDetailPage() {
           )}
           {isSeller && o.status === 'completed' && <ReviewBox o={o} context="order" label={t('order.buyerLabel')} />}
         </div>
-        <div className="h-fit space-y-6"><MoneyPanel o={o} /><div className="card p-5"><h2 className="mb-4 font-semibold">{t('order.timeline')}</h2><Timeline o={o} /></div></div>
+        <div className="h-fit space-y-6"><MoneyPanel o={o} /><div className="card p-5"><h2 className="mb-4 font-semibold">{t('order.timeline')}</h2><OrderTimeline o={o} /></div></div>
       </div>
       {counter && <HandoffSheet at="counter" open busy={act.isPending} onClose={() => setCounter(false)} onDone={({ code, reason }) => act.mutate({ path: 'handover', body: code ? { code } : { no_code_reason: reason } })} />}
       {ending === 'reject' && o.shop_id && <RejectDialog open onClose={() => setEnding(null)} onReject={(why) => { act.mutate({ path: 'reject', body: { reason: why } }); setEnding(null); }} />}

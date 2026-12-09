@@ -1789,3 +1789,11 @@ class DeliveryRuleIn(BaseModel):
     title_bn: str = Field(min_length=3, max_length=200)
     body_en: str = Field(min_length=10)
     body_bn: str = Field(min_length=10)
+
+
+class AdminOrderDetailOut(BaseModel):
+    """GET /admin/orders/{id}: one order's whole money story."""
+    order: OrderOut
+    payments: list[AdminPaymentOut]
+    refunds: list[RefundOut]
+    held: Decimal  # paid in for this order, not yet released or refunded

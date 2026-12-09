@@ -91,3 +91,26 @@ async def test_an_admin_cannot_complete_a_dispute_on_their_own_order(client, tot
         await db.commit()
     r = await client.post(f"/admin/orders/{oid}/resolve-dispute", headers=h.ik(w["admin"]["headers"]), json={"reason": "looks fine to me"})
     assert r.status_code == 403 and r.json()["detail"]["code"] == "cannot_decide_own_order"
+
+
+# ------------------------------------------------------------------ one order's money story
+async def test_order_detail_shows_payments_and_held_money(client, totp_clock):
+    w = await m.world(client, totp_clock)
+    oid, pay = await m.delivered(client, w, fee="60")
+    r = await client.get(f"/admin/orders/{oid}", headers=w["admin"]["headers"])
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["order"]["id"] == oid and d["order"]["status"] == "delivered"
+    assert [p["id"] for p in d["payments"]] == [pay["id"]]
+    assert d["payments"][0]["payer_name"] and d["payments"][0]["order_no"] == d["order"]["order_no"]
+    assert d["refunds"] == []
+    assert d["held"] == "60.00"
+
+
+async def test_order_detail_unknown_order_and_non_admin(client, totp_clock):
+    import uuid
+    w = await m.world(client, totp_clock)
+    r = await client.get(f"/admin/orders/{uuid.uuid4()}", headers=w["admin"]["headers"])
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "order_not_found"
+    oid = await m.awaiting_payment(client, w)
+    assert (await client.get(f"/admin/orders/{oid}", headers=w["buyer"]["headers"])).status_code == 403

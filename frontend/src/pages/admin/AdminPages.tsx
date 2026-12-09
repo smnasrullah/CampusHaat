@@ -2,8 +2,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import '@/i18n/audit';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ContractStatusBadge, MilestoneBody, MilestoneCounts, Timeline, Totals } from '@/components/contracts';
+import { OrderTimeline } from '@/components/OrderTimeline';
 import { OtpInput } from '@/components/OtpInput';
 import { PrivateImage } from '@/components/PrivateImage';
 import { Alert, Badge, Button, ErrorState, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Select, Skeleton, Textarea } from '@/components/ui';
@@ -204,6 +205,80 @@ export function AdminPayouts() {
 const BEARERS = ['courier', 'buyer', 'seller', 'platform'] as const;
 
 /** Propose a refund for a disputed (or cancelled-after-payment) order. Approval is a separate step on the Refunds page. */
+interface AdminOrderDetailData { order: Order; payments: AdminPayment[]; refunds: Refund[]; held: string }
+
+/** One order's whole money story: amounts, what is held now, the timeline, every payment and refund, and the actions
+ *  the orders list offers when they apply. */
+export function AdminOrderDetail() {
+  const { t } = useTranslation();
+  const { id = '' } = useParams();
+  const q = useQuery({ queryKey: ['admin', 'order', id], queryFn: async () => (await api.get<AdminOrderDetailData>(`/admin/orders/${id}`)).data });
+  const act = useAct();
+  const [completing, setCompleting] = useState(false);
+  const [refunding, setRefunding] = useState(false);
+  return (
+    <div className="space-y-4">
+      <Link to="/admin/orders" className="text-sm text-primary underline-offset-2 hover:underline">← {t('admin.orders')}</Link>
+      <QueryState query={q}>
+        {({ order: o, payments, refunds, held }) => (
+          <>
+            <PageHeader title={t('admin.orderTitle', { no: o.order_no })} sub={dateFmt(o.created_at)} actions={<>
+              {o.status === 'disputed' && <Button variant="secondary" onClick={() => { act.reset(); setCompleting(true); }}>{t('admin.completeOrder')}</Button>}
+              {['disputed', 'cancelled'].includes(o.status) && !o.released_at && <Button variant="danger" onClick={() => setRefunding(true)}>{t('admin.proposeRefund')}</Button>}
+            </>} />
+            {act.err && !completing && <Alert tone="danger">{act.err}</Alert>}
+            <div className="card grid grid-cols-2 gap-3 p-4 sm:grid-cols-4">
+              <div><p className="text-xs text-muted-fg">{t('common.status')}</p><OrderStatusBadge status={o.status} /></div>
+              <div><p className="text-xs text-muted-fg">{t('order.items')}</p><p className="font-semibold">{taka(o.items_total)}</p><p className="text-xs text-muted-fg">{t(`pay.${o.item_payment_method}`, { defaultValue: o.item_payment_method })}</p></div>
+              <div><p className="text-xs text-muted-fg">{t('order.fee')}</p><p className="font-semibold">{taka(o.delivery_fee)}</p></div>
+              <div><p className="text-xs text-muted-fg">{t('admin.held')}</p><p className="font-semibold">{taka(held)}</p></div>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section className="card p-4">
+                <h2 className="mb-4 font-semibold">{t('order.timeline')}</h2>
+                <OrderTimeline o={o} />
+              </section>
+              <div className="space-y-4">
+                <section className="card p-4">
+                  <h2 className="mb-3 font-semibold">{t('admin.orderPayments')}</h2>
+                  {payments.length === 0 ? <p className="text-sm text-muted-fg">{t('admin.noPayments')}</p> : (
+                    <ul className="divide-y divide-border">
+                      {payments.map((p) => (
+                        <li key={p.id} className="space-y-1 py-2 text-sm">
+                          <p className="flex flex-wrap items-center gap-2"><span className="break-all font-mono font-medium">{p.trx_id ?? '—'}</span><Badge tone={p.status === 'verified' ? 'success' : p.status === 'rejected' ? 'danger' : 'warn'}>{t(`order.payStatus.${p.status}`, { defaultValue: p.status })}</Badge></p>
+                          <p className="text-muted-fg"><span className="font-medium text-fg">{p.payer_name}</span> · {taka(p.amount)} · {t(`pay.${p.method}`)} · {dateFmt(p.created_at)}</p>
+                          {p.reject_reason && <p className="break-words text-xs text-danger">{p.reject_reason}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section className="card p-4">
+                  <h2 className="mb-3 font-semibold">{t('admin.refunds')}</h2>
+                  {refunds.length === 0 ? <p className="text-sm text-muted-fg">{t('admin.noRefunds')}</p> : (
+                    <ul className="divide-y divide-border">
+                      {refunds.map((r) => (
+                        <li key={r.id} className="space-y-1 py-2 text-sm">
+                          <p className="flex flex-wrap items-center gap-2"><b>{taka(r.buyer_amount)}</b><Badge tone={r.status === 'paid' ? 'success' : r.status === 'rejected' ? 'danger' : 'warn'}>{t(`order.refundStatus.${r.status}`)}</Badge></p>
+                          <p className="break-words text-muted-fg">{r.reason}</p>
+                          {r.reject_reason && <p className="break-words text-xs text-danger">{r.reject_reason}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </div>
+            </div>
+            {completing && <ReasonModal title={t('admin.completeOrder')} busy={act.isPending} error={act.err} onClose={() => setCompleting(false)}
+              onSubmit={(reason) => act.mutate({ path: `/admin/orders/${o.id}/resolve-dispute`, body: { reason }, money: true }, { onSuccess: () => setCompleting(false) })}><p className="font-mono text-sm">{o.order_no}</p></ReasonModal>}
+            {refunding && <RefundProposal o={o} onClose={() => setRefunding(false)} />}
+          </>
+        )}
+      </QueryState>
+    </div>
+  );
+}
+
 function RefundProposal({ o, onClose }: { o: Order; onClose: () => void }) {
   const { t } = useTranslation();
   const act = useAct();
@@ -341,7 +416,7 @@ export function AdminOrders() {
       <AdminTable query={query} empty={t('order.empty')} label={t('admin.orders')} rowKey={(o) => o.id} viewsKey="orders" find={(o) => o.order_no}
         emptyAction={status ? <Button variant="secondary" onClick={() => setStatus('')}>{t('admin.showAll')}</Button> : undefined}
         columns={[
-          { header: t('order.number'), nowrap: true, sort: (o) => o.order_no, cell: (o) => <span className="font-mono">{o.order_no}</span> },
+          { header: t('order.number'), nowrap: true, sort: (o) => o.order_no, cell: (o) => <Link className="font-mono font-medium text-primary underline-offset-2 hover:underline" to={`/admin/orders/${o.id}`}>{o.order_no}</Link> },
           { header: t('common.amount'), numeric: true, sort: (o) => Number(o.items_total) + Number(o.delivery_fee), cell: (o) => taka(Number(o.items_total) + Number(o.delivery_fee)) },
           { header: t('common.status'), sort: (o) => o.status, cell: (o) => <OrderStatusBadge status={o.status} /> },
           { header: t('common.date'), nowrap: true, sort: (o) => o.created_at, cell: (o) => dateFmt(o.created_at) },

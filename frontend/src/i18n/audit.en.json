@@ -58,7 +58,8 @@
       "support_view": "Support chat opened",
       "support_report_update": "Admin updated a report",
       "listing_remove": "Admin removed a listing",
-      "listing_restore": "Admin restored a listing"
+      "listing_restore": "Admin restored a listing",
+      "order_viewed": "Order details opened"
     },
     "auth": {
       "backup_codes_regenerated": "New backup codes made",
@@ -480,6 +481,11 @@
       }
     },
     "payer": "Paid by",
-    "rejectedBefore": "Rejected before: {{trx}}"
+    "rejectedBefore": "Rejected before: {{trx}}",
+    "held": "Held now",
+    "orderTitle": "Order {{no}}",
+    "orderPayments": "Payments",
+    "noPayments": "No payments yet",
+    "noRefunds": "No refunds"
   }
 }

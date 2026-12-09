@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { num, taka } from '@/i18n';
 import { api, errorMessage, type Order } from '@/lib/api';
 import { STATUS_RANK, STEP_RANK, type CourierStep } from '@/lib/courierQueue';
-import { Timeline } from '@/pages/user/OrderPages';
+import { OrderTimeline } from '@/components/OrderTimeline';
 import { DeliveryRoute } from './Route';
 import { useCourierQueue } from './useCourierQueue';
 
@@ -93,7 +93,7 @@ export function DeliveryJob() {
       </div>
       {!unpaid && <LinkButton to={`/app/messages?context=${o.id}`} variant="secondary" size="lg" className="min-h-14 w-full"><MessageSquare className="h-5 w-5" aria-hidden />{t('courier.job.chat')}</LinkButton>}
       <Money o={o} />
-      <div className="card p-4"><h2 className="mb-4 font-semibold">{t('order.timeline')}</h2><Timeline o={o} /></div>
+      <div className="card p-4"><h2 className="mb-4 font-semibold">{t('order.timeline')}</h2><OrderTimeline o={o} /></div>
 
       {next && (
         <div className="max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[4.5rem] max-lg:z-30 max-lg:border-t max-lg:border-border max-lg:bg-card max-lg:p-3">

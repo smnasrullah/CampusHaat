@@ -73,6 +73,7 @@ from app.schemas.api import (
     MessageIn,
     MessageOut,
     OrderOut,
+    AdminOrderDetailOut,
     AdminPaymentOut,
     DisputeCompleteIn,
     PaymentOut,
@@ -102,6 +103,7 @@ from app.services import chat, chat_keys, support_reports
 from app.services import contracts as contracts_svc
 from app.services import gateway_payments as gateway
 from app.services import idempotency as idem
+from app.services import ledger
 from app.services import listings as listings_svc
 from app.services import order_service as svc
 from app.services import order_state as st
@@ -517,15 +519,14 @@ async def all_orders(db: DB, admin: AdminUser, status: S | None = None, limit: i
     return (await db.execute(stmt)).scalars().all()
 
 
-@router.get("/payments", response_model=list[AdminPaymentOut])
-async def payments_to_verify(db: DB, admin: AdminUser, status: PaymentStatus = PaymentStatus.SUBMITTED):
-    """The queue, each row with its order number, the payer's name and what was rejected before on the same order.
-    Two queries whatever the length of the queue."""
+async def _admin_payments(db, *where) -> list[AdminPaymentOut]:
+    """Payments with their order number, the payer's name and what was rejected before on the same order.
+    Two queries whatever the number of rows."""
     rows = (await db.execute(
         select(Payment, Order.order_no, User.full_name)
         .join(User, User.id == Payment.payer_id)
         .outerjoin(Order, Order.id == Payment.order_id)
-        .where(Payment.status == status).order_by(Payment.created_at)
+        .where(*where).order_by(Payment.created_at)
     )).all()
     order_ids = {p.order_id for p, _, _ in rows if p.order_id}
     earlier: dict[uuid.UUID, list[Payment]] = {}
@@ -544,6 +545,31 @@ async def payments_to_verify(db: DB, admin: AdminUser, status: PaymentStatus = P
             earlier_rejections=[RejectedTrxOut(trx_id=r.trx_id, reason=r.reject_reason, at=r.verified_at or r.updated_at) for r in before],
         ))
     return out
+
+
+@router.get("/orders/{order_id}", response_model=AdminOrderDetailOut)
+async def order_detail(order_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    """One order's whole money story: the order with its timeline, every payment, every refund and what is held now.
+    Shows payers' names, so the view is audited."""
+    order = (await db.execute(select(Order).where(Order.id == order_id))).scalar_one_or_none()
+    if order is None:
+        raise not_found("order_not_found")
+    refunds = (await db.execute(select(Refund).where(Refund.order_id == order.id).order_by(Refund.created_at))).scalars().all()
+    api_paid = await refunds_svc.gateway_channels(db, [order.id])
+    out = AdminOrderDetailOut(
+        order=OrderOut.model_validate(order),
+        payments=await _admin_payments(db, Payment.order_id == order.id),
+        refunds=[RefundOut.model_validate(r).model_copy(update={"gateway_refund": order.id in api_paid}) for r in refunds],
+        held=await ledger.held_for_order(db, order),
+    )
+    await audit(db, "admin.order_viewed", admin, "order", order.id, request)
+    return out
+
+
+@router.get("/payments", response_model=list[AdminPaymentOut])
+async def payments_to_verify(db: DB, admin: AdminUser, status: PaymentStatus = PaymentStatus.SUBMITTED):
+    """The queue, oldest first."""
+    return await _admin_payments(db, Payment.status == status)
 
 
 @router.post("/payments/{payment_id}/verify")

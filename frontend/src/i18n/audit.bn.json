@@ -58,7 +58,8 @@
       "support_view": "সহায়তা চ্যাট খোলা হয়েছে",
       "support_report_update": "অ্যাডমিন রিপোর্ট হালনাগাদ করেছেন",
       "listing_remove": "অ্যাডমিন একটি পণ্য সরিয়েছেন",
-      "listing_restore": "অ্যাডমিন একটি পণ্য ফিরিয়ে দিয়েছেন"
+      "listing_restore": "অ্যাডমিন একটি পণ্য ফিরিয়ে দিয়েছেন",
+      "order_viewed": "অর্ডারের বিস্তারিত দেখা হয়েছে"
     },
     "auth": {
       "backup_codes_regenerated": "নতুন ব্যাকআপ কোড তৈরি",
@@ -480,6 +481,11 @@
       }
     },
     "payer": "পরিশোধকারী",
-    "rejectedBefore": "আগে বাতিল হয়েছে: {{trx}}"
+    "rejectedBefore": "আগে বাতিল হয়েছে: {{trx}}",
+    "held": "এখন জমা আছে",
+    "orderTitle": "অর্ডার {{no}}",
+    "orderPayments": "পেমেন্ট",
+    "noPayments": "এখনো কোনো পেমেন্ট নেই",
+    "noRefunds": "কোনো রিফান্ড নেই"
   }
 }
