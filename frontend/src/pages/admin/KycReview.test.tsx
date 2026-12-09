@@ -162,6 +162,29 @@ describe('opening a decided NID', () => {
   });
 });
 
+describe('a decided NID once opened', () => {
+  it('cannot be approved or rejected again, shows its decision, and the reason fits the API', async () => {
+    server.use(
+      http.get('*/api/v1/admin/kyc', ({ request }) => HttpResponse.json(new URL(request.url).searchParams.get('view') === 'decided' ? [{ ...ROWS[0], status: 'approved', reviewed_at: '2026-12-03T10:00:00Z' }] : ROWS)),
+      http.get('*/api/v1/admin/kyc/:id', () => HttpResponse.json({ name_on_nid: 'Rahim Uddin', nid: '1999999999999', dob: '2001-05-17', status: 'approved', user: { full_name: 'Rahim Uddin', email: 'x@gmail.com', phone: '01700000000' }, files: {} })),
+    );
+    const user = userEvent.setup();
+    renderApp(<AdminKyc />);
+    await screen.findByRole('region', { name: 'Review NID' });
+    await user.click(screen.getByRole('tab', { name: 'Decided' }));
+    await user.click(await screen.findByRole('button', { name: /Rahim Uddin/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Why are you opening this?' });
+    expect(within(dialog).getByRole('textbox').getAttribute('maxlength')).toBe('200');
+    await user.type(within(dialog).getByRole('textbox'), 'Courier appeals the decision');
+    await user.click(within(dialog).getByRole('button', { name: 'Open the NID' }));
+    const review = await screen.findByRole('region', { name: 'Review NID' });
+    expect(await within(review).findByText('Rahim Uddin', { selector: 'dd' })).toBeTruthy();
+    expect(within(review).queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(within(review).queryByRole('button', { name: 'Reject' })).toBeNull();
+    expect(within(review).getByText('Approved')).toBeTruthy();
+  });
+});
+
 describe('the NID photos', () => {
   it('turn a quarter at a time', async () => {
     URL.createObjectURL = (() => 'blob:x') as typeof URL.createObjectURL;

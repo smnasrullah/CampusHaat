@@ -290,16 +290,23 @@ def _same_name(a: str, b: str) -> bool:
     return " ".join(a.casefold().split()) == " ".join(b.casefold().split())
 
 
-async def _typed_account(db, u: User) -> dict:
-    """What the account typed when it signed up, to read beside the NID (admin-only: a courier's address)."""
+async def _typed_account(db, u: User) -> dict | None:
+    """What the account typed when it signed up, to read beside the NID (admin-only: a courier's address). None when
+    an old account has no profile / shop row: the NID must still open."""
     def area(a: Area | None) -> dict | None:
         return {"id": str(a.id), "name_en": a.name_en, "name_bn": a.name_bn} if a else None
     if u.account_type == AccountType.DELIVERY:
-        dp, base = (await db.execute(
+        row = (await db.execute(
             select(DeliveryProfile, Area).outerjoin(Area, Area.id == DeliveryProfile.base_area_id).where(DeliveryProfile.user_id == u.id)
-        )).one()
+        )).one_or_none()
+        if row is None:
+            return None
+        dp, base = row
         return {"vehicle": dp.vehicle.value, "address": dp.address, "base_area": area(base)}
-    shop, where = (await db.execute(select(Shop, Area).outerjoin(Area, Area.id == Shop.area_id).where(Shop.owner_id == u.id))).one()
+    row = (await db.execute(select(Shop, Area).outerjoin(Area, Area.id == Shop.area_id).where(Shop.owner_id == u.id))).one_or_none()
+    if row is None:
+        return None
+    shop, where = row
     return {"shop_name": shop.name, "address": shop.address, "area": area(where)}
 
 

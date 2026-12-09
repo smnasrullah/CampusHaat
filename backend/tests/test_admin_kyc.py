@@ -160,3 +160,20 @@ async def test_applications_cost_the_same_queries_for_one_or_three(client, totp_
     with count_queries() as three:
         assert len(await _apps(client, admin)) == 3
     assert len(one) == len(three)
+
+
+async def test_kyc_detail_opens_when_the_account_has_no_profile_row(client, totp_clock):
+    """Old data: a delivery account without its profile row. The NID must still open, without the typed part."""
+    import uuid
+
+    from sqlalchemy import delete
+
+    from app.core.db import SessionLocal
+    from app.models import DeliveryProfile
+    admin = await h.make_admin(client, totp_clock)
+    u, kid = await _pending(client, totp_clock, "delivery", "1990123456751")
+    async with SessionLocal() as db:
+        await db.execute(delete(DeliveryProfile).where(DeliveryProfile.user_id == uuid.UUID(u["id"])))
+        await db.commit()
+    d = await _detail(client, admin, kid)
+    assert d["account"] is None and d["nid"] == "1990123456751"

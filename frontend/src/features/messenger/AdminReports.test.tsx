@@ -215,3 +215,18 @@ describe('internal notes', () => {
     expect((within(panel).getByRole('textbox', { name: 'New note' }) as HTMLTextAreaElement).value).toBe('');
   });
 });
+
+describe('a ticked report that changed meanwhile', () => {
+  it('is left out of the bulk resolve once it is resolved', async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByRole('list', { name: 'Reports' });
+    await user.click(screen.getByRole('checkbox', { name: 'Select Mina Rahman' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Rafi Hasan' }));
+    await user.click(screen.getAllByRole('button', { name: /Rafi Hasan/ })[0]);
+    await user.click(await screen.findByRole('button', { name: 'Resolve' })); // resolved on its own: the list refetches
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Resolve selected (1)' })).toBeTruthy());
+    await user.click(screen.getByRole('button', { name: 'Resolve selected (1)' }));
+    await waitFor(() => expect(resolvedIds).toEqual(['r1']));
+  });
+});
