@@ -74,6 +74,10 @@ class Hub:
 
 class Broker(Protocol):
     hub: Hub
+    kind: str
+
+    async def healthy(self) -> bool:
+        """The fan-out backend answers (always true in memory)."""
 
     async def start(self) -> None:
         """Make sure this worker receives events (idempotent). Called before a socket is announced as ready."""
@@ -92,12 +96,17 @@ class Broker(Protocol):
 
 
 class MemoryBroker:
+    kind = "memory"
+
     def __init__(self, hub: Hub | None = None) -> None:
         self.hub = hub or Hub()
         self._presence: dict[str, dict[str, float]] = {}
 
     async def start(self) -> None:
         return None
+
+    async def healthy(self) -> bool:
+        return True
 
     async def publish(self, user_ids: Iterable[uuid.UUID | str], event: dict) -> None:
         self.hub.deliver({str(u) for u in user_ids}, event)
@@ -130,6 +139,8 @@ class MemoryBroker:
 class RedisBroker:
     """Presence is a sorted set per user (member = connection, score = expiry), so a crashed worker's sockets
     disappear on their own."""
+
+    kind = "redis"
 
     def __init__(self, url: str, hub: Hub | None = None, channel: str = CHANNEL) -> None:
         import redis.asyncio as redis
@@ -181,6 +192,10 @@ class RedisBroker:
                     pass
             await asyncio.sleep(delay)
             delay = min(delay * 2, 10)
+
+    async def healthy(self) -> bool:
+        """Redis answers a PING (one command: /health/realtime is for people and alerts, not a load balancer)."""
+        return bool(await self._safe("ping", self._r.ping(), False))
 
     async def _safe(self, what: str, coro, default):
         from redis.exceptions import RedisError

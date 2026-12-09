@@ -1595,6 +1595,15 @@ class WsTicketOut(BaseModel):
     expires_in: int
 
 
+class RealtimeDropIn(BaseModel):
+    """A live connection the browser lost (POST /telemetry/realtime): reason codes only, nothing about the user."""
+    model_config = ConfigDict(extra="forbid")
+    code: int = Field(ge=1000, le=4999, strict=True)
+    attempt: int = Field(ge=0, le=10_000, strict=True)
+    connected_ms: int = Field(ge=0, le=7 * 24 * 3600 * 1000, strict=True)
+    hidden: bool = Field(strict=True)
+
+
 class RevisionOut(BaseModel):
     revision: int
     body: str

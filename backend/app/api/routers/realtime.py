@@ -9,14 +9,16 @@ Client -> server: auth, ping, typing {conversation_id}, delivered {conversation_
 (idempotent with client_msg_id), so retries and the offline queue share one auth and rate-limit path.
 Server -> client: ready, pong, message, message_edited, message_deleted, receipt, conversation, support, typing,
 presence, read, notification, resync.
-Close codes: 4401 sign in again, 4403 not allowed, 4408 silent too long, 4429 too many, 1013 reading too slowly.
+Close codes: 4401 sign in again, 4403 not allowed, 4408 silent too long, 4429 too many, 1013 reading too slowly or
+Redis pub/sub down (try again later). uvicorn sends 1012 to every socket when the server shuts down (deploy).
 """
 import asyncio
 import json
+import logging
 import time
 import uuid
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Request, Response, WebSocket, WebSocketDisconnect
 
 from app.core import realtime, wsticket
 from app.core.config import get_settings
@@ -25,9 +27,11 @@ from app.core.deps import session_still_valid
 from app.core.errors import AppError
 from app.core.ratelimit import check_limit
 from app.core.net import rate_key_ip
+from app.schemas.api import RealtimeDropIn
 from app.services import chat
 
 router = APIRouter(tags=["realtime"])
+log = logging.getLogger("campushaat.realtime")
 
 MAX_FRAME = 4096
 FRAMES_PER_10S = 40
@@ -176,12 +180,16 @@ async def live(ws: WebSocket):
         auth = await _authenticate(ws)
         if isinstance(auth, int):
             return await _close(ws, auth)
-        broker = realtime.get_broker()
-        await broker.start()
-    except AppError:  # rate limited, or Redis is down
+    except AppError:  # rate limited (or the rate-limit store is down)
         return await _close(ws, 4429)
     except WebSocketDisconnect:
         return None
+    broker = realtime.get_broker()
+    try:
+        await broker.start()
+    except AppError:  # Redis pub/sub is down: "try again later"; the client backs off and polls meanwhile
+        log.warning("realtime.refused reason=broker_unavailable")
+        return await _close(ws, 1013)
 
     sock = _Socket(ws, *auth)
     if not broker.hub.add(sock.conn, s.ws_connections_per_user):
@@ -204,3 +212,12 @@ async def live(ws: WebSocket):
             async with SessionLocal() as db:
                 await chat.note_offline(db, sock.user_id)
             await _announce(sock.user_id, False)
+
+
+@router.post("/telemetry/realtime", status_code=204)
+async def realtime_drop(body: RealtimeDropIn, request: Request) -> Response:
+    """Public on purpose (a browser whose session just broke still reports), rate-limited per IP. One log line with
+    reason codes only: no user, no IP, no URL. docs/RUNBOOK.md says what the numbers mean."""
+    await check_limit("telemetry", rate_key_ip(request), get_settings().telemetry_per_ip_per_minute, 60)
+    log.info("realtime.drop code=%d attempt=%d connected_ms=%d hidden=%s", body.code, body.attempt, body.connected_ms, body.hidden)
+    return Response(status_code=204)

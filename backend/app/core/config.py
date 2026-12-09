@@ -188,8 +188,21 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     rate_limit_enabled: bool = True
 
-    db_pool_size: int = 5  # per process (PostgreSQL)
-    db_max_overflow: int = 10
+    # --- database connections (core/db.py; docs/RUNBOOK.md "Database"). Per process: API workers, notifier and
+    # scheduler each hold their own pool, so workers × (pool + overflow) must stay under the server's limit. ---
+    db_pool_size: int = Field(default=5, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_pool_timeout: float = Field(default=10.0, gt=0)  # seconds to wait for a free connection before a 500
+    # managed Postgres and poolers drop idle connections (often after 5 min): recycle before they do
+    db_pool_recycle: int = Field(default=280, ge=-1)
+    # none: the database itself; session: a pooler in session mode (Supabase pooler :5432); transaction: PgBouncer /
+    # Supabase pooler :6543, where prepared statements and per-connection SETs do not survive between transactions
+    db_pooler: Literal["none", "session", "transaction"] = "none"
+    db_ssl: Literal["", "disable", "prefer", "require", "verify-ca", "verify-full"] = ""  # "" = asyncpg's default
+    db_statement_timeout_ms: int = Field(default=30_000, ge=0)  # 0 = server default (no limit)
+    db_idle_in_tx_timeout_ms: int = Field(default=60_000, ge=0)
+    db_max_connections: int = Field(default=0, ge=0)  # the server's limit, for the startup check; 0 = unknown
+    telemetry_per_ip_per_minute: int = 12  # POST /telemetry/realtime
 
     storage_dir: str = "./storage"  # private files (NID images) in the root, public listing photos under public/
 
@@ -252,6 +265,17 @@ class Settings(BaseSettings):
         pii = {k.strip() for k in f"{self.encryption_keys},{self.encryption_key}".split(",") if k.strip()}
         if pii & set(keys):
             return ["MESSAGE_MASTER_KEYS must not reuse ENCRYPTION_KEY(S)"]
+        return []
+
+    def origin_problems(self) -> list[str]:
+        """Settings that disagree about where the site is. Warnings, not a refusal to start: the site still works,
+        but links in emails would lead elsewhere."""
+        site = self.frontend_base_url.rstrip("/")
+        parts = site.split("/")
+        origin = "/".join(parts[:3]) if len(parts) >= 3 else site
+        allowed = {o.rstrip("/") for o in self.cors_origins}
+        if origin not in allowed:
+            return [f"FRONTEND_BASE_URL ({origin}) is not one of CORS_ORIGINS: links in emails lead to a site this API does not serve"]
         return []
 
     def production_problems(self) -> list[str]:

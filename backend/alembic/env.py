@@ -5,6 +5,7 @@ from alembic.util import CommandError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import get_settings
+from app.core.db import connect_args
 from app.models import Base
 
 target_metadata = Base.metadata
@@ -27,7 +28,8 @@ def do_run(connection):
 
 
 async def run_online():
-    engine = create_async_engine(url)
+    # same SSL and pooler handling as the app (core/db.py), but no statement timeout: a migration may take long
+    engine = create_async_engine(url, connect_args=connect_args(get_settings()))
     async with engine.connect() as conn:
         await conn.run_sync(do_run)
     await engine.dispose()

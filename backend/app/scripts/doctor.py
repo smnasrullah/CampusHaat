@@ -54,6 +54,12 @@ def check_chat_keys() -> Row:
     return False, "chat encryption keys (MESSAGE_MASTER_KEYS)", "; ".join(problems) + " - generate with `make secrets`"
 
 
+def check_origins() -> Row:
+    """FRONTEND_BASE_URL (links in emails) must be a site CORS_ORIGINS lets in (docs/TROUBLESHOOTING.md)."""
+    problems = get_settings().origin_problems()
+    return True, "site address (FRONTEND_BASE_URL in CORS_ORIGINS)", "; ".join(problems)
+
+
 def check_feedback_link() -> Row:
     """The footer shows FEEDBACK_FORM_URL as the words "Google Form"; empty hides it (the setting itself refuses non-https)."""
     url = get_settings().feedback_form_url
@@ -126,7 +132,7 @@ async def check_web(web: str | None) -> list[Row]:
 
 async def run(api: str, web: str | None = None) -> list[Row]:
     try:
-        return [check_env_file(), check_secrets(), check_chat_keys(), check_feedback_link(), *await check_database(), *await check_api(api), *await check_web(web)]
+        return [check_env_file(), check_secrets(), check_chat_keys(), check_origins(), check_feedback_link(), *await check_database(), *await check_api(api), *await check_web(web)]
     finally:
         await engine.dispose()
 

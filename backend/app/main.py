@@ -1,4 +1,5 @@
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -7,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routers import admin, auth, chat, contracts, dashboards, delivery, jobs, kyc, listings, media, notifications, orders, public, realtime as live, reference, saved, shop, social, webhooks
-from app.core import diagnostics, events, kv, realtime
+from app.core import db, diagnostics, events, kv, realtime
 from app.core.config import get_settings
 from app.services import readiness
 
@@ -47,6 +48,17 @@ def run_startup_checks() -> None:
         raise RuntimeError("; ".join(problems))
     if settings.resolved_email_backend == "disabled":
         log.warning("email is disabled: security notifications are not emailed (set SMTP_HOST to enable)")
+    for problem in settings.origin_problems():
+        log.warning(problem)
+    if not settings.database_url.startswith("sqlite"):
+        workers = max(1, int(os.environ.get("WEB_CONCURRENCY", "1") or 1))  # uvicorn reads the same variable
+        total, warning = db.pool_budget(settings, workers)
+        if warning:
+            log.warning(warning)
+        else:
+            log.info("database pool: up to %d connections from the API (%d worker(s), pooler=%s)", total, workers, settings.db_pooler)
+    if not settings.redis_url:
+        log.warning("REDIS_URL is not set: live events reach only sockets on this worker; run ONE worker (WEB_CONCURRENCY=1)")
 
 
 @asynccontextmanager
@@ -113,6 +125,15 @@ async def unhandled(request: Request, exc: Exception):  # only for what fails ou
 async def health():
     """Liveness: the process answers."""
     return {"status": "ok"}
+
+
+@app.get("/health/realtime")
+async def realtime_health():
+    """The live channel's fan-out: memory (one worker) or Redis, and whether Redis answers. No counts, no users.
+    Not for the platform's health check (that is /health): a Redis outage only means clients poll."""
+    broker = realtime.get_broker()
+    ok = await broker.healthy()
+    return JSONResponse(status_code=200 if ok else 503, content={"status": "ok" if ok else "degraded", "broker": broker.kind})
 
 
 @app.get("/health/ready")
