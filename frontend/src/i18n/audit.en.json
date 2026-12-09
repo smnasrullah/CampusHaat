@@ -59,7 +59,8 @@
       "support_report_update": "Admin updated a report",
       "listing_remove": "Admin removed a listing",
       "listing_restore": "Admin restored a listing",
-      "order_viewed": "Order details opened"
+      "order_viewed": "Order details opened",
+      "payout_reversed": "Payout marked as not received"
     },
     "auth": {
       "backup_codes_regenerated": "New backup codes made",
@@ -220,7 +221,9 @@
   "errors": {
     "admin_ip_not_allowed": "Admin accounts cannot be used from this network.",
     "step_up_required": "Enter your authenticator code to do this.",
-    "session_expired": "Your admin session ended. Please sign in again."
+    "session_expired": "Your admin session ended. Please sign in again.",
+    "payout_not_paid": "Only a paid payout can be marked as not received.",
+    "payout_not_found": "This payout does not exist."
   },
   "adminStepUp": {
     "title": "Confirm with your authenticator",

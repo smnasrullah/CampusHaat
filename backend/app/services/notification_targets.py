@@ -137,10 +137,14 @@ REGISTRY: dict[str, Target] = {
     "add_email_method": Target("/app/settings/security?add=email_otp", _anyone),
     "admin_recovery": Target("/admin/recovery", _admin),
     "admin_email_claims": Target("/admin/email-claims", _admin),
+    "admin_payouts": Target("/admin/payouts", _admin),
 }
 
-_WALLET = {"payout_paid", "payout_account_changed", "earning_released"}
-_ADMIN = {"recovery_pending": "admin_recovery", "recovery_cancelled": "admin_recovery", "email_claim_pending": "admin_email_claims"}
+_WALLET = {"payout_paid", "payout_failed", "payout_account_changed", "earning_released"}
+_ADMIN = {
+    "recovery_pending": "admin_recovery", "recovery_cancelled": "admin_recovery", "email_claim_pending": "admin_email_claims",
+    "payout_reversed": "admin_payouts",
+}
 
 
 def _uuid(v: object) -> uuid.UUID | None:

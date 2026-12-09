@@ -21,7 +21,7 @@ from app.models import LedgerAccount, LedgerEntry, Payout, PayoutAccount, User
 from app.models.base import utcnow
 from app.models.enums import LedgerAccountKind as K, LedgerTxnKind, PayeeKind, PaymentMethod, PayoutStatus
 from app.services import ledger, money_rules as mr
-from app.services.accounts import require_step_up
+from app.services.accounts import notify_admins, require_step_up
 from app.services.common import notify
 from app.services.idempotency import claim_trx
 
@@ -157,6 +157,24 @@ async def record_payout(
     await ledger.post(db, LedgerTxnKind.PAYOUT, f"payout:{p.id}", mr.payout_lines(acc.kind, payee_id, amount),
                       payout_id=p.id, actor_id=admin.id, memo=f"{pa.method.value} {p.trx_id}")
     await notify(db, payee_id, "payout_paid", amount=amount, method=pa.method.value)
+    return p
+
+
+async def reverse_payout(db: AsyncSession, admin: User, payout_id: uuid.UUID, reason: str) -> Payout:
+    """The money never arrived (wrong number, provider refused it): the payout becomes FAILED and the payee is owed the
+    amount again. Its TrxID stays used. Serialised with other payouts to the same payee by their ledger lock."""
+    p = (await db.execute(select(Payout).where(Payout.id == payout_id))).scalar_one_or_none()
+    if p is None:
+        raise not_found("payout_not_found")
+    await ledger.get_account(db, PAYABLE[p.payee_kind], p.payee_id, create=False, lock=True)
+    p = (await db.execute(select(Payout).where(Payout.id == payout_id).execution_options(populate_existing=True))).scalar_one()
+    if p.status != PayoutStatus.PAID:
+        raise bad_request("payout_not_paid", "Only a paid payout can be reversed")
+    p.status, p.failed_reason, p.failed_at, p.failed_by = PayoutStatus.FAILED, reason, utcnow(), admin.id
+    await ledger.post(db, LedgerTxnKind.PAYOUT_REVERSED, f"payout-reversed:{p.id}", mr.payout_reversal_lines(PAYABLE[p.payee_kind], p.payee_id, p.amount),
+                      payout_id=p.id, actor_id=admin.id, memo=f"{p.method.value} {p.trx_id} reversed")
+    await notify(db, p.payee_id, "payout_failed", amount=p.amount)  # never the reason: it may be internal
+    await notify_admins(db, "payout_reversed", amount=p.amount, payout_id=p.id)
     return p
 
 

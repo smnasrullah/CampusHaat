@@ -124,6 +124,11 @@ def payout_lines(kind: K, payee_id: uuid.UUID, amount: Decimal) -> list[Line]:
     return _clean([Line(kind, payee_id, debit=q(amount)), Line(K.PLATFORM_ESCROW, None, credit=q(amount))])
 
 
+def payout_reversal_lines(kind: K, payee_id: uuid.UUID, amount: Decimal) -> list[Line]:
+    """The payout's lines mirrored: the payee is owed the amount again and it is back in escrow."""
+    return [Line(ln.kind, ln.owner_id, debit=ln.credit, credit=ln.debit) for ln in payout_lines(kind, payee_id, amount)]
+
+
 def is_balanced(lines: list[Line]) -> bool:
     return bool(lines) and all(
         (ln.debit >= 0 and ln.credit >= 0 and (ln.debit == 0) != (ln.credit == 0)) for ln in lines

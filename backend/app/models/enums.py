@@ -189,6 +189,7 @@ class LedgerTxnKind(S):
     REFUND_APPROVED = "refund_approved"
     REFUND_PAID = "refund_paid"
     PAYOUT = "payout"
+    PAYOUT_REVERSED = "payout_reversed"  # the payout never arrived: the payable is owed again
 
 
 class FeeBearer(S):

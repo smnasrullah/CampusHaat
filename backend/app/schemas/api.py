@@ -1031,6 +1031,17 @@ class PayoutOut(ORM):
     status: str
     trx_id: str
     paid_at: datetime
+    failed_at: datetime | None = None  # the money never arrived and the amount is owed again
+
+
+class AdminPayoutOut(PayoutOut):
+    failed_reason: str | None = None  # admin-only: may be internal
+
+
+class PayoutFailIn(BaseModel):
+    """The payout never arrived. Always needs the admin's authenticator code."""
+    reason: str = Field(min_length=3, max_length=500)
+    totp_code: str = Field(min_length=6, max_length=8)
 
 
 TrxId = Annotated[str, Field(min_length=6, max_length=40, pattern=r"^[A-Za-z0-9]+$")]

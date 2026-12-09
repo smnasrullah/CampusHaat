@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import LedgerAccount, LedgerEntry, LedgerTransaction, Order, Payment, Payout, Refund
 from app.models.base import utcnow
-from app.models.enums import LedgerAccountKind as K, OrderStatus as S, PaymentStatus, PayoutStatus, RefundStatus
+from app.models.enums import LedgerAccountKind as K, LedgerTxnKind, OrderStatus as S, PaymentStatus, PayoutStatus, RefundStatus
 from app.services import ledger, money_rules as mr
 
 _NEVER_NEGATIVE = {K.PLATFORM_ESCROW, K.BUYER_FUNDS, K.COURIER_PAYABLE, K.REFUNDS, K.PLATFORM_REVENUE, K.PLATFORM_EXPENSE}
@@ -79,6 +79,9 @@ async def report(db: AsyncSession) -> dict:
         issue("payment_not_posted", pid)
     for pid in await missing(Payout, Payout.status, PayoutStatus.PAID, LedgerTransaction.payout_id):
         issue("payout_not_posted", pid)
+    reversed_ = select(LedgerTransaction.payout_id).where(LedgerTransaction.kind == LedgerTxnKind.PAYOUT_REVERSED)
+    for pid in (await db.execute(select(Payout.id).where(Payout.status == PayoutStatus.FAILED, Payout.id.not_in(reversed_)))).scalars().all():
+        issue("payout_reversal_not_posted", pid)
     approved_or_paid = select(LedgerTransaction.refund_id).where(LedgerTransaction.refund_id.is_not(None))
     for rid in (
         await db.execute(select(Refund.id).where(Refund.status.in_([RefundStatus.APPROVED, RefundStatus.PAID]), Refund.id.not_in(approved_or_paid)))

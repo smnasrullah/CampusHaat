@@ -75,10 +75,12 @@ from app.schemas.api import (
     OrderOut,
     AdminOrderDetailOut,
     AdminPaymentOut,
+    AdminPayoutOut,
     DisputeCompleteIn,
     PaymentOut,
     RejectedTrxOut,
     PayoutDueOut,
+    PayoutFailIn,
     PayoutOut,
     PayoutRecordIn,
     RecoveryAdminOut,
@@ -600,7 +602,7 @@ async def poll_gateway_payments(db: DB, admin: AdminUser, request: Request):
     return counts
 
 
-@router.get("/payouts", response_model=list[PayoutOut])
+@router.get("/payouts", response_model=list[AdminPayoutOut])
 async def payout_history(db: DB, admin: AdminUser, limit: int = Query(100, le=500), offset: int = 0):
     return (await db.execute(select(Payout).order_by(Payout.paid_at.desc()).limit(limit).offset(offset))).scalars().all()
 
@@ -643,6 +645,23 @@ async def record_payout(body: PayoutRecordIn, db: DB, admin: AdminUser, request:
     p = await payouts_svc.record_payout(db, admin, body.payee_id, body.payee_kind, body.amount, body.trx_id, stepped_up=bool(body.totp_code))
     await audit(db, "admin.payout_paid", admin, "payout", p.id, request, trx=p.trx_id, amount=str(p.amount))
     return idem.finish(rec, PayoutOut.model_validate(p), 201)
+
+
+@router.post("/payouts/{payout_id}/fail", response_model=AdminPayoutOut)
+async def fail_payout(payout_id: uuid.UUID, body: PayoutFailIn, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+    """The money never arrived: the payout becomes FAILED and the payee is owed the amount again. Always needs the
+    authenticator code, checked before the key row exists (a wrong code commits its strike); a retry of the same
+    request gets the stored answer."""
+    payload = body.model_dump(exclude={"totp_code"})
+    if (replay := await idem.stored(db, admin.id, f"payout-fail:{payout_id}", idempotency_key, payload)) is not None:
+        return replay
+    await require_totp(db, admin, body.totp_code, request, "admin.step_up_failed")
+    rec = await idem.begin(db, admin.id, f"payout-fail:{payout_id}", idempotency_key, payload)
+    if isinstance(rec, JSONResponse):
+        return rec
+    p = await payouts_svc.reverse_payout(db, admin, payout_id, body.reason)
+    await audit(db, "admin.payout_reversed", admin, "payout", p.id, request, amount=str(p.amount), reason=body.reason)
+    return idem.finish(rec, AdminPayoutOut.model_validate(p))
 
 
 @router.post("/orders/{order_id}/resolve-dispute")

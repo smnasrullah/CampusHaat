@@ -151,6 +151,10 @@ class Payout(Base, IdMixin, TimestampMixin):
     trx_id: Mapped[str] = mapped_column(String(40))
     paid_by: Mapped[uuid.UUID] = mapped_column(Uuid)
     paid_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    # the money never arrived: an admin reversed the payout (FAILED), the balance is owed again
+    failed_reason: Mapped[str | None] = mapped_column(Text, nullable=True)  # admin-only: may be internal
+    failed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    failed_by: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
 
 
 class OrderMeta(Base):
