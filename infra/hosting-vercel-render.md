@@ -122,7 +122,30 @@ with an empty disk checks for today's copy first, so it dumps once a day, not on
 With `STORAGE_BACKEND=s3` the NID photos a delivery or shop account submits go to the same private bucket under
 `kyc/<account>/<random>.<ext>`. Only the admin NID screen can open them: it streams each one with `no-store` and
 writes an audit row first. With `STORAGE_BACKEND=local` they sit in `STORAGE_DIR/kyc` on the instance disk, which a
-free instance wipes, so **set `STORAGE_BACKEND=s3` on Render** (the S3 keys are already set).
+free instance wipes, so **set `STORAGE_BACKEND=s3` on Render**, together with every `S3_*` variable below.
+
+### Photo storage settings on Render
+
+Listing photos, profile photos, chat photos, NID photos and backups all go to one private bucket. On Render set,
+under exactly these names (the API reads no other spelling):
+
+| Variable | Value |
+|---|---|
+| `STORAGE_BACKEND` | `s3` |
+| `S3_BUCKET` | the bucket's name only (not a URL) |
+| `S3_ENDPOINT_URL` | empty for AWS; R2: `https://<account-id>.r2.cloudflarestorage.com`; Supabase: `https://<project>.supabase.co/storage/v1/s3`; Backblaze: `https://s3.<region>.backblazeb2.com` |
+| `S3_REGION` | AWS / Backblaze: the bucket's region; R2: `auto`; Supabase: the project's region (e.g. `ap-southeast-2`) |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | the provider's S3 access key pair (read, write, delete on this bucket) |
+
+On start the log shows `storage=s3 bucket=<name> endpoint=<host> region=<region>` and then `storage self-test ok`.
+If anything is wrong the deploy fails instead of going live with broken photos:
+
+- `STORAGE_BACKEND=s3 needs S3_BUCKET`: the variable is missing, empty or spelled differently.
+- `storage self-test write failed: ClientError(AccessDenied | NoSuchBucket | SignatureDoesNotMatch | InvalidAccessKeyId)`:
+  wrong key pair, bucket name, region or endpoint. `EndpointConnectionError`: wrong `S3_ENDPOINT_URL`.
+
+Photos uploaded while `STORAGE_BACKEND` was `local` were written to the wiped disk and cannot be recovered; the listings
+still point at them, so their owners need to upload them again.
 
 - Photos submitted before this change were written to the old disk and are gone. In the admin NID screen they show
   "file not found". Reject those submissions with a reason asking for a new upload; the account can then submit again.

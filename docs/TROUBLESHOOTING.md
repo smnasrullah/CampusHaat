@@ -44,6 +44,17 @@ To start everything for local work (database, migrations, reference data, API, w
 | Signed out after the server woke up | A build from before Phase 24 | Deploy the current web build: a refresh nobody answered is now asked again |
 | Emails link to another `*.vercel.app` address | `FRONTEND_BASE_URL` is not the site's address; the API warns at start and `make doctor` reports it | Set it to the address users open |
 
+## Photos do not show (grey boxes instead of listing photos)
+
+Open one photo's address (`/api/v1/media/listings/…webp`) in a new tab and read the status:
+
+| Status / log | Cause | Fix |
+|---|---|---|
+| **500**, log: `RuntimeError: STORAGE_BACKEND=s3 needs S3_BUCKET` | `STORAGE_BACKEND=s3` without a bucket name (a build from before Phase 25 started anyway) | Set every `S3_*` variable (`infra/hosting-vercel-render.md`, "Photo storage settings"); current builds refuse to start instead |
+| Deploy fails: `storage self-test … failed: ClientError(AccessDenied / NoSuchBucket / SignatureDoesNotMatch)` | Bucket name, region, endpoint or key pair is wrong | Fix the variable named; the log line `storage=s3 bucket=… endpoint=…` shows what the API read |
+| **404** `file_not_found` with `storage=s3` in the start log | The listing points at a file that is not in the bucket: it was uploaded while `STORAGE_BACKEND=local` on a wiped disk | Cannot be recovered; the owner uploads the photo again |
+| **404** with `storage=local` on Render | The disk was wiped by a deploy, restart or sleep | Switch to `STORAGE_BACKEND=s3` |
+
 ## Secrets: do not regenerate blindly
 
 Changing `ENCRYPTION_KEY`, `HMAC_KEY` or `MESSAGE_MASTER_KEYS` makes stored data (phone, email, NID, chats) unreadable.

@@ -289,6 +289,12 @@ class Settings(BaseSettings):
             return ["BACKUP_OFFSITE=s3 needs STORAGE_BACKEND=s3 and S3_BUCKET (the dump goes to the private bucket under backups/)"]
         return []
 
+    def storage_problems(self) -> list[str]:
+        """Checked at startup in every environment: without a bucket every photo request would be a 500."""
+        if self.storage_backend == "s3" and not self.s3_bucket.strip():
+            return ["STORAGE_BACKEND=s3 needs S3_BUCKET (the bucket's name; also S3_ENDPOINT_URL, S3_REGION, S3_ACCESS_KEY, S3_SECRET_KEY unless AWS defaults apply)"]
+        return []
+
     def origin_problems(self) -> list[str]:
         """Settings that disagree about where the site is. Warnings, not a refusal to start: the site still works,
         but links in emails would lead elsewhere."""

@@ -5,18 +5,21 @@ NID images are served by the admin router only. On S3 they sit in the private bu
 media route never serves; locally in `storage_dir/kyc`, outside the `public/` and `private/` roots. `KycStorage`
 refuses any key that is not a server-made NID key, so a tampered row can never read another file.
 """
+import logging
 import re
 import uuid
 from collections.abc import AsyncIterator
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from app.core.config import Settings, get_settings
 
 CHUNK = 64 * 1024
+log = logging.getLogger(__name__)
 
 
 def media_url(key: str) -> str:
@@ -113,6 +116,57 @@ class S3Storage:
 
     async def signed_url(self, key: str, expires_in: int = 300) -> str:
         return await run_in_threadpool(self.client.generate_presigned_url, "get_object", Params={"Bucket": self.bucket, "Key": key}, ExpiresIn=expires_in)
+
+
+def describe(settings: Settings) -> str:
+    """One log line naming where files go. The endpoint's host only, never keys."""
+    if settings.storage_backend != "s3":
+        return f"storage=local dir={settings.storage_dir}"
+    host = urlsplit(settings.s3_endpoint_url).hostname if settings.s3_endpoint_url else "aws"
+    return f"storage=s3 bucket={settings.s3_bucket} endpoint={host} region={settings.s3_region}"
+
+
+def _reason(e: Exception) -> str:
+    """The provider's error code (AccessDenied, NoSuchBucket, SignatureDoesNotMatch…) or the exception's class name."""
+    response = getattr(e, "response", None)
+    code = response.get("Error", {}).get("Code") if isinstance(response, dict) else None
+    return f"{type(e).__name__}({code})" if code else type(e).__name__
+
+
+async def self_test(store: Storage) -> str | None:
+    """Write, read back and delete a tiny object. None when it works, else what failed. The key is outside listings/
+    and avatars/, so the public media route can never serve it."""
+    key = f"healthcheck/{uuid.uuid4().hex}"
+    step = "write"
+    try:
+        await store.put(key, b"ok", "text/plain")
+        step = "read"
+        data = b"".join([chunk async for chunk in await store.get_stream(key)])
+        if data != b"ok":
+            return "read returned other bytes than were written"
+        step = "delete"
+        await store.delete(key)
+    except Exception as e:  # noqa: BLE001 - any failure is the answer
+        return f"{step} failed: {_reason(e)}"
+    return None
+
+
+async def check_on_startup(settings: Settings) -> None:
+    """Say where files go; in production refuse to serve with a bucket the API cannot use (photos would 500 or vanish)."""
+    print(describe(settings), flush=True)  # INFO logs are not shown by the host; this line must be
+    if settings.storage_backend != "s3":
+        if settings.env == "production":
+            log.warning("STORAGE_BACKEND=local in production: photos live on this machine's disk, and a free or container "
+                        "host's disk is wiped on deploy, restart or sleep. Use STORAGE_BACKEND=s3 unless the disk lasts.")
+        return
+    problem = await self_test(get_storage())
+    if problem is None:
+        print("storage self-test ok", flush=True)
+        return
+    message = f"storage self-test {problem} ({describe(settings)}): check S3_BUCKET, S3_ENDPOINT_URL, S3_REGION and the keys' permissions"
+    if settings.env == "production":
+        raise RuntimeError(message)
+    log.warning(message)
 
 
 @lru_cache
