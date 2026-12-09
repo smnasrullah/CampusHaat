@@ -160,6 +160,23 @@ Review of this phase, with accepted risks: `docs/SECURITY-AUDIT-SHOP.md`.
   URL or user agent.
 - `/health/realtime` reports the broker kind and whether Redis answers. No counts, no users.
 
+## Client address (Phase 24)
+
+`core/net.py` `client_ip` feeds rate limits, the admin IP allowlist (`ADMIN_IP_ALLOWLIST`), Turnstile and the IP in
+sessions, recovery requests and audit rows. In order:
+
+1. `EDGE_SECRET` matches `x-origin-secret` (constant-time compare): the last entry of `x-vercel-forwarded-for`. Vercel
+   sets the secret from `ORIGIN_SECRET` on every `/api` request, and its `set` replaces a visitor's own header. In
+   production a secret shorter than 32 characters refuses to start.
+2. `CLIENT_IP_HEADER` (Render: `cf-connecting-ip`, overwritten by Cloudflare). **Only** where the API is reachable
+   through that edge alone: on a host without it, anyone could name any address and pass the admin allowlist.
+3. `X-Forwarded-For` from `TRUSTED_PROXIES` peers, right-most untrusted hop.
+4. The peer.
+
+A value that is not an IP address is skipped. The secret is never logged. If it leaks, an attacker who calls Render
+directly can pick the address their requests are counted under (rate limits, allowlist): rotate it in Render and
+Vercel together.
+
 ## Chat encryption (Phase 19-2)
 **Goal:** a copy of the database or of the object storage (a stolen backup, a leaked dump, a curious operator with SQL access) must not reveal what people wrote to each other. **Not** a goal: protecting chats from the running server itself (that would be end-to-end encryption, see below).
 

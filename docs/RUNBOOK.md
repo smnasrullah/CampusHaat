@@ -75,6 +75,21 @@ Close codes in `realtime.drop`:
   Set `DB_POOLER=transaction`.
 - `SSL connection is required` or a TLS error: set `DB_SSL=require`.
 
+## Background work and backups
+
+With `RUN_BACKGROUND_IN_API=true` the scheduler and the notifier run inside the API (`core/background.py`). Look for:
+
+| Line | Meaning |
+|---|---|
+| `background: scheduler running in the API process (N jobs)` | Started, 30 s after the API |
+| `job=<name> status=ok ms=… <counts>` | One job run. `status=skipped reason=already_running`: another worker holds its lock (fine) |
+| `job=<name> status=failed error=<Type>` | A job failed; the next run tries again. `database_backup` failures carry `detail=` (our own text, no data) |
+| `job=database_backup status=ok created=1 … uploaded=1` | Today's dump is off-site (`backups/` in the bucket) |
+| `notifier pass failed: <Type>` | Database or Redis restarting; the loop keeps going |
+
+Restore a backup: `infra/hosting-vercel-render.md` "Backups that survive the instance". Try it once before you need
+it, against a scratch database.
+
 ## Deploy
 
 Render runs `alembic upgrade head`, then the reference seed, then the API (`backend/Dockerfile`). Sockets get 1012 and

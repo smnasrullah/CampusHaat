@@ -45,7 +45,17 @@ Checked 2026-12-09:
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `3` / `2` | Free-tier connection limits. The API logs the total at start |
 | `DB_MAX_CONNECTIONS` | your pooler's client limit (Supabase dashboard, Database settings) | Makes the startup check warn when the pool could exceed it |
 | `WEB_CONCURRENCY` | `1` on the free plan (512 MB) | Each worker holds its own pool and memory |
-| `TRUSTED_PROXIES` | see "Open decision" below | |
+| `EDGE_SECRET` | a random value (`make secrets` prints one) | Proves a request came through Vercel, so its visitor address is believed (below) |
+| `CLIENT_IP_HEADER` | `cf-connecting-ip` | Cloudflare (in front of Render) overwrites it: the visitor's address for the live socket |
+| `RUN_BACKGROUND_IN_API` | `true` | Scheduler and notifier inside the API (below) |
+| `BACKUP_OFFSITE` | `s3` | Daily dump copied to the private bucket under `backups/` (below) |
+
+And in **Vercel** (Project, Settings, Environment Variables, Production and Preview), then redeploy:
+
+| Setting | Value |
+|---|---|
+| `VITE_WS_BASE` | `wss://campushaat-api.onrender.com` |
+| `ORIGIN_SECRET` | the **same** value as `EDGE_SECRET` on Render |
 
 The Dockerfile listens on `$PORT` when Render sets it, and runs `alembic upgrade head` and the reference seed before
 serving. One instance only, so there is no migration race. On shutdown uvicorn sends close code 1012 to every socket
@@ -66,21 +76,46 @@ To keep it awake, a free uptime monitor (UptimeRobot, Better Stack, cron-job.org
 restarts at Render's discretion and has no uptime promise. **The real fix is a paid always-on instance** (Render
 Starter or above).
 
-**Not running in this setup:** the `notifier` and `scheduler` processes from `docker-compose.yml`. A single web service
-runs only the API. Without them:
-- no push or email notifications are sent;
-- no timed jobs run (`app/services/scheduled.py`):
+### Background work on one web service
+
+The `notifier` and `scheduler` from `docker-compose.yml` run as their own processes there. A single web service has
+only the API, so `RUN_BACKGROUND_IN_API=true` runs the same code inside it (`backend/app/core/background.py`):
+- notification delivery: push and email;
+- the timed jobs in `app/services/scheduled.py`:
   - the NID-deadline sweep;
   - order auto-completion;
   - expiry of unpaid orders;
   - courier auto-off;
   - expiry of unfinished registrations;
-  - **payment-gateway polling**;
+  - payment-gateway polling;
+  - the message digest;
   - purges;
-  - **database backups**.
+  - the daily backup.
 
-They need a Render background worker for each, or a cron job running `python -m app.scripts.scheduler --once`
-(both paid).
+On start (and on every wake) each job runs once after 30 s, then on its timer. The log shows
+`background: scheduler running in the API process`, and one `job=… status=ok` line per run.
+
+What this does **not** fix: while a free instance sleeps, nothing runs. Jobs catch up when it wakes (each runs once,
+then on its timer), but a payment or a deadline can wait up to the length of the sleep. Keep it awake with the uptime
+monitor above, or move to an always-on instance.
+
+### Backups that survive the instance
+
+A free instance's disk is wiped on every deploy, restart and sleep, so a dump kept there is lost. With
+`BACKUP_OFFSITE=s3` the daily dump is uploaded to the private bucket (`S3_BUCKET`) as
+`backups/campushaat-YYYYMMDD.dump`, and copies older than `BACKUP_KEEP_DAYS` are deleted there. An instance that wakes
+with an empty disk checks for today's copy first, so it dumps once a day, not once per wake.
+
+- The bucket stays private: the API's media route serves only `listings/…` and `avatars/…` keys. Turn on the bucket's
+  default encryption at your provider.
+- `pg_dump` needs a session connection: the Supabase pooler on **5432** (session mode) works; **6543** (transaction
+  mode) does not.
+- The image's `pg_dump` is 17 (Debian trixie). It refuses to dump a newer server: if Supabase moves to Postgres 18,
+  the log says `pg_dump failed … server version mismatch`, and the base image needs the newer client.
+- Restore (on your machine): download the file, then
+  `pg_restore --no-owner --dbname "<direct connection URL>" campushaat-YYYYMMDD.dump`.
+- Encryption keys are not in the dump (`ENCRYPTION_KEY`, `MESSAGE_MASTER_KEYS`, `HMAC_KEY`): keep them in a password
+  manager, apart from the backups. Without them a restored database cannot be read.
 
 ## Keep web and API on the same commit
 
@@ -89,9 +124,16 @@ the next push to either branch puts a frontend and an API from different code in
 merges, set Render's auto-deploy branch to **`main`**. Both then deploy from every merge, and the API's migrations run
 before it serves.
 
-## Open decision: client IPs behind two proxies
+## Each visitor's own address (rate limits, admin allowlist, audit log)
 
-The API is started with `--no-proxy-headers`, and `TRUSTED_PROXIES` is empty, so it sees Render's proxy address as the
-client. Every user therefore shares **one** rate-limit bucket (sign-in attempts, socket connects, telemetry). Trusting
-`X-Forwarded-For` needs the proxies' address ranges, and Vercel publishes no stable list. Recorded in
-`docs/09-ROADMAP-AND-OPEN-DECISIONS.md`.
+Behind two proxies the API used to see only the proxy's address, so every user shared one rate-limit bucket. Now:
+
+| Path | How the visitor's address is known |
+|---|---|
+| Browser → Vercel → Render (HTTP) | Vercel adds `x-origin-secret: $ORIGIN_SECRET` to every `/api` request (`frontend/vercel.json`, a routes transform; `set` replaces anything a visitor sends) and writes the visitor's address in `x-vercel-forwarded-for`. The API believes that header **only** when the secret equals `EDGE_SECRET` |
+| Browser → Render (the live socket) | Cloudflare, in front of every Render service, overwrites `cf-connecting-ip` (`CLIENT_IP_HEADER`) |
+| Neither set, or a value that is not an address | The old behaviour: the proxy's address |
+
+Check it after deploying: sign in, then open **Settings, Sessions**. The session shows your own public address, not a
+`10.x` or Vercel address. Rotate the secret by setting the new value in both places, Render first (a short window of
+shared buckets, nothing worse).
