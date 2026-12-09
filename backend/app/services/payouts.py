@@ -6,6 +6,7 @@ balance is >= payout_minimum to the payee's saved bKash/Nagad wallet, then recor
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 from fastapi import Request
@@ -17,7 +18,7 @@ from app.core.errors import bad_request, forbidden, not_found
 from app.core.security import decrypt_str, encrypt_str, normalize_bd_phone
 from app.models import LedgerAccount, LedgerEntry, Payout, PayoutAccount, User
 from app.models.base import utcnow
-from app.models.enums import LedgerAccountKind as K, LedgerTxnKind, PayeeKind, PaymentMethod
+from app.models.enums import LedgerAccountKind as K, LedgerTxnKind, PayeeKind, PaymentMethod, PayoutStatus
 from app.services import ledger, money_rules as mr
 from app.services.accounts import require_step_up
 from app.services.common import notify
@@ -119,7 +120,24 @@ def due_csv(rows: list[dict]) -> str:
     return buf.getvalue()
 
 
-async def record_payout(db: AsyncSession, admin: User, payee_id: uuid.UUID, kind: PayeeKind, amount: Decimal, trx_id: str) -> Payout:
+async def needs_step_up(db: AsyncSession, payee_id: uuid.UUID, amount: Decimal) -> bool:
+    """Payouts to this payee in the last 24 h plus `amount` reach ADMIN_PAYOUT_STEPUP_AMOUNT."""
+    recent = (
+        await db.execute(
+            select(func.coalesce(func.sum(Payout.amount), 0)).where(
+                Payout.payee_id == payee_id, Payout.status == PayoutStatus.PAID, Payout.paid_at >= utcnow() - timedelta(hours=24)
+            )
+        )
+    ).scalar_one()
+    return mr.q(Decimal(recent)) + mr.q(amount) >= mr.q(get_settings().admin_payout_stepup_amount)
+
+
+async def record_payout(
+    db: AsyncSession, admin: User, payee_id: uuid.UUID, kind: PayeeKind, amount: Decimal, trx_id: str, *, stepped_up: bool = False
+) -> Payout:
+    """stepped_up: the admin's authenticator code was checked for this request. Without it, payouts to this payee in
+    the last 24 h plus this one must stay under ADMIN_PAYOUT_STEPUP_AMOUNT (checked under the payee's ledger lock, so two
+    payouts racing cannot both slip under it)."""
     if payee_id == admin.id:
         raise forbidden("cannot_pay_self")
     amount = mr.q(amount)
@@ -131,6 +149,8 @@ async def record_payout(db: AsyncSession, admin: User, payee_id: uuid.UUID, kind
         raise bad_request("payout_exceeds_balance", f"balance is {bal}")
     if amount < mr.q(get_settings().payout_minimum):
         raise bad_request("payout_below_minimum")
+    if not stepped_up and await needs_step_up(db, payee_id, amount):
+        raise forbidden("step_up_required")
     pa = await payout_account(db, payee_id)
     if pa is None:
         raise bad_request("no_payout_account", "The payee has not saved a bKash/Nagad number yet")

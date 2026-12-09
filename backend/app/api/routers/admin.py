@@ -569,11 +569,22 @@ async def payouts_due_csv(db: DB, admin: AdminExportUser, request: Request):
 
 @router.post("/payouts", response_model=PayoutOut, status_code=201)
 async def record_payout(body: PayoutRecordIn, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
-    """The admin has sent `amount` to the payee's saved wallet by hand; record it with the TrxID."""
-    rec = await idem.begin(db, admin.id, "payout", idempotency_key, body.model_dump())
+    """The admin has sent `amount` to the payee's saved wallet by hand; record it with the TrxID. A large payout needs
+    the authenticator code (403 step_up_required): the code is not part of the idempotent request, and it is checked
+    before the key row exists because a wrong code commits its strike."""
+    payload = body.model_dump(exclude={"totp_code"})
+    if (replay := await idem.stored(db, admin.id, "payout", idempotency_key, payload)) is not None:
+        return replay  # a retry of a recorded payout (its code, if any, was already used)
+    if body.totp_code:
+        await require_totp(db, admin, body.totp_code, request, "admin.step_up_failed")
+    elif await payouts_svc.needs_step_up(db, body.payee_id, body.amount):
+        # answered before the key row exists, so the retry with the code reuses the key; record_payout checks again
+        # under the payee's lock (two payouts racing)
+        raise forbidden("step_up_required")
+    rec = await idem.begin(db, admin.id, "payout", idempotency_key, payload)
     if isinstance(rec, JSONResponse):
         return rec
-    p = await payouts_svc.record_payout(db, admin, body.payee_id, body.payee_kind, body.amount, body.trx_id)
+    p = await payouts_svc.record_payout(db, admin, body.payee_id, body.payee_kind, body.amount, body.trx_id, stepped_up=bool(body.totp_code))
     await audit(db, "admin.payout_paid", admin, "payout", p.id, request, trx=p.trx_id, amount=str(p.amount))
     return idem.finish(rec, PayoutOut.model_validate(p), 201)
 

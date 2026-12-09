@@ -100,6 +100,8 @@ class Settings(BaseSettings):
     delivery_commission_percent: Decimal = Field(default=Decimal("0"), ge=0, le=100)  # platform cut of the courier fee
     escrow_enabled: bool = True  # buyer may pay the item price to the platform (confirm legal position first)
     payout_minimum: Decimal = Field(default=Decimal("100"), ge=0)  # weekly payout only when balance >= this (BDT)
+    # payouts to one payee within 24 h reaching this need the admin's authenticator code (BDT)
+    admin_payout_stepup_amount: Decimal = Field(default=Decimal("5000"), ge=0)
     auto_complete_hours: int = 72  # DELIVERED + this, no dispute -> COMPLETED -> held money released
     admin_payment_numbers: dict[str, str] = Field(default_factory=dict)  # {"bkash": "...", "nagad": "..."}
 

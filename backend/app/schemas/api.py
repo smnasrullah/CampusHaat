@@ -1020,10 +1020,13 @@ Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 
 
 class PayoutRecordIn(BaseModel):
+    """totp_code: needed when this payout takes the payee's last 24 h to ADMIN_PAYOUT_STEPUP_AMOUNT or more."""
+
     payee_id: uuid.UUID
     payee_kind: PayeeKind
     amount: Money
     trx_id: TrxId
+    totp_code: str | None = Field(default=None, min_length=6, max_length=8)
 
 
 class PayoutDueOut(BaseModel):

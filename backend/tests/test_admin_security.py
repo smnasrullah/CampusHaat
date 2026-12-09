@@ -271,3 +271,61 @@ async def test_acting_on_other_accounts_needs_no_code(client, totp_clock):
     r = await client.post(f"/admin/users/{member['id']}/block", json={"reason": "Spam listings"}, headers=a["headers"])
     assert r.status_code == 200
     assert (await client.post(f"/admin/users/{member['id']}/unblock", headers=a["headers"])).status_code == 200
+
+
+# ---------------------------------------------------------------- Task 5: large payouts need the authenticator
+async def test_large_payouts_need_the_authenticator(client, totp_clock, settings):
+    from decimal import Decimal
+
+    from app.models import Payout
+    from tests import helpers as h
+    from tests import money_flow as m
+
+    settings(admin_payout_stepup_amount=Decimal("100"), payout_minimum=Decimal("50"))
+    w = await m.world(client, totp_clock)
+    admin, courier = w["admin"], w["courier"]
+    await m.completed(client, w, fee="90")
+    await m.completed(client, w, fee="90")
+    await m.set_wallet(client, totp_clock, courier)
+    assert (await m.wallet(client, courier))["courier_balance"] == "180.00"
+    # the service checks again under the payee's ledger lock (two payouts racing past the route's check)
+    from app.core.errors import AppError
+    from app.models import User
+    from app.models.enums import PayeeKind
+    from app.services import payouts as payouts_svc
+
+    async with SessionLocal() as db:
+        actor = (await db.execute(select(User).where(User.id == uuid.UUID(admin["id"])))).scalar_one()
+        with pytest.raises(AppError) as refused:
+            await payouts_svc.record_payout(db, actor, uuid.UUID(courier["id"]), PayeeKind.COURIER, Decimal("120.00"), m.trx("BP"))
+        assert refused.value.detail["code"] == "step_up_required"
+        await db.rollback()
+
+    def body(amount: str) -> dict:
+        return {"payee_id": courier["id"], "payee_kind": "courier", "amount": amount, "trx_id": m.trx("BP")}
+
+    assert (await client.post("/admin/payouts", headers=h.ik(admin["headers"]), json=body("60.00"))).status_code == 201
+    # 60 already paid today + 60 reaches 100: the code is needed, nothing is recorded without it
+    key, b = h.ik(admin["headers"]), body("60.00")
+    r = await client.post("/admin/payouts", headers=key, json=b)
+    assert (r.status_code, _code(r)) == (403, "step_up_required")
+    assert (await m.wallet(client, courier))["courier_balance"] == "120.00"
+    r = await client.post("/admin/payouts", headers=key, json=b | {"totp_code": "000000"})
+    assert (r.status_code, _code(r)) == (403, "invalid_code")
+    assert (await m.wallet(client, courier))["courier_balance"] == "120.00"
+    code = next_code(totp_clock, admin["secret"])
+    r1 = await client.post("/admin/payouts", headers=key, json=b | {"totp_code": code})
+    assert r1.status_code == 201
+    # the browser retries the very same request (code already used): the recorded payout is returned, not refused
+    r2 = await client.post("/admin/payouts", headers=key, json=b | {"totp_code": code})
+    assert r2.status_code == 201 and r2.json()["id"] == r1.json()["id"] and r2.headers["idempotent-replayed"] == "true"
+    r3 = await client.post("/admin/payouts", headers=key, json=b | {"totp_code": next_code(totp_clock, admin["secret"])})
+    assert r3.status_code == 201 and r3.json()["id"] == r1.json()["id"]
+    async with SessionLocal() as db:
+        payouts = (await db.execute(select(Payout))).scalars().all()
+        assert len(payouts) == 2
+        for p in payouts:  # a day later they no longer count
+            p.paid_at = utcnow() - timedelta(hours=24, minutes=1)
+        await db.commit()
+    assert (await client.post("/admin/payouts", headers=h.ik(admin["headers"]), json=body("60.00"))).status_code == 201
+    assert (await m.wallet(client, courier))["courier_balance"] == "0.00"
