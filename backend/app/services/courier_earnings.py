@@ -43,16 +43,17 @@ async def summary(db: AsyncSession, user: User) -> CourierEarningsOut:
     rows = await per_order(db, user.id)
     waiting = (await db.execute(select(Order).where(Order.courier_id == user.id, Order.status.in_(HELD)))).scalars()
     held = sum((mr.settle(o.delivery_fee, mr.ZERO, o.commission_percent).courier for o in waiting), mr.ZERO)
+    # every payout, a failed one too (its notice leads here); only paid ones count as paid
     payouts = (
         await db.execute(
-            select(Payout).where(Payout.payee_id == user.id, Payout.payee_kind == PayeeKind.COURIER, Payout.status == PayoutStatus.PAID).order_by(Payout.paid_at.desc())
+            select(Payout).where(Payout.payee_id == user.id, Payout.payee_kind == PayeeKind.COURIER).order_by(Payout.paid_at.desc())
         )
     ).scalars().all()
     return CourierEarningsOut(
         earned=mr.q(sum((net for _, net in rows), mr.ZERO)),
         pending=mr.q(await ledger.balance(db, K.COURIER_PAYABLE, user.id)),
         held=mr.q(held),
-        paid=mr.q(sum((p.amount for p in payouts), mr.ZERO)),
+        paid=mr.q(sum((p.amount for p in payouts if p.status == PayoutStatus.PAID), mr.ZERO)),  # a failed payout never arrived
         rating=dp.rating,
         completed_count=dp.completed_count,
         jobs=[_job(o, net) for o, net in rows[:500]],

@@ -508,6 +508,7 @@
     "payoutStatus": {
       "paid": "Paid",
       "failed": "Not received"
-    }
+    },
+    "completeOrderHint": "3 to 500 characters. The buyer, seller and courier will see this on the order's timeline."
   }
 }

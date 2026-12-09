@@ -292,7 +292,7 @@ export function AdminOrderDetail() {
                 </section>
               </div>
             </div>
-            {completing && <ReasonModal title={t('admin.completeOrder')} busy={act.isPending} error={act.err} onClose={() => setCompleting(false)}
+            {completing && <ReasonModal title={t('admin.completeOrder')} hint={t('admin.completeOrderHint')} busy={act.isPending} error={act.err} onClose={() => setCompleting(false)}
               onSubmit={(reason) => act.mutate({ path: `/admin/orders/${o.id}/resolve-dispute`, body: { reason }, money: true }, { onSuccess: () => setCompleting(false) })}><p className="font-mono text-sm">{o.order_no}</p></ReasonModal>}
             {refunding && <RefundProposal o={o} onClose={() => setRefunding(false)} />}
           </>
@@ -453,7 +453,7 @@ export function AdminOrders() {
         ]}
         actions={(o) => <>{o.status === 'disputed' && <Button size="sm" variant="secondary" onClick={() => { act.reset(); setCompleting(o); }}>{t('admin.completeOrder')}</Button>}{['disputed', 'cancelled'].includes(o.status) && !o.released_at && <Button size="sm" variant="danger" onClick={() => setRefundFor(o)}>{t('admin.proposeRefund')}</Button>}</>} />
       {refundFor && <RefundProposal o={refundFor} onClose={() => setRefundFor(null)} />}
-      {completing && <ReasonModal title={t('admin.completeOrder')} busy={act.isPending} error={act.err} onClose={() => setCompleting(null)}
+      {completing && <ReasonModal title={t('admin.completeOrder')} hint={t('admin.completeOrderHint')} busy={act.isPending} error={act.err} onClose={() => setCompleting(null)}
         onSubmit={(reason) => act.mutate({ path: `/admin/orders/${completing.id}/resolve-dispute`, body: { reason }, money: true }, { onSuccess: () => setCompleting(null) })}><p className="font-mono text-sm">{completing.order_no}</p></ReasonModal>}
     </div>
   );

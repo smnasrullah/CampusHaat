@@ -217,6 +217,9 @@ async def test_the_payee_and_the_admins_are_told(client, totp_clock, settings):
     assert "internal" not in str(failed)  # the admin's reason may be internal: the payee is told the amount only
     payouts = (await client.get("/delivery/my-payouts", headers=w["courier"]["headers"])).json()
     assert [p["status"] for p in payouts] == ["failed"] and "failed_reason" not in payouts[0]
+    earnings = (await client.get("/delivery/earnings", headers=w["courier"]["headers"])).json()  # where the notice leads
+    assert [p["status"] for p in earnings["payouts"]] == ["failed"] and "failed_reason" not in earnings["payouts"][0]
+    assert earnings["paid"] == "0.00"  # a payout that never arrived is not money paid
     wallet = await m.wallet(client, w["courier"])
     assert [p["status"] for p in wallet["payouts"]] == ["failed"] and "internal" not in str(wallet)
     admin_notes = (await client.get("/notifications", headers=w["admin"]["headers"])).json()

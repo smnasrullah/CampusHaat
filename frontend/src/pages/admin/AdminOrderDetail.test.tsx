@@ -2,6 +2,7 @@
 /** Admin order detail: timeline in order, payments, refunds, and only the actions the order's state allows. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -44,7 +45,12 @@ function show() {
 }
 
 setupDom();
-beforeAll(async () => { server.listen({ onUnhandledFrame: 'error' }); await i18n.changeLanguage('en'); });
+beforeAll(async () => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+  server.listen({ onUnhandledFrame: 'error' });
+  await i18n.changeLanguage('en');
+});
 beforeEach(() => useAuth.setState({ me: ADMIN, token: 'tok' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -68,7 +74,10 @@ describe('AdminOrderDetail', () => {
   it('offers "complete" only on a disputed order', async () => {
     server.use(http.get(`*/api/v1/admin/orders/${OID}`, () => HttpResponse.json(detail('disputed'))));
     show();
-    expect(await screen.findByRole('button', { name: i18n.t('admin.completeOrder') })).toBeTruthy();
+    const [button] = await screen.findAllByRole('button', { name: i18n.t('admin.completeOrder') });
+    await userEvent.click(button);
+    expect(await screen.findByText(i18n.t('admin.completeOrderHint'))).toBeTruthy();
+    expect(i18n.exists('admin.completeOrderHint')).toBe(true);
   });
 
   it('is reached from the order number in the orders list', async () => {

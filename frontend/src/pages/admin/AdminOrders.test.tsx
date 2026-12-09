@@ -44,6 +44,8 @@ describe('AdminOrders', () => {
     const [button] = await screen.findAllByRole('button', { name: 'Reject dispute (complete)' });
     await userEvent.click(button);
     expect(sent).toBeNull();  // nothing is sent before the reason
+    expect(await screen.findByText(i18n.t('admin.completeOrderHint'))).toBeTruthy();  // the parties will read it
+    expect(i18n.exists('admin.completeOrderHint')).toBe(true);
     await userEvent.type(await screen.findByLabelText('Reason'), 'Photo shows the handover');
     const dialog = screen.getByRole('dialog');
     await userEvent.click(dialog.querySelector('button[type="submit"], form button:last-of-type') as HTMLElement);
