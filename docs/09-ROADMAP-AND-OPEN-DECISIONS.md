@@ -108,6 +108,11 @@
     - **Lighthouse:** mobile performance was 73–78 before this phase (see Phase 17 above), not 90; the new animation is a separate chunk, so the first load grows only by small pieces (art, `useInView`, `Photo`). The target for this phase is "no worse than the baseline", measured in the verification. **Measured 2026-12-07** (`n-lighthouse`, median of 3, same machine, back to back; base = commit before the imagery and how-it-works work): Home 71 → 71, Browse 72 → 72, product 78 → 73, How-it-works 75 (new; LCP 4.3 s); CLS 0 on all; accessibility 100 / best practices 100 / SEO 100 (How-it-works 95 until the step title became an `h2` and the dots 24 px wide, fixed). A first run on a busy machine gave 48 / 56 / 53 and was discarded: re-measure on the deployed site. First-load JS 233.0 → 238.8 kB gz (budget 250); the rest of the rise from 217.3 kB came from the logo, cursor and feedback commits before this work. ⚠️ performance stays under the 90 target, as before this phase.
     - **Admin console** keeps the system cursor only (`data-cursor="system"`).
     - **Open:** which photos to use. Either hand over 4–6 files you are happy with (name the author and page), or approve a list of Unsplash / Pexels page addresses for the assistant to download.
+43. **Admin console (Phase 23-4, decided 2026-12-09)**: design in `docs/superpowers/specs/2026-12-09-admin-console-design.md`.
+    - **No second admin's approval yet.** The admin's own authenticator code is asked instead for: creating an admin, blocking / unblocking / reopening an admin account, and payouts that take one payee's last 24 hours to `ADMIN_PAYOUT_STEPUP_AMOUNT` (৳5,000) or more. A second approver can come once there are several admins.
+    - **Strikes are recorded, nothing is automatic**: an upheld report or a takedown adds a strike that expires after 90 days; suspension stays an admin's decision.
+    - **Appeals**: a blocked or closed account may send one appeal after its correct password and authenticator code, without a session (built in a later part of this phase).
+    - Admin sessions: signed out after 15 idle minutes (the web app), signed in again after `ADMIN_SESSION_HOURS` (12), renewal refused when unused for `ACCESS_TOKEN_MINUTES` + `ADMIN_IDLE_MINUTES`; optional `ADMIN_IP_ALLOWLIST`; per-admin rate limits, tighter for exports and personal data.
 
 ## Known gaps / risks
 
@@ -158,8 +163,10 @@
 - Security follow-ups from Phase 10 (details: residual risks R-01 to R-16 in `SECURITY-AUDIT.md`):
   - Before real NID data: independent penetration test, legal review, encrypted NID volume and a retention rule.
   - Decide whether full names may show on public profiles, offers and order chats (R-02).
-  - Password reset second factor, binding short-lived MFA tokens to the password, step-up for actions on admins, `HMAC_KEY` rotation (R-04 to R-06, R-08).
-  - Separate database role for the app, off-host audit logs, TLS / HSTS / real client IP behind a front proxy, edge rate limits (R-09 to R-11).
+  - Password reset second factor, binding short-lived MFA tokens to the password, `HMAC_KEY` rotation (R-04 to R-06, R-08). Step-up for actions on admins: done in Phase 23-4 (decision 43).
+  - Separate database role for the app, off-host audit logs, TLS / real client IP behind a front proxy, edge rate limits (R-09 to R-11). The web server sends HSTS since Phase 23-4.
+  - Tests run on SQLite, where a savepoint taken before the first write of a transaction commits on release (the driver begins transactions lazily). A row added in `begin_nested()` there can survive the request's rollback; PostgreSQL is unaffected. SQLAlchemy's fix (explicit `BEGIN`) breaks `email_otp._own_transaction`'s SQLite path, so it was not applied; the admin payout route answers `step_up_required` before its idempotency row exists instead. Fix both together if more code meets it.
+  - The first-load bundle is 255,976 of 256,000 bytes (gz) after Phase 23-4 part 1: the next change that adds to it must first move something into a lazy chunk.
   - Rate limits for chats and reports of unverified accounts, service-area check on offers, pinned dependencies and actions (R-12 to R-14).
 - Verification-method follow-ups (Phase 14):
   - Drop the dead columns: `pending_registrations.email_token_hash / email_token_expires_at / email_verified_at / phone_verified_at` and `users.phone_verified_at` (kept so migration 0011 stays additive), and the dead settings `email_token_hours` and `email_per_address_per_day`.
