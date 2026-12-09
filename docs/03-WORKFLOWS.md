@@ -513,7 +513,9 @@ sequenceDiagram
   A->>Q: ticket: category, status open, no assignee
   A-->>D: live "support" event (no text)
   D->>A: PATCH /admin/support/reports/{id}  (assign / resolve / reopen)
-  D->>C: admin reply (audited) -> sender gets the "new message" notification, the answer is from "CampusHaat Admin"
+  D->>C: admin reply, text or photo (audited) -> sender gets the "new message" notification, the answer is from "CampusHaat Admin"
+  D->>A: POST /admin/support/{conv}/notes {body}  (internal note, sealed with the chat's key, never shown to the sender)
+  D->>A: POST /admin/support/reports/resolve {ids: 1..100}  -> {resolved, already, missing}, one notice per resolved report
 ```
 ```mermaid
 stateDiagram-v2
@@ -525,7 +527,7 @@ stateDiagram-v2
   note right of resolved: a later reply does not reopen it;
 the Chats tab's "waiting" flag still shows it
 ```
-Guests get a log-in prompt (nothing anonymous). Admins have no Report button (they have no support chat). The queue list shows category, account, status, assignee and age, never text; reading a report means opening its chat, which is audited (`admin.support_view`). A new report always opens a new ticket in the same chat.
+Guests get a log-in prompt (nothing anonymous). Admins have no Report button (they have no support chat). The queue list shows category, account, status, assignee and age, never text; it filters by status, assignee, category and the account's name (`q`, never message text), and any active admin can be picked as assignee (`GET /admin/admins`: ids and names only). Phase 23-4 adds internal notes (only admins read them; reading and adding are audited without the text), photo replies (same re-encoding, sealing and per-hour limit as a member's photo) and resolving up to 100 reports at once (already resolved and unknown ids are listed, not errors); reading a report means opening its chat, which is audited (`admin.support_view`). A new report always opens a new ticket in the same chat.
 
 ## 10. Notifications (`services/notifications.py`)
 ```mermaid

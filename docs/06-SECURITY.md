@@ -127,6 +127,7 @@ and SMTP are set (start-up refuses a half-configured switch: `ENABLE-EMAIL-OTP.m
 - `GET /dashboard/user` (`MemberUser`), `/dashboard/shop` (`ShopUser`), `/dashboard/delivery` (`CourierUser`), `/admin/dashboard` (`AdminUser`): read-only and **scoped to the caller** (rows are filtered by the caller's id; the admin summary is aggregate only). They return counts, money (Decimal text) and short series: **no names, emails, phones, NID data, order addresses or message text**. `tests/test_dashboards.py` checks the auth matrix (anonymous 401, every other account type 403 `account_type_forbidden`), that one account never sees another's numbers, that no contact or NID field appears in any payload, and a bounded query count.
 - The audit-log endpoint gained filters (account id, target type, dates, offset); it is still `AdminUser` only and read-only.
 - The admin's NID review still uses the existing audited, `no-store` image endpoint; the split view adds no new path to a photo.
+- Phase 23-4: every NID view is audited **with a reason**. A pending NID is opened to verify it (`reason = "verification"`, whatever is sent); a decided one (approved or rejected) answers `400 reason_required` without a reason (3..200 characters) and writes no audit row, so looking up an old NID is always explained. The photo links in the detail carry the same reason, so each photo view is audited with it too. The detail also shows what the account typed (delivery: vehicle, address, base area; shop: name, address, area), whether the account name matches the NID name, and other submissions of the same NID number (another account type, or rejected before), found through the NID blind index: no NID number is compared in plain text.
 - The student summary tells a user how many orders wait for them: it is their own data. Nothing here adds a rule for users beyond Phase 19-1's.
 
 ## What a courier sees (Phase 23-2)
@@ -159,6 +160,7 @@ Review of this phase, with accepted risks: `docs/SECURITY-AUDIT-SHOP.md`.
 | Message body | AES-256-GCM, fresh random 96-bit nonce per message (and per edit), stored as `body_ct` + `nonce`, `cipher = aes256gcm-v1`, `key_version` = which DEK |
 | Associated data | `ch:msg:v1` ‖ conversation id ‖ message id ‖ sender id (zeros for system messages): a ciphertext copied into another chat, another message row or attributed to another sender fails to decrypt instead of showing |
 | Edit history | same DEK, AAD + revision number |
+| Admins' internal notes (`support_notes`) | same DEK, message AAD with the note id and author + `\|note`, so a note never opens as a message nor a message as a note (tested) |
 | Photos | full image and thumbnail each sealed with the DEK (nonce ‖ ciphertext), AAD adds the image index and `full` / `thumb`; files end in `.enc` |
 | Cache | unwrapped DEKs only, in process memory, 5 minutes, 4096 entries; never plaintext |
 | Tampering | a failed tag raises an error; the API never shows garbage |

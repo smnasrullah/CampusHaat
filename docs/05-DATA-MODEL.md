@@ -48,6 +48,7 @@ erDiagram
   conversations ||--o{ conversation_members : has
   conversations ||--o{ conversation_keys : "wrapped data keys"
   messages ||--o{ message_revisions : "text before edits"
+  conversations ||--o{ support_notes : "admins' internal notes"
   messages ||--o| messages : "reply_to"
   reports ||--o{ report_messages : covers
   messages ||--o{ report_messages : "reported in"
@@ -122,6 +123,7 @@ Notification targets (Phase 23-0, migration 0015):
 
 Report to admin (Phase 19-3, migration 0014):
 - `support_reports`: `account_id`, `conversation_id` (the account's `support` chat), `message_id` (the first message), `category` (`bug` / `payment` / `delivery` / `account` / `abuse` / `other`), `status` (`open` / `in_progress` / `resolved`), `assignee_id` (an admin), `resolved_at`, `resolved_by`. **No text column:** the text is an encrypted message. Indexes (`status`, `created_at`), `account_id`, `conversation_id`, `assignee_id`.
+- `support_notes` (Phase 23-4, migration 0023): `conversation_id` (a `support` chat, cascade), `author_id` (an admin), `nonce`, `body_ct`, `key_version`, `created_at`. An admin's internal note, sealed with the chat's data key; the account never sees it. No edit or delete. Index `conversation_id`.
 - Short-lived: the "same report twice" guard is an HMAC counter in Redis (24 h); the 5-an-hour limit is a sliding window there too.
 - Short-lived: WebSocket tickets (hash → user + session, 30 s) and the repeated-text counter (HMAC, 10 min) are in Redis.
 - `listings` / `postings`: `search_title`, `search_doc`, `search_body` (normalised copies, kept by an ORM event; `python -m app.scripts.reindex_search` rebuilds them). GIN: `pg_trgm` on the first two, `to_tsvector('simple', …)` on the third. The database needs a UTF-8 locale or trigrams ignore Bangla (the migration checks).
