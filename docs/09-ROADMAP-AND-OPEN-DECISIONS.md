@@ -112,7 +112,7 @@
 ## Known gaps / risks
 
 - Phase 23-3 (shop account, 2026-12-08), left open:
-  - **The Opus review of the stock and concurrency commit (`7af1115`) has not been done.**
+  - Opus 5.5 reviewed the stock and concurrency code (`7af1115` and the later stock writers: CSV import, cancellation, bulk) on 2026-12-09: no defect found. Two choices kept on purpose: a stock edit sent without `expected_quantity`, or a CSV row with `stock_at_export` blank, sets the number as given (both screens always send it); a cancellation returns units to an item marked sold by hand without putting it back on sale, so it can show "sold" with stock.
   - **No shop staff accounts:** one login per shop, so stock history cannot tell people apart. Staff roles would need their own phase.
   - No listing moderation queue, so there is no "pending review" status; items are active, paused, sold out, deleted or removed by an admin.
   - The accept time is a warning only: nothing is rejected or cancelled by itself.
