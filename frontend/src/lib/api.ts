@@ -190,7 +190,9 @@ export interface Payment { id: string; order_id: string | null; purpose: string;
 export interface AdminPayment extends Payment { order_no: string | null; payer_name: string; earlier_rejections: { trx_id: string | null; reason: string | null; at: string }[] }
 export interface PaymentMethodInfo { method: 'bkash' | 'nagad'; mode: 'manual' | 'api'; number: string | null }
 export interface Refund { id: string; order_id: string; from_status: string; status: string; item_refund: string; fee_bearer: string; buyer_amount: string; reason: string; reject_reason: string | null; method: string | null; trx_id: string | null; created_at: string; approved_at: string | null; paid_at: string | null; gateway_refund: boolean }
-export interface Payout { id: string; payee_id: string; payee_kind: 'courier' | 'seller'; amount: string; method: string; status: string; trx_id: string; paid_at: string }
+export interface Payout { id: string; payee_id: string; payee_kind: 'courier' | 'seller'; amount: string; method: string; status: string; trx_id: string; paid_at: string; failed_at?: string | null }
+/** Only admins see why a payout failed. */
+export interface AdminPayout extends Payout { failed_reason: string | null }
 export interface OrderMoney { amount_due: string; fee: string; items_via_platform: string; held: string; released_at: string | null; payments: Payment[]; refunds: Refund[]; my_earning: string | null; release_after_hours: number }
 export interface Wallet { courier_balance: string; seller_balance: string; payout_minimum: string; payout_account: { method: string; number: string; confirmed_at: string } | null; payouts: Payout[] }
 

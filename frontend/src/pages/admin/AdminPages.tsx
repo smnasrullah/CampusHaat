@@ -10,7 +10,7 @@ import { PrivateImage } from '@/components/PrivateImage';
 import { Alert, Badge, Button, ErrorState, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Select, Skeleton, Textarea } from '@/components/ui';
 import { DataTable } from '@/components/ui/DataTable';
 import { dateFmt, num, taka } from '@/i18n';
-import { api, errorMessage, type AdminPayment, type ContractSummary, type ContractWorkspace, type Order, type Payment, type Payout, type Refund } from '@/lib/api';
+import { api, errorMessage, type AdminPayment, type AdminPayout, type ContractSummary, type ContractWorkspace, type Order, type Payment, type Refund } from '@/lib/api';
 import { useDebounced } from '@/lib/hooks';
 import { useAuth } from '@/store/auth';
 import { AdminTable, ageLabel, ReasonModal, useAct, useAdminList } from './shared';
@@ -144,7 +144,10 @@ interface PayoutDue { payee_id: string; payee_kind: 'courier' | 'seller'; payee_
 export function AdminPayouts() {
   const { t } = useTranslation();
   const due = useAdminList<PayoutDue>('payouts-due', '/admin/payouts/due');
-  const history = useAdminList<Payout>('payouts', '/admin/payouts');
+  const history = useAdminList<AdminPayout>('payouts', '/admin/payouts');
+  const [failing, setFailing] = useState<AdminPayout | null>(null);
+  const [fail, setFail] = useState({ reason: '', code: '' });
+  const failOk = fail.reason.trim().length >= 3 && fail.code.length === 6;
   const act = useAct();
   const [sel, setSel] = useState<PayoutDue | null>(null);
   const [f, setF] = useState({ amount: '', trx_id: '' });
@@ -183,7 +186,10 @@ export function AdminPayouts() {
             { header: t('admin.payee'), cell: (p) => <>{t(`admin.payeeKind.${p.payee_kind}`)} <span className="font-mono text-xs text-muted-fg">{p.payee_id.slice(0, 8)}</span></> },
             { header: t('common.amount'), numeric: true, cell: (p) => <b>{taka(p.amount)}</b> },
             { header: t('order.trxId'), cell: (p) => <span className="break-all font-mono text-xs">{t(`pay.${p.method}`)} · {p.trx_id}</span> },
-          ]} />
+            { header: t('common.status'), cell: (p) => <><Badge tone={p.status === 'failed' ? 'danger' : 'success'}>{t(`admin.payoutStatus.${p.status}`, { defaultValue: p.status })}</Badge>
+              {p.failed_reason && <span className="block break-words pt-1 text-xs text-muted-fg">{p.failed_reason}</span>}</> },
+          ]}
+          actions={(p) => (p.status === 'paid' ? <Button size="sm" variant="danger" onClick={() => { act.reset(); setFail({ reason: '', code: '' }); setFailing(p); }}>{t('admin.markFailed')}</Button> : null)} />
       </section>
       <Modal open={!!sel} onClose={() => setSel(null)} title={t('admin.markPaid')}>
         {sel && (
@@ -196,6 +202,22 @@ export function AdminPayouts() {
           </form>
         )}
       </Modal>
+      {failing && (
+        <Modal open onClose={() => setFailing(null)} title={t('admin.markFailed')}>
+          <form className="space-y-3" onSubmit={(e) => {
+            e.preventDefault();
+            if (failOk) act.mutate({ path: `/admin/payouts/${failing.id}/fail`, body: { reason: fail.reason.trim(), totp_code: fail.code }, money: true },
+              { onSuccess: () => setFailing(null), onError: () => setFail((x) => ({ ...x, code: '' })) });
+          }}>
+            <Alert tone="warn">{t('admin.markFailedHelp', { amount: taka(failing.amount) })}</Alert>
+            <p className="break-all font-mono text-sm">{t(`pay.${failing.method}`)} · {failing.trx_id}</p>
+            <Field label={t('common.reason')} hint={t('admin.reasonHint')}><Textarea rows={3} maxLength={500} value={fail.reason} onChange={(e) => setFail({ ...fail, reason: e.target.value })} /></Field>
+            <OtpInput value={fail.code} onChange={(code) => setFail((x) => ({ ...x, code }))} label={t('admin.yourCode')} disabled={act.isPending} />
+            {act.err && <Alert tone="danger">{act.err}</Alert>}
+            <Button variant="danger" className="w-full" disabled={!failOk} loading={act.isPending}>{t('admin.markFailed')}</Button>
+          </form>
+        </Modal>
+      )}
       <StepUpModal act={act} />
     </div>
   );
@@ -204,7 +226,6 @@ export function AdminPayouts() {
 // --------------------------------------------------------------------- Refunds
 const BEARERS = ['courier', 'buyer', 'seller', 'platform'] as const;
 
-/** Propose a refund for a disputed (or cancelled-after-payment) order. Approval is a separate step on the Refunds page. */
 interface AdminOrderDetailData { order: Order; payments: AdminPayment[]; refunds: Refund[]; held: string }
 
 /** One order's whole money story: amounts, what is held now, the timeline, every payment and refund, and the actions
@@ -279,6 +300,7 @@ export function AdminOrderDetail() {
   );
 }
 
+/** Propose a refund for a disputed (or cancelled-after-payment) order. Approval is a separate step on the Refunds page. */
 function RefundProposal({ o, onClose }: { o: Order; onClose: () => void }) {
   const { t } = useTranslation();
   const act = useAct();

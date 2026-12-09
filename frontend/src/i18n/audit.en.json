@@ -489,6 +489,12 @@
     "orderTitle": "Order {{no}}",
     "orderPayments": "Payments",
     "noPayments": "No payments yet",
-    "noRefunds": "No refunds"
+    "noRefunds": "No refunds",
+    "markFailed": "Mark not received",
+    "markFailedHelp": "Only if the money never arrived. The payee is owed {{amount}} again and is told the payout failed (not your reason).",
+    "payoutStatus": {
+      "paid": "Paid",
+      "failed": "Not received"
+    }
   }
 }

@@ -1080,6 +1080,7 @@
     "saved": "Payout wallet saved.",
     "history": "Payout history",
     "noHistory": "No payouts yet",
+    "payoutFailed": "Not received · back in your balance",
     "stepUpHint": "For your safety, confirm with one of your ways of verifying."
   },
   "chat": {

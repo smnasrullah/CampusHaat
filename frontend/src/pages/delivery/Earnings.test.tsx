@@ -38,4 +38,13 @@ describe('courier earnings', () => {
     renderApp(<DeliveryEarnings view="paid" />);
     expect(await screen.findByText(/PAYOUT0001/)).toBeTruthy();
   });
+
+  it('says when a payout did not arrive', async () => {
+    server.use(http.get('*/api/v1/delivery/earnings', () => HttpResponse.json({
+      ...earnings, payouts: [{ ...earnings.payouts[0], id: 'p2', trx_id: 'PAYOUT0002', status: 'failed', failed_at: '2026-12-07T10:00:00Z' }],
+    })));
+    renderApp(<DeliveryEarnings view="paid" />);
+    const row = (await screen.findByText(/PAYOUT0002/)).closest('li')!;
+    expect(row.textContent).toContain('Not received');
+  });
 });

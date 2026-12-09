@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { Chart } from '@/components/dash/Chart';
 import { ChartCard } from '@/components/dash/ChartCard';
-import { Button, EmptyState, LinkButton, Loading, PageHeader, QueryState } from '@/components/ui';
+import { Badge, Button, EmptyState, LinkButton, Loading, PageHeader, QueryState } from '@/components/ui';
 import { dateFmt, num, rating, taka } from '@/i18n';
 import { api, errorMessage, type Payout, type Wallet } from '@/lib/api';
 import { dayLabel } from '@/lib/chartFormat';
@@ -82,7 +82,7 @@ export function DeliveryEarnings({ view = 'all' }: { view?: EarningsView }) {
             {view === 'pending' && wallet.data && <p className="text-sm text-muted-fg">{t('courier.earn.how', { min: taka(wallet.data.payout_minimum) })}</p>}
             {view === 'paid' && (e.payouts.length ? (
               <ul className="card divide-y divide-border">
-                {e.payouts.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-4"><span className="min-w-0 break-all font-mono text-sm">{t(`pay.${p.method}`)} · {p.trx_id}<span className="block text-xs text-muted-fg">{dateFmt(p.paid_at)}</span></span><b className="text-lg tabular-nums">{taka(p.amount)}</b></li>)}
+                {e.payouts.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-4"><span className="min-w-0 break-all font-mono text-sm">{t(`pay.${p.method}`)} · {p.trx_id}<span className="block text-xs text-muted-fg">{dateFmt(p.paid_at)}</span>{p.status === 'failed' && <span className="block pt-1"><Badge tone="danger">{t('wallet.payoutFailed')}</Badge></span>}</span><b className="text-lg tabular-nums">{taka(p.amount)}</b></li>)}
               </ul>
             ) : <EmptyState icon={<WalletIcon className="h-7 w-7" />} title={t('courier.earn.noPayouts')} hint={t('courier.earn.noPayoutsHint')} />)}
           </div>

@@ -86,7 +86,7 @@ export function WalletPage() {
         <h2 className="mb-3 font-semibold">{t('wallet.history')}</h2>
         {!w.payouts.length ? <EmptyState icon={<WalletIcon className="h-7 w-7" />} title={t('wallet.noHistory')} action={<LinkButton variant="secondary" to={location.pathname.startsWith('/delivery') ? '/delivery/requests' : '/app/sell'}>{t(location.pathname.startsWith('/delivery') ? 'nav.requests' : 'nav.sell')}</LinkButton>} /> : (
           <div className="card divide-y divide-border">
-            {w.payouts.map((p) => <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><p className="font-semibold tabular-nums">{taka(p.amount)}</p><p className="font-mono text-xs text-muted-fg">{t(`pay.${p.method}`)} · {p.trx_id} · {dateFmt(p.paid_at)}</p></div><Badge tone="success">{t(`admin.payeeKind.${p.payee_kind}`)}</Badge></div>)}
+            {w.payouts.map((p) => <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 p-4"><div><p className="font-semibold tabular-nums">{taka(p.amount)}</p><p className="font-mono text-xs text-muted-fg">{t(`pay.${p.method}`)} · {p.trx_id} · {dateFmt(p.paid_at)}</p></div>{p.status === 'failed' ? <Badge tone="danger">{t('wallet.payoutFailed')}</Badge> : <Badge tone="success">{t(`admin.payeeKind.${p.payee_kind}`)}</Badge>}</div>)}
           </div>
         )}
       </div>
