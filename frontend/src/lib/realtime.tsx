@@ -160,8 +160,10 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     };
 
     const stopTabs = listenToOtherTabs(qc); // notifications read / deleted in another tab (also when the socket is down)
-    const online = () => { void flushOutbox(qc); };
+    const online = () => { void flushOutbox(qc); socket.current?.wake(); };
+    const shown = () => { if (document.visibilityState === 'visible') socket.current?.wake(); };
     window.addEventListener('online', online);
+    document.addEventListener('visibilitychange', shown);
     socket.current = createLiveSocket({
       url: wsUrl(), // VITE_WS_BASE on hosts whose /api rewrite cannot carry a WebSocket (lib/wsUrl.ts)
       // a new single-use ticket for every connection; the request refreshes an expired login by itself
@@ -173,6 +175,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     void resyncPush(userId).catch(() => {});
     return () => {
       window.removeEventListener('online', online);
+      document.removeEventListener('visibilitychange', shown);
       stopTabs();
       socket.current?.close();
       socket.current = null;
