@@ -32,6 +32,18 @@ To start everything for local work (database, migrations, reference data, API, w
 | A message with a reference id | The API answered 500 | find `request_id=<id>` in the API terminal, or `docker compose logs api \| grep <id>` |
 | Import errors after a pull | New dependencies | `make install` |
 
+## The yellow line: "Reconnecting…" (old) / "The server is waking up…"
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Hosted site: chat updates only every few seconds, the messenger header shows a grey "Live updates paused" dot; in DevTools, Network, WS, `/api/v1/ws` fails with **404** | The socket goes to the page host, and Vercel's `/api` rewrite cannot pass a WebSocket on | Set `VITE_WS_BASE=wss://<api-host>` in Vercel and redeploy (`infra/hosting-vercel-render.md`) |
+| The same, the socket goes to the API host but closes at once with **4403** | The site's address is not in the API's `CORS_ORIGINS` (the socket's Origin check) | Add the exact origin (`https://…`, no trailing slash) |
+| The socket closes with **1013** again and again | Redis pub/sub is down; `/health/realtime` answers 503 | Check `REDIS_URL` and the Redis provider; chat polls meanwhile |
+| "The server is waking up…" for 30 to 60 s after the site was quiet | Render's free plan sleeps after about 15 min | Expected on the free plan. An uptime monitor on `/health` every 10 min reduces it; an always-on instance ends it |
+| "Reconnecting…" on screen while pages load fine | A build from before Phase 24: the line followed the socket | Deploy the current web build |
+| Signed out after the server woke up | A build from before Phase 24 | Deploy the current web build: a refresh nobody answered is now asked again |
+| Emails link to another `*.vercel.app` address | `FRONTEND_BASE_URL` is not the site's address; the API warns at start and `make doctor` reports it | Set it to the address users open |
+
 ## Secrets: do not regenerate blindly
 
 Changing `ENCRYPTION_KEY`, `HMAC_KEY` or `MESSAGE_MASTER_KEYS` makes stored data (phone, email, NID, chats) unreadable.
@@ -48,7 +60,7 @@ Run it from Git Bash or a Linux / macOS shell: Windows PowerShell's `>` corrupts
 
 ## Deployed server
 
-`curl -s http://<api>/health` (the process answers) and `/health/ready` (database, migrations, reference data; 503 with
-the failing check). Behind the Compose web server these are inside the network:
+`curl -s http://<api>/health` (the process answers), `/health/ready` (database, migrations, reference data; 503 with
+the failing check) and `/health/realtime` (Redis for live chat). What each log line means: `docs/RUNBOOK.md`. Behind the Compose web server these are inside the network:
 `docker compose exec api python -c "import urllib.request as u; print(u.urlopen('http://127.0.0.1:8000/health/ready').read())"`.
 Then `docker compose ps`, `docker compose logs --tail=100 api db web`, and `df -h` for a full disk.

@@ -147,6 +147,19 @@ Review of this phase, with accepted risks: `docs/SECURITY-AUDIT-SHOP.md`.
 - CSV files in and out are formula-safe; imports are all-or-nothing, own items only, rate limited and audited without contents.
 - The public page (`/public/shops/{key}`) has no address, licence, owner or internal id, and masks contact details typed into free text.
 
+## Live socket on another host, and the drop telemetry (Phase 24)
+
+- On Vercel the socket goes straight to the API host (`VITE_WS_BASE`), so it is cross-origin. Nothing about its
+  sign-in changes: a single-use ticket (`WS_TICKET_SECONDS`) fetched over same-origin HTTP with the access token, sent
+  in the **first frame**, never in the URL (proxies and Cloudflare log URLs). No cookie is sent or needed. The API
+  refuses a browser `Origin` outside `CORS_ORIGINS` (close code 4403). HTTP stays same-origin through the rewrite, so
+  the refresh cookie stays first-party and `SameSite=Strict` holds.
+- `POST /api/v1/telemetry/realtime` is public on purpose: a browser whose session just broke still reports why.
+  The body is four bounded numbers or flags (`extra="forbid"`, strict types): close code, attempt, ms connected,
+  tab hidden. Rate-limited per IP (`TELEMETRY_PER_IP_PER_MINUTE`). The log line holds those fields only: no user, IP,
+  URL or user agent.
+- `/health/realtime` reports the broker kind and whether Redis answers. No counts, no users.
+
 ## Chat encryption (Phase 19-2)
 **Goal:** a copy of the database or of the object storage (a stolen backup, a leaked dump, a curious operator with SQL access) must not reveal what people wrote to each other. **Not** a goal: protecting chats from the running server itself (that would be end-to-end encryption, see below).
 

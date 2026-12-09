@@ -15,6 +15,21 @@ flowchart LR
 
 Layering (backend): `api/routers` (HTTP only) → `services` (business rules, state machines) → `models` (SQLAlchemy). `core` = config/security/db/deps. Routers never contain money or state logic.
 
+## Connection model (Phase 24)
+
+Three separate signals, so a failing piece never looks like a dead site:
+
+| Signal | Source | Shown as |
+|---|---|---|
+| Browser online | `navigator.onLine` | "You are offline" line |
+| API reachable | `lib/serverStatus.ts`: a failed request triggers `GET /api/v1/public/config` pings (5 s timeout). After 8 s without an answer the API is "waking", after 90 s "down" | "Waking up" line, then the full ServerDown page |
+| Live socket | `lib/socket.ts`, one per tab (`RealtimeProvider`) | Nothing. When down: polling, and a grey dot in the messenger header |
+
+The socket connects to `VITE_WS_BASE` when it is set (hosts whose HTTP rewrite cannot carry an upgrade, such as
+Vercel), otherwise to the page origin. HTTP always stays same-origin. Reconnects use jittered backoff (1 to 30 s),
+a fresh ticket each time, at most two refreshes on 4401, and come back within 1.5 s after 1012 (deploy). A missed pong
+only counts in a visible tab. Hosting: `infra/hosting-vercel-render.md`. Operations: `docs/RUNBOOK.md`.
+
 ## ADRs
 | # | Decision | Why | Revisit when |
 |---|---|---|---|

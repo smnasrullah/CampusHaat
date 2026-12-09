@@ -119,6 +119,12 @@
 
 ## Known gaps / risks
 
+- Phase 24 (realtime and hosting stability, 2026-12-09), left open:
+  - **Client IPs behind Vercel and Render:** the API runs `--no-proxy-headers` with no `TRUSTED_PROXIES`, so it sees the proxy's address and every user shares one rate-limit bucket (sign-in attempts, socket connects, telemetry). Trusting `X-Forwarded-For` needs the proxies' address ranges; Vercel publishes no stable list. Decide: a custom domain behind one proxy whose ranges are known, or a signed header from the edge.
+  - **Free Render plan:** no `notifier` or `scheduler` process runs, so there are no notifications, timed jobs, gateway polling or database backups in the hosted setup (`infra/hosting-vercel-render.md`). Needs paid workers or cron jobs, or another host.
+  - Not built (Phase 24 prompt): an admin Diagnostics page (connection counts, reconnect rate, pool usage, p95); one socket shared across tabs (SharedWorker or BroadcastChannel leader); `last_event_id` replay (a reconnect already refetches and catches up by `after_seq`, so nothing is lost; a replay log would cost Redis commands on the Upstash free tier); retry-once on transient database errors (`pool_pre_ping` and `pool_recycle` cover stale connections); Sentry. The `realtime.drop` log lines are the first step towards the Diagnostics page.
+  - The hosted 30-minute soak with 50 users was not run: it would use a large share of the Upstash and Supabase free quotas. The local soak is `make load-test` (k6 against two workers and Redis, Docker); `make load-ws` is the quick one.
+
 - Phase 23-3 (shop account, 2026-12-08), left open:
   - Opus 5.5 reviewed the stock and concurrency code (`7af1115` and the later stock writers: CSV import, cancellation, bulk) on 2026-12-09: no defect found. Two choices kept on purpose: a stock edit sent without `expected_quantity`, or a CSV row with `stock_at_export` blank, sets the number as given (both screens always send it); a cancellation returns units to an item marked sold by hand without putting it back on sale, so it can show "sold" with stock.
   - **No shop staff accounts:** one login per shop, so stock history cannot tell people apart. Staff roles would need their own phase.
