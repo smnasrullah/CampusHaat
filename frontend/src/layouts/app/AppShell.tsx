@@ -31,6 +31,7 @@ import { allItems, navConfig, primaryItems } from './navConfig';
 import { useNavCounts } from './useNavCounts';
 
 const Shortcuts = lazy(() => import('./Shortcuts'));
+const IdleGuard = lazy(() => import('@/features/admin/IdleGuard'));
 const CourierSync = lazy(() => import('@/pages/delivery/CourierSync'));
 const ReportToAdminDialog = lazy(() => import('@/components/ReportToAdminDialog').then((m) => ({ default: m.ReportToAdminDialog })));
 
@@ -144,6 +145,7 @@ export function AppShell({ type }: { type: AccountType }) {
       {report && <Suspense fallback={null}><ReportToAdminDialog open onClose={() => setReport(false)} /></Suspense>}
       {(type === 'user' || type === 'admin') && <Suspense fallback={null}><Shortcuts type={type} /></Suspense>}
       {type === 'delivery' && <Suspense fallback={null}><CourierSync /></Suspense>}
+      {type === 'admin' && <Suspense fallback={null}><IdleGuard /></Suspense>}
     </div>
   );
 }

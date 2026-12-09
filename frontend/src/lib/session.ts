@@ -1,5 +1,6 @@
 import { api, refreshSession } from './api';
 import { serverStatus } from './serverStatus';
+import { touch } from '@/features/admin/idle';
 import { useAuth, type Me } from '@/store/auth';
 
 export async function loadMe(): Promise<Me | null> {
@@ -27,5 +28,7 @@ export async function bootstrapSession(): Promise<void> {
 
 export async function completeLogin(token: string): Promise<Me | null> {
   useAuth.getState().setToken(token);
-  return loadMe();
+  const me = await loadMe();
+  if (me?.account_type === 'admin') touch(Date.now()); // a fresh sign-in starts the idle clock again
+  return me;
 }

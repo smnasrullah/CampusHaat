@@ -169,5 +169,8 @@
     "university": "University or medical college",
     "universityHint": "It decides which university-only posts you see. You can change it once in 30 days.",
     "department": "Department"
+  },
+  "errors": {
+    "admin_ip_not_allowed": "Admin accounts cannot be used from this network."
   }
 }

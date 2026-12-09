@@ -215,10 +215,18 @@
     }
   },
   "errors": {
-    "step_up_required": "Enter your authenticator code to do this."
+    "admin_ip_not_allowed": "Admin accounts cannot be used from this network.",
+    "step_up_required": "Enter your authenticator code to do this.",
+    "session_expired": "Your admin session ended. Please sign in again."
   },
   "adminStepUp": {
     "title": "Confirm with your authenticator",
     "hint": "This action needs a fresh code from your authenticator app."
+  },
+  "adminIdle": {
+    "title": "Still there?",
+    "body": "You will be signed out in a minute because nothing happened here for a while.",
+    "stay": "Stay signed in",
+    "signOut": "Sign out"
   }
 }
