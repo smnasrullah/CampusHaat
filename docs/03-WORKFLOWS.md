@@ -303,6 +303,10 @@ sequenceDiagram
   Ad->>C: sends balance to the courier's saved wallet
   Ad->>A: POST /admin/payouts {payee, amount, TrxID} [Idempotency-Key] --> Dr courier_payable / Cr escrow
   Ad->>S: same for sellers (escrow orders)
+  opt the money never arrived (wrong number, refused by the provider)
+    Ad->>A: POST /admin/payouts/{id}/fail {reason, authenticator code} [Idempotency-Key] --> FAILED + Dr escrow / Cr courier_payable
+    A->>C: "payout of X did not reach you" (amount only, never the admin's reason); the balance is paid again with a new TrxID
+  end
 ```
 The manual steps above apply while `PAYMENT_MODE_<METHOD>=manual`. Bulk sending: `GET /admin/payouts/due.csv` (local 11-digit numbers, formula-safe cells); the admin still records each TrxID. Neither provider gives us a payout-to-personal-wallet API (bKash's "B2B Payout" is merchant-to-merchant).
 
@@ -340,11 +344,11 @@ sequenceDiagram
 | `platform_revenue` | credit | commission on delivery fees |
 | `platform_expense` | debit | refund cost the platform chose to bear |
 
-`ledger_entries` rows are never updated or deleted (ORM guard + PostgreSQL trigger). Each business event has a unique `event_key` (`payment:<id>`, `settle:<order>`, `payout:<id>`, `refund_paid:<id>`), so it can be posted only once whatever the race; an order's held money is settled exactly once (release **or** refund).
+`ledger_entries` rows are never updated or deleted (ORM guard + PostgreSQL trigger). Each business event has a unique `event_key` (`payment:<id>`, `settle:<order>`, `payout:<id>`, `payout-reversed:<id>`, `refund_paid:<id>`), so it can be posted only once whatever the race; an order's held money is settled exactly once (release **or** refund).
 
-**Reconciliation** (`/admin/reconciliation`, CSV export): `platform_escrow == verified payments − payouts − refunds sent`; every transaction balances; every verified payment / payout / approved refund has its transaction; no negative balance except `seller_payable`; no finished order still holds money; a cancelled order holding money has a pending refund. The test suite checks this after **every** test.
+**Reconciliation** (`/admin/reconciliation`, CSV export): `platform_escrow == verified payments − payouts − refunds sent`; every transaction balances; every verified payment / paid payout / approved refund has its transaction, and every failed (reversed) payout its reversal; no negative balance except `seller_payable`; no finished order still holds money; a cancelled order holding money has a pending refund. Each issue carries `target {type, id}` (order, payout, refund; a missing payment points to its order) and the screen links to it. The test suite checks this after **every** test.
 
-**Money endpoints need `Idempotency-Key`**: `POST /orders/{id}/fee-payment`, `/admin/payments/{id}/verify|reject`, `/admin/payouts`, `/admin/orders/{id}/refunds`, `/admin/refunds/{id}/approve|reject|pay`, `/admin/orders/{id}/resolve-dispute`. Same key + same body replays the first response; same key + other body is `409 idempotency_key_reused`.
+**Money endpoints need `Idempotency-Key`**: `POST /orders/{id}/fee-payment`, `/admin/payments/{id}/verify|reject`, `/admin/payouts`, `/admin/orders/{id}/refunds`, `/admin/refunds/{id}/approve|reject|pay`, `/admin/orders/{id}/resolve-dispute` (needs a `reason`, shown on the order's timeline), `/admin/payouts/{id}/fail`. Same key + same body replays the first response; same key + other body is `409 idempotency_key_reused`.
 
 Escrow is offered for delivery orders only; pickup orders are cash (COD / cash at pickup).
 
