@@ -71,6 +71,8 @@ export function AdminReports() {
     queryFn: async () => (await api.get<{ id: string; full_name: string }[]>('/admin/admins')).data,
   });
   const rows = list.data ?? [];
+  // only ticks still on screen and still unresolved: a report that changed meanwhile is never resolved unseen
+  const tickedNow = ticked.filter((id) => rows.some((r) => r.id === id && r.status !== 'resolved'));
   const active = rows.find((r) => r.id === activeId) ?? (picked?.id === activeId ? picked : null);
   const set = (next: Record<string, string | null>) => setParams((p) => {
     const q = new URLSearchParams(p);
@@ -117,7 +119,7 @@ export function AdminReports() {
           <Chip selected={!category} onClick={() => set({ c: null, r: null })}>{t('admin.support.reports.anyCategory')}</Chip>
           {CATEGORIES.map((c) => <Chip key={c} selected={c === category} onClick={() => set({ c, r: null })}>{t(`report.categories.${c}`)}</Chip>)}
         </div>
-        {ticked.length > 0 && <Button size="sm" loading={bulk.isPending} onClick={() => bulk.mutate(ticked)}>{t('admin.support.reports.bulk.button', { n: num(ticked.length) })}</Button>}
+        {tickedNow.length > 0 && <Button size="sm" loading={bulk.isPending} onClick={() => bulk.mutate(tickedNow)}>{t('admin.support.reports.bulk.button', { n: num(tickedNow.length) })}</Button>}
         <Input type="search" className="w-full sm:w-56" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)}
           aria-label={t('admin.support.reports.search')} placeholder={t('admin.support.reports.search')} />
       </div>

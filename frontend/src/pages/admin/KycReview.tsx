@@ -25,9 +25,9 @@ type Age = keyof typeof AGES;
 interface AreaName { id: string; name_en: string; name_bn: string | null }
 interface NidWarning { kind: 'other_type' | 'rejected_before'; account_type: string; status: string; submitted_at: string; user_id: string; account_status: string }
 interface KycFull {
-  name_on_nid: string; nid: string; dob: string; user: { full_name: string; email: string; phone: string }; files: Record<string, string | null>;
+  name_on_nid: string; nid: string; dob: string; status?: string; user: { full_name: string; email: string; phone: string }; files: Record<string, string | null>;
   /** what the account typed at sign-up (delivery: vehicle, address, base area; shop: name, address, area) */
-  account?: { vehicle?: string; address?: string; base_area?: AreaName | null; shop_name?: string; area?: AreaName | null };
+  account?: null | { vehicle?: string; address?: string; base_area?: AreaName | null; shop_name?: string; area?: AreaName | null };
   name_matches?: boolean;
   warnings?: NidWarning[];
 }
@@ -108,12 +108,17 @@ function Review({ id, why, onDone, approveSignal }: { id: string; why?: string; 
       {/* one column on phones: long email addresses and numbers never run into each other */}
       <div className="grid gap-4 sm:grid-cols-2">{column(t('admin.kycTyped.typed'), typed)}{column(t('admin.kycTyped.onNid'), onNid)}</div>
       <div className="grid gap-3 xl:grid-cols-2">{['front', 'back', 'selfie'].map((k) => x.files[k] && <ZoomPhoto key={`${id}-${k}`} path={x.files[k]!} alt={side[k]} />)}</div>
-      {act.err && <Alert tone="danger">{act.err}</Alert>}
-      <Button loading={act.isPending} onClick={approve}>{t('common.approve')}</Button>
-      <div className="space-y-2 border-t border-border pt-4">
-        <Field label={t('admin.rejectReason')} hint={t('admin.closedNote')}><Textarea id="kyc-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-        <Button variant="danger" disabled={reason.trim().length < 3} loading={act.isPending} onClick={() => act.mutate({ path: `/admin/kyc/${id}/reject`, body: { reason: reason.trim() } }, { onSuccess: onDone })}>{t('common.reject')}</Button>
-      </div>
+      {x.status && x.status !== 'submitted' ? (
+        // a decided NID is opened to look, not to decide again (the API refuses that too)
+        <p className="border-t border-border pt-4"><Badge tone={x.status === 'approved' ? 'success' : 'danger'}>{t(`admin.kycStatus.${x.status}`)}</Badge></p>
+      ) : <>
+        {act.err && <Alert tone="danger">{act.err}</Alert>}
+        <Button loading={act.isPending} onClick={approve}>{t('common.approve')}</Button>
+        <div className="space-y-2 border-t border-border pt-4">
+          <Field label={t('admin.rejectReason')} hint={t('admin.closedNote')}><Textarea id="kyc-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          <Button variant="danger" disabled={reason.trim().length < 3} loading={act.isPending} onClick={() => act.mutate({ path: `/admin/kyc/${id}/reject`, body: { reason: reason.trim() } }, { onSuccess: onDone })}>{t('common.reject')}</Button>
+        </div>
+      </>}
     </div>
   );
 }
@@ -164,8 +169,8 @@ function KycQueue({ view }: { view: View }) {
       const move = (to: number) => { const r = rows[Math.min(rows.length - 1, Math.max(0, to))]; if (needsWhy(r.id)) { setAsking(r.id); return; } setSel(r.id); document.getElementById(`kyc-${r.id}`)?.scrollIntoView({ block: 'nearest' }); };
       if (e.key === 'j') move(index + 1);
       else if (e.key === 'k') move(index - 1);
-      else if (e.key === 'a' && open) setConfirm(true);
-      else if (e.key === 'r' && open) document.getElementById('kyc-reason')?.focus();
+      else if (e.key === 'a' && open && view === 'pending') setConfirm(true);
+      else if (e.key === 'r' && open && view === 'pending') document.getElementById('kyc-reason')?.focus();
       else return;
       e.preventDefault();
     };
@@ -213,7 +218,7 @@ function KycQueue({ view }: { view: View }) {
       </QueryState>
       {!wide && modal && open && <Modal open wide onClose={() => setModal(false)} title={t('admin.kycReview')}><Review id={open} why={whys[open]} onDone={done} approveSignal={signal} /></Modal>}
       {asking && (
-        <ReasonModal title={t('admin.kycWhy.title')} hint={t('admin.kycWhy.hint')} submitLabel={t('admin.kycWhy.open')} tone="primary" busy={false} onClose={() => setAsking(null)}
+        <ReasonModal title={t('admin.kycWhy.title')} hint={t('admin.kycWhy.hint')} maxLength={200} submitLabel={t('admin.kycWhy.open')} tone="primary" busy={false} onClose={() => setAsking(null)}
           onSubmit={(why) => { const id = asking; setWhys((w) => ({ ...w, [id]: why })); setAsking(null); setSel(id); if (!wide) setModal(true); }} />
       )}
       <Modal open={confirm} onClose={() => setConfirm(false)} title={t('admin.kycApproveAsk', { name: current?.full_name ?? '' })}>

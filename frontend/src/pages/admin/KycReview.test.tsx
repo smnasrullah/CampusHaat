@@ -178,7 +178,7 @@ describe('a decided NID once opened', () => {
     await user.type(within(dialog).getByRole('textbox'), 'Courier appeals the decision');
     await user.click(within(dialog).getByRole('button', { name: 'Open the NID' }));
     const review = await screen.findByRole('region', { name: 'Review NID' });
-    expect(await within(review).findByText('Rahim Uddin', { selector: 'dd' })).toBeTruthy();
+    expect(await within(review).findAllByText('Rahim Uddin', { selector: 'dd' })).not.toHaveLength(0);
     expect(within(review).queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(within(review).queryByRole('button', { name: 'Reject' })).toBeNull();
     expect(within(review).getByText('Approved')).toBeTruthy();
