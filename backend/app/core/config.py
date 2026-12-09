@@ -146,6 +146,14 @@ class Settings(BaseSettings):
     backup_hour_utc: int = Field(default=21, ge=0, le=23)  # 03:00 in Bangladesh
     backup_keep_days: int = Field(default=14, ge=1)
     backup_timeout_seconds: int = 1800
+    # "s3": also copy each day's dump to the (private) S3 bucket under backups/, and keep BACKUP_KEEP_DAYS there. Needed
+    # wherever the local disk does not last (Render, Fly, Railway: wiped on every deploy, restart or sleep).
+    backup_offsite: Literal["", "s3"] = ""
+    # Run the scheduler and the notifier inside the API process (core/background.py) instead of as their own
+    # processes. For hosts with a single web service (Render's free plan). Safe with several workers: every job holds
+    # a Redis lock while it runs and notification delivery claims each item.
+    run_background_in_api: bool = False
+    background_start_delay_seconds: float = Field(default=30.0, ge=0)  # let a cold start serve its first visitors first
 
     # --- chat (Phase 6) ---
     chat_messages_per_minute: int = 30  # per user, over all conversations (text and attachments together)
@@ -274,6 +282,11 @@ class Settings(BaseSettings):
         pii = {k.strip() for k in f"{self.encryption_keys},{self.encryption_key}".split(",") if k.strip()}
         if pii & set(keys):
             return ["MESSAGE_MASTER_KEYS must not reuse ENCRYPTION_KEY(S)"]
+        return []
+
+    def backup_problems(self) -> list[str]:
+        if self.backup_offsite == "s3" and not (self.storage_backend == "s3" and self.s3_bucket):
+            return ["BACKUP_OFFSITE=s3 needs STORAGE_BACKEND=s3 and S3_BUCKET (the dump goes to the private bucket under backups/)"]
         return []
 
     def origin_problems(self) -> list[str]:

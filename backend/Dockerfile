@@ -1,4 +1,5 @@
-FROM python:3.12-slim
+# trixie (Debian 13): its postgresql-client is 17, the version Supabase runs; pg_dump refuses a server newer than itself
+FROM python:3.12-slim-trixie
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 # pg_dump for the scheduler's daily backup

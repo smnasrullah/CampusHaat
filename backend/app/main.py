@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routers import admin, auth, chat, contracts, dashboards, delivery, jobs, kyc, listings, media, notifications, orders, public, realtime as live, reference, saved, shop, social, webhooks
-from app.core import db, diagnostics, events, kv, realtime
+from app.core import background, db, diagnostics, events, kv, realtime
 from app.core.config import get_settings
 from app.services import readiness
 
@@ -46,6 +46,8 @@ def run_startup_checks() -> None:
         raise RuntimeError("Push misconfigured: " + "; ".join(problems))
     if problems := settings.verification_problems():
         raise RuntimeError("; ".join(problems))
+    if problems := settings.backup_problems():
+        raise RuntimeError("; ".join(problems))
     if settings.resolved_email_backend == "disabled":
         log.warning("email is disabled: security notifications are not emailed (set SMTP_HOST to enable)")
     for problem in settings.origin_problems():
@@ -65,7 +67,9 @@ def run_startup_checks() -> None:
 async def lifespan(app: FastAPI):
     run_startup_checks()
     await readiness.check_on_startup()
+    background.start()  # RUN_BACKGROUND_IN_API: scheduler and notifier in this process (core/background.py)
     yield
+    await background.stop()
     await events.drain()
     await realtime.close()
     await kv.close()
