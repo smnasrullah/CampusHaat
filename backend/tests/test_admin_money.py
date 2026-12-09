@@ -1,4 +1,6 @@
 """Phase 23-4 part 2: the admin's money screens (payment queue, order detail, payout reversal, reconciliation)."""
+import pytest
+
 from tests import helpers as h
 from tests import money_flow as m
 
@@ -251,3 +253,32 @@ async def test_reconciliation_flags_a_failed_payout_without_its_reversal(client,
     async with SessionLocal() as db:  # put it back: every test ends with a consistent ledger
         await db.execute(update(Payout).where(Payout.id == uuid.UUID(pid)).values(status=PayoutStatus.PAID))
         await db.commit()
+
+
+# ------------------------------------------------------------------ reconciliation issues lead to their records
+@pytest.mark.ledger_tampered
+async def test_reconciliation_issues_name_their_record(client, totp_clock):
+    import uuid
+    from decimal import Decimal
+
+    from sqlalchemy import update
+
+    from app.core.db import SessionLocal
+    from app.models import Order, Payment
+    from app.models.enums import OrderStatus, PaymentMethod, PaymentPurpose, PaymentStatus
+    w = await m.world(client, totp_clock)
+    oid, _ = await m.paid(client, w)
+    rogue = uuid.uuid4()
+    async with SessionLocal() as db:
+        # a payment marked verified behind the ledger's back, and an order finished while its money is still held
+        db.add(Payment(id=rogue, payer_id=uuid.UUID(w["buyer"]["id"]), order_id=uuid.UUID(oid), purpose=PaymentPurpose.DELIVERY_FEE,
+                       method=PaymentMethod.NAGAD, amount=Decimal("99"), fee_amount=Decimal("99"), trx_id="ROGUE0002", status=PaymentStatus.VERIFIED))
+        await db.execute(update(Order).where(Order.id == uuid.UUID(oid)).values(status=OrderStatus.COMPLETED))
+        await db.commit()
+    issues = {i["code"]: i for i in (await m.recon(client, w))["issues"]}
+    # the payments page lists only payments waiting for review; the order's page lists every payment
+    assert issues["payment_not_posted"]["target"] == {"type": "order", "id": oid}
+    assert issues["payment_not_posted"]["ref"] == str(rogue)  # ref and detail stay as they were (CSV, older readers)
+    finished = issues["finished_order_holds_money"]
+    assert finished["target"] == {"type": "order", "id": oid} and finished["ref"].startswith("CH")
+    assert issues["escrow_mismatch"]["target"] is None

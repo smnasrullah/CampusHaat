@@ -29,8 +29,12 @@ async def _sum(db: AsyncSession, col, *where) -> Decimal:
 async def report(db: AsyncSession) -> dict:
     issues: list[dict] = []
 
-    def issue(code: str, ref: object = None, detail: object = None) -> None:
-        issues.append({"code": code, "ref": str(ref) if ref is not None else None, "detail": str(detail) if detail is not None else None})
+    def issue(code: str, ref: object = None, detail: object = None, target: tuple[str, object] | None = None) -> None:
+        """target: the record the issue is about ({type, id}), for the admin screen to link to; ref/detail stay as text."""
+        issues.append({
+            "code": code, "ref": str(ref) if ref is not None else None, "detail": str(detail) if detail is not None else None,
+            "target": {"type": target[0], "id": str(target[1])} if target else None,
+        })
 
     # 1. every transaction balances; the whole ledger balances
     for txn_id, d, c in (
@@ -39,7 +43,7 @@ async def report(db: AsyncSession) -> dict:
         )
     ).all():
         if mr.q(d) != mr.q(c):
-            issue("unbalanced_transaction", txn_id, f"debit {mr.q(d)} credit {mr.q(c)}")
+            issue("unbalanced_transaction", txn_id, f"debit {mr.q(d)} credit {mr.q(c)}", ("ledger_txn", txn_id))
     total_debit, total_credit = await _sum(db, LedgerEntry.debit), await _sum(db, LedgerEntry.credit)
     if total_debit != total_credit:
         issue("ledger_unbalanced", None, f"debit {total_debit} credit {total_credit}")
@@ -59,7 +63,7 @@ async def report(db: AsyncSession) -> dict:
         by_kind[acc.kind.value] += bal
         accounts.append({"account": acc.code, "kind": acc.kind.value, "owner_id": acc.owner_id, "balance": bal})
         if bal < 0 and acc.kind in _NEVER_NEGATIVE:
-            issue("negative_balance", acc.code, bal)
+            issue("negative_balance", acc.code, bal, ("ledger_account", acc.id))
 
     # 3. the core identity against the money records
     verified = await _sum(db, Payment.amount, Payment.status == PaymentStatus.VERIFIED)
@@ -75,18 +79,22 @@ async def report(db: AsyncSession) -> dict:
         posted = select(fk).where(fk.is_not(None))
         return (await db.execute(select(model.id).where(status_col == status, model.id.not_in(posted)))).scalars().all()
 
-    for pid in await missing(Payment, Payment.status, PaymentStatus.VERIFIED, LedgerTransaction.payment_id):
-        issue("payment_not_posted", pid)
+    unposted = select(LedgerTransaction.payment_id).where(LedgerTransaction.payment_id.is_not(None))
+    for pid, order_id in (
+        await db.execute(select(Payment.id, Payment.order_id).where(Payment.status == PaymentStatus.VERIFIED, Payment.id.not_in(unposted)))
+    ).all():
+        # the order's page lists every payment (the payments page only those waiting for review)
+        issue("payment_not_posted", pid, target=("order", order_id) if order_id else ("payment", pid))
     for pid in await missing(Payout, Payout.status, PayoutStatus.PAID, LedgerTransaction.payout_id):
-        issue("payout_not_posted", pid)
+        issue("payout_not_posted", pid, target=("payout", pid))
     reversed_ = select(LedgerTransaction.payout_id).where(LedgerTransaction.kind == LedgerTxnKind.PAYOUT_REVERSED)
     for pid in (await db.execute(select(Payout.id).where(Payout.status == PayoutStatus.FAILED, Payout.id.not_in(reversed_)))).scalars().all():
-        issue("payout_reversal_not_posted", pid)
+        issue("payout_reversal_not_posted", pid, target=("payout", pid))
     approved_or_paid = select(LedgerTransaction.refund_id).where(LedgerTransaction.refund_id.is_not(None))
     for rid in (
         await db.execute(select(Refund.id).where(Refund.status.in_([RefundStatus.APPROVED, RefundStatus.PAID]), Refund.id.not_in(approved_or_paid)))
     ).scalars().all():
-        issue("refund_not_posted", rid)
+        issue("refund_not_posted", rid, target=("refund", rid))
 
     # 5. finished orders must not still hold money; cancelled-with-money needs an open refund
     held_orders = (
@@ -99,11 +107,11 @@ async def report(db: AsyncSession) -> dict:
         if held == 0:
             continue
         if o.status in (S.COMPLETED, S.REFUNDED):
-            issue("finished_order_holds_money", o.order_no, held)
+            issue("finished_order_holds_money", o.order_no, held, ("order", o.id))
         elif o.status == S.CANCELLED:
             pending = (await db.execute(select(Refund.id).where(Refund.order_id == o.id, Refund.status == RefundStatus.PENDING_APPROVAL))).first()
             if not pending:
-                issue("cancelled_order_without_refund", o.order_no, held)
+                issue("cancelled_order_without_refund", o.order_no, held, ("order", o.id))
 
     return {
         "generated_at": utcnow(),

@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useIsWide } from '@/lib/useIsWide';
 import { Pagination } from './Pagination';
@@ -30,6 +30,8 @@ interface Props<T> {
   pageSize?: number;
   /** Keep the header in view while a long table scrolls. */
   sticky?: boolean;
+  /** rowKey of the row a link pointed at (?item=): marked aria-current, its page shown, scrolled into view once. */
+  highlight?: string | null;
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -40,7 +42,7 @@ const compare = (a: string | number, b: string | number) => (typeof a === 'numbe
  * Keyboard: Tab reaches the table once; j / k or the arrows move between rows; Enter opens the row.
  * Optional: sortable columns (aria-sort), pages, a sticky header.
  */
-export function DataTable<T>({ label, rows, rowKey, columns, actions, actionsLabel, onOpen, rowClass, sort: sortProp, onSort, pageSize, sticky }: Props<T>) {
+export function DataTable<T>({ label, rows, rowKey, columns, actions, actionsLabel, onOpen, rowClass, sort: sortProp, onSort, pageSize, sticky, highlight }: Props<T>) {
   const { t } = useTranslation();
   const wide = useIsWide();
   const [active, setActive] = useState(0);
@@ -58,6 +60,18 @@ export function DataTable<T>({ label, rows, rowKey, columns, actions, actionsLab
   const pages = pageSize ? Math.max(1, Math.ceil(sorted.length / pageSize)) : 1;
   const shown = pageSize ? sorted.slice((Math.min(page, pages) - 1) * pageSize, Math.min(page, pages) * pageSize) : sorted;
   useEffect(() => { if (page > pages) setPage(pages); }, [page, pages]);
+  // the row a link pointed at: show its page and bring it into view, once per target
+  const shownFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!highlight || shownFor.current === highlight) return;
+    const at = sorted.findIndex((r) => rowKey(r) === highlight);
+    if (at < 0) return;
+    shownFor.current = highlight;
+    if (pageSize) setPage(Math.floor(at / pageSize) + 1);
+    requestAnimationFrame(() => document.querySelector('[aria-current="true"][data-highlight]')?.scrollIntoView?.({ block: 'center' }));
+  }, [highlight, sorted, rowKey, pageSize]);
+  const mark = (row: T) => (highlight && rowKey(row) === highlight ? { 'aria-current': true as const, 'data-highlight': '' } : {});
+  const markClass = (row: T) => (highlight && rowKey(row) === highlight ? 'ring-2 ring-primary' : undefined);
   useEffect(() => { if (active >= shown.length) setActive(Math.max(0, shown.length - 1)); }, [shown.length, active]);
 
   const next = (header: string) => setSort(sort?.col !== header ? { col: header, dir: 'asc' } : sort.dir === 'asc' ? { col: header, dir: 'desc' } : null);
@@ -91,7 +105,7 @@ export function DataTable<T>({ label, rows, rowKey, columns, actions, actionsLab
         )}
         <ul aria-label={label} className="space-y-3">
           {shown.map((row) => (
-            <li key={rowKey(row)} className={clsx('card space-y-2 p-4', rowClass?.(row))}>
+            <li key={rowKey(row)} {...mark(row)} className={clsx('card space-y-2 p-4', rowClass?.(row), markClass(row))}>
               <dl className="space-y-1.5 text-sm">
                 {columns.map((c, i) => (
                   <div key={c.header} className={i === 0 ? '' : 'grid grid-cols-[7rem_minmax(0,1fr)] gap-2'}>
@@ -135,7 +149,7 @@ export function DataTable<T>({ label, rows, rowKey, columns, actions, actionsLab
           </thead>
           <tbody>
             {shown.map((row, i) => (
-              <tr key={rowKey(row)} data-row tabIndex={i === active ? 0 : -1} onFocus={(e) => { if (e.target === e.currentTarget) setActive(i); }} onKeyDown={(e) => onKey(e, i)} className={rowClass?.(row)}>
+              <tr key={rowKey(row)} data-row tabIndex={i === active ? 0 : -1} onFocus={(e) => { if (e.target === e.currentTarget) setActive(i); }} onKeyDown={(e) => onKey(e, i)} {...mark(row)} className={clsx(rowClass?.(row), markClass(row))}>
                 {columns.map((c) => <td key={c.header} className={clsx(c.numeric && 'text-right tabular-nums', c.nowrap && 'whitespace-nowrap', c.className)}>{c.cell(row)}</td>)}
                 {/* pinned to the right edge: the buttons are visible however wide the table gets */}
                 {actions && <td className="sticky right-0 bg-card"><div className="flex justify-end gap-2">{actions(row)}</div></td>}

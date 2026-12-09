@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import '@/i18n/audit';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ContractStatusBadge, MilestoneBody, MilestoneCounts, Timeline, Totals } from '@/components/contracts';
 import { OrderTimeline } from '@/components/OrderTimeline';
 import { OtpInput } from '@/components/OtpInput';
@@ -112,6 +112,7 @@ export function AdminApplications() {
 export function AdminPayments() {
   const { t } = useTranslation();
   const query = useAdminList<AdminPayment>('payments', '/admin/payments');
+  const [params] = useSearchParams();
   const act = useAct();
   const [rej, setRej] = useState<AdminPayment | null>(null);
   const [polled, setPolled] = useState<Record<string, number> | null>(null);
@@ -124,7 +125,7 @@ export function AdminPayments() {
       <PageHeader title={t('nav.payments')} sub={t('admin.paymentsHelp')} actions={poll} />
       {act.err && !rej && <Alert tone="danger">{act.err}</Alert>}
       {polled && <Alert tone="primary">{t('admin.gatewayPolled', { checked: num(polled.checked ?? 0), verified: num(polled.verified ?? 0), failed: num(polled.failed ?? 0), errors: num(polled.errors ?? 0) })}</Alert>}
-      <AdminTable query={query} empty={t('admin.empty.payments')} label={t('nav.payments')} rowKey={(p) => p.id} viewsKey="payments" find={(p) => `${p.trx_id ?? ''} ${p.method} ${p.order_no ?? ''} ${p.payer_name}`}
+      <AdminTable query={query} empty={t('admin.empty.payments')} label={t('nav.payments')} rowKey={(p) => p.id} highlight={params.get('item')} viewsKey="payments" find={(p) => `${p.trx_id ?? ''} ${p.method} ${p.order_no ?? ''} ${p.payer_name}`}
         columns={[
           { header: t('order.trxId'), cell: (p) => <><span className="break-all font-mono font-medium">{p.trx_id}</span>{p.earlier_rejections.length > 0 && <span className="block break-all pt-1 text-xs font-semibold text-warn">{t('admin.rejectedBefore', { trx: p.earlier_rejections.map((r) => r.trx_id ?? '—').join(', ') })}</span>}</> },
           { header: t('order.title'), cell: (p) => <>{p.order_id && p.order_no ? <Link className="font-mono font-medium text-primary underline-offset-2 hover:underline" to={`/admin/orders/${p.order_id}`}>{p.order_no}</Link> : '—'}<span className="block pt-1 text-xs text-muted-fg">{t('admin.payer')}: </span><span className="text-sm">{p.payer_name}</span></> },
@@ -145,6 +146,7 @@ export function AdminPayouts() {
   const { t } = useTranslation();
   const due = useAdminList<PayoutDue>('payouts-due', '/admin/payouts/due');
   const history = useAdminList<AdminPayout>('payouts', '/admin/payouts');
+  const [params] = useSearchParams();
   const [failing, setFailing] = useState<AdminPayout | null>(null);
   const [fail, setFail] = useState({ reason: '', code: '' });
   const failOk = fail.reason.trim().length >= 3 && fail.code.length === 6;
@@ -180,7 +182,7 @@ export function AdminPayouts() {
           actions={(d) => <Button size="sm" disabled={!d.receiver_number} onClick={() => open(d)}>{t('admin.markPaid')}</Button>} />
       </section>
       <section><h2 className="mb-3 font-semibold">{t('admin.payoutHistory')}</h2>
-        <AdminTable query={history} empty={t('admin.empty.payouts')} label={t('admin.payoutHistory')} rowKey={(p) => p.id}
+        <AdminTable query={history} empty={t('admin.empty.payouts')} label={t('admin.payoutHistory')} rowKey={(p) => p.id} highlight={params.get('item')}
           columns={[
             { header: t('common.date'), nowrap: true, cell: (p) => dateFmt(p.paid_at) },
             { header: t('admin.payee'), cell: (p) => <>{t(`admin.payeeKind.${p.payee_kind}`)} <span className="font-mono text-xs text-muted-fg">{p.payee_id.slice(0, 8)}</span></> },
@@ -346,7 +348,9 @@ function RefundPay({ r, onClose }: { r: Refund; onClose: () => void }) {
 
 export function AdminRefunds() {
   const { t } = useTranslation();
-  const [status, setStatus] = useState('pending_approval');
+  const [params] = useSearchParams();
+  // a link to one refund (?item=) shows every status, so the refund is in the list whatever its state
+  const [status, setStatus] = useState(() => (params.get('item') ? '' : 'pending_approval'));
   const query = useAdminList<Refund>('refunds', '/admin/refunds', { status: status || undefined });
   const act = useAct();
   const [paying, setPaying] = useState<Refund | null>(null);
@@ -356,7 +360,7 @@ export function AdminRefunds() {
     <div>
       <PageHeader title={t('nav.refunds')} actions={<Select className="!w-56" aria-label={t('common.status')} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('common.all')}</option>{statuses.map((s) => <option key={s} value={s}>{t(`order.refundStatus.${s}`)}</option>)}</Select>} />
       {act.err && !rejecting && <Alert tone="danger">{act.err}</Alert>}
-      <AdminTable query={query} empty={t('admin.empty.refunds')} label={t('nav.refunds')} rowKey={(r) => r.id} find={(r) => `${r.reason} ${r.order_id}`}
+      <AdminTable query={query} empty={t('admin.empty.refunds')} label={t('nav.refunds')} rowKey={(r) => r.id} highlight={params.get('item')} find={(r) => `${r.reason} ${r.order_id}`}
         emptyAction={status ? <Button variant="secondary" onClick={() => setStatus('')}>{t('admin.showAll')}</Button> : undefined}
         columns={[
           { header: t('order.refundAmount'), numeric: true, cell: (r) => <b>{taka(r.buyer_amount)}</b> },
@@ -381,7 +385,7 @@ export function AdminRefunds() {
 // --------------------------------------------------------------- Reconciliation
 interface Recon {
   generated_at: string; ok: boolean; verified_payments: string; payouts_paid: string; refunds_paid: string; expected_escrow: string; escrow_balance: string;
-  balances_by_kind: Record<string, string>; issues: { code: string; ref: string | null; detail: string | null }[];
+  balances_by_kind: Record<string, string>; issues: { code: string; ref: string | null; detail: string | null; target: { type: string; id: string } | null }[];
 }
 
 export function AdminReconciliation() {
@@ -398,6 +402,10 @@ export function AdminReconciliation() {
     } catch (e) { setErr(errorMessage(e, t)); }
   };
   const sums = ['verified_payments', 'payouts_paid', 'refunds_paid', 'expected_escrow', 'escrow_balance'] as const;
+  // where each kind of record is shown (a ledger transaction or account has no page: shown as text)
+  const LINK: Record<string, (id: string) => string> = {
+    order: (id) => `/admin/orders/${id}`, payment: (id) => `/admin/payments?item=${id}`, payout: (id) => `/admin/payouts?item=${id}`, refund: (id) => `/admin/refunds?item=${id}`,
+  };
   return (
     <div>
       <PageHeader title={t('admin.recon.title')} sub={query.data && dateFmt(query.data.generated_at)} actions={<Button variant="secondary" onClick={download}>{t('admin.recon.export')}</Button>} />
@@ -406,14 +414,14 @@ export function AdminReconciliation() {
         {(r) => (
           <div className="space-y-6">
             <Alert tone={r.ok ? 'success' : 'danger'}>{t(r.ok ? 'admin.recon.ok' : 'admin.recon.bad')}</Alert>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">{sums.map((k) => <div key={k} className={`card p-4 ${k === 'escrow_balance' && r.escrow_balance !== r.expected_escrow ? 'ring-2 ring-danger' : ''}`}><dt className="text-xs text-muted-fg">{t(`admin.recon.${k}`)}</dt><dd className="text-xl font-bold tabular-nums">{taka(r[k])}</dd></div>)}</dl>
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">{sums.map((k) => <div key={k} className={`card p-4 ${k === 'escrow_balance' && r.escrow_balance !== r.expected_escrow ? 'ring-2 ring-danger' : ''}`}><dt className="text-xs text-muted-fg">{t(`admin.recon.${k}`)}</dt><dd className="text-xl font-bold tabular-nums">{taka(r[k])}</dd>{k === 'escrow_balance' && r.escrow_balance !== r.expected_escrow && <dd className="pt-1 text-xs font-semibold text-danger">{t('admin.recon.difference', { amount: taka(Number(r.escrow_balance) - Number(r.expected_escrow)) })}</dd>}</div>)}</dl>
             <section><h2 className="mb-3 font-semibold">{t('admin.recon.byKind')}</h2>
               <DataTable label={t('admin.recon.byKind')} actionsLabel={t('common.actions')} rows={Object.entries(r.balances_by_kind)} rowKey={([k]) => k}
                 columns={[{ header: t('common.name'), cell: ([k]) => t(`admin.account.${k}`, { defaultValue: k }) }, { header: t('admin.balance'), numeric: true, cell: ([, v]) => <b className={Number(v) < 0 ? 'text-danger' : ''}>{taka(v)}</b> }]} />
             </section>
             {!!r.issues.length && <section><h2 className="mb-3 font-semibold text-danger">{t('admin.recon.issues')}</h2>
               <DataTable label={t('admin.recon.issues')} actionsLabel={t('common.actions')} rows={r.issues} rowKey={(i) => `${i.code}-${i.ref}-${i.detail}`} rowClass={() => 'bg-danger/10'}
-                columns={[{ header: t('admin.recon.code'), cell: (i) => <span className="font-mono text-xs">{i.code}</span> }, { header: t('admin.recon.ref'), cell: (i) => <span className="break-all font-mono text-xs">{i.ref ?? '—'}</span> }, { header: t('common.details'), cell: (i) => <span className="text-xs">{i.detail ?? ''}</span> }]} />
+                columns={[{ header: t('admin.recon.code'), cell: (i) => <><span className="font-medium">{t(`admin.recon.issue.${i.code}`, { defaultValue: i.code })}</span><span className="block font-mono text-xs text-muted-fg">{i.code}</span></> }, { header: t('admin.recon.ref'), cell: (i) => (i.target && LINK[i.target.type] ? <Link className="break-all font-mono text-xs text-primary underline-offset-2 hover:underline" to={LINK[i.target.type](i.target.id)}>{i.ref ?? i.target.id}</Link> : <span className="break-all font-mono text-xs">{i.ref ?? '—'}</span>) }, { header: t('common.details'), cell: (i) => <span className="text-xs">{i.detail ?? ''}</span> }]} />
             </section>}
           </div>
         )}

@@ -327,7 +327,20 @@
       "issues": "অমিল",
       "export": "CSV ডাউনলোড",
       "code": "কোড",
-      "ref": "রেফারেন্স"
+      "ref": "রেফারেন্স",
+      "difference": "পার্থক্য {{amount}}",
+      "issue": {
+        "unbalanced_transaction": "একটি লেজার লেনদেনে ডেবিট-ক্রেডিট মেলে না",
+        "ledger_unbalanced": "লেজারের মোট ডেবিট ও ক্রেডিট আলাদা",
+        "negative_balance": "একটি হিসাব শূন্যের নিচে",
+        "escrow_mismatch": "এসক্রো টাকার রেকর্ডের সাথে মেলে না",
+        "payment_not_posted": "যাচাই করা একটি পেমেন্ট লেজারে নেই",
+        "payout_not_posted": "পাঠানো একটি পেআউট লেজারে নেই",
+        "payout_reversal_not_posted": "না-পৌঁছানো পেআউট লেজারে ফেরত দেখানো হয়নি",
+        "refund_not_posted": "একটি রিফান্ড লেজারে নেই",
+        "finished_order_holds_money": "শেষ হওয়া একটি অর্ডারে এখনও টাকা জমা",
+        "cancelled_order_without_refund": "বাতিল অর্ডারে টাকা জমা, কিন্তু রিফান্ড খোলা নেই"
+      }
     },
     "account": {
       "platform_escrow": "প্ল্যাটফর্ম ওয়ালেট",

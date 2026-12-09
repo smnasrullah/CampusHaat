@@ -327,7 +327,20 @@
       "issues": "Discrepancies",
       "export": "Download CSV",
       "code": "Code",
-      "ref": "Reference"
+      "ref": "Reference",
+      "difference": "Difference {{amount}}",
+      "issue": {
+        "unbalanced_transaction": "A ledger transaction does not balance",
+        "ledger_unbalanced": "The ledger's debits and credits differ",
+        "negative_balance": "An account is below zero",
+        "escrow_mismatch": "Escrow does not match the money records",
+        "payment_not_posted": "A verified payment is missing from the ledger",
+        "payout_not_posted": "A paid payout is missing from the ledger",
+        "payout_reversal_not_posted": "A payout marked not received was not reversed in the ledger",
+        "refund_not_posted": "A refund is missing from the ledger",
+        "finished_order_holds_money": "A finished order still holds money",
+        "cancelled_order_without_refund": "A cancelled order holds money with no refund open"
+      }
     },
     "account": {
       "platform_escrow": "Platform wallets",
