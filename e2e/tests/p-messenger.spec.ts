@@ -96,6 +96,26 @@ test('written offline: the messages wait, then each goes exactly once, in order,
   expect(posts).toHaveLength(2);
 });
 
+test('the live socket refused on every try (Phase 24): no connection line, and replies still arrive by polling', async ({ actors }) => {
+  actors.allow(/^console WebSocket connection to .* failed/, 'the live socket is refused on purpose');
+  const mina = await actors.user('Mina');
+  const rafi = await actors.user('Rafi');
+  const conv = await json<{ id: string }>(mina.api.post('/conversations', { other_user_id: rafi.id, first_message: 'Hello from the library' }));
+  expect((await rafi.api.post(`/conversations/${conv.id}/request/accept`, {})).ok()).toBe(true);
+  // what a host that cannot upgrade does to every socket (the Vercel rewrite answered 404); HTTP is untouched
+  let refused = 0;
+  await mina.page.routeWebSocket(/\/api\/v1\/ws$/, (ws) => { refused += 1; void ws.close({ code: 1011, reason: 'no upgrade here' }); });
+  await mina.page.goto(`/app/messages?c=${conv.id}`);
+  await expect(log(mina.page).getByText('Hello from the library', { exact: true })).toBeVisible();
+  await expect.poll(() => refused).toBeGreaterThan(0);
+
+  await json(rafi.api.post(`/conversations/${conv.id}/messages`, { body: 'Polled, not pushed' }));
+  await expect(log(mina.page).getByText('Polled, not pushed')).toBeVisible({ timeout: 15_000 });
+  await expect(mina.page.locator('[data-live-paused]')).toBeAttached();
+  await mina.page.waitForTimeout(5000);
+  await expect(mina.page.locator('[data-connection]')).toHaveCount(0); // never "Reconnecting…", never any line
+});
+
 test('screenshots of the messenger, no console errors, nothing scrolls sideways', async ({ actors, admin }) => {
   const folder = process.env.E2E_SHOTS;
   test.skip(!folder, 'set E2E_SHOTS to a folder');

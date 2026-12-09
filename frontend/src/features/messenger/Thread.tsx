@@ -26,7 +26,19 @@ import { canEditMessage, isMuted, MAX_REPORT_MESSAGES, withDays } from './util';
 const contextPath: Partial<Record<Conversation['kind'], (id: string) => string>> = {
   listing: (id) => `/listing/${id}`, order: (id) => `/app/orders/${id}`, posting: (id) => `/jobs/${id}`, contract: (id) => `/app/contracts/${id}`,
 };
-const MUTE_OPTIONS = [{ key: 'mute1h', hours: 1 }, { key: 'mute8h', hours: 8 }, { key: 'mute1w', hours: 24 * 7 }, { key: 'muteForever', hours: 24 * 365 }] as const;
+/** the live socket has been away this long before the header says "live updates paused" (the thread polls meanwhile) */
+const PAUSED_AFTER_MS = 5000;
+function useLater(on: boolean, ms: number): boolean {
+  const [later, setLater] = useState(false);
+  useEffect(() => {
+    if (!on) { setLater(false); return; }
+    const t = setTimeout(() => setLater(true), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return on && later;
+}
+
+const MUTE_OPTIONS =[{ key: 'mute1h', hours: 1 }, { key: 'mute8h', hours: 8 }, { key: 'mute1w', hours: 24 * 7 }, { key: 'muteForever', hours: 24 * 365 }] as const;
 
 function MuteMenu({ conv }: { conv: Conversation }) {
   const { t } = useTranslation();
@@ -75,6 +87,7 @@ export function Thread({ conv, admin = false, onBack, quickReplies, compact = fa
   const shopReplies = useShopReplies(me.account_type === 'shop' && conv.kind === 'order');
   const qc = useQueryClient();
   const { connected, typingIn, sendTyping } = useLive();
+  const paused = useLater(!connected, PAUSED_AFTER_MS); // a socket still connecting is not worth a dot
   const animate = useEffectsEnabled();
   const key = msgsKey(conv.id, admin);
   const base = admin ? `/admin/support/${conv.id}` : `/conversations/${conv.id}`;
@@ -109,7 +122,7 @@ export function Thread({ conv, admin = false, onBack, quickReplies, compact = fa
     },
     getNextPageParam: (last) => (last.more ? last.items[0]?.seq : undefined),
     refetchOnMount: 'always',
-    refetchInterval: connected ? false : 10_000, // live socket down: poll
+    refetchInterval: connected ? false : 5_000, // live socket down: poll (only while the tab is visible)
   });
   const unsent = useOutbox();
   const server = useMemo(() => flatten(history.data as MessagePages | undefined), [history.data]);
@@ -240,7 +253,15 @@ export function Thread({ conv, admin = false, onBack, quickReplies, compact = fa
         <button type="button" className={clsx('icon-btn', !compact && 'md:hidden')} onClick={onBack} aria-label={t('common.back')}><ArrowLeft className="h-5 w-5" aria-hidden /></button>
         <Avatar name={title} src={conv.participants.length === 1 ? conv.participants[0].avatar_url : null} size={40} className="ml-1" />
         <div className="min-w-0 flex-1 px-2">
-          <h2 className="truncate font-semibold">{title}</h2>
+          <h2 className="flex items-center gap-1.5 font-semibold">
+            <span className="truncate">{title}</span>
+            {paused && (
+              <span data-live-paused className="inline-flex shrink-0 items-center" title={t('chat.livePaused')}>
+                <span className="h-2 w-2 rounded-full bg-muted-fg/60" aria-hidden />
+                <span className="sr-only">{t('chat.livePaused')}</span>
+              </span>
+            )}
+          </h2>
           <p className="truncate text-xs text-muted-fg" aria-live="polite">
             {status}
             {conv.context_label && <>{status ? ' · ' : ''}{link ? <Link to={link} className="text-primary underline-offset-2 hover:underline">{conv.context_label}</Link> : conv.context_label}</>}

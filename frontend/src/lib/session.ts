@@ -17,7 +17,12 @@ export async function loadMe(): Promise<Me | null> {
 /** Called once on app start: use the httpOnly refresh cookie to restore the session silently. */
 export async function bootstrapSession(): Promise<void> {
   try {
-    const t = await refreshSession();
+    let t = await refreshSession();
+    if (!t && serverStatus.checking()) {
+      // nobody answered (a sleeping host takes up to a minute): the cookie is still good, so ask again once it does
+      await serverStatus.settled();
+      if (serverStatus.phase() === 'ok') t = await refreshSession();
+    }
     if (t) await loadMe();
   } finally {
     // while the server is gone we do not know who this is: keep waiting, so no page jumps to the login screen

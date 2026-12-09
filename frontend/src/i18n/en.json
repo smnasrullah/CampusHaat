@@ -1085,6 +1085,7 @@
     "stepUpHint": "For your safety, confirm with one of your ways of verifying."
   },
   "chat": {
+    "livePaused": "Live updates paused. New messages still arrive every few seconds.",
     "online": "Online",
     "offline": "Offline",
     "typing": "{{name}} is typing…",
@@ -1421,7 +1422,7 @@
   },
   "conn": {
     "offline": "You are offline. Messages will send when you are back.",
-    "reconnecting": "Reconnecting…",
+    "waking": "The server is waking up. This can take up to a minute…",
     "back": "Back online"
   },
   "pwa": {

@@ -8,7 +8,6 @@ import { useAuth } from '@/store/auth';
 import { api, refreshSession, type Conversation } from './api';
 import { applyDelete, applyEdit, lastSeq, msgsKey, outbox, upsertMessage, type MessagePages } from './chatCache';
 import { flushOutbox, stopOutbox } from './chatSend';
-import { connection } from './connection';
 import { showDesktop } from './desktopNotify';
 import { resyncPush } from './push';
 import { createLiveSocket, type ChatMessage, type LiveEvent } from './socket';
@@ -169,7 +168,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       getTicket: async () => (await api.post<{ ticket: string }>('/ws/ticket')).data.ticket,
       refresh: refreshSession,
       onEvent,
-      onStatus: (up) => { setConnected(up); connection.setSocket(up ? 'open' : 'down'); },
+      onStatus: setConnected, // never the connection line: a socket that is down while HTTP works only means polling
     });
     void resyncPush(userId).catch(() => {});
     return () => {
@@ -180,7 +179,6 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       timers.forEach(clearTimeout);
       stopOutbox();
       outbox.clear();
-      connection.setSocket('idle');
       setConnected(false);
       setTyping({});
     };

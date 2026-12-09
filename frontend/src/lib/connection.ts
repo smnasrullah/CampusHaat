@@ -1,26 +1,17 @@
-/** Is the app connected? The browser's online flag plus the live socket (lib/realtime.tsx reports it here).
- *  components/ConnectionBanner.tsx says it: offline, reconnecting, then "back online" for a moment. */
+/** Is the app connected? Two signals only: the browser's online flag and whether the HTTP API answers
+ *  (lib/serverStatus.ts). components/ConnectionBanner.tsx says it: offline, server waking up, then "back online".
+ *
+ *  The live socket is deliberately NOT a signal here. When it cannot connect but HTTP works, nothing is wrong for the
+ *  user: the app polls instead (lib/realtime.tsx) and the messenger shows a quiet "live updates paused" dot. Phase 24:
+ *  a socket that could never open on the hosted site kept this line on "Reconnecting…" while every page loaded fine. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { serverStatus } from './serverStatus';
 
-/** idle: no socket wanted (signed out); open: connected; down: lost, the socket is trying again */
-export type SocketState = 'idle' | 'open' | 'down';
-export type Connection = 'online' | 'offline' | 'reconnecting' | 'back';
+export type Connection = 'online' | 'offline' | 'waking' | 'back';
 
-/** a socket blip shorter than this (a deploy, a proxy timeout) is not worth a banner */
-export const RECONNECTING_AFTER_MS = 2000;
+/** a problem that clears is still shown this long, so a flapping connection does not flicker */
+export const HIDE_AFTER_MS = 1000;
 export const BACK_SHOWN_MS = 3000;
-
-let socket: SocketState = 'idle';
-const listeners = new Set<() => void>();
-export const connection = {
-  socket: () => socket,
-  setSocket(next: SocketState) {
-    if (socket === next) return;
-    socket = next;
-    listeners.forEach((l) => l());
-  },
-  subscribe: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; },
-};
 
 const subscribeOnline = (l: () => void) => {
   addEventListener('online', l);
@@ -28,31 +19,37 @@ const subscribeOnline = (l: () => void) => {
   return () => { removeEventListener('online', l); removeEventListener('offline', l); };
 };
 
+type Trouble = 'offline' | 'waking' | null;
+
 export function useConnection(): Connection {
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
-  const sock = useSyncExternalStore(connection.subscribe, connection.socket);
-  const [slow, setSlow] = useState(false);
+  const api = useSyncExternalStore(serverStatus.subscribe, serverStatus.phase);
+  const now: Trouble = !online ? 'offline' : api !== 'ok' ? 'waking' : null;
+  const [shown, setShown] = useState<Trouble>(now);
   const [back, setBack] = useState(false);
   const troubled = useRef(false); // something was wrong and said so: say when it is right again
 
   useEffect(() => {
-    if (!online || sock !== 'down') { setSlow(false); return; }
-    if (troubled.current) { setSlow(true); return; } // just back from offline: the socket is the next thing to wait for
-    const t = setTimeout(() => setSlow(true), RECONNECTING_AFTER_MS);
-    return () => clearTimeout(t);
-  }, [online, sock]);
-
-  const bad = !online || slow;
-  useEffect(() => {
-    if (bad) { troubled.current = true; setBack(false); return; }
+    if (now) {
+      troubled.current = true;
+      setBack(false);
+      setShown(now);
+      return;
+    }
     if (!troubled.current) return;
-    troubled.current = false;
-    setBack(true);
+    const hide = setTimeout(() => {
+      troubled.current = false;
+      setShown(null);
+      setBack(true);
+    }, HIDE_AFTER_MS);
+    return () => clearTimeout(hide);
+  }, [now]);
+
+  useEffect(() => {
+    if (!back) return;
     const t = setTimeout(() => setBack(false), BACK_SHOWN_MS);
     return () => clearTimeout(t);
-  }, [bad]);
+  }, [back]);
 
-  if (!online) return 'offline';
-  if (slow) return 'reconnecting';
-  return back ? 'back' : 'online';
+  return now ?? shown ?? (back ? 'back' : 'online');
 }
