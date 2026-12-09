@@ -55,6 +55,7 @@ from app.models.enums import (
     SupportReportStatus,
 )
 from app.schemas.api import (
+    AdminCodeIn,
     BlockIn,
     ContractResolveIn,
     ContractSummaryOut,
@@ -103,7 +104,7 @@ from app.services import payouts as payouts_svc
 from app.services import reconciliation as recon
 from app.services import refunds as refunds_svc
 from app.services import recovery as recovery_svc
-from app.services.accounts import require_totp, revoke_all, short_device
+from app.services.accounts import require_totp, revoke_all, short_device, step_up_if_admin_target
 from app.services.common import notify, user_email, user_phone
 from app.services.verification import claims as claims_svc
 
@@ -179,6 +180,7 @@ async def block_user(user_id: uuid.UUID, body: BlockIn, db: DB, admin: AdminUser
         raise not_found("user_not_found")
     if u.id == admin.id:
         raise bad_request("cannot_block_self")
+    await step_up_if_admin_target(db, admin, u, body.totp_code, request)
     u.status = AccountStatus.BLOCKED if body.status == "blocked" else AccountStatus.SUSPENDED
     u.blocked_reason = body.reason
     await revoke_all(db, u.id, "admin_block")
@@ -187,10 +189,11 @@ async def block_user(user_id: uuid.UUID, body: BlockIn, db: DB, admin: AdminUser
 
 
 @router.post("/users/{user_id}/unblock")
-async def unblock_user(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+async def unblock_user(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, body: AdminCodeIn | None = None):
     u = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
     if u is None:
         raise not_found("user_not_found")
+    await step_up_if_admin_target(db, admin, u, body and body.totp_code, request)
     # a user / admin account goes back to ACTIVE; a delivery / shop account only if an approved NID exists, else it
     # waits for its NID again
     approved = (await db.execute(select(KycSubmission.id).where(KycSubmission.user_id == u.id, KycSubmission.status == KycStatus.APPROVED))).first()
@@ -323,10 +326,11 @@ async def kyc_reject(kyc_id: uuid.UUID, body: RejectIn, db: DB, admin: AdminUser
 
 
 @router.post("/users/{user_id}/reopen")
-async def reopen_account(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+async def reopen_account(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, body: AdminCodeIn | None = None):
     u = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
     if u is None or u.status != AccountStatus.CLOSED:
         raise bad_request("not_closed")
+    await step_up_if_admin_target(db, admin, u, body and body.totp_code, request)
     if u.needs_nid:  # delivery / shop: a fresh NID deadline
         u.status, u.blocked_reason = AccountStatus.PENDING_KYC, None
         u.kyc_deadline = utcnow() + timedelta(days=get_settings().kyc_grace_days)

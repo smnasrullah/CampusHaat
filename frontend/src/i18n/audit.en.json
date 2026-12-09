@@ -213,5 +213,8 @@
       "catalogue_import": "Imported shop items from a file",
       "insights_export": "Downloaded a shop report"
     }
+  },
+  "errors": {
+    "step_up_required": "Enter your authenticator code to do this."
   }
 }

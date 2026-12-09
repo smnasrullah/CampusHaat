@@ -204,3 +204,70 @@ async def test_other_accounts_keep_long_sessions(client, totp_clock):
     async with SessionLocal() as db:
         assert await session_still_valid(db, *ids[0]) is True
     assert (await client.post("/auth/refresh")).status_code == 200
+
+
+# ---------------------------------------------------------------- Task 4: acting on an admin needs the authenticator
+async def _user_row(user_id: str):
+    from app.models import User
+
+    async with SessionLocal() as db:
+        return (await db.execute(select(User).where(User.id == uuid.UUID(user_id)))).scalar_one()
+
+
+async def _set_status(user_id: str, status) -> None:
+    from app.models import User
+
+    async with SessionLocal() as db:
+        u = (await db.execute(select(User).where(User.id == uuid.UUID(user_id)))).scalar_one()
+        u.status = status
+        await db.commit()
+
+
+async def _audit_actions(actor_id: str) -> list[str]:
+    from app.models import AuditLog
+
+    async with SessionLocal() as db:
+        return list((await db.execute(select(AuditLog.action).where(AuditLog.actor_id == uuid.UUID(actor_id)))).scalars())
+
+
+async def test_blocking_an_admin_needs_the_authenticator(client, totp_clock):
+    from app.models.enums import AccountStatus
+
+    a = await make_admin(client, totp_clock, n=9000)
+    b = await make_admin(client, totp_clock, n=9001)
+    path, body = f"/admin/users/{b['id']}/block", {"reason": "Left the team"}
+    r = await client.post(path, json=body, headers=a["headers"])
+    assert (r.status_code, _code(r)) == (403, "step_up_required")
+    assert (await _user_row(b["id"])).status == AccountStatus.ACTIVE
+    r = await client.post(path, json=body | {"totp_code": "000000"}, headers=a["headers"])
+    assert (r.status_code, _code(r)) == (403, "invalid_code")
+    assert (await _user_row(b["id"])).status == AccountStatus.ACTIVE
+    assert (await _user_row(a["id"])).failed_logins == 1
+    assert "admin.step_up_failed" in await _audit_actions(a["id"])
+    r = await client.post(path, json=body | {"totp_code": next_code(totp_clock, a["secret"])}, headers=a["headers"])
+    assert r.status_code == 200 and r.json()["status"] == "blocked"
+
+
+@pytest.mark.parametrize("action,start", [("unblock", "BLOCKED"), ("reopen", "CLOSED")])
+async def test_unblocking_or_reopening_an_admin_needs_the_authenticator(client, totp_clock, action, start):
+    from app.models.enums import AccountStatus
+
+    a = await make_admin(client, totp_clock, n=9000)
+    b = await make_admin(client, totp_clock, n=9001)
+    await _set_status(b["id"], AccountStatus[start])
+    path = f"/admin/users/{b['id']}/{action}"
+    r = await client.post(path, headers=a["headers"])
+    assert (r.status_code, _code(r)) == (403, "step_up_required")
+    r = await client.post(path, json={"totp_code": "000000"}, headers=a["headers"])
+    assert (r.status_code, _code(r)) == (403, "invalid_code")
+    assert (await _user_row(b["id"])).status == AccountStatus[start]
+    r = await client.post(path, json={"totp_code": next_code(totp_clock, a["secret"])}, headers=a["headers"])
+    assert r.status_code == 200 and (await _user_row(b["id"])).status == AccountStatus.ACTIVE
+
+
+async def test_acting_on_other_accounts_needs_no_code(client, totp_clock):
+    member = await register(client, totp_clock)
+    a = await make_admin(client, totp_clock)
+    r = await client.post(f"/admin/users/{member['id']}/block", json={"reason": "Spam listings"}, headers=a["headers"])
+    assert r.status_code == 200
+    assert (await client.post(f"/admin/users/{member['id']}/unblock", headers=a["headers"])).status_code == 200

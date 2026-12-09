@@ -1130,7 +1130,13 @@ class CreateAdminIn(BaseModel):
     totp_code: str  # the *creating* admin re-authenticates with their own authenticator code
 
 
-class BlockIn(BaseModel):
+class AdminCodeIn(BaseModel):
+    """An admin's authenticator code, needed only when the action requires it (403 step_up_required without one)."""
+
+    totp_code: str | None = Field(default=None, min_length=6, max_length=8)
+
+
+class BlockIn(AdminCodeIn):
     reason: str = Field(min_length=3, max_length=500)
     status: str = Field(default="blocked", pattern="^(blocked|suspended)$")
 

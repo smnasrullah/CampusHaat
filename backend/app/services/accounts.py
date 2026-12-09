@@ -111,6 +111,17 @@ async def require_totp(db: AsyncSession, user: User, code: str, request: Request
     return await require_step_up(db, user, "totp", code, request, action)
 
 
+async def step_up_if_admin_target(db: AsyncSession, actor: User, target: User, code: str | None, request: Request) -> None:
+    """Acting on another admin account needs the actor's authenticator code (a stolen admin session alone cannot lock
+    the other admins out or let a blocked one back in). No-op for any other target. Call before anything changes:
+    a wrong code commits its strike and audit row."""
+    if not target.is_admin:
+        return
+    if not code:
+        raise forbidden("step_up_required")
+    await require_totp(db, actor, code, request, "admin.step_up_failed")
+
+
 def check_account_open(user: User) -> None:
     if user.status == AccountStatus.BLOCKED:
         raise forbidden("account_blocked", user.blocked_reason or "")
