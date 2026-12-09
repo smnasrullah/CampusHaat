@@ -1,6 +1,7 @@
 {
   "auditAction": {
     "admin": {
+      "audit_export": "Downloaded the audit log",
       "applications_viewed": "Role applications viewed",
       "kyc_queue_viewed": "NID queue viewed",
       "recovery_queue_viewed": "Recovery queue viewed",
@@ -228,5 +229,8 @@
     "body": "You will be signed out in a minute because nothing happened here for a while.",
     "stay": "Stay signed in",
     "signOut": "Sign out"
+  },
+  "adminAudit": {
+    "export": "Export CSV"
   }
 }

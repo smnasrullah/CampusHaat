@@ -1,14 +1,17 @@
 """Admin console API. Every mutating action is audit-logged."""
+import json
 import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import Select, func, or_, select
 
+from app.core import csvsafe
 from app.core.config import get_settings
 from app.core.deps import DB, AdminExportUser, AdminPiiUser, AdminUser, IdempotencyKey, audit
 from app.core.errors import bad_request, forbidden, not_found
@@ -873,13 +876,12 @@ async def publish_delivery_rules(body: DeliveryRuleIn, db: DB, admin: AdminUser,
     return {"version": latest + 1}
 
 
-@router.get("/audit-logs")
-async def audit_logs(
-    db: DB, admin: AdminUser, action: str | None = None, actor_id: uuid.UUID | None = None, target_type: str | None = Query(default=None, max_length=40),
-    since: datetime | None = None, until: datetime | None = None, limit: int = Query(100, le=500), offset: int = Query(0, ge=0, le=100_000),
-):
-    """Newest first. Filters combine; page with limit + offset (ask for one row more than shown to know whether there is a next page)."""
-    stmt = select(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id).limit(limit).offset(offset)
+def _audit_filter(
+    action: str | None = Query(default=None, max_length=80), actor_id: uuid.UUID | None = None,
+    target_type: str | None = Query(default=None, max_length=40), since: datetime | None = None, until: datetime | None = None,
+) -> Select:
+    """The audit-log filters, shared by the page and its CSV export. They combine; newest first."""
+    stmt = select(AuditLog).order_by(AuditLog.created_at.desc(), AuditLog.id)
     for col, val in ((AuditLog.action, action), (AuditLog.actor_id, actor_id), (AuditLog.target_type, target_type)):
         if val is not None and val != "":
             stmt = stmt.where(col == val)
@@ -887,4 +889,28 @@ async def audit_logs(
         stmt = stmt.where(AuditLog.created_at >= since)
     if until:
         stmt = stmt.where(AuditLog.created_at <= until)
+    return stmt
+
+
+AuditQuery = Annotated[Select, Depends(_audit_filter)]
+AUDIT_EXPORT_ROWS = 10_000
+
+
+@router.get("/audit-logs")
+async def audit_logs(db: DB, admin: AdminUser, stmt: AuditQuery, limit: int = Query(100, le=500), offset: int = Query(0, ge=0, le=100_000)):
+    """Newest first. Filters combine; page with limit + offset (ask for one row more than shown to know whether there is a next page)."""
+    stmt = stmt.limit(limit).offset(offset)
     return [{"id": str(a.id), "actor_id": str(a.actor_id) if a.actor_id else None, "action": a.action, "target": f"{a.target_type}:{a.target_id}", "ip": a.ip, "meta": a.meta, "at": a.created_at} for a in (await db.execute(stmt)).scalars()]
+
+
+@router.get("/audit-logs.csv")
+async def audit_logs_csv(db: DB, admin: AdminExportUser, request: Request, stmt: AuditQuery, action: str | None = Query(default=None, max_length=80)):
+    """The filtered log as CSV (newest first, at most AUDIT_EXPORT_ROWS rows). Holds IPs: never cached; the export is audited."""
+    rows = (await db.execute(stmt.limit(AUDIT_EXPORT_ROWS))).scalars().all()
+    body = csvsafe.write(
+        ("at", "actor_id", "action", "target", "ip", "meta"),
+        ((a.created_at.isoformat(), a.actor_id, a.action, f"{a.target_type}:{a.target_id}", a.ip, json.dumps(a.meta or {}, ensure_ascii=False, sort_keys=True, default=str)) for a in rows),
+    )
+    await audit(db, "admin.audit_export", admin, "audit_log", None, request, count=len(rows), filter_action=action)
+    return Response(body, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="audit-log-{utcnow():%Y-%m-%d}.csv"', "Cache-Control": "no-store"})

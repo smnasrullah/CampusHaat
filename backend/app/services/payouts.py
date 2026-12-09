@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
+from app.core.csvsafe import guard as _cell
 from app.core.errors import bad_request, forbidden, not_found
 from app.core.security import decrypt_str, encrypt_str, normalize_bd_phone
 from app.models import LedgerAccount, LedgerEntry, Payout, PayoutAccount, User
@@ -94,12 +95,6 @@ CSV_COLUMNS = ("payee_kind", "payee_id", "payee_name", "method", "receiver_numbe
 def local_number(e164: str) -> str:
     """+8801XXXXXXXXX -> 01XXXXXXXXX (the 11-digit form wallet apps and bulk-send sheets use)."""
     return "0" + e164[4:] if e164.startswith("+880") else e164
-
-
-def _cell(v: object) -> str:
-    """Spreadsheet-safe cell: a leading = + - @ (or tab / CR) would make Excel run it as a formula."""
-    s = "" if v is None else str(v)
-    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
 
 
 def due_csv(rows: list[dict]) -> str:

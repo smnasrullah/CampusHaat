@@ -329,3 +329,33 @@ async def test_large_payouts_need_the_authenticator(client, totp_clock, settings
         await db.commit()
     assert (await client.post("/admin/payouts", headers=h.ik(admin["headers"]), json=body("60.00"))).status_code == 201
     assert (await m.wallet(client, courier))["courier_balance"] == "0.00"
+
+
+# ---------------------------------------------------------------- Task 8: export the audit log
+def test_the_audit_log_has_no_write_routes():
+    assert [r for r in admin_routes_unfilled() if "audit-logs" in r[1] and r[0] != "GET"] == []
+
+
+async def test_the_audit_log_exports_what_the_filter_shows(client, totp_clock, settings):
+    import csv
+    import io
+    import json
+
+    member = await register(client, totp_clock)
+    admin = await make_admin(client, totp_clock)
+    r = await client.post(f"/admin/users/{member['id']}/block", json={"reason": "=HYPERLINK(\"x\")"}, headers=admin["headers"])
+    assert r.status_code == 200
+    assert (await client.get("/admin/stats", headers=admin["headers"])).status_code == 200
+    settings(rate_limit_enabled=True, admin_exports_per_hour=1)
+    r = await client.get("/admin/audit-logs.csv", params={"action": "admin.user_block"}, headers=admin["headers"])
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert r.headers["content-type"].startswith("text/csv") and "attachment" in r.headers["content-disposition"]
+    assert r.text.startswith("﻿")  # UTF-8 marker: spreadsheets show Bangla
+    rows = list(csv.reader(io.StringIO(r.text.removeprefix("﻿"))))
+    assert rows[0] == ["at", "actor_id", "action", "target", "ip", "meta"]
+    assert [row[2] for row in rows[1:]] == ["admin.user_block"]
+    assert rows[1][3] == f"user:{member['id']}" and rows[1][1] == admin["id"]
+    assert json.loads(rows[1][5]) == {"reason": "=HYPERLINK(\"x\")"}  # JSON: starts with "{", never a formula
+    assert "admin.audit_export" in await _audit_actions(admin["id"])
+    r = await client.get("/admin/audit-logs.csv", headers=admin["headers"])  # exports have their own limit
+    assert (r.status_code, _code(r)) == (429, "rate_limited")

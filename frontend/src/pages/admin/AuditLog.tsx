@@ -1,9 +1,12 @@
-import { Search } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import type { AxiosError } from 'axios';
+import { Download, Search } from 'lucide-react';
 import '@/i18n/audit';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Field, Input, LinkButton, PageHeader } from '@/components/ui';
+import { Alert, Button, Field, Input, LinkButton, PageHeader } from '@/components/ui';
 import { dateFmt } from '@/i18n';
+import { api, errorMessage } from '@/lib/api';
 import { AdminTable, useAdminList } from './shared';
 
 interface AuditRow { id: string; actor_id: string | null; action: string; target: string; ip: string | null; at: string }
@@ -25,13 +28,35 @@ export function AdminAudit() {
     ...(f.from && { since: `${f.from}T00:00:00Z` }), ...(f.to && { until: `${f.to}T23:59:59Z` }),
   };
   const query = useAdminList<AuditRow>('audit', '/admin/audit-logs', params);
+  const [exportErr, setExportErr] = useState('');
+  const exportCsv = useMutation({
+    mutationFn: async () => {
+      const { limit: _l, offset: _o, ...filters } = params;
+      return (await api.get<Blob>('/admin/audit-logs.csv', { params: filters, responseType: 'blob' })).data;
+    },
+    onSuccess: (blob) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    },
+    onError: async (e) => {
+      // a blob request gets its JSON error as a blob too: read it, so the admin sees why (the export limit, say)
+      const res = (e as AxiosError).response;
+      if (res?.data instanceof Blob) res.data = await res.data.text().then((s) => { try { return JSON.parse(s); } catch { return null; } });
+      setExportErr(errorMessage(e, t));
+    },
+  });
   const action = (a: string) => t(`auditAction.${a}`, { defaultValue: a });
   const apply = (e: FormEvent) => { e.preventDefault(); if (badActor) return; setF(draft); setOffset(0); };
   const set = (k: keyof Filters) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
   const full = (query.data?.length ?? 0) === PAGE;
   return (
     <div>
-      <PageHeader title={t('nav.audit')} />
+      <PageHeader title={t('nav.audit')} actions={<Button variant="secondary" loading={exportCsv.isPending} onClick={() => { setExportErr(''); exportCsv.mutate(); }}><Download className="h-4 w-4" aria-hidden />{t('adminAudit.export')}</Button>} />
+      {exportErr && <div className="mb-4"><Alert tone="danger">{exportErr}</Alert></div>}
       <form onSubmit={apply} className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6" aria-label={t('dash.audit.filters')}>
         <Field label={t('admin.action')}><Input value={draft.action} onChange={set('action')} placeholder="kyc_approve" maxLength={80} /></Field>
         <Field label={t('dash.audit.actor')} error={badActor ? t('dash.audit.actorBad') : undefined}><Input value={draft.actor} onChange={set('actor')} placeholder="UUID" maxLength={36} className="font-mono text-xs" /></Field>
