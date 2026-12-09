@@ -25,6 +25,7 @@ from app.core.security import (
     normalize_email,
 )
 from app.models import (
+    Area,
     AuditLog,
     Contract,
     DeliveryProfile,
@@ -276,6 +277,41 @@ async def kyc_queue(
     return out
 
 
+def _same_name(a: str, b: str) -> bool:
+    return " ".join(a.casefold().split()) == " ".join(b.casefold().split())
+
+
+async def _typed_account(db, u: User) -> dict:
+    """What the account typed when it signed up, to read beside the NID (admin-only: a courier's address)."""
+    def area(a: Area | None) -> dict | None:
+        return {"id": str(a.id), "name_en": a.name_en, "name_bn": a.name_bn} if a else None
+    if u.account_type == AccountType.DELIVERY:
+        dp, base = (await db.execute(
+            select(DeliveryProfile, Area).outerjoin(Area, Area.id == DeliveryProfile.base_area_id).where(DeliveryProfile.user_id == u.id)
+        )).one()
+        return {"vehicle": dp.vehicle.value, "address": dp.address, "base_area": area(base)}
+    shop, where = (await db.execute(select(Shop, Area).outerjoin(Area, Area.id == Shop.area_id).where(Shop.owner_id == u.id))).one()
+    return {"shop_name": shop.name, "address": shop.address, "area": area(where)}
+
+
+async def _nid_warnings(db, k: KycSubmission) -> list[dict]:
+    """The same NID on another account type (any state), or rejected before (any type, this person included).
+    Says where and how it stands, never the other submission's NID data or photos. One query."""
+    rows = (await db.execute(
+        select(KycSubmission, User.status).join(User, User.id == KycSubmission.user_id)
+        .where(KycSubmission.nid_idx == k.nid_idx, KycSubmission.id != k.id)
+        .where(or_(KycSubmission.account_type != k.account_type, KycSubmission.status == KycStatus.REJECTED))
+        .order_by(KycSubmission.created_at)
+    )).all()
+    return [
+        {
+            "kind": "rejected_before" if other.status == KycStatus.REJECTED else "other_type", "account_type": other.account_type.value,
+            "status": other.status.value, "submitted_at": other.created_at, "user_id": str(other.user_id), "account_status": state.value,
+        }
+        for other, state in rows
+    ]
+
+
 @router.get("/kyc/{kyc_id}")
 async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminPiiUser, request: Request):
     k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
@@ -286,6 +322,9 @@ async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminPiiUser, request: Re
     return {
         "id": str(k.id),
         "user": _user_row(u),
+        "account": await _typed_account(db, u),
+        "name_matches": _same_name(u.full_name, k.name_on_nid),
+        "warnings": await _nid_warnings(db, k),
         "nid": decrypt_str(k.nid_enc),
         "dob": decrypt_str(k.dob_enc),
         "name_on_nid": k.name_on_nid,

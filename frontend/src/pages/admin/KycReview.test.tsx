@@ -118,3 +118,20 @@ describe('queue filters', () => {
     await waitFor(() => expect(asked).toContain('decided'));
   });
 });
+
+describe('the review beside the NID', () => {
+  it('shows what the account typed beside the NID, a name mismatch and duplicate warnings', async () => {
+    server.use(http.get('*/api/v1/admin/kyc/:id', () => HttpResponse.json({
+      name_on_nid: 'Karim Hossain', nid: '1999999999999', dob: '2001-05-17', user: { full_name: 'Karim Shop', email: 'x@gmail.com', phone: '01700000000' }, files: {},
+      account: { shop_name: 'Karim Store', address: 'Road 7, Dhanmondi', area: { id: 'a1', name_en: 'Dhanmondi', name_bn: 'ধানমন্ডি' } },
+      name_matches: false,
+      warnings: [{ kind: 'other_type', account_type: 'delivery', status: 'approved', submitted_at: '2026-11-01T10:00:00Z', user_id: 'u9', account_status: 'blocked' }],
+    })));
+    renderApp(<AdminKyc />);
+    const review = await screen.findByRole('region', { name: 'Review NID' });
+    expect(await within(review).findByText('Karim Store')).toBeTruthy();
+    expect(within(review).getByText('Road 7, Dhanmondi')).toBeTruthy();
+    expect(within(review).getByText('Names differ')).toBeTruthy();
+    expect(within(review).getAllByRole('status').some((s) => /Delivery partner/.test(s.textContent ?? ''))).toBe(true);
+  });
+});

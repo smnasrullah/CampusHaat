@@ -12,6 +12,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Tabs } from '@/components/ui/Tabs';
 import { dateFmt } from '@/i18n';
 import { api } from '@/lib/api';
+import { useLocalName } from '@/lib/hooks';
 import { useIsWide } from '@/lib/useIsWide';
 import { ageLabel, useAct, useAdminList } from './shared';
 import { clsx } from 'clsx';
@@ -21,7 +22,15 @@ type View = 'pending' | 'decided';
 const TYPES = ['all', 'delivery', 'shop'] as const;
 const AGES = { all: 0, day: 24, days3: 72 } as const;
 type Age = keyof typeof AGES;
-interface KycFull { name_on_nid: string; nid: string; dob: string; user: { full_name: string; email: string; phone: string }; files: Record<string, string | null> }
+interface AreaName { id: string; name_en: string; name_bn: string | null }
+interface NidWarning { kind: 'other_type' | 'rejected_before'; account_type: string; status: string; submitted_at: string; user_id: string; account_status: string }
+interface KycFull {
+  name_on_nid: string; nid: string; dob: string; user: { full_name: string; email: string; phone: string }; files: Record<string, string | null>;
+  /** what the account typed at sign-up (delivery: vehicle, address, base area; shop: name, address, area) */
+  account?: { vehicle?: string; address?: string; base_area?: AreaName | null; shop_name?: string; area?: AreaName | null };
+  name_matches?: boolean;
+  warnings?: NidWarning[];
+}
 
 const ZOOMS = [1, 1.5, 2, 3];
 
@@ -59,6 +68,7 @@ function Review({ id, onDone, approveSignal }: { id: string; onDone: () => void;
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const act = useAct();
+  const localName = useLocalName();
   const d = useQuery({ queryKey: ['admin', 'kyc', id], queryFn: async () => (await api.get<KycFull>(`/admin/kyc/${id}`)).data, refetchInterval: false });
   useEffect(() => { setReason(''); }, [id]);
   const approve = () => act.mutate({ path: `/admin/kyc/${id}/approve` }, { onSuccess: onDone });
@@ -67,14 +77,33 @@ function Review({ id, onDone, approveSignal }: { id: string; onDone: () => void;
   const side: Record<string, string> = { front: t('kyc.front'), back: t('kyc.back'), selfie: t('kyc.selfie') };
   if (!d.data) return d.isError ? <ErrorState error={d.error} onRetry={() => void d.refetch()} /> : <Skeleton className="h-64" />;
   const x = d.data;
+  const a = x.account ?? {};
+  const typed: [string, string | undefined][] = [
+    [t('auth.fullName'), x.user.full_name],
+    ...(a.shop_name !== undefined ? [[t('admin.kycTyped.shopName'), a.shop_name] as [string, string]] : []),
+    ...(a.vehicle !== undefined ? [[t('admin.kycTyped.vehicle'), t(`delivery.vehicles.${a.vehicle}`, { defaultValue: a.vehicle })] as [string, string]] : []),
+    [t('admin.kycTyped.address'), a.address],
+    [t('admin.kycTyped.area'), localName(a.base_area ?? a.area) || undefined],
+    [t('auth.email'), x.user.email], [t('auth.phone'), x.user.phone],
+  ];
+  const onNid: [string, string][] = [[t('kyc.nameOnNid'), x.name_on_nid], [t('admin.nidNumber'), x.nid], [t('kyc.dob'), x.dob]];
+  const column = (title: string, items: [string, string | undefined][]) => (
+    <div className="min-w-0 space-y-2"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-fg">{title}</h3>
+      <dl className="space-y-2 text-sm">{items.filter(([, v]) => v).map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-muted-fg">{k}</dt><dd className="break-all font-medium">{v}</dd></div>)}</dl>
+    </div>
+  );
   return (
     <div data-kyc-review className="space-y-4">
+      {!!x.warnings?.length && (
+        <Alert tone="warn"><p className="font-semibold">{t('admin.nidWarn.title')}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">{x.warnings.map((w) => (
+            <li key={`${w.user_id}-${w.submitted_at}`}>{t(`admin.nidWarn.${w.kind}`, { type: t(`role.${w.account_type}`), status: t(`admin.kycStatus.${w.status}`, { defaultValue: w.status }), state: t(`account.${w.account_status}`, { defaultValue: w.account_status }), date: dateFmt(w.submitted_at) })}</li>
+          ))}</ul>
+        </Alert>
+      )}
+      {x.name_matches === false && <Badge tone="warn">{t('admin.kycTyped.namesDiffer')}</Badge>}
       {/* one column on phones: long email addresses and numbers never run into each other */}
-      <dl className="grid gap-3 text-sm sm:grid-cols-2">
-        {[[t('auth.fullName'), x.user.full_name], [t('kyc.nameOnNid'), x.name_on_nid], [t('admin.nidNumber'), x.nid], [t('kyc.dob'), x.dob], [t('auth.email'), x.user.email], [t('auth.phone'), x.user.phone]].map(([k, v]) => (
-          <div key={k} className="min-w-0"><dt className="text-muted-fg">{k}</dt><dd className="break-all font-medium">{v}</dd></div>
-        ))}
-      </dl>
+      <div className="grid gap-4 sm:grid-cols-2">{column(t('admin.kycTyped.typed'), typed)}{column(t('admin.kycTyped.onNid'), onNid)}</div>
       <div className="grid gap-3 xl:grid-cols-2">{['front', 'back', 'selfie'].map((k) => x.files[k] && <ZoomPhoto key={`${id}-${k}`} path={x.files[k]!} alt={side[k]} />)}</div>
       {act.err && <Alert tone="danger">{act.err}</Alert>}
       <Button loading={act.isPending} onClick={approve}>{t('common.approve')}</Button>

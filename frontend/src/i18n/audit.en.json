@@ -522,8 +522,23 @@
       "days3": "Over 3 days"
     },
     "kycStatus": {
+      "submitted": "Waiting for review",
       "approved": "Approved",
       "rejected": "Rejected"
+    },
+    "kycTyped": {
+      "typed": "Typed by the account",
+      "onNid": "On the NID",
+      "shopName": "Shop name",
+      "vehicle": "Vehicle",
+      "address": "Address",
+      "area": "Area",
+      "namesDiffer": "Names differ"
+    },
+    "nidWarn": {
+      "title": "This NID number was seen before",
+      "other_type": "On a {{type}} account: NID {{status}} on {{date}}, account {{state}}",
+      "rejected_before": "Rejected before on a {{type}} account ({{date}}), account {{state}}"
     }
   }
 }
