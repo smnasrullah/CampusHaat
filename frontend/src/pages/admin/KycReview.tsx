@@ -1,6 +1,7 @@
 /** The NID queue as a split view: the queue on the left, the person's form and photos on the right.
  *  Keys (when no field has focus): j / k move through the queue, a asks to approve, r goes to the reason, Esc closes.
  *  The photos come through the authenticated, no-store, audited endpoint as temporary object URLs: never a public URL. */
+import '@/i18n/audit';
 import '@/i18n/later';
 import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';

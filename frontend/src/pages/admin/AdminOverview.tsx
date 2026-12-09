@@ -1,3 +1,4 @@
+import '@/i18n/audit';
 import { BadgeCheck, BarChart3, CreditCard, Flag, Package, Users, Wallet } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';

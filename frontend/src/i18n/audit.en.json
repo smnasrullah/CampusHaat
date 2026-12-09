@@ -233,5 +233,251 @@
   },
   "adminAudit": {
     "export": "Export CSV"
+  },
+  "admin": {
+    "kycQueue": "NID verification queue",
+    "usersTitle": "Users",
+    "block": "Block",
+    "unblock": "Unblock",
+    "suspend": "Suspend",
+    "reopen": "Re-open",
+    "createAdminHelp": "Confirm with your own authenticator code. The new admin gets a one-time password.",
+    "yourCode": "Your authenticator code",
+    "tempPassword": "One-time password (shown once)",
+    "verifyPayment": "Verify",
+    "markPaid": "Record payout",
+    "receiver": "Send to",
+    "stats": {
+      "users": "Users",
+      "kyc_pending": "NID pending",
+      "role_applications_pending": "Applications",
+      "orders_total": "Orders",
+      "orders_active": "Active orders",
+      "payments_to_verify": "Payments to verify",
+      "payouts_pending": "Payees due this week",
+      "reports_open": "Open reports",
+      "recovery_pending": "Recoveries to review",
+      "refunds_pending": "Refunds to handle",
+      "contract_disputes": "Contract disputes",
+      "email_claims_pending": "Gmail claims to review",
+      "applications_pending": "Applications to approve"
+    },
+    "nidNumber": "NID",
+    "viewDocs": "Documents",
+    "rejectReason": "Reason for rejection",
+    "closedNote": "Rejecting closes the account.",
+    "resolve": "Resolve",
+    "dismiss": "Dismiss",
+    "recoveryQueue": "Account recovery requests",
+    "recoveryHelp": "Approve only if every check passed and nothing looks unusual. The owner then has 24 hours to cancel before it can be used.",
+    "factors": "Checks",
+    "factor": {
+      "email": "Email link",
+      "nid": "NID matches",
+      "password": "Password",
+      "account_open": "Account not blocked"
+    },
+    "accountAge": "Account created",
+    "requestedFrom": "Requested from",
+    "recentEvents": "Recent security events",
+    "payoutsDue": "Due this week",
+    "payoutsHelp": "Send each payee's balance to their wallet by bKash/Nagad, then record the transaction ID.",
+    "payoutHistory": "Recent payouts",
+    "downloadCsv": "Download CSV for bulk send",
+    "paymentsHelp": "Manual payments wait here for a transaction ID check. Online (API) payments confirm themselves; use the check button if one seems stuck.",
+    "gatewayPoll": "Check open online payments",
+    "gatewayPolled": "Checked {{checked}}: {{verified}} confirmed, {{failed}} given up, {{errors}} could not reach the provider.",
+    "refundGateway": "Refund through bKash",
+    "refundGatewayHelp": "This order was paid online, so the refund can go straight back to the wallet that paid.",
+    "refundManualFallback": "Or send it by hand and record the transaction ID below.",
+    "payee": "Payee",
+    "balance": "Balance",
+    "noWallet": "No wallet saved yet",
+    "purpose": {
+      "delivery_fee": "Delivery fee",
+      "order": "Item + delivery (escrow)"
+    },
+    "refunds": "Refunds",
+    "proposeRefund": "Refund",
+    "itemRefund": "Item price to refund (৳)",
+    "feeBearer": "Who bears the delivery fee?",
+    "bearer": {
+      "buyer": "Buyer (fee not refunded, courier paid)",
+      "courier": "Courier (fee refunded, courier not paid)",
+      "seller": "Seller (fee refunded, charged to seller)",
+      "platform": "CampusHaat (fee refunded, courier paid)"
+    },
+    "refundHelp": "Approving settles all money held for the order: the refund goes to the buyer, the rest to the seller and courier.",
+    "completeOrder": "Reject dispute (complete)",
+    "sendRefund": "Record refund sent",
+    "recon": {
+      "title": "Reconciliation",
+      "ok": "Books balance. Ledger matches payments, payouts and refunds.",
+      "bad": "Discrepancies found. Stop payouts until they are explained.",
+      "verified_payments": "Verified payments in",
+      "payouts_paid": "Payouts sent",
+      "refunds_paid": "Refunds sent",
+      "expected_escrow": "Should be in platform wallets",
+      "escrow_balance": "Ledger says in platform wallets",
+      "byKind": "Balances",
+      "issues": "Discrepancies",
+      "export": "Download CSV",
+      "code": "Code",
+      "ref": "Reference"
+    },
+    "account": {
+      "platform_escrow": "Platform wallets",
+      "buyer_funds": "Held for orders",
+      "courier_payable": "Owed to couriers",
+      "seller_payable": "Owed to sellers",
+      "refunds": "Refunds owed",
+      "platform_revenue": "Commission",
+      "platform_expense": "Refunds borne by CampusHaat"
+    },
+    "done": "Done",
+    "action": "Action",
+    "target": "Target",
+    "address": "Address",
+    "requestedRole": "Applying as",
+    "filterRows": "Filter this list",
+    "searchUsers": "Search users",
+    "rowCount": "Rows: {{n}}",
+    "showAll": "Show all",
+    "reasonHint": "At least 3 characters.",
+    "kycReview": "Review NID",
+    "recoveryReview": "Review recovery request",
+    "rejectApplication": "Reject application",
+    "rejectPayment": "Reject payment",
+    "rejectRefund": "Reject refund",
+    "blockUser": "Block user",
+    "rulesHelp": "Publishing makes a new version. Delivery partners must accept it before sending offers.",
+    "titleEn": "Title (English)",
+    "titleBn": "Title (Bangla)",
+    "rulesEn": "Rules (English)",
+    "rulesBn": "Rules (Bangla)",
+    "publishRules": "Publish rules",
+    "targetType": {
+      "user": "User",
+      "listing": "Listing",
+      "order": "Order",
+      "posting": "Job post",
+      "message": "Message",
+      "delivery": "Delivery",
+      "shop": "Shop"
+    },
+    "empty": {
+      "kyc": "No NID waiting for review",
+      "recovery": "No recovery requests",
+      "applications": "No applications waiting",
+      "payments": "No payments to verify",
+      "payoutsDue": "Nobody is due a payout",
+      "payouts": "No payouts yet",
+      "refunds": "No refunds with this status",
+      "reports": "No open reports",
+      "disputes": "No disputed contracts",
+      "audit": "The log is empty"
+    },
+    "verification": {
+      "open": "Verification",
+      "title": "Verification: {{name}}",
+      "via": "Verified at sign-up with",
+      "email": "Gmail address verified",
+      "emailNo": "Not verified",
+      "removedOn": "Removed {{date}}",
+      "none": "No way of verifying is set up.",
+      "resetHelp": "Only for a person who lost every way of verifying: a delivery or shop account needs its NID approved first; check a student or teacher another way. They set up a new method at their next sign-in.",
+      "reset": "Reset ways of verifying",
+      "resetWarn": "This removes every way of verifying and all backup codes, and logs the person out everywhere.",
+      "resetConfirm": "Reset now",
+      "resetDone": "Reset done. Account status: {{status}}."
+    },
+    "claims": {
+      "title": "Gmail claims",
+      "sub": "Someone proved with a code that they own a Gmail address another, unverified account holds.",
+      "empty": "No claims here",
+      "holder": "Account holding the address",
+      "openBusiness": "Has open orders, contracts, postings or money",
+      "status": {
+        "pending_admin": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "approveTitle": "Approve the claim?",
+      "approveWarn": "This releases the address and closes the account holding it. That account is logged out everywhere.",
+      "approveConfirm": "Approve and close the account",
+      "reject": "Reject claim"
+    },
+    "applicationsSub": "Delivery and shop accounts. Approve the NID first, then the account.",
+    "nidStep": "NID",
+    "reported": {
+      "help": "These messages are encrypted. Give the reason you need to read them: it is written to the audit log with your name.",
+      "reason": "Reason",
+      "reasonHint": "3 to 200 characters",
+      "open": "Open messages",
+      "editedFrom": "edited from: {{text}}"
+    },
+    "kycApproveAsk": "Approve {{name}}?",
+    "kycKeys": "j / k: next or previous · a: approve · r: reason to reject",
+    "kycPick": "Pick someone from the queue to review.",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomFit": "Fit to the frame",
+    "support": {
+      "sub": "Chats people started with “Message CampusHaat Admin”. Opening a chat is written to the audit log.",
+      "waitingCount": "{{n}} waiting for an answer",
+      "empty": "No support chats yet",
+      "pick": "Choose a chat to read and answer",
+      "waiting": "Waiting",
+      "tabChats": "Chats",
+      "tabReports": "Reports",
+      "reports": {
+        "sub": "Sent with “Report to admin”. The list shows no text: opening a report reads its chat, and that is written to the audit log.",
+        "waitingCount": "{{n}} open",
+        "empty": "No reports here",
+        "pick": "Choose a report to read and answer",
+        "all": "All",
+        "mine": "Mine",
+        "unassigned": "Unassigned",
+        "status": {
+          "open": "Open",
+          "in_progress": "In progress",
+          "resolved": "Resolved"
+        },
+        "statusLabel": "Status",
+        "assignee": "Assigned to",
+        "nobody": "Nobody yet",
+        "assignToMe": "Assign to me",
+        "unassign": "Remove",
+        "resolve": "Mark resolved",
+        "reopen": "Reopen",
+        "updated": "Report updated",
+        "list": "Reports"
+      },
+      "quick": {
+        "items": {
+          "received": {
+            "title": "Received",
+            "text": "Thank you for telling us. We have your report and are looking into it."
+          },
+          "moreInfo": {
+            "title": "Need details",
+            "text": "Could you send a screenshot, the order number and the time it happened?"
+          },
+          "payment": {
+            "title": "Payment check",
+            "text": "We are checking your payment. Please do not pay again until we reply."
+          },
+          "fixed": {
+            "title": "Fixed",
+            "text": "This is fixed now. Please try again and tell us if it still happens."
+          },
+          "closing": {
+            "title": "Closing",
+            "text": "We are closing this report. Write here any time if it happens again."
+          }
+        }
+      }
+    }
   }
 }

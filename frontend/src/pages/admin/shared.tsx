@@ -1,5 +1,6 @@
 /** Pieces every admin page uses: the polled list, actions (with idempotency for money), the filtered table and
  *  the "give a reason" dialog. */
+import '@/i18n/audit';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';

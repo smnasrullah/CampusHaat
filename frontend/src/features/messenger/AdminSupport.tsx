@@ -1,3 +1,4 @@
+import '@/i18n/audit';
 import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { useMemo } from 'react';
