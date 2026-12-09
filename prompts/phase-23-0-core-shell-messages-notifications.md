@@ -1,0 +1,25 @@
+# Phase 23-0 — Shared core: nav shell, message icon + quick messenger, notifications that navigate, message status, connectivity
+**Model:** Opus 5.5 or Fable 5.2 for backend (notification targets, receipts, WebSocket events, privacy); Sonnet 5.5 for the UI parts
+**Prerequisite:** Phases 13–20 merged (account types, encrypted messenger, footer). Branch `feat/core-shell`. Do this BEFORE the four role prompts (23-1 … 23-4).
+**Skills:** `frontend-design`, `webapp-testing`, `superpowers` (systematic-debugging, code-review, verification-before-completion)
+
+## Role
+Principal full-stack engineer building the shared foundation every account type (user, delivery, shop, admin) will use. Role prompts 23-1…23-4 only configure it.
+
+## Goal
+1. Remove "Take a tour" completely (button, overlay, code, i18n keys, localStorage, tests, docs). Keep the "How it works" page.
+2. A **config-driven `<AppShell>`** used by all four layouts: top bar = logo · global search / command palette (`Ctrl/⌘ K`) · **primary feature links** for the account type · **Messages icon with unread badge** · **Notifications bell with unread badge** · theme menu · language · account menu; **left drawer ("All features")** listing every feature of the account type in groups, with icons, badges, active highlight, search/filter, collapsible groups, keyboard navigation; mobile = bottom "More" sheet. Each role only supplies a config object (`navConfig[accountType] = { primary: [...], groups: [...] }`) — no per-role copies of the shell. Badge: number (99+ cap), animated on change, accessible label.
+3. **Messages icon = quick messenger popover** (anchored, mobile = sheet): recent conversations (initial/avatar, name, account-type tag, preview, time, unread dot), **find a person by name and start a message** (first contact = message request per Phase 19 rules), **inline composer to send and reply without leaving the page**, "Open full messenger". Opening a conversation marks visible messages read.
+4. **Notifications that navigate:** each notification stores `type`, title/body (bn+en keys + params), `target` (route + entity id, validated by a server-side **target registry** so only allowed same-origin routes are possible), `read_at`, `created_at` (migration + safe backfill). Click → navigate to the exact place, highlight the item, **mark read** (optimistic + `PATCH /notifications/{id}/read`); target gone / access lost → friendly "no longer available" page and still mark read. Mark all read, unread filter, grouped by day, infinite scroll, per-type preferences, clear. Live unread counts (WebSocket, polling fallback, `BroadcastChannel` across tabs); message notifications coalesced per conversation.
+5. **Message status:** sending (clock) → sent (✓) → delivered (✓✓) → seen (✓✓ accent) → failed (⚠ Retry/Delete); `client_msg_id` idempotency; backend `delivered_at/read_at` per member, WS events `message.delivered`/`message.read`, mark-range-read endpoint. "Seen 14:32" on tap. **Read-receipt, typing and last-seen privacy toggles** (off = neither send nor see, like WhatsApp). Encryption from Phase 19-2 unchanged; receipts carry no plaintext.
+6. **Connection status:** slim indicator/banner from `navigator.onLine` + WebSocket heartbeat: "Offline — messages will send when you're back" / "Reconnecting…" / "Back online". Offline queue (IndexedDB/in-memory), ordered auto-send on reconnect with backoff and dedupe, clear failure UI.
+7. Shared **Settings** skeleton (profile, security/2FA methods, sessions/devices, notification + privacy preferences, language/theme) that role prompts extend.
+
+## Tests
+Nav config per account type; badges; popover send/reply; drawer search; tour grep test (no remnants); notification click→navigate→read (Playwright); target-registry rejects external/unknown routes; IDOR on notifications/receipts; sending→sent→delivered→seen; privacy toggle hides receipts both ways; offline queue sends exactly once (`context.setOffline`); axe 0 serious/critical.
+
+## Done when
+All four layouts render from `navConfig`; message icon + notification bell work end to end with evidence; no tour remnants; docs (`07-UIUX.md`, `03-WORKFLOWS.md`, `06-SECURITY.md`) updated.
+
+## Rules for every Phase 23 prompt
+You make CampusHaat feel like a **real production product, not a demo**: no placeholder/"lorem"/"demo"/"test" text, no fake data, no dead links/buttons, no console errors. Every screen has loading, empty, error and offline states. Strings in both `bn.json` and `en.json`; dark + light; 360 → 1920 px; WCAG AA; reduced-motion honoured; Lighthouse mobile ≥ 90 and main JS < 250 kB gz must not regress. Every new endpoint: explicit auth dependency, ownership/IDOR check, rate limit, schema validation, audit/log without PII, tests. No new dependency without asking (`cmdk`, `recharts`, `@floating-ui/react`, `framer-motion` approved). Read the current code before changing anything; do not assume file names. Plan mode first: show the plan, wait for my OK, tests first, small commits, evidence at the end (`make lint test build`, Playwright screenshots at 390/768/1280 px, bn+en, light+dark).
