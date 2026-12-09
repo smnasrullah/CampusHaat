@@ -142,3 +142,34 @@ async def test_a_note_cannot_pass_for_a_message():
     nonce, ct = msgcrypto.encrypt(key, b"hello", chat_keys.note_aad(conv, nid, author))
     with pytest.raises(msgcrypto.DecryptError):
         msgcrypto.decrypt(key, nonce, ct, msgcrypto.message_aad(conv, nid, author))
+
+
+# ------------------------------------------------------------------ photo replies
+async def test_an_admin_replies_with_a_photo_the_account_can_open(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    u = await h.register(client, totp_clock)
+    conv = (await report(client, u, "The checkout page froze on my phone.", "bug")).json()["conversation_id"]
+    r = await client.post(f"/admin/support/{conv}/attachments", headers=admin["headers"], files={"file": ("shot.png", h.png(), "image/png")}, data={"body": "This screen?"})
+    assert r.status_code == 201, r.text
+    m = r.json()
+    assert m["from_admin"] is True and m["attachment_count"] == 1 and m["body"] == "This screen?"
+    got = await client.get(f"/conversations/{conv}/messages/{m['id']}/attachments/0", headers=u["headers"])
+    assert got.status_code == 200 and got.headers["cache-control"] == "private, no-store"
+    notes = (await client.get("/notifications", headers=u["headers"], params={"unread": True})).json()
+    assert "message" in [n["type"] for n in notes]
+    rows = await queue(client, admin, status="in_progress")
+    assert [x["conversation_id"] for x in rows] == [conv]  # the reply started the work
+
+
+async def test_admin_photo_replies_are_checked_like_any_photo(client, totp_clock):
+    from tests.test_chat import open_chat
+    admin = await h.make_admin(client, totp_clock)
+    a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    conv = (await report(client, a, "The checkout page froze on my phone.", "bug")).json()["conversation_id"]
+    bad = await client.post(f"/admin/support/{conv}/attachments", headers=admin["headers"], files={"file": ("x.png", b"%PDF-1.4 not an image", "image/png")})
+    assert bad.status_code == 400
+    dm = await open_chat(client, a, b)
+    r = await client.post(f"/admin/support/{dm}/attachments", headers=admin["headers"], files={"file": ("x.png", h.png(), "image/png")})
+    assert r.status_code == 404
+    r = await client.post(f"/admin/support/{conv}/attachments", headers=a["headers"], files={"file": ("x.png", h.png(), "image/png")})
+    assert r.status_code == 403

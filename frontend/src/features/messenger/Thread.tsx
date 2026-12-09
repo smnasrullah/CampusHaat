@@ -50,7 +50,7 @@ function MuteMenu({ conv }: { conv: Conversation }) {
 }
 
 /** One conversation: header, the message log, the request banner and the composer. `admin` reads and answers a support chat
- *  through the admin endpoints (no edit, delete, attachments or receipts). */
+ *  through the admin endpoints (photos too; no edit, delete or receipts). */
 /** A courier's three taps in an order chat. Their words come with the courier bundle, so only a courier loads them. */
 function useCourierReplies(wanted: boolean): ComposerProps['quickReplies'] {
   const { t } = useTranslation();
@@ -314,7 +314,7 @@ export function Thread({ conv, admin = false, onBack, quickReplies, compact = fa
       {conv.can_send ? (
         <Composer
           inputRef={input}
-          canAttach={!admin}
+          canAttach
           replyTo={reply}
           replyName={reply ? nameOf(reply.sender_id, reply.from_admin) : ''}
           editing={editing}

@@ -32,7 +32,7 @@ import hmac
 import logging
 import re
 import uuid
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import datetime, timedelta
 
 from fastapi import UploadFile
@@ -515,13 +515,34 @@ async def send_attachment(
         return (await render(db, [dup], user))[0]
     if conv.request_state not in _KNOWN and conv.requested_by == user.id:
         raise forbidden("request_pending")  # no photos from strangers until they are accepted
+    msg = await _photo_message(db, user, upload, body, client_msg_id, reply_to_id, again=lambda: _writable(db, conv_id, user))
+    return (await render(db, [msg], user))[0]
+
+
+async def admin_support_attachment(
+    db: AsyncSession, conv_id: uuid.UUID, admin: User, upload: UploadFile, body: str, client_msg_id: str | None = None, reply_to_id: uuid.UUID | None = None,
+) -> MessageOut:
+    """An admin's photo reply in a support chat: the same re-encoding, sealing and private storage as a member's photo."""
+    conv = await _support(db, conv_id)
+    if (dup := await _existing(db, admin, client_msg_id, conv)) is not None:
+        return (await render(db, [dup], admin))[0]
+    msg = await _photo_message(db, admin, upload, body, client_msg_id, reply_to_id, again=lambda: _support(db, conv_id), as_admin=True)
+    return (await render(db, [msg], admin))[0]
+
+
+async def _photo_message(
+    db: AsyncSession, user: User, upload: UploadFile, body: str, client_msg_id: str | None, reply_to_id: uuid.UUID | None,
+    *, again: Callable[[], Awaitable[Conversation]], as_admin: bool = False,
+) -> Message:
+    """Re-encode, seal with the conversation key, store privately, then post the message. `again` re-reads the
+    conversation after the image work (it may have changed meanwhile). Stored files are removed if anything fails."""
     await check_limit("chat_attachment", user.id.hex, get_settings().chat_attachments_per_hour, 3600)
     data, _ = await read_image_upload(upload)
     encoded = await run_in_threadpool(reencode, data)
-    conv = await _writable(db, conv_id, user)
+    conv = await again()
 
     msg_id = uuid.uuid4()
-    key = f"chat/{conv_id.hex}/{uuid.uuid4().hex}.enc"  # never derived from the uploaded name
+    key = f"chat/{conv.id.hex}/{uuid.uuid4().hex}.enc"  # never derived from the uploaded name
     probe = Message(id=msg_id, conversation_id=conv.id, sender_id=user.id)
     dek = await chat_keys.dek(db, conv.id)
     storage = get_private_storage()
@@ -529,7 +550,7 @@ async def send_attachment(
     try:
         await storage.put(key, chat_keys.seal_file(dek, probe, 0, "full", encoded.full), "application/octet-stream")
         await storage.put(_thumb(key), chat_keys.seal_file(dek, probe, 0, "thumb", encoded.thumb), "application/octet-stream")
-        msg = await _send(db, conv, user, body, client_msg_id, reply_to_id, attachments=[key], msg_id=msg_id)
+        msg = await _send(db, conv, user, body, client_msg_id, reply_to_id, attachments=[key], msg_id=msg_id, as_admin=as_admin)
         await db.commit()
     except Exception:
         for k in keys:
@@ -538,7 +559,7 @@ async def send_attachment(
             except Exception:  # noqa: BLE001 - an orphan file must not hide the real error
                 log.exception("could not delete stored file %s", k)
         raise
-    return (await render(db, [msg], user))[0]
+    return msg
 
 
 def _thumb(key: str) -> str:

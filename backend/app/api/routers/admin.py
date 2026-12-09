@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, Response, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import Select, func, or_, select
@@ -62,6 +62,7 @@ from app.models.enums import (
     SupportReportStatus,
 )
 from app.schemas.api import (
+    CLIENT_MSG_ID,
     AdminCodeIn,
     AdminName,
     SupportBulkResolveIn,
@@ -959,6 +960,18 @@ async def support_reply(conv_id: uuid.UUID, body: MessageIn, db: DB, admin: Admi
     out = await chat.admin_support_reply(db, conv_id, admin, body.body, body.client_msg_id, body.reply_to_id)
     await support_reports.on_admin_reply(db, conv_id, admin)
     await audit(db, "admin.support_reply", admin, "conversation", conv_id, request)
+    return out
+
+
+@router.post("/support/{conv_id}/attachments", response_model=MessageOut, status_code=201)
+async def support_reply_photo(
+    conv_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, file: UploadFile = File(...), body: str = Form(default="", max_length=2000),
+    client_msg_id: str | None = Form(default=None, pattern=CLIENT_MSG_ID), reply_to_id: uuid.UUID | None = Form(default=None),
+):
+    """A photo answer in a support chat (a screenshot of where to tap). Same checks as a member's photo."""
+    out = await chat.admin_support_attachment(db, conv_id, admin, file, body, client_msg_id, reply_to_id)
+    await support_reports.on_admin_reply(db, conv_id, admin)
+    await audit(db, "admin.support_reply", admin, "conversation", conv_id, request, photo=True)
     return out
 
 
