@@ -12,6 +12,7 @@ import { connection } from './connection';
 import { showDesktop } from './desktopNotify';
 import { resyncPush } from './push';
 import { createLiveSocket, type ChatMessage, type LiveEvent } from './socket';
+import { wsUrl } from './wsUrl';
 import { listenToOtherTabs } from '@/features/notifications/api';
 import { toast } from './toast';
 
@@ -163,7 +164,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
     const online = () => { void flushOutbox(qc); };
     window.addEventListener('online', online);
     socket.current = createLiveSocket({
-      url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/ws`,
+      url: wsUrl(), // VITE_WS_BASE on hosts whose /api rewrite cannot carry a WebSocket (lib/wsUrl.ts)
       // a new single-use ticket for every connection; the request refreshes an expired login by itself
       getTicket: async () => (await api.post<{ ticket: string }>('/ws/ticket')).data.ticket,
       refresh: refreshSession,
