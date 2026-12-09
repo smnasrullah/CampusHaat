@@ -8,13 +8,19 @@ import { BadgeCheck, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Badge, Button, EmptyState, ErrorState, Field, Modal, PageHeader, QueryState, Skeleton, Textarea } from '@/components/ui';
+import { Chip } from '@/components/ui/Chip';
+import { Tabs } from '@/components/ui/Tabs';
 import { dateFmt } from '@/i18n';
 import { api } from '@/lib/api';
 import { useIsWide } from '@/lib/useIsWide';
-import { useAct, useAdminList } from './shared';
+import { ageLabel, useAct, useAdminList } from './shared';
 import { clsx } from 'clsx';
 
-interface KycRow { id: string; user_id: string; full_name: string; name_on_nid: string; submitted_at: string; account_type: string }
+interface KycRow { id: string; user_id: string; full_name: string; name_on_nid: string; submitted_at: string; account_type: string; status?: string; reviewed_at?: string | null }
+type View = 'pending' | 'decided';
+const TYPES = ['all', 'delivery', 'shop'] as const;
+const AGES = { all: 0, day: 24, days3: 72 } as const;
+type Age = keyof typeof AGES;
 interface KycFull { name_on_nid: string; nid: string; dob: string; user: { full_name: string; email: string; phone: string }; files: Record<string, string | null> }
 
 const ZOOMS = [1, 1.5, 2, 3];
@@ -82,9 +88,29 @@ function Review({ id, onDone, approveSignal }: { id: string; onDone: () => void;
 
 export function AdminKyc() {
   const { t } = useTranslation();
+  const [view, setView] = useState<View>('pending');
+  return (
+    <div>
+      <PageHeader title={t('admin.kycQueue')} />
+      <Tabs label={t('admin.kycQueue')} value={view} onChange={(id) => setView(id as View)} className="[&>[role=tabpanel]]:px-0"
+        tabs={[
+          { id: 'pending', label: t('admin.kycView.pending'), panel: view === 'pending' ? <KycQueue view="pending" /> : null },
+          { id: 'decided', label: t('admin.kycView.decided'), panel: view === 'decided' ? <KycQueue view="decided" /> : null },
+        ]} />
+    </div>
+  );
+}
+
+/** One view of the queue: filter chips (type, age), the list, and the review beside it on wide screens. */
+function KycQueue({ view }: { view: View }) {
+  const { t } = useTranslation();
   const wide = useIsWide('(min-width: 1024px)');
-  const query = useAdminList<KycRow>('kyc', '/admin/kyc');
-  const rows = query.data ?? [];
+  const query = useAdminList<KycRow>('kyc', '/admin/kyc', { view });
+  const [type, setType] = useState<(typeof TYPES)[number]>('all');
+  const [age, setAge] = useState<Age>('all');
+  // filters work on the loaded list: the pending queue is loaded whole, the decided view is its last 200
+  const now = Date.now();
+  const rows = (query.data ?? []).filter((r) => (type === 'all' || r.account_type === type) && now - Date.parse(r.submitted_at) >= AGES[age] * 3600_000);
   const [sel, setSel] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [signal, setSignal] = useState(0);
@@ -113,19 +139,27 @@ export function AdminKyc() {
   const current = rows[index];
   return (
     <div>
-      <PageHeader title={t('admin.kycQueue')} sub={wide && rows.length ? t('admin.kycKeys') : undefined} />
-      <QueryState query={query} isEmpty={(d) => !d.length} loading={<Skeleton className="h-64" />} empty={<EmptyState icon={<BadgeCheck className="h-7 w-7" />} title={t('admin.empty.kyc')} />}>
-        {(data) => (
+      {wide && rows.length > 0 && <p className="mb-2 text-sm text-muted-fg">{t('admin.kycKeys')}</p>}
+      <div className="mb-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('admin.kycFilter.type')}>
+          {TYPES.map((k) => <Chip key={k} selected={type === k} onClick={() => setType(k)}>{k === 'all' ? t('common.all') : t(`role.${k}`)}</Chip>)}
+        </div>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('admin.kycFilter.age')}>
+          {(Object.keys(AGES) as Age[]).map((k) => <Chip key={k} selected={age === k} onClick={() => setAge(k)}>{k === 'all' ? t('common.all') : t(`admin.kycFilter.${k}`)}</Chip>)}
+        </div>
+      </div>
+      <QueryState query={query} isEmpty={(d) => !d.length} loading={<Skeleton className="h-64" />} empty={<EmptyState icon={<BadgeCheck className="h-7 w-7" />} title={t(view === 'pending' ? 'admin.empty.kyc' : 'admin.empty.kycDecided')} />}>
+        {() => !rows.length ? <EmptyState title={t('common.noResults')} /> : (
           <div className="grid gap-4 lg:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
             <ul aria-label={t('admin.kycQueue')} className="max-h-[75vh] space-y-1 overflow-y-auto">
-              {data.map((k) => (
+              {rows.map((k) => (
                 <li key={k.id}>
                   <button type="button" id={`kyc-${k.id}`} aria-pressed={wide ? k.id === sel : undefined}
                     onClick={() => { setSel(k.id); if (!wide) setModal(true); }}
                     className={clsx('card block w-full min-h-16 p-3 text-left', k.id === sel && wide ? 'border-primary ring-2 ring-primary' : 'card-hover')}>
                     <span className="flex items-start justify-between gap-2"><span className="min-w-0 truncate font-semibold">{k.full_name}</span><Badge tone="primary">{t(`role.${k.account_type}`)}</Badge></span>
                     <span className="block truncate text-sm text-muted-fg">{k.name_on_nid}</span>
-                    <span className="block text-xs text-muted-fg">{dateFmt(k.submitted_at)}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-fg">{dateFmt(k.submitted_at)}<Badge tone={now - Date.parse(k.submitted_at) >= 72 * 3600_000 && view === 'pending' ? 'warn' : 'muted'}>{ageLabel(k.submitted_at, now)}</Badge>{k.status && k.status !== 'submitted' && <Badge tone={k.status === 'approved' ? 'success' : 'danger'}>{t(`admin.kycStatus.${k.status}`)}</Badge>}</span>
                     {!wide && <span className="mt-1 inline-block text-sm font-medium text-primary">{t('common.view')}</span>}
                   </button>
                 </li>

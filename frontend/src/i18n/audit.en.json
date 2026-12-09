@@ -392,7 +392,8 @@
       "refunds": "No refunds with this status",
       "reports": "No open reports",
       "disputes": "No disputed contracts",
-      "audit": "The log is empty"
+      "audit": "The log is empty",
+      "kycDecided": "No decided submissions yet"
     },
     "verification": {
       "open": "Verification",
@@ -509,6 +510,20 @@
       "paid": "Paid",
       "failed": "Not received"
     },
-    "completeOrderHint": "3 to 500 characters. The buyer, seller and courier will see this on the order's timeline."
+    "completeOrderHint": "3 to 500 characters. The buyer, seller and courier will see this on the order's timeline.",
+    "kycView": {
+      "pending": "Pending",
+      "decided": "Decided"
+    },
+    "kycFilter": {
+      "type": "Account type",
+      "age": "Waiting time",
+      "day": "Over 24 h",
+      "days3": "Over 3 days"
+    },
+    "kycStatus": {
+      "approved": "Approved",
+      "rejected": "Rejected"
+    }
   }
 }

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
@@ -252,19 +252,27 @@ async def create_admin(body: CreateAdminIn, db: DB, admin: AdminUser, request: R
 
 # ----------------------------------------------------------------------- KYC
 @router.get("/kyc")
-async def kyc_queue(db: DB, admin: AdminUser, request: Request, status: KycStatus = KycStatus.SUBMITTED):
-    stmt = select(KycSubmission).where(
-        KycSubmission.status == status, KycSubmission.account_type.in_([AccountType.DELIVERY, AccountType.SHOP])
-    ).order_by(KycSubmission.created_at)
-    rows = (await db.execute(stmt)).scalars().all()
-    out = []
-    for k in rows:
-        u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
-        out.append({
-            "id": str(k.id), "user_id": str(k.user_id), "account_type": k.account_type.value, "full_name": u.full_name,
-            "name_on_nid": k.name_on_nid, "status": k.status.value, "submitted_at": k.created_at,
-        })
-    await audit(db, "admin.kyc_queue_viewed", admin, "kyc", None, request, count=len(out))
+async def kyc_queue(
+    db: DB, admin: AdminUser, request: Request, view: Literal["pending", "decided"] = "pending", account_type: Literal["delivery", "shop"] | None = None,
+):
+    """pending: oldest first (all of them). decided: approved or rejected, newest decision first (the last 200). One query."""
+    stmt = select(KycSubmission, User.full_name).join(User, User.id == KycSubmission.user_id).where(
+        KycSubmission.account_type.in_([AccountType.DELIVERY, AccountType.SHOP])
+    )
+    if account_type:
+        stmt = stmt.where(KycSubmission.account_type == AccountType(account_type))
+    if view == "pending":
+        stmt = stmt.where(KycSubmission.status == KycStatus.SUBMITTED).order_by(KycSubmission.created_at)
+    else:
+        stmt = stmt.where(KycSubmission.status.in_([KycStatus.APPROVED, KycStatus.REJECTED])).order_by(KycSubmission.reviewed_at.desc()).limit(200)
+    out = [
+        {
+            "id": str(k.id), "user_id": str(k.user_id), "account_type": k.account_type.value, "full_name": full_name,
+            "name_on_nid": k.name_on_nid, "status": k.status.value, "submitted_at": k.created_at, "reviewed_at": k.reviewed_at,
+        }
+        for k, full_name in (await db.execute(stmt)).all()
+    ]
+    await audit(db, "admin.kyc_queue_viewed", admin, "kyc", None, request, count=len(out), view=view)
     return out
 
 

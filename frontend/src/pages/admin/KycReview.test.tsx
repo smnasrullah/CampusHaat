@@ -35,7 +35,7 @@ beforeEach(() => {
 afterEach(() => { server.resetHandlers(); posts.length = 0; });
 afterAll(() => server.close());
 
-const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent?.match(/Rahim Uddin|Karim Shop/)?.[0]);
+const pressed = () => within(screen.getByRole('list', { name: 'NID verification queue' })).getAllByRole('button', { pressed: true }).map((b) => b.textContent?.match(/Rahim Uddin|Karim Shop/)?.[0]);
 
 describe('the NID split view', () => {
   it('opens the first in the queue and shows its form beside the list', async () => {
@@ -85,5 +85,36 @@ describe('the NID split view', () => {
     expect(posts).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     await waitFor(() => expect(posts).toEqual(['reject k1']));
+  });
+});
+
+describe('queue filters', () => {
+  const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+  const fresh = [
+    { ...ROWS[0], id: 'k3', full_name: 'New Courier', submitted_at: ago(2) },
+    { ...ROWS[1], id: 'k4', full_name: 'Old Shop', submitted_at: ago(4 * 24) },
+  ];
+  const names = () => within(screen.getByRole('list', { name: 'NID verification queue' })).getAllByRole('button').map((b) => b.textContent?.match(/New Courier|Old Shop/)?.[0]);
+
+  it('filters by account type and by age, and shows each age', async () => {
+    server.use(http.get('*/api/v1/admin/kyc', () => HttpResponse.json(fresh)));
+    const user = userEvent.setup();
+    renderApp(<AdminKyc />);
+    await screen.findByText('2 hours ago');
+    expect(screen.getByText('4 days ago')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Shop' }));
+    expect(names()).toEqual(['Old Shop']);
+    await user.click(screen.getAllByRole('button', { name: 'All' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Over 3 days' }));
+    expect(names()).toEqual(['Old Shop']);
+  });
+
+  it('asks the server for decided submissions', async () => {
+    const asked: (string | null)[] = [];
+    server.use(http.get('*/api/v1/admin/kyc', ({ request }) => { asked.push(new URL(request.url).searchParams.get('view')); return HttpResponse.json([]); }));
+    const user = userEvent.setup();
+    renderApp(<AdminKyc />);
+    await user.click(await screen.findByRole('tab', { name: 'Decided' }));
+    await waitFor(() => expect(asked).toContain('decided'));
   });
 });
