@@ -216,5 +216,9 @@
   },
   "errors": {
     "step_up_required": "Enter your authenticator code to do this."
+  },
+  "adminStepUp": {
+    "title": "Confirm with your authenticator",
+    "hint": "This action needs a fresh code from your authenticator app."
   }
 }

@@ -8,12 +8,14 @@ import { Alert, Button, EmptyState, Field, Input, Loading, Modal, QueryState, Te
 import { SavedViews } from '@/components/dash/SavedViews';
 import { DataTable, type SortState } from '@/components/ui/DataTable';
 import { num } from '@/i18n';
-import { api, errorMessage, idem, newIdemKey } from '@/lib/api';
+import { api, errorCode, errorMessage, idem, newIdemKey } from '@/lib/api';
 import { toast } from '@/lib/toast';
 
 export function useAdminList<T>(key: string, path: string, params?: object) {
   return useQuery({ queryKey: ['admin', key, params], queryFn: async () => (await api.get<T[]>(path, { params })).data, refetchInterval: 20000 });
 }
+
+type ActVars = { path: string; body?: object; money?: boolean };
 
 export function useAct() {
   const { t } = useTranslation();
@@ -22,15 +24,48 @@ export function useAct() {
   // money actions carry an Idempotency-Key: one per action (path), reused if the admin retries after an error or
   // a lost response, dropped once it succeeded -> a double click or a retry can never pay twice
   const keys = useRef<Record<string, string>>({});
+  const [stepOpen, setStepOpen] = useState(false);
+  const [stepErr, setStepErr] = useState('');
+  const stepping = useRef(false); // the request in flight is the retry with the code typed in the dialog
   const m = useMutation({
-    mutationFn: async ({ path, body, money }: { path: string; body?: object; money?: boolean }) => {
+    mutationFn: async ({ path, body, money }: ActVars) => {
       const cfg = money ? idem((keys.current[path] ??= newIdemKey())) : undefined;
       return (await api.post(path, body, cfg)).data;
     },
-    onSuccess: (_d, v) => { delete keys.current[v.path]; setErr(''); toast.success(t('admin.done')); qc.invalidateQueries({ queryKey: ['admin'] }); },
-    onError: (e) => setErr(errorMessage(e, t)),
+    onSuccess: (_d, v) => {
+      delete keys.current[v.path];
+      setErr(''); setStepErr(''); setStepOpen(false); waiting.current = null; stepping.current = false;
+      toast.success(t('admin.done')); qc.invalidateQueries({ queryKey: ['admin'] });
+    },
+    onError: (e) => {
+      if (stepping.current) setStepErr(errorMessage(e, t));
+      else if (errorCode(e) === 'step_up_required') { setErr(''); setStepErr(''); setStepOpen(true); }
+      else setErr(errorMessage(e, t));
+    },
   });
-  return { ...m, err };
+  // the action the server answered with step_up_required: sent again, with the code, once the admin types it
+  const waiting = useRef<{ v: ActVars; options?: Parameters<typeof m.mutate>[1] } | null>(null);
+  const mutate: typeof m.mutate = (v, options) => {
+    waiting.current = { v, options };
+    stepping.current = false;
+    m.mutate(v, options);
+  };
+  const stepUp = {
+    open: stepOpen,
+    error: stepErr,
+    submit: (code: string) => {
+      const w = waiting.current;
+      if (!w) return;
+      stepping.current = true;
+      m.mutate({ ...w.v, body: { ...w.v.body, totp_code: code } }, w.options);
+    },
+    cancel: () => {
+      const w = waiting.current;
+      if (w) delete keys.current[w.v.path]; // nothing was done: a later attempt is a new request
+      waiting.current = null; stepping.current = false; setStepOpen(false); setStepErr(''); m.reset();
+    },
+  };
+  return { ...m, mutate, err, stepUp };
 }
 
 type TableProps<T> = Omit<ComponentProps<typeof DataTable<T>>, 'rows' | 'actionsLabel'> & {

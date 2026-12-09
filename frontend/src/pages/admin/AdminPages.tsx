@@ -13,6 +13,7 @@ import { api, errorMessage, type ContractSummary, type ContractWorkspace, type O
 import { useDebounced } from '@/lib/hooks';
 import { useAuth } from '@/store/auth';
 import { AdminTable, ReasonModal, useAct, useAdminList } from './shared';
+import { StepUpModal } from './StepUpModal';
 
 export { AdminHome } from './AdminOverview';
 
@@ -193,6 +194,7 @@ export function AdminPayouts() {
           </form>
         )}
       </Modal>
+      <StepUpModal act={act} />
     </div>
   );
 }
@@ -378,6 +380,7 @@ export function AdminUsers() {
       {verifying && <UserVerification u={verifying} onClose={() => setVerifying(null)} />}
       {blocking && <ReasonModal title={t('admin.blockUser')} busy={act.isPending} error={act.err} onClose={() => setBlocking(null)}
         onSubmit={(reason) => act.mutate({ path: `/admin/users/${blocking.id}/block`, body: { reason, status: 'blocked' } }, { onSuccess: () => setBlocking(null) })}><p className="font-medium">{blocking.full_name}</p></ReasonModal>}
+      <StepUpModal act={act} />
     </div>
   );
 }
