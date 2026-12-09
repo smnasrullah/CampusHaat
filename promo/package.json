@@ -1,0 +1,26 @@
+{
+  "name": "campushaat-promo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Two 20-second promo videos for CampusHaat, rendered with Remotion. Isolated from frontend/ and backend/.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "capture": "node scripts/capture-ui.mjs",
+    "stills": "node scripts/stills.mjs",
+    "render": "node scripts/render.mjs",
+    "mix": "node scripts/mix.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

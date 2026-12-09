@@ -1,25 +1,26 @@
 """NID submission: delivery and shop accounts only (a `user` account never needs an NID -> 403 kyc_not_required).
 The delivery / shop details themselves are given at sign-up (services/registration.py)."""
+import logging
 import re
 import uuid
 from datetime import date
-from pathlib import Path
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
-from app.core.config import get_settings
 from app.core.deps import DB, CurrentUser, audit
 from app.core.errors import bad_request, conflict, forbidden
 from app.core.images import check_decodable, read_image_upload
 from app.core.ratelimit import check_limit
 from app.core.security import blind_index, encrypt_str, normalize_nid
+from app.core.storage import IMAGE_TYPES, get_kyc_storage, kyc_key
 from app.models import DeliveryProfile, KycSubmission, Shop, User
 from app.models.enums import AccountStatus, AccountType, ApprovalStatus, KycStatus
 
 router = APIRouter(tags=["kyc"])
+log = logging.getLogger("app.kyc")
 
 SUBMITS_PER_HOUR = 10  # per account: also bounds how many NID numbers one account can probe for "already used"
 
@@ -35,13 +36,12 @@ def _needs_nid(user: User) -> None:
         raise forbidden("kyc_not_required", "This account type does not verify with an NID.")
 
 
-def save_private_image(owner: uuid.UUID, data: bytes, ext: str) -> str:
-    """Store outside any public path, under a random name."""
-    key = f"kyc/{owner}/{uuid.uuid4().hex}{ext}"
-    path = Path(get_settings().storage_dir) / key
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    return key
+async def save_private_image(owner: uuid.UUID, data: bytes, ext: str, written: list[str]) -> None:
+    """Store in private storage under a random name. The key is recorded before the write, so a failed or partial
+    write is cleaned up too."""
+    key = kyc_key(owner, ext)
+    written.append(key)
+    await get_kyc_storage().put(key, data, IMAGE_TYPES[ext])
 
 
 @router.post("/kyc", status_code=201)
@@ -86,11 +86,12 @@ async def submit_kyc(
     if mine:
         raise conflict("kyc_already_submitted")
 
-    # every image is checked before the first one is written: a refused submission leaves nothing on disk
+    # every image is checked before the first one is written: a refused submission leaves nothing in storage
     images = [await read_nid_image(u) for u in (front, back, selfie) if u]
     keys: list[str] = []
     try:
-        keys = [save_private_image(user.id, data, ext) for data, ext in images]
+        for data, ext in images:
+            await save_private_image(user.id, data, ext, keys)
         sub = KycSubmission(
             user_id=user.id,
             account_type=user.account_type,
@@ -108,7 +109,10 @@ async def submit_kyc(
         await db.commit()
     except Exception as e:
         for key in keys:
-            (Path(get_settings().storage_dir) / key).unlink(missing_ok=True)
+            try:
+                await get_kyc_storage().delete(key)
+            except Exception:  # keep the original error; an orphan image is harmless (random name, no row points at it)
+                log.warning("kyc.cleanup_failed")
         if isinstance(e, IntegrityError):
             mine = any(s in str(e.orig) for s in ("uq_kyc_live_user", "kyc_submissions.user_id"))
             raise (conflict("kyc_already_submitted") if mine else conflict("nid_already_used", "This NID is already linked to another account.")) from None

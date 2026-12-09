@@ -1,0 +1,258 @@
+{
+  "fps": 30,
+  "frames": 600,
+  "part1": {
+    "scenes": [
+      {
+        "id": "worry",
+        "from": 0,
+        "to": 120
+      },
+      {
+        "id": "gear",
+        "from": 120,
+        "to": 240,
+        "wipe": 14
+      },
+      {
+        "id": "site",
+        "from": 240,
+        "to": 390,
+        "wipe": 12
+      },
+      {
+        "id": "buysell",
+        "from": 390,
+        "to": 510,
+        "wipe": 12
+      },
+      {
+        "id": "market",
+        "from": 510,
+        "to": 600,
+        "wipe": 16
+      }
+    ],
+    "subs": [
+      {
+        "s": 0,
+        "e": 1.85,
+        "bn": "বইয়ের দাম বেশি?",
+        "en": "Are books too expensive?"
+      },
+      {
+        "s": 4,
+        "e": 6.18,
+        "bn": "যন্ত্রপাতি খুঁজে পাচ্ছেন না?",
+        "en": "Can't find your equipment?"
+      },
+      {
+        "s": 8,
+        "e": 9.99,
+        "bn": "ক্যাম্পাসহাটে আসুন!",
+        "en": "Come to CampusHaat!"
+      },
+      {
+        "s": 10.3,
+        "e": 13.81,
+        "bn": "সব বিশ্ববিদ্যালয় ও মেডিকেল কলেজের শিক্ষার্থীদের জন্য",
+        "en": "For students of every university and medical college:"
+      },
+      {
+        "s": 13.83,
+        "e": 16.96,
+        "bn": "নতুন-পুরোনো বই, যন্ত্রপাতি, সব এক জায়গায়।",
+        "en": "new and used books, equipment, all in one place."
+      },
+      {
+        "s": 16.98,
+        "e": 19.82,
+        "bn": "ক্যাম্পাসে খুঁজুন, কিনুন, বিক্রি করুন।",
+        "en": "Search your campus, buy, sell."
+      }
+    ],
+    "cues": [
+      {
+        "t": 4,
+        "k": "whoosh"
+      },
+      {
+        "t": 8,
+        "k": "whoosh"
+      },
+      {
+        "t": 8.55,
+        "k": "chime"
+      },
+      {
+        "t": 10.15,
+        "k": "pop"
+      },
+      {
+        "t": 10.9,
+        "k": "pop"
+      },
+      {
+        "t": 12.2,
+        "k": "pop"
+      },
+      {
+        "t": 13.85,
+        "k": "pop"
+      },
+      {
+        "t": 14.6,
+        "k": "whoosh"
+      },
+      {
+        "t": 15.7,
+        "k": "ding"
+      },
+      {
+        "t": 17,
+        "k": "whoosh"
+      },
+      {
+        "t": 17.9,
+        "k": "chime"
+      }
+    ]
+  },
+  "part2": {
+    "scenes": [
+      {
+        "id": "jobs",
+        "from": 0,
+        "to": 150
+      },
+      {
+        "id": "courier",
+        "from": 150,
+        "to": 330,
+        "wipe": 14
+      },
+      {
+        "id": "trust",
+        "from": 330,
+        "to": 480,
+        "wipe": 14
+      },
+      {
+        "id": "end",
+        "from": 480,
+        "to": 600,
+        "wipe": 16
+      }
+    ],
+    "subs": [
+      {
+        "s": 0,
+        "e": 1.91,
+        "bn": "শুধু কেনাবেচা নয়!",
+        "en": "It's not just buying and selling!"
+      },
+      {
+        "s": 2,
+        "e": 4.71,
+        "bn": "কাজ দিন, কাজ নিন, প্রজেক্টও করুন।",
+        "en": "Post work, take work, run projects too."
+      },
+      {
+        "s": 5,
+        "e": 8.04,
+        "bn": "পার্টনাররা নিজের ফি ও সময় জানিয়ে অফার দেন,",
+        "en": "partners offer their own fee and time,"
+      },
+      {
+        "s": 8.5,
+        "e": 10.62,
+        "bn": "বেছে নেওয়া আপনার হাতে।",
+        "en": "and the choice is yours."
+      },
+      {
+        "s": 11,
+        "e": 14.1,
+        "bn": "প্রতিটি ডেলিভারি পার্টনারের পরিচয় যাচাই করা,",
+        "en": "Every delivery partner's identity is verified,"
+      },
+      {
+        "s": 14.12,
+        "e": 16.89,
+        "bn": "অ্যাকাউন্ট গুগল অথেনটিকেটরে সুরক্ষিত।",
+        "en": "and accounts are secured with Google Authenticator."
+      },
+      {
+        "s": 16.91,
+        "e": 19.81,
+        "bn": "ক্যাম্পাসহাট, ক্যাম্পাস জীবনের সবকিছু!",
+        "en": "CampusHaat: everything for campus life!"
+      }
+    ],
+    "cues": [
+      {
+        "t": 0.9,
+        "k": "pop"
+      },
+      {
+        "t": 2.4,
+        "k": "whoosh"
+      },
+      {
+        "t": 3.7,
+        "k": "ding"
+      },
+      {
+        "t": 5,
+        "k": "whoosh"
+      },
+      {
+        "t": 6.2,
+        "k": "pop"
+      },
+      {
+        "t": 6.7,
+        "k": "pop"
+      },
+      {
+        "t": 7.2,
+        "k": "pop"
+      },
+      {
+        "t": 8.9,
+        "k": "click"
+      },
+      {
+        "t": 10.3,
+        "k": "whoosh"
+      },
+      {
+        "t": 10.9,
+        "k": "ding"
+      },
+      {
+        "t": 11,
+        "k": "whoosh"
+      },
+      {
+        "t": 12.2,
+        "k": "lock"
+      },
+      {
+        "t": 13.4,
+        "k": "ding"
+      },
+      {
+        "t": 14.4,
+        "k": "pop"
+      },
+      {
+        "t": 16,
+        "k": "whoosh"
+      },
+      {
+        "t": 16.5,
+        "k": "chime"
+      }
+    ]
+  }
+}

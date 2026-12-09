@@ -31,3 +31,7 @@ e2e/playwright-report/
 # local agent settings / scratch
 .claude/settings.local.json
 .superpowers/
+
+# promo videos (rendered output and generated audio are reproducible)
+promo/out/
+promo/audio/generated/

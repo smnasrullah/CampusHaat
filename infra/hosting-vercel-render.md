@@ -117,6 +117,17 @@ with an empty disk checks for today's copy first, so it dumps once a day, not on
 - Encryption keys are not in the dump (`ENCRYPTION_KEY`, `MESSAGE_MASTER_KEYS`, `HMAC_KEY`): keep them in a password
   manager, apart from the backups. Without them a restored database cannot be read.
 
+### NID photos that survive the instance
+
+With `STORAGE_BACKEND=s3` the NID photos a delivery or shop account submits go to the same private bucket under
+`kyc/<account>/<random>.<ext>`. Only the admin NID screen can open them: it streams each one with `no-store` and
+writes an audit row first. With `STORAGE_BACKEND=local` they sit in `STORAGE_DIR/kyc` on the instance disk, which a
+free instance wipes, so **set `STORAGE_BACKEND=s3` on Render** (the S3 keys are already set).
+
+- Photos submitted before this change were written to the old disk and are gone. In the admin NID screen they show
+  "file not found". Reject those submissions with a reason asking for a new upload; the account can then submit again.
+- Nothing to migrate on a machine with a lasting disk: local storage keeps the same folder.
+
 ## Keep web and API on the same commit
 
 Vercel builds `main`. Render auto-deploys `feat/verification-methods`. Today both happen to run the same commit, but

@@ -3,20 +3,20 @@ import json
 import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
-from pathlib import Path
 from typing import Annotated, Literal
 
 from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Query, Request, Response, UploadFile
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import Select, func, or_, select
 
 from app.core import csvsafe
 from app.core.config import get_settings
 from app.core.deps import DB, AdminExportUser, AdminPiiUser, AdminUser, IdempotencyKey, audit
 from app.core.errors import bad_request, forbidden, not_found
+from app.core.storage import get_kyc_storage, kyc_content_type
 from app.core.security import (
     blind_index,
     decrypt_str,
@@ -369,12 +369,15 @@ async def kyc_file(kyc_id: uuid.UUID, which: str, db: DB, admin: AdminPiiUser, r
     key = {"front": k.front_key, "back": k.back_key, "selfie": k.selfie_key}.get(which) if k else None
     if not key:
         raise not_found("file_not_found")
-    storage = Path(get_settings().storage_dir)
-    path = (storage / key).resolve()
-    if not path.is_relative_to((storage / "kyc").resolve()) or not path.is_file():
-        raise not_found("file_not_found")
-    await audit(db, "admin.kyc_file_view", admin, "kyc", k.id, request, which=which, reason=_view_reason(k, reason))
-    return FileResponse(path, headers={"Cache-Control": "no-store"})
+    why = _view_reason(k, reason)
+    try:
+        content_type = kyc_content_type(key)  # refuses any key outside kyc/ before storage is touched
+        body = await get_kyc_storage().get_stream(key)
+    except FileNotFoundError:
+        raise not_found("file_not_found") from None
+    await audit(db, "admin.kyc_file_view", admin, "kyc", k.id, request, which=which, reason=why)
+    await db.commit()  # the view is on record before a single byte leaves
+    return StreamingResponse(body, media_type=content_type, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/kyc/{kyc_id}/approve")

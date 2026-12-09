@@ -221,9 +221,9 @@ class Settings(BaseSettings):
     db_max_connections: int = Field(default=0, ge=0)  # the server's limit, for the startup check; 0 = unknown
     telemetry_per_ip_per_minute: int = 12  # POST /telemetry/realtime
 
-    storage_dir: str = "./storage"  # private files (NID images) in the root, public listing photos under public/
+    storage_dir: str = "./storage"  # local storage: NID images under kyc/, listing photos under public/, chat photos under private/
 
-    # --- public listing photos: "local" (dev) or "s3" (AWS S3 / MinIO). NID images always stay in storage_dir. ---
+    # --- listing, chat and NID photos: "local" (dev) or "s3" (AWS S3 / MinIO, one PRIVATE bucket; NID images under kyc/) ---
     storage_backend: Literal["local", "s3"] = "local"
     s3_bucket: str = ""
     s3_endpoint_url: str = ""  # empty = AWS; MinIO: http://localhost:9000

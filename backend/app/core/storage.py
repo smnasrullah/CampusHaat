@@ -1,9 +1,12 @@
 """File storage: local disk in development, S3 / MinIO in production. `get_storage` holds PUBLIC files (listing
-photos), `get_private_storage` holds member-only files (chat attachments).
+photos), `get_private_storage` holds member-only files (chat attachments), `get_kyc_storage` holds NID images.
 
-NID images do not go through here. They are private, live in `storage_dir/kyc` and are only served by the admin router.
-`LocalStorage` is rooted at `storage_dir/public`, so no key can reach them.
+NID images are served by the admin router only. On S3 they sit in the private bucket under `kyc/`, which the public
+media route never serves; locally in `storage_dir/kyc`, outside the `public/` and `private/` roots. `KycStorage`
+refuses any key that is not a server-made NID key, so a tampered row can never read another file.
 """
+import re
+import uuid
 from collections.abc import AsyncIterator
 from functools import lru_cache
 from pathlib import Path
@@ -128,3 +131,48 @@ def get_private_storage() -> Storage:
     if settings.storage_backend == "s3":
         return S3Storage(settings)
     return LocalStorage(Path(settings.storage_dir) / "private")
+
+
+IMAGE_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}  # the extensions read_image_upload gives
+_KYC_KEY = re.compile(r"kyc/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{32}(\.jpg|\.png|\.webp)")
+
+
+def kyc_key(owner: uuid.UUID, ext: str) -> str:
+    """A random name under the owner's folder."""
+    return f"kyc/{owner}/{uuid.uuid4().hex}{ext}"
+
+
+def kyc_content_type(key: str) -> str:
+    m = _KYC_KEY.fullmatch(key)
+    if m is None:
+        raise FileNotFoundError("invalid nid key")
+    return IMAGE_TYPES[m.group(1)]
+
+
+class KycStorage:
+    """NID images. Every call checks the key first, so nothing outside kyc/ is ever read, written or deleted."""
+
+    def __init__(self, inner: Storage):
+        self.inner = inner
+
+    async def put(self, key: str, data: bytes, content_type: str) -> None:
+        kyc_content_type(key)
+        await self.inner.put(key, data, content_type)
+
+    async def get_stream(self, key: str) -> AsyncIterator[bytes]:
+        kyc_content_type(key)
+        return await self.inner.get_stream(key)
+
+    async def delete(self, key: str) -> None:
+        kyc_content_type(key)
+        await self.inner.delete(key)
+
+
+@lru_cache
+def get_kyc_storage() -> KycStorage:
+    """The private bucket on S3, so the images outlive a wiped instance disk; `storage_dir/kyc` locally (the folder
+    they have always used, so existing local files stay readable)."""
+    settings = get_settings()
+    if settings.storage_backend == "s3":
+        return KycStorage(S3Storage(settings))
+    return KycStorage(LocalStorage(Path(settings.storage_dir)))

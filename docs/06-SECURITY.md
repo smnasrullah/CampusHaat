@@ -9,7 +9,7 @@
 | TOTP secret, NID number, DOB, phone, email | **Fernet (AES-128-CBC+HMAC) encrypted**, `MultiFernet` so keys can rotate | admin must *read* NID to verify; TOTP needs the secret |
 | email/phone/NID uniqueness + lookup | **HMAC-SHA256 blind index** of the canonical form (phone and NID digits in ASCII, whatever keyboard typed them), unique per account type | "1 Gmail + 1 phone = 1 account of each type" without plaintext in an index |
 | backup codes | HMAC-hashed, single-use (8 per user) | |
-| NID images | private storage dir, magic-byte validated, served only to admins through an authenticated endpoint, `no-store`, every view audited | |
+| NID images | private storage (`STORAGE_BACKEND=s3`: the private bucket under `kyc/`, never served by `/media`; local: `STORAGE_DIR/kyc`), random names, magic-byte validated, streamed only to admins through an authenticated endpoint, `no-store`, every view audited and committed before the first byte. Only server-made `kyc/<owner>/<hex>.<jpg|png|webp>` keys are read, written or deleted (`core/storage.py` `KycStorage`) | |
 | listing photos (public) | decoded and re-encoded to WebP (EXIF/GPS and appended payloads dropped), random names, kept apart from NID files (`storage/public` or the S3 bucket) | meant to be seen by anyone |
 
 ## Controls
@@ -296,7 +296,7 @@ This is a privacy boundary: a guest answer is built field by field (`schemas/pub
 1. With the authenticator (default) sign-up proves neither the Gmail address nor the phone, and the phone is never verified; see "Verification methods" below. Changing the email or phone later is not built yet (roadmap); when it is, it must repeat the proof.
 2. Recovery of a delivery / shop account needs an admin-approved NID; one still waiting for NID review has no self-service recovery (by decision). A student / teacher account recovers with its password (+ the mailed link while Gmail codes are on), an admin's approval and the cool-off: weaker, because there is no NID to match (decision 33). A user who lost the password too needs an in-person / video check outside the app.
 3. Keep `ENCRYPTION_KEY` / `HMAC_KEY` backed up outside the server. `HMAC_KEY` rotation is not built.
-4. NID images are on local disk (the S3 backend covers listing photos only): use an encrypted volume in production.
+4. NID images are not encrypted by the app. With `STORAGE_BACKEND=s3` they rely on the bucket staying private and on the provider's encryption at rest (turn on default encryption / SSE for the bucket); with local storage, use an encrypted volume. Anyone holding the S3 keys can read them, so keep those keys as secret as `ENCRYPTION_KEY`.
 5. Bangladesh NID data is personal data — follow the Personal Data Protection law/rules in force; get legal advice before launch.
 6. Listing photo URLs are cached for a year, so a deleted photo can survive in browser or proxy caches. Photo contents are not moderated.
 7. The 5 MB limit is applied after the request body has been received; nginx caps bodies at 12 MB, so do not expose the API without it.
