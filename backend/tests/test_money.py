@@ -233,8 +233,8 @@ async def test_cod_dispute_seller_bears_fee_goes_negative_and_resolve_complete_r
     # a second order whose dispute is rejected: completed, money released
     oid2, _ = await m.delivered(client, w, fee="40")
     await client.post(f"/orders/{oid2}/dispute", headers=w["buyer"]["headers"], json={"reason": "late"})
-    assert (await client.post(f"/admin/orders/{oid2}/resolve-dispute", headers=w["buyer"]["headers"])).status_code == 403
-    r = await client.post(f"/admin/orders/{oid2}/resolve-dispute", headers=h.ik(admin["headers"]))
+    assert (await client.post(f"/admin/orders/{oid2}/resolve-dispute", headers=w["buyer"]["headers"], json={"reason": "no fault found"})).status_code == 403
+    r = await client.post(f"/admin/orders/{oid2}/resolve-dispute", headers=h.ik(admin["headers"]), json={"reason": "no fault found"})
     assert r.json() == {"status": "completed"}
     assert (await m.wallet(client, w["courier"]))["courier_balance"] == "100.00"
     assert (await client.post(f"/admin/orders/{oid2}/refunds", headers=h.ik(admin["headers"]), json={"fee_bearer": "buyer", "reason": "test case"})).json()["detail"]["code"] == "order_not_refundable"

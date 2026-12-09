@@ -74,6 +74,7 @@ from app.schemas.api import (
     MessageOut,
     OrderOut,
     AdminPaymentOut,
+    DisputeCompleteIn,
     PaymentOut,
     RejectedTrxOut,
     PayoutDueOut,
@@ -619,16 +620,18 @@ async def record_payout(body: PayoutRecordIn, db: DB, admin: AdminUser, request:
 
 
 @router.post("/orders/{order_id}/resolve-dispute")
-async def resolve_dispute(order_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None):
+async def resolve_dispute(
+    order_id: uuid.UUID, body: DisputeCompleteIn, db: DB, admin: AdminUser, request: Request, idempotency_key: IdempotencyKey = None,
+):
     """Dispute rejected: the order completes and held money is released. To refund, use POST /admin/orders/{id}/refunds."""
-    rec = await idem.begin(db, admin.id, f"resolve-dispute:{order_id}", idempotency_key, {})
+    rec = await idem.begin(db, admin.id, f"resolve-dispute:{order_id}", idempotency_key, body.model_dump())
     if isinstance(rec, JSONResponse):
         return rec
     order = await svc.get_order(db, order_id)
     if admin.id in (order.buyer_id, order.seller_id, order.courier_id):
         raise forbidden("cannot_decide_own_order")
-    await svc.apply_transition(db, order, S.COMPLETED, st.ADMIN, admin.id, "dispute resolved: completed")
-    await audit(db, "admin.dispute_resolved", admin, "order", order.id, request, outcome="complete")
+    await svc.apply_transition(db, order, S.COMPLETED, st.ADMIN, admin.id, f"dispute resolved: completed — {body.reason}")
+    await audit(db, "admin.dispute_resolved", admin, "order", order.id, request, outcome="complete", reason=body.reason)
     return idem.finish(rec, {"status": order.status.value})
 
 

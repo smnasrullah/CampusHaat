@@ -101,5 +101,5 @@ async def test_concurrent_refund_approval_settles_once(client, totp_clock):
     assert codes(rs) == [200] + [400] * (N - 1), [r.text for r in rs]
     assert await count(LedgerTransaction, LedgerTransaction.kind == LedgerTxnKind.REFUND_APPROVED) == 1
     # and a racing "complete" (resolve-dispute) cannot also release the same money
-    r = await client.post(f"/admin/orders/{oid}/resolve-dispute", headers=h.ik(w["admin"]["headers"]))
+    r = await client.post(f"/admin/orders/{oid}/resolve-dispute", headers=h.ik(w["admin"]["headers"]), json={"reason": "no fault found"})
     assert r.status_code == 400

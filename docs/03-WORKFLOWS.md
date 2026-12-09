@@ -259,7 +259,7 @@ stateDiagram-v2
   OUT_FOR_DELIVERY --> DELIVERED: courier confirms (money still held)
   DELIVERED --> COMPLETED: buyer confirms or 72h auto -> ledger RELEASE
   DELIVERED --> DISPUTED: buyer
-  DISPUTED --> COMPLETED: admin rejects dispute -> ledger RELEASE
+  DISPUTED --> COMPLETED: admin rejects dispute, with a reason -> ledger RELEASE
   DISPUTED --> REFUNDED: admin approves refund -> ledger REFUND_APPROVED
   PLACED --> CANCELLED
   PLACED --> REJECTED
@@ -417,7 +417,7 @@ Each job also runs once at start-up, logs `job=<name> status=ok|failed|skipped` 
 ## 8. Dispute / report
 ```mermaid
 flowchart LR
-  B[Buyer: dispute within 72h] --> D[DISPUTED] --> Ad[Admin reads chat + events] --> R{outcome} -->|reject dispute| COMPLETED[COMPLETED: money released]
+  B[Buyer: dispute within 72h] --> D[DISPUTED] --> Ad[Admin reads chat + events] --> R{outcome} -->|reject dispute, with a reason the buyer and seller see on the timeline| COMPLETED[COMPLETED: money released]
   R -->|propose refund: item part + who bears the fee| P[refund pending_approval] -->|admin approves| REFUNDED[REFUNDED: held money settled] -->|admin sends + TrxID| PAID[refund paid]
   P -->|admin rejects| D
   X0[CANCELLED after payment] -->|automatic: full refund, courier unpaid| P

@@ -20,6 +20,8 @@ export function noteText(note: string | null, t: TFunction): string | null {
   if (gateway) return t(`order.note.${GATEWAY[gateway[2]]}`, { method: gateway[1] === 'bkash' ? 'bKash' : 'Nagad' });
   const without = /^handoff: no code: (.*)$/s.exec(note);
   if (without) return t('order.note.handoffNoCode', { reason: without[1] });
+  const completed = /^dispute resolved: completed — (.*)$/s.exec(note);
+  if (completed) return t('order.note.disputeCompletedWhy', { reason: completed[1] });
   const rejected = /^payment rejected: (.*)$/s.exec(note);
   if (rejected) return t('order.note.paymentRejected', { reason: rejected[1] });
   const refund = /^refund ([\d.]+) approved$/.exec(note);

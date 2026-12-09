@@ -333,10 +333,11 @@ export function AdminOrders() {
   const statuses = ['placed', 'awaiting_courier_selection', 'awaiting_fee_payment', 'fee_verifying', 'courier_assigned', 'out_for_delivery', 'delivered', 'completed', 'disputed', 'cancelled', 'refunded'];
   const act = useAct();
   const [refundFor, setRefundFor] = useState<Order | null>(null);
+  const [completing, setCompleting] = useState<Order | null>(null);
   return (
     <div>
       <PageHeader title={t('admin.orders')} actions={<Select className="!w-56" aria-label={t('common.status')} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('common.all')}</option>{statuses.map((s) => <option key={s} value={s}>{t(`order.status.${s}`)}</option>)}</Select>} />
-      {act.err && <Alert tone="danger">{act.err}</Alert>}
+      {act.err && !completing && <Alert tone="danger">{act.err}</Alert>}
       <AdminTable query={query} empty={t('order.empty')} label={t('admin.orders')} rowKey={(o) => o.id} viewsKey="orders" find={(o) => o.order_no}
         emptyAction={status ? <Button variant="secondary" onClick={() => setStatus('')}>{t('admin.showAll')}</Button> : undefined}
         columns={[
@@ -345,8 +346,10 @@ export function AdminOrders() {
           { header: t('common.status'), sort: (o) => o.status, cell: (o) => <OrderStatusBadge status={o.status} /> },
           { header: t('common.date'), nowrap: true, sort: (o) => o.created_at, cell: (o) => dateFmt(o.created_at) },
         ]}
-        actions={(o) => <>{o.status === 'disputed' && <Button size="sm" variant="secondary" onClick={() => act.mutate({ path: `/admin/orders/${o.id}/resolve-dispute`, money: true })}>{t('admin.completeOrder')}</Button>}{['disputed', 'cancelled'].includes(o.status) && !o.released_at && <Button size="sm" variant="danger" onClick={() => setRefundFor(o)}>{t('admin.proposeRefund')}</Button>}</>} />
+        actions={(o) => <>{o.status === 'disputed' && <Button size="sm" variant="secondary" onClick={() => { act.reset(); setCompleting(o); }}>{t('admin.completeOrder')}</Button>}{['disputed', 'cancelled'].includes(o.status) && !o.released_at && <Button size="sm" variant="danger" onClick={() => setRefundFor(o)}>{t('admin.proposeRefund')}</Button>}</>} />
       {refundFor && <RefundProposal o={refundFor} onClose={() => setRefundFor(null)} />}
+      {completing && <ReasonModal title={t('admin.completeOrder')} busy={act.isPending} error={act.err} onClose={() => setCompleting(null)}
+        onSubmit={(reason) => act.mutate({ path: `/admin/orders/${completing.id}/resolve-dispute`, body: { reason }, money: true }, { onSuccess: () => setCompleting(null) })}><p className="font-mono text-sm">{completing.order_no}</p></ReasonModal>}
     </div>
   );
 }

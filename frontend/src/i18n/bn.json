@@ -509,6 +509,7 @@
       "unpaid": "সময়মতো টাকা দেওয়া হয়নি",
       "paymentVerified": "পেমেন্ট যাচাই হয়েছে",
       "disputeCompleted": "সমস্যা পর্যালোচনা শেষে অর্ডার সম্পন্ন",
+      "disputeCompletedWhy": "সমস্যা পর্যালোচনা শেষে অর্ডার সম্পন্ন — {{reason}}",
       "gatewayStarted": "{{method}} চেকআউট শুরু হয়েছে",
       "gatewayFailed": "{{method}} পেমেন্ট সম্পন্ন হয়নি",
       "gatewayConfirmed": "{{method}} পেমেন্ট নিশ্চিত হয়েছে",

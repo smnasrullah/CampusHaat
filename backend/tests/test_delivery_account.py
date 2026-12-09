@@ -465,7 +465,7 @@ async def test_every_courier_notice_opens_a_delivery_page(client, totp_clock):
     assert routes["offer_selected"] == routes["pickup_ready"] == routes["order_disputed"] == f"/delivery/jobs/{oid}"
     assert "fee_verified" not in routes
     assert routes["role_approved"] == "/delivery"
-    await client.post(f"/admin/orders/{oid}/resolve-dispute", headers=h.ik(w["admin"]["headers"]))
+    await client.post(f"/admin/orders/{oid}/resolve-dispute", headers=h.ik(w["admin"]["headers"]), json={"reason": "no fault found"})
     assert _routes(await _notes(client, c))["earning_released"] == "/delivery/earnings"
     opened = (await _notes(client, c))[0]
     r = await client.post(f"/notifications/{opened['id']}/open", headers=c["headers"])

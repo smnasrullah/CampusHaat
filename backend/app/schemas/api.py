@@ -982,6 +982,11 @@ class PaymentOut(ORM):
     gateway_status: str | None = None  # "mismatch" / "completed_after_failure" = waiting for an admin
 
 
+class DisputeCompleteIn(BaseModel):
+    """Why the dispute is rejected and the order completes: kept on the order's timeline and in the audit log."""
+    reason: str = Field(min_length=3, max_length=500)
+
+
 class RejectedTrxOut(BaseModel):
     trx_id: str | None
     reason: str | None

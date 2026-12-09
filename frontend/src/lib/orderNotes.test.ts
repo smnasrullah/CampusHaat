@@ -13,6 +13,8 @@ describe('order timeline notes', () => {
     expect(noteText('auto-completed', t)).toBe('order.note.autoCompleted');
     expect(noteText('bkash payment confirmed', t)).toBe('order.note.gatewayConfirmed bKash');
     expect(noteText('payment rejected: wrong amount', t)).toBe('order.note.paymentRejected wrong amount');
+    expect(noteText('dispute resolved: completed', t)).toBe('order.note.disputeCompleted');
+    expect(noteText('dispute resolved: completed — photo shows the handover', t)).toBe('order.note.disputeCompletedWhy photo shows the handover');
     expect(noteText('refund 60.00 approved', t)).toBe('order.note.refundApproved ৳৬০');
   });
   it('leaves what a person wrote as it is', () => {

@@ -509,6 +509,7 @@
       "unpaid": "Not paid in time",
       "paymentVerified": "Payment verified",
       "disputeCompleted": "Problem reviewed: the order is completed",
+      "disputeCompletedWhy": "Problem reviewed: the order is completed — {{reason}}",
       "gatewayStarted": "{{method}} checkout started",
       "gatewayFailed": "{{method}} payment was not completed",
       "gatewayConfirmed": "{{method}} payment confirmed",
