@@ -39,7 +39,16 @@ class Settings(BaseSettings):
     # per-conversation data keys. Must differ from ENCRYPTION_KEY(S). Rotation: python -m app.scripts.rotate_message_keys
     message_master_keys: str = ""
 
-    # --- client IP: peers allowed to set X-Forwarded-For (CIDRs). Empty = trust nobody. ---
+    # --- client IP (core/net.py; docs/06-SECURITY.md "Client address"), checked in this order ---
+    # 1. EDGE_SECRET: a web host that forwards /api (Vercel) proves it with this secret in EDGE_SECRET_HEADER; only
+    #    then is its client-address header trusted. Same value as ORIGIN_SECRET in Vercel. Empty = off.
+    edge_secret: str = ""
+    edge_secret_header: str = "x-origin-secret"
+    edge_client_ip_header: str = "x-vercel-forwarded-for"
+    # 2. A header the platform's edge OVERWRITES on every request (Render is behind Cloudflare: cf-connecting-ip).
+    #    Only set it when the API is reachable through that edge alone, or anyone can name their own address.
+    client_ip_header: str = ""
+    # 3. Peers allowed to set X-Forwarded-For (CIDRs). Empty = trust nobody: the peer's address is used.
     trusted_proxies: list[str] = Field(default_factory=list)
 
     # --- identity verification (Phase 3) ---
@@ -285,6 +294,8 @@ class Settings(BaseSettings):
             value = getattr(self, name)
             if value.startswith("dev-only") or len(value) < MIN_SECRET:
                 p.append(f"{name.upper()} (a random value of at least {MIN_SECRET} characters: make secrets)")
+        if self.edge_secret and len(self.edge_secret) < MIN_SECRET:  # optional, but a guessable one lets anyone pick their IP
+            p.append(f"EDGE_SECRET (empty, or a random value of at least {MIN_SECRET} characters: make secrets)")
         if not self.cookie_secure:
             p.append("COOKIE_SECURE=true")
         if self.cookie_samesite.lower() not in ("strict", "lax"):

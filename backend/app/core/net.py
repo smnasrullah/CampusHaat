@@ -1,13 +1,20 @@
-"""Client IP, safe behind a reverse proxy.
+"""Client IP, safe behind reverse proxies. In order:
 
-X-Forwarded-For is honoured only when the direct peer is in TRUSTED_PROXIES; then the right-most address that is
-not itself a trusted proxy is the client. A client talking to the API directly cannot spoof its IP this way.
+1. EDGE_SECRET: the web host that forwards /api (Vercel) sends the shared secret; only then is its client-address
+   header (x-vercel-forwarded-for) believed. Without the secret anyone could send that header.
+2. CLIENT_IP_HEADER: a header the platform's edge overwrites on every request (cf-connecting-ip on Render, which sits
+   behind Cloudflare). This is what the live socket and direct calls to the API host get.
+3. X-Forwarded-For, only when the direct peer is in TRUSTED_PROXIES; then the right-most address that is not itself a
+   trusted proxy is the client. A client talking to the API directly cannot spoof its IP this way.
+4. The peer.
+Rate limits and audit logs use this address; with none of 1-3 configured behind a proxy, everyone shares the proxy's.
 IPv6 clients are grouped per /64 for rate limiting (one subscriber usually owns a whole /64).
 """
+import hmac
 import ipaddress
 from functools import lru_cache
 
-from fastapi import Request
+from starlette.requests import HTTPConnection
 
 from app.core.config import get_settings
 
@@ -36,7 +43,33 @@ def ip_in(ip: str, cidrs: list[str]) -> bool:
     return any(addr in net for net in _trusted(tuple(cidrs)))
 
 
-def client_ip(request: Request) -> str:
+def _ip(value: str | None) -> str | None:
+    try:
+        return str(ipaddress.ip_address(value.strip())) if value else None
+    except ValueError:
+        return None
+
+
+def _from_edge(request: HTTPConnection) -> str | None:
+    """1. The web host that forwards /api (Vercel) proved itself with the shared secret: its client header is the
+    visitor. Vercel overwrites that header; if a list ever arrives, the entry it wrote is the last one."""
+    s = get_settings()
+    if not s.edge_secret:
+        return None
+    sent = request.headers.get(s.edge_secret_header, "")
+    if not hmac.compare_digest(sent.encode(), s.edge_secret.encode()):
+        return None
+    chain = request.headers.get(s.edge_client_ip_header, "").split(",")
+    return _ip(chain[-1])
+
+
+def client_ip(request: HTTPConnection) -> str:
+    """The visitor's address: the verified web host's header, else the platform edge's header, else X-Forwarded-For
+    from TRUSTED_PROXIES, else the peer. A value that is not an IP address is skipped."""
+    if found := _from_edge(request):
+        return found
+    if (header := get_settings().client_ip_header) and (found := _ip(request.headers.get(header))):
+        return found  # 2. overwritten by the platform's edge (Cloudflare in front of Render)
     peer = request.client.host if request.client else "unknown"
     if not _is_trusted(peer):
         return peer
@@ -50,7 +83,7 @@ def client_ip(request: Request) -> str:
     return peer
 
 
-def rate_key_ip(request: Request) -> str:
+def rate_key_ip(request: HTTPConnection) -> str:
     ip = client_ip(request)
     try:
         addr = ipaddress.ip_address(ip)
