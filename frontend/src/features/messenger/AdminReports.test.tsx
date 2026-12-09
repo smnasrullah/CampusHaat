@@ -224,7 +224,7 @@ describe('a ticked report that changed meanwhile', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Select Mina Rahman' }));
     await user.click(screen.getByRole('checkbox', { name: 'Select Rafi Hasan' }));
     await user.click(screen.getAllByRole('button', { name: /Rafi Hasan/ })[0]);
-    await user.click(await screen.findByRole('button', { name: 'Resolve' })); // resolved on its own: the list refetches
+    await user.click(await screen.findByRole('button', { name: 'Mark resolved' })); // resolved on its own: the list refetches
     await waitFor(() => expect(screen.getByRole('button', { name: 'Resolve selected (1)' })).toBeTruthy());
     await user.click(screen.getByRole('button', { name: 'Resolve selected (1)' }));
     await waitFor(() => expect(resolvedIds).toEqual(['r1']));
