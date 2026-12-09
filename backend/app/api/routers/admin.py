@@ -6,6 +6,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Literal
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse
@@ -312,12 +314,26 @@ async def _nid_warnings(db, k: KycSubmission) -> list[dict]:
     ]
 
 
+ViewReason = Annotated[str | None, Query(min_length=3, max_length=200)]
+
+
+def _view_reason(k: KycSubmission, reason: str | None) -> str:
+    """Why an admin opens an NID. Pending ones are opened to verify them; a decided one needs a stated reason."""
+    if k.status == KycStatus.SUBMITTED:
+        return "verification"
+    if not reason or not reason.strip():
+        raise bad_request("reason_required", "Say why you are opening this NID")
+    return reason.strip()
+
+
 @router.get("/kyc/{kyc_id}")
-async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminPiiUser, request: Request):
+async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminPiiUser, request: Request, reason: ViewReason = None):
     k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
     if k is None:
         raise not_found("kyc_not_found")
-    await audit(db, "admin.kyc_view", admin, "kyc", k.id, request)  # viewing PII is itself audited
+    why = _view_reason(k, reason)
+    await audit(db, "admin.kyc_view", admin, "kyc", k.id, request, reason=why)  # viewing PII is itself audited
+    q = f"?reason={quote(why, safe='')}"
     u = (await db.execute(select(User).where(User.id == k.user_id))).scalar_one()
     return {
         "id": str(k.id),
@@ -329,12 +345,12 @@ async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminPiiUser, request: Re
         "dob": decrypt_str(k.dob_enc),
         "name_on_nid": k.name_on_nid,
         "status": k.status.value,
-        "files": {"front": f"/admin/kyc/{k.id}/file/front", "back": f"/admin/kyc/{k.id}/file/back", "selfie": f"/admin/kyc/{k.id}/file/selfie" if k.selfie_key else None},
+        "files": {"front": f"/admin/kyc/{k.id}/file/front{q}", "back": f"/admin/kyc/{k.id}/file/back{q}", "selfie": f"/admin/kyc/{k.id}/file/selfie{q}" if k.selfie_key else None},
     }
 
 
 @router.get("/kyc/{kyc_id}/file/{which}")
-async def kyc_file(kyc_id: uuid.UUID, which: str, db: DB, admin: AdminPiiUser, request: Request):
+async def kyc_file(kyc_id: uuid.UUID, which: str, db: DB, admin: AdminPiiUser, request: Request, reason: ViewReason = None):
     k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
     key = {"front": k.front_key, "back": k.back_key, "selfie": k.selfie_key}.get(which) if k else None
     if not key:
@@ -343,7 +359,7 @@ async def kyc_file(kyc_id: uuid.UUID, which: str, db: DB, admin: AdminPiiUser, r
     path = (storage / key).resolve()
     if not path.is_relative_to((storage / "kyc").resolve()) or not path.is_file():
         raise not_found("file_not_found")
-    await audit(db, "admin.kyc_file_view", admin, "kyc", k.id, request, which=which)
+    await audit(db, "admin.kyc_file_view", admin, "kyc", k.id, request, which=which, reason=_view_reason(k, reason))
     return FileResponse(path, headers={"Cache-Control": "no-store"})
 
 

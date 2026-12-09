@@ -107,7 +107,7 @@ export function AdminTable<T>({ query, empty, find, emptyAction, viewsKey, ...ta
 }
 
 /** Ask the admin why, then run the action. */
-export function ReasonModal({ title, hint, busy, error, onSubmit, onClose, children }: { title: string; hint?: string; busy: boolean; error?: string; onSubmit: (reason: string) => void; onClose: () => void; children?: ReactNode }) {
+export function ReasonModal({ title, hint, busy, error, onSubmit, onClose, children, submitLabel, tone = 'danger' }: { title: string; hint?: string; busy: boolean; error?: string; onSubmit: (reason: string) => void; onClose: () => void; children?: ReactNode; submitLabel?: string; tone?: 'danger' | 'primary' }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   return (
@@ -116,7 +116,7 @@ export function ReasonModal({ title, hint, busy, error, onSubmit, onClose, child
         {children}
         <Field label={t('common.reason')} hint={hint ?? t('admin.reasonHint')}><Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         {error && <Alert tone="danger">{error}</Alert>}
-        <Button variant="danger" className="w-full" disabled={reason.trim().length < 3} loading={busy}>{title}</Button>
+        <Button variant={tone} className="w-full" disabled={reason.trim().length < 3} loading={busy}>{submitLabel ?? title}</Button>
       </form>
     </Modal>
   );

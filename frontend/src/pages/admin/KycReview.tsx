@@ -4,7 +4,7 @@
 import '@/i18n/audit';
 import '@/i18n/later';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Maximize2, ZoomIn, ZoomOut } from 'lucide-react';
+import { BadgeCheck, Maximize2, RotateCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Badge, Button, EmptyState, ErrorState, Field, Modal, PageHeader, QueryState, Skeleton, Textarea } from '@/components/ui';
@@ -14,7 +14,7 @@ import { dateFmt } from '@/i18n';
 import { api } from '@/lib/api';
 import { useLocalName } from '@/lib/hooks';
 import { useIsWide } from '@/lib/useIsWide';
-import { ageLabel, useAct, useAdminList } from './shared';
+import { ageLabel, ReasonModal, useAct, useAdminList } from './shared';
 import { clsx } from 'clsx';
 
 interface KycRow { id: string; user_id: string; full_name: string; name_on_nid: string; submitted_at: string; account_type: string; status?: string; reviewed_at?: string | null }
@@ -40,9 +40,10 @@ function ZoomPhoto({ path, alt }: { path: string; alt: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(0);
+  const [turn, setTurn] = useState(0); // quarter turns: phone photos of an NID often arrive sideways
   useEffect(() => {
     let dead = false, made: string | null = null;
-    setUrl(null); setFailed(false); setZoom(0);
+    setUrl(null); setFailed(false); setZoom(0); setTurn(0);
     api.get(path, { responseType: 'blob' }).then((r) => { if (!dead) { made = URL.createObjectURL(r.data as Blob); setUrl(made); } }).catch(() => { if (!dead) setFailed(true); });
     return () => { dead = true; if (made) URL.revokeObjectURL(made); };
   }, [path]);
@@ -52,11 +53,12 @@ function ZoomPhoto({ path, alt }: { path: string; alt: string }) {
   return (
     <figure className="relative">
       <div className="max-h-[55vh] overflow-auto rounded-ui-md border border-border bg-muted" tabIndex={0} role="group" aria-label={alt}>
-        <img src={url} alt={alt} style={{ width: `${ZOOMS[zoom] * 100}%`, maxWidth: 'none' }} className="block" />
+        <img src={url} alt={alt} style={{ width: `${ZOOMS[zoom] * 100}%`, maxWidth: 'none', transform: turn ? `rotate(${turn * 90}deg)` : undefined }} className="block" />
       </div>
       <div className="absolute right-2 top-2 flex gap-1" role="group" aria-label={t('admin.zoom')}>
         <button type="button" className={btn} disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom((z) => z + 1)} aria-label={t('admin.zoomIn')}><ZoomIn className="h-4 w-4" aria-hidden /></button>
         <button type="button" className={btn} disabled={zoom === 0} onClick={() => setZoom((z) => z - 1)} aria-label={t('admin.zoomOut')}><ZoomOut className="h-4 w-4" aria-hidden /></button>
+        <button type="button" className={btn} onClick={() => setTurn((n) => (n + 1) % 4)} aria-label={t('admin.rotate')}><RotateCw className="h-4 w-4" aria-hidden /></button>
         <button type="button" className={btn} disabled={zoom === 0} onClick={() => setZoom(0)} aria-label={t('admin.zoomFit')}><Maximize2 className="h-4 w-4" aria-hidden /></button>
       </div>
       <figcaption className="mt-1 text-xs text-muted-fg">{alt}</figcaption>
@@ -64,12 +66,13 @@ function ZoomPhoto({ path, alt }: { path: string; alt: string }) {
   );
 }
 
-function Review({ id, onDone, approveSignal }: { id: string; onDone: () => void; approveSignal: number }) {
+/** `why` is the admin's reason for opening a decided NID; pending ones are opened to verify them and need none. */
+function Review({ id, why, onDone, approveSignal }: { id: string; why?: string; onDone: () => void; approveSignal: number }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const act = useAct();
   const localName = useLocalName();
-  const d = useQuery({ queryKey: ['admin', 'kyc', id], queryFn: async () => (await api.get<KycFull>(`/admin/kyc/${id}`)).data, refetchInterval: false });
+  const d = useQuery({ queryKey: ['admin', 'kyc', id, why ?? null], queryFn: async () => (await api.get<KycFull>(`/admin/kyc/${id}`, { params: why ? { reason: why } : undefined })).data, refetchInterval: false });
   useEffect(() => { setReason(''); }, [id]);
   const approve = () => act.mutate({ path: `/admin/kyc/${id}/approve` }, { onSuccess: onDone });
   const first = useRef(approveSignal);
@@ -144,25 +147,31 @@ function KycQueue({ view }: { view: View }) {
   const [confirm, setConfirm] = useState(false);
   const [signal, setSignal] = useState(0);
   const [modal, setModal] = useState(false);
+  // a decided NID opens only with a reason, asked once per row and kept for this visit
+  const [whys, setWhys] = useState<Record<string, string>>({});
+  const [asking, setAsking] = useState<string | null>(null);
+  const needsWhy = (id: string) => view === 'decided' && !whys[id];
+  const pick = (id: string) => { if (needsWhy(id)) { setAsking(id); return; } setSel(id); if (!wide) setModal(true); };
+  const open = sel && !needsWhy(sel) ? sel : null;
   const index = rows.findIndex((r) => r.id === sel);
   // keep a valid selection on wide screens: the first in the queue, and the next one after a decision
-  useEffect(() => { if (wide && rows.length && index < 0) setSel(rows[0].id); if (!rows.length) setSel(null); }, [wide, rows, index]);
+  useEffect(() => { if (wide && view === 'pending' && rows.length && index < 0) setSel(rows[0].id); if (!rows.length) setSel(null); }, [wide, view, rows, index]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (e.ctrlKey || e.metaKey || e.altKey || el.closest('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]') || !rows.length) return;
-      const move = (to: number) => { const r = rows[Math.min(rows.length - 1, Math.max(0, to))]; setSel(r.id); document.getElementById(`kyc-${r.id}`)?.scrollIntoView({ block: 'nearest' }); };
+      const move = (to: number) => { const r = rows[Math.min(rows.length - 1, Math.max(0, to))]; if (needsWhy(r.id)) { setAsking(r.id); return; } setSel(r.id); document.getElementById(`kyc-${r.id}`)?.scrollIntoView({ block: 'nearest' }); };
       if (e.key === 'j') move(index + 1);
       else if (e.key === 'k') move(index - 1);
-      else if (e.key === 'a' && sel) setConfirm(true);
-      else if (e.key === 'r' && sel) document.getElementById('kyc-reason')?.focus();
+      else if (e.key === 'a' && open) setConfirm(true);
+      else if (e.key === 'r' && open) document.getElementById('kyc-reason')?.focus();
       else return;
       e.preventDefault();
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [rows, index, sel]);
+  }, [rows, index, sel, open, whys, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const done = () => { setModal(false); const next = rows[index + 1] ?? rows[index - 1]; setSel(next?.id ?? null); };
   const current = rows[index];
@@ -184,7 +193,7 @@ function KycQueue({ view }: { view: View }) {
               {rows.map((k) => (
                 <li key={k.id}>
                   <button type="button" id={`kyc-${k.id}`} aria-pressed={wide ? k.id === sel : undefined}
-                    onClick={() => { setSel(k.id); if (!wide) setModal(true); }}
+                    onClick={() => pick(k.id)}
                     className={clsx('card block w-full min-h-16 p-3 text-left', k.id === sel && wide ? 'border-primary ring-2 ring-primary' : 'card-hover')}>
                     <span className="flex items-start justify-between gap-2"><span className="min-w-0 truncate font-semibold">{k.full_name}</span><Badge tone="primary">{t(`role.${k.account_type}`)}</Badge></span>
                     <span className="block truncate text-sm text-muted-fg">{k.name_on_nid}</span>
@@ -196,13 +205,17 @@ function KycQueue({ view }: { view: View }) {
             </ul>
             {wide && (
               <section aria-label={t('admin.kycReview')} className="card min-w-0 p-4">
-                {sel ? <Review id={sel} onDone={done} approveSignal={signal} /> : <EmptyState title={t('admin.kycPick')} />}
+                {open ? <Review id={open} why={whys[open]} onDone={done} approveSignal={signal} /> : <EmptyState title={t('admin.kycPick')} />}
               </section>
             )}
           </div>
         )}
       </QueryState>
-      {!wide && modal && sel && <Modal open wide onClose={() => setModal(false)} title={t('admin.kycReview')}><Review id={sel} onDone={done} approveSignal={signal} /></Modal>}
+      {!wide && modal && open && <Modal open wide onClose={() => setModal(false)} title={t('admin.kycReview')}><Review id={open} why={whys[open]} onDone={done} approveSignal={signal} /></Modal>}
+      {asking && (
+        <ReasonModal title={t('admin.kycWhy.title')} hint={t('admin.kycWhy.hint')} submitLabel={t('admin.kycWhy.open')} tone="primary" busy={false} onClose={() => setAsking(null)}
+          onSubmit={(why) => { const id = asking; setWhys((w) => ({ ...w, [id]: why })); setAsking(null); setSel(id); if (!wide) setModal(true); }} />
+      )}
       <Modal open={confirm} onClose={() => setConfirm(false)} title={t('admin.kycApproveAsk', { name: current?.full_name ?? '' })}>
         <div className="flex gap-2">
           <Button autoFocus onClick={() => { setConfirm(false); setSignal((n) => n + 1); }}>{t('common.approve')}</Button>

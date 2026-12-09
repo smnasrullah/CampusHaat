@@ -539,6 +539,12 @@
       "title": "This NID number was seen before",
       "other_type": "On a {{type}} account: NID {{status}} on {{date}}, account {{state}}",
       "rejected_before": "Rejected before on a {{type}} account ({{date}}), account {{state}}"
+    },
+    "rotate": "Rotate",
+    "kycWhy": {
+      "title": "Why are you opening this?",
+      "hint": "This NID was already decided. Your reason is saved in the audit log with your name.",
+      "open": "Open the NID"
     }
   }
 }

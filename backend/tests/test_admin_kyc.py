@@ -92,3 +92,42 @@ async def test_kyc_detail_warns_about_the_same_nid_elsewhere(client, totp_clock)
     later = await h.register(client, totp_clock, account_type="delivery")
     d = await _detail(client, admin, await _submit(client, later, nid2, "Someone"))
     assert [(w["kind"], w["account_type"], w["status"]) for w in d["warnings"]] == [("rejected_before", "delivery", "rejected")]
+
+
+# ------------------------------------------------------------------ a reason on every NID view
+async def _views(kyc_id: str) -> list[dict]:
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.models import AuditLog
+    async with SessionLocal() as db:
+        rows = (await db.execute(select(AuditLog.action, AuditLog.meta).where(AuditLog.target_id == kyc_id, AuditLog.action.in_(("admin.kyc_view", "admin.kyc_file_view"))))).all()
+    return [{"action": a, **(m or {})} for a, m in rows]
+
+
+async def test_a_pending_nid_is_audited_as_verification(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    _, kid = await _pending(client, totp_clock, "delivery", "1990123456741")
+    r = await client.get(f"/admin/kyc/{kid}", headers=admin["headers"], params={"reason": "just curious"})
+    assert r.status_code == 200, r.text
+    assert [(v["action"], v["reason"]) for v in await _views(kid)] == [("admin.kyc_view", "verification")]
+    assert r.json()["files"]["front"].endswith(f"/admin/kyc/{kid}/file/front?reason=verification")
+
+
+async def test_a_decided_nid_needs_a_reason_to_open(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    _, kid = await _pending(client, totp_clock, "shop", "1990123456742")
+    assert (await client.post(f"/admin/kyc/{kid}/approve", headers=admin["headers"])).status_code == 200
+    r = await client.get(f"/admin/kyc/{kid}", headers=admin["headers"])
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "reason_required"
+    r = await client.get(f"/admin/kyc/{kid}/file/front", headers=admin["headers"])
+    assert r.status_code == 400 and r.json()["detail"]["code"] == "reason_required"
+    assert await _views(kid) == []
+    why = "Shop disputes the rejection"
+    r = await client.get(f"/admin/kyc/{kid}", headers=admin["headers"], params={"reason": why})
+    assert r.status_code == 200, r.text
+    front = r.json()["files"]["front"]
+    assert "reason=Shop" in front
+    r = await client.get(f"/admin/kyc/{kid}/file/front", headers=admin["headers"], params={"reason": why})
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert sorted((v["action"], v["reason"]) for v in await _views(kid)) == [("admin.kyc_file_view", why), ("admin.kyc_view", why)]

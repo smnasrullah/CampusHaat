@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 /** NID split view: j / k move through the queue, a asks before approving, r goes to the reason, and typing never triggers a key. */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -133,5 +133,49 @@ describe('the review beside the NID', () => {
     expect(within(review).getByText('Road 7, Dhanmondi')).toBeTruthy();
     expect(within(review).getByText('Names differ')).toBeTruthy();
     expect(within(review).getAllByRole('status').some((s) => /Delivery partner/.test(s.textContent ?? ''))).toBe(true);
+  });
+});
+
+describe('opening a decided NID', () => {
+  const DECIDED = [{ ...ROWS[0], status: 'approved', reviewed_at: '2026-12-03T10:00:00Z' }];
+  it('asks why before the NID is fetched, and sends the reason', async () => {
+    const opened: (string | null)[] = [];
+    server.use(
+      http.get('*/api/v1/admin/kyc', ({ request }) => HttpResponse.json(new URL(request.url).searchParams.get('view') === 'decided' ? DECIDED : ROWS)),
+      http.get('*/api/v1/admin/kyc/:id', ({ request }) => {
+        opened.push(new URL(request.url).searchParams.get('reason'));
+        return HttpResponse.json({ name_on_nid: 'Rahim Uddin', nid: '1999999999999', dob: '2001-05-17', user: { full_name: 'Rahim Uddin', email: 'x@gmail.com', phone: '01700000000' }, files: {} });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(<AdminKyc />);
+    await screen.findByRole('region', { name: 'Review NID' });
+    await waitFor(() => expect(opened.length).toBe(1)); // the pending one opens straight away
+    opened.length = 0;
+    await user.click(screen.getByRole('tab', { name: 'Decided' }));
+    await user.click(await screen.findByRole('button', { name: /Rahim Uddin/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Why are you opening this?' });
+    expect(opened).toEqual([]);
+    await user.type(within(dialog).getByRole('textbox'), 'Courier appeals the decision');
+    await user.click(within(dialog).getByRole('button', { name: 'Open the NID' }));
+    await waitFor(() => expect(opened).toEqual(['Courier appeals the decision']));
+  });
+});
+
+describe('the NID photos', () => {
+  it('turn a quarter at a time', async () => {
+    URL.createObjectURL = (() => 'blob:x') as typeof URL.createObjectURL;
+    URL.revokeObjectURL = (() => {}) as typeof URL.revokeObjectURL;
+    server.use(
+      http.get('*/api/v1/admin/kyc/:id', () => HttpResponse.json({ name_on_nid: 'Rahim Uddin', nid: '1999999999999', dob: '2001-05-17', user: { full_name: 'Rahim Uddin', email: 'x@gmail.com', phone: '01700000000' }, files: { front: '/admin/kyc/k1/file/front?reason=verification', back: null, selfie: null } })),
+      http.get('*/api/v1/admin/kyc/:id/file/:which', () => new HttpResponse(new Blob(['x'], { type: 'image/png' }))),
+    );
+    const user = userEvent.setup();
+    renderApp(<AdminKyc />);
+    const img = await screen.findByRole('img', { name: 'NID front photo' });
+    await user.click(screen.getByRole('button', { name: 'Rotate' }));
+    expect(img.style.transform).toBe('rotate(90deg)');
+    await user.click(screen.getByRole('button', { name: 'Rotate' }));
+    expect(img.style.transform).toBe('rotate(180deg)');
   });
 });

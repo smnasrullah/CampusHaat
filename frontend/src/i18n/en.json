@@ -999,7 +999,8 @@
     "handoff_code_not_available": "The delivery code shows only while the delivery is running.",
     "handoff_proof_required": "Enter the buyer's code, or say why there is none.",
     "wrong_handoff_code": "That code does not match. Ask the buyer to read it again.",
-    "handoff_code_locked": "Too many wrong codes. Deliver without a code and say why."
+    "handoff_code_locked": "Too many wrong codes. Deliver without a code and say why.",
+    "reason_required": "Say why you are opening this."
   },
   "photos": {
     "title": "Photos",
