@@ -9,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
 from app.core.errors import forbidden, unauthorized
-from app.core.net import client_ip
+from app.core.config import get_settings
+from app.core.net import client_ip, ip_in
+from app.core.ratelimit import check_limit
 from app.core.security import decode_jwt
 from app.models import AuditLog, DeliveryProfile, KycSubmission, Shop, User, UserSession
 from app.models.base import utcnow
@@ -169,7 +171,39 @@ CourierUser = Annotated[User, Depends(require_account_type(AccountType.DELIVERY,
 ShopUser = Annotated[User, Depends(require_account_type(AccountType.SHOP, approved=True))]
 # a shop account whatever the admin's decision: reading its own counter, so accepted orders can still be finished
 ShopAccount = Annotated[User, Depends(require_account_type(AccountType.SHOP))]
-AdminUser = Annotated[User, Depends(require_account_type(AccountType.ADMIN))]
+
+
+def check_admin_ip(request: Request) -> None:
+    """ADMIN_IP_ALLOWLIST set: an admin works only from those addresses (empty list = any address)."""
+    cidrs = get_settings().admin_ip_allowlist
+    if cidrs and not ip_in(client_ip(request), cidrs):
+        raise forbidden("admin_ip_not_allowed", "Admin accounts cannot be used from this network.")
+
+
+async def admin_user(request: Request, user: User = Depends(require_account_type(AccountType.ADMIN))) -> User:
+    """An admin, from an allowed address, within the per-admin request limit."""
+    check_admin_ip(request)
+    await check_limit("admin", user.id.hex, get_settings().admin_requests_per_minute, 60)
+    return user
+
+
+AdminUser = Annotated[User, Depends(admin_user)]
+
+
+async def admin_export_user(user: AdminUser) -> User:
+    """An admin downloading a CSV export: a tighter limit of its own."""
+    await check_limit("admin_export", user.id.hex, get_settings().admin_exports_per_hour, 3600)
+    return user
+
+
+async def admin_pii_user(user: AdminUser) -> User:
+    """An admin opening personal data (NID number or images, reported messages, verification details)."""
+    await check_limit("admin_pii", user.id.hex, get_settings().admin_pii_reads_per_hour, 3600)
+    return user
+
+
+AdminExportUser = Annotated[User, Depends(admin_export_user)]
+AdminPiiUser = Annotated[User, Depends(admin_pii_user)]
 
 
 async def audit(

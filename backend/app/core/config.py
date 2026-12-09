@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 14
     mfa_token_minutes: int = 5
+
+    # --- admin accounts (docs/06-SECURITY.md "Admin console") ---
+    admin_ip_allowlist: list[str] = Field(default_factory=list)  # CIDRs an admin may work from; empty = any address
+    admin_requests_per_minute: int = Field(default=240, ge=1)  # per admin, every /admin route
+    admin_exports_per_hour: int = Field(default=20, ge=1)  # per admin, CSV exports
+    admin_pii_reads_per_hour: int = Field(default=300, ge=1)  # per admin: NID images, reported messages, verification
     max_failed_logins: int = 5
     lockout_minutes: int = 15
     totp_issuer: str = "CampusHaat"
@@ -196,6 +202,15 @@ class Settings(BaseSettings):
     admin_phone: str = ""
     admin_password: str = ""
     admin_name: str = "Platform Admin"
+
+    @field_validator("admin_ip_allowlist")
+    @classmethod
+    def _allowlist_is_cidrs(cls, v: list[str]) -> list[str]:
+        import ipaddress
+
+        for c in v:
+            ipaddress.ip_network(c.strip(), strict=False)  # ValueError -> refused at startup
+        return [c.strip() for c in v]
 
     @field_validator("feedback_form_url")
     @classmethod

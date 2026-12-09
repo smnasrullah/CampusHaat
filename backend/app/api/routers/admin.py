@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import func, or_, select
 
 from app.core.config import get_settings
-from app.core.deps import DB, AdminUser, IdempotencyKey, audit
+from app.core.deps import DB, AdminExportUser, AdminPiiUser, AdminUser, IdempotencyKey, audit
 from app.core.errors import bad_request, forbidden, not_found
 from app.core.security import (
     blind_index,
@@ -256,7 +256,7 @@ async def kyc_queue(db: DB, admin: AdminUser, request: Request, status: KycStatu
 
 
 @router.get("/kyc/{kyc_id}")
-async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminPiiUser, request: Request):
     k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
     if k is None:
         raise not_found("kyc_not_found")
@@ -274,7 +274,7 @@ async def kyc_detail(kyc_id: uuid.UUID, db: DB, admin: AdminUser, request: Reque
 
 
 @router.get("/kyc/{kyc_id}/file/{which}")
-async def kyc_file(kyc_id: uuid.UUID, which: str, db: DB, admin: AdminUser, request: Request):
+async def kyc_file(kyc_id: uuid.UUID, which: str, db: DB, admin: AdminPiiUser, request: Request):
     k = (await db.execute(select(KycSubmission).where(KycSubmission.id == kyc_id))).scalar_one_or_none()
     key = {"front": k.front_key, "back": k.back_key, "selfie": k.selfie_key}.get(which) if k else None
     if not key:
@@ -338,7 +338,7 @@ async def reopen_account(user_id: uuid.UUID, db: DB, admin: AdminUser, request: 
 
 # -------------------------------------------------- verification methods
 @router.get("/users/{user_id}/verification", response_model=AdminVerificationOut)
-async def user_verification(user_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+async def user_verification(user_id: uuid.UUID, db: DB, admin: AdminPiiUser, request: Request):
     """Which methods the account has, and when they were used. No secrets, hashes, codes or addresses."""
     out = await claims_svc.admin_view(db, user_id)
     await audit(db, "admin.verification_viewed", admin, "user", user_id, request)
@@ -554,7 +554,7 @@ async def payouts_due(db: DB, admin: AdminUser, request: Request):
 
 
 @router.get("/payouts/due.csv")
-async def payouts_due_csv(db: DB, admin: AdminUser, request: Request):
+async def payouts_due_csv(db: DB, admin: AdminExportUser, request: Request):
     """The same batch as CSV for bulk sending. Holds wallet numbers: audited, never cached."""
     rows = await payouts_svc.due(db)
     await audit(db, "admin.payouts_csv_exported", admin, "payout", None, request, count=len(rows))
@@ -668,7 +668,7 @@ async def reconciliation(db: DB, admin: AdminUser):
 
 
 @router.get("/reconciliation.csv")
-async def reconciliation_csv(db: DB, admin: AdminUser, request: Request):
+async def reconciliation_csv(db: DB, admin: AdminExportUser, request: Request):
     rep = await recon.report(db)
     await audit(db, "admin.reconciliation_export", admin, None, None, request, ok=rep["ok"])
     name = f"reconciliation-{rep['generated_at']:%Y%m%d-%H%M}.csv"
@@ -685,7 +685,7 @@ REASON = Query(min_length=3, max_length=200, description="why the admin opens it
 
 
 @router.get("/reports/{report_id}/messages", response_model=list[ReportedMessageOut])
-async def reported_messages(report_id: uuid.UUID, db: DB, admin: AdminUser, request: Request, reason: str = REASON):
+async def reported_messages(report_id: uuid.UUID, db: DB, admin: AdminPiiUser, request: Request, reason: str = REASON):
     """Only the messages the reporter chose, decrypted on demand (with the text before any edit), never the rest of
     the conversation. One audit entry per decrypted message, with the reason."""
     r, msgs = await chat.reported_messages(db, report_id)
@@ -702,7 +702,7 @@ async def reported_messages(report_id: uuid.UUID, db: DB, admin: AdminUser, requ
 
 
 @router.get("/reports/{report_id}/messages/{message_id}/attachments/{index}")
-async def reported_attachment(report_id: uuid.UUID, message_id: uuid.UUID, index: int, db: DB, admin: AdminUser, request: Request, reason: str = REASON):
+async def reported_attachment(report_id: uuid.UUID, message_id: uuid.UUID, index: int, db: DB, admin: AdminPiiUser, request: Request, reason: str = REASON):
     r, msgs = await chat.reported_messages(db, report_id)
     msg = next((m for m in msgs if m.id == message_id), None)
     if msg is None:

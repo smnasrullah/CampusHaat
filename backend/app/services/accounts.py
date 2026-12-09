@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.deps import audit
+from app.core.deps import audit, check_admin_ip
 from app.core.errors import bad_request, forbidden
 from app.core.messaging import send_email
 from app.core.net import client_ip
@@ -210,7 +210,10 @@ async def _device(db: AsyncSession, user: User, request: Request, response: Resp
 async def issue_session(
     db: AsyncSession, user: User, request: Request, response: Response, bg: BackgroundTasks, session: UserSession | None = None
 ) -> str:
-    """New login (session=None) or refresh rotation (existing session). Returns an access JWT bound to the session."""
+    """New login (session=None) or refresh rotation (existing session). Returns an access JWT bound to the session.
+    An admin outside ADMIN_IP_ALLOWLIST gets neither (checked only here, after both factors: the list stays private)."""
+    if user.is_admin:
+        check_admin_ip(request)
     s = get_settings()
     ua, ip = request.headers.get("user-agent", "")[:255], client_ip(request)
     if session is None:

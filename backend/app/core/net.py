@@ -12,7 +12,7 @@ from fastapi import Request
 from app.core.config import get_settings
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=8)
 def _trusted(cidrs: tuple[str, ...]) -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
     return tuple(ipaddress.ip_network(c, strict=False) for c in cidrs)
 
@@ -23,6 +23,17 @@ def _is_trusted(ip: str) -> bool:
     except ValueError:
         return False
     return any(addr in net for net in _trusted(tuple(get_settings().trusted_proxies)))
+
+
+def ip_in(ip: str, cidrs: list[str]) -> bool:
+    """`ip` is inside one of `cidrs`. An IPv4 client seen as ::ffff:a.b.c.d counts as a.b.c.d; garbage is outside."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if addr.version == 6 and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return any(addr in net for net in _trusted(tuple(cidrs)))
 
 
 def client_ip(request: Request) -> str:

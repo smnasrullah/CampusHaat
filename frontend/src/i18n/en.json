@@ -994,6 +994,7 @@
     "not_authenticated": "Please log in.",
     "invalid_credentials": "Wrong email/phone or password, or too many attempts — wait a few minutes.",
     "invalid_code": "That code is not valid.",
+    "admin_ip_not_allowed": "Admin accounts cannot be used from this network.",
     "account_locked": "Too many attempts. Try again in a few minutes.",
     "account_blocked": "This account is blocked.",
     "account_closed": "This account is closed.",
