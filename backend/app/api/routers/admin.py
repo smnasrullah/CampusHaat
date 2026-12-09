@@ -859,7 +859,6 @@ async def publish_delivery_rules(body: DeliveryRuleIn, db: DB, admin: AdminUser,
 
 
 @router.get("/audit-logs")
-@router.get("/audit-logs")
 async def audit_logs(
     db: DB, admin: AdminUser, action: str | None = None, actor_id: uuid.UUID | None = None, target_type: str | None = Query(default=None, max_length=40),
     since: datetime | None = None, until: datetime | None = None, limit: int = Query(100, le=500), offset: int = Query(0, ge=0, le=100_000),
