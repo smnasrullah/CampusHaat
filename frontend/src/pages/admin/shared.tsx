@@ -74,13 +74,15 @@ type TableProps<T> = Omit<ComponentProps<typeof DataTable<T>>, 'rows' | 'actions
   empty: string;
   /** What the filter box looks in. Omit to hide the box. */
   find?: (row: T) => string;
+  /** Rows to keep, for filters the page draws itself (chips). */
+  filter?: (row: T) => boolean;
   /** Next step offered when there is nothing to list. */
   emptyAction?: ReactNode;
   /** Gives the table a "Views" menu: filter and sort saved by name in this browser. */
   viewsKey?: string;
 };
 
-export function AdminTable<T>({ query, empty, find, emptyAction, viewsKey, ...table }: TableProps<T>) {
+export function AdminTable<T>({ query, empty, find, filter, emptyAction, viewsKey, ...table }: TableProps<T>) {
   const { t } = useTranslation();
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<SortState | null>(null);
@@ -88,7 +90,8 @@ export function AdminTable<T>({ query, empty, find, emptyAction, viewsKey, ...ta
   return (
     <QueryState query={query} loading={<Loading rows={6} className="h-10" />} empty={<EmptyState title={empty} action={emptyAction ?? refresh} />}>
       {(data) => {
-        const rows = find && q ? data.filter((r) => find(r).toLowerCase().includes(q.toLowerCase())) : data;
+        const kept = filter ? data.filter(filter) : data;
+        const rows = find && q ? kept.filter((r) => find(r).toLowerCase().includes(q.toLowerCase())) : kept;
         return (
           <div className="space-y-3">
             {find && (

@@ -497,17 +497,15 @@ async def recovery_reject(recovery_id: uuid.UUID, body: RejectIn, db: DB, admin:
 
 
 # ------------------------------------------------- delivery / shop applications
-async def _application_row(db, u: User) -> dict:
-    item = {"account_id": str(u.id), "account_type": u.account_type.value, "full_name": u.full_name, "account_status": u.status.value}
-    if u.account_type == AccountType.DELIVERY:
-        dp = (await db.execute(select(DeliveryProfile).where(DeliveryProfile.user_id == u.id))).scalar_one()
+def _application_row(u: User, dp: DeliveryProfile | None, shop: Shop | None) -> dict:
+    item = {"account_id": str(u.id), "account_type": u.account_type.value, "full_name": u.full_name, "account_status": u.status.value, "created_at": u.created_at}
+    if dp is not None:
         # courier address and areas are admin-only data
         item.update(
             approval_status=dp.approval_status.value, vehicle=dp.vehicle.value, address=dp.address,
             base_area_id=str(dp.base_area_id), service_area_ids=dp.service_area_ids, applied_at=dp.created_at,
         )
-    else:
-        shop = (await db.execute(select(Shop).where(Shop.owner_id == u.id))).scalar_one()
+    elif shop is not None:
         item.update(
             approval_status=shop.approval_status.value, shop_name=shop.name, address=shop.address, area_id=str(shop.area_id) if shop.area_id else None,
             has_trade_license=shop.trade_license_enc is not None, applied_at=shop.created_at,
@@ -516,16 +514,22 @@ async def _application_row(db, u: User) -> dict:
 
 
 @router.get("/applications")
-async def applications(db: DB, admin: AdminUser, request: Request, status: ApprovalStatus = ApprovalStatus.PENDING):
-    """Delivery and shop accounts waiting for (or holding) the admin's decision. Approval needs the NID approved first."""
+async def applications(
+    db: DB, admin: AdminUser, request: Request, status: ApprovalStatus = ApprovalStatus.PENDING,
+    account_type: Literal["delivery", "shop"] | None = None,
+):
+    """Delivery and shop accounts waiting for (or holding) the admin's decision. Approval needs the NID approved first.
+    One query: the profile or shop comes with its account."""
     stmt = (
-        select(User)
+        select(User, DeliveryProfile, Shop)
         .outerjoin(DeliveryProfile, DeliveryProfile.user_id == User.id)
         .outerjoin(Shop, Shop.owner_id == User.id)
         .where(or_(DeliveryProfile.approval_status == status, Shop.approval_status == status))
         .order_by(User.created_at)
     )
-    out = [await _application_row(db, u) for u in (await db.execute(stmt)).scalars().all()]
+    if account_type:
+        stmt = stmt.where(User.account_type == AccountType(account_type))
+    out = [_application_row(u, dp, shop) for u, dp, shop in (await db.execute(stmt)).all()]
     await audit(db, "admin.applications_viewed", admin, "application", None, request, count=len(out))
     return out
 

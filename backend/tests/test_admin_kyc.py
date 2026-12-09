@@ -131,3 +131,32 @@ async def test_a_decided_nid_needs_a_reason_to_open(client, totp_clock):
     r = await client.get(f"/admin/kyc/{kid}/file/front", headers=admin["headers"], params={"reason": why})
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     assert sorted((v["action"], v["reason"]) for v in await _views(kid)) == [("admin.kyc_file_view", why), ("admin.kyc_view", why)]
+
+
+# ------------------------------------------------------------------ role approvals
+async def _apps(client, admin, **params) -> list[dict]:
+    r = await client.get("/admin/applications", headers=admin["headers"], params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_applications_filter_by_type_and_carry_their_age(client, totp_clock):
+    admin = await h.make_admin(client, totp_clock)
+    courier = await h.register(client, totp_clock, account_type="delivery")
+    shop = await h.register(client, totp_clock, account_type="shop")
+    assert {a["account_id"] for a in await _apps(client, admin)} >= {courier["id"], shop["id"]}
+    only = await _apps(client, admin, account_type="delivery")
+    assert [a["account_id"] for a in only] == [courier["id"]]
+    assert only[0]["created_at"]
+
+
+async def test_applications_cost_the_same_queries_for_one_or_three(client, totp_clock, count_queries):
+    admin = await h.make_admin(client, totp_clock)
+    await h.register(client, totp_clock, account_type="delivery")
+    with count_queries() as one:
+        assert len(await _apps(client, admin)) == 1
+    await h.register(client, totp_clock, account_type="shop")
+    await h.register(client, totp_clock, account_type="delivery")
+    with count_queries() as three:
+        assert len(await _apps(client, admin)) == 3
+    assert len(one) == len(three)

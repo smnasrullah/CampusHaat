@@ -8,6 +8,7 @@ import { OrderTimeline } from '@/components/OrderTimeline';
 import { OtpInput } from '@/components/OtpInput';
 import { PrivateImage } from '@/components/PrivateImage';
 import { Alert, Badge, Button, ErrorState, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Select, Skeleton, Textarea } from '@/components/ui';
+import { Chip } from '@/components/ui/Chip';
 import { DataTable } from '@/components/ui/DataTable';
 import { dateFmt, num, taka } from '@/i18n';
 import { api, errorMessage, type AdminPayment, type AdminPayout, type ContractSummary, type ContractWorkspace, type Order, type Payment, type Refund } from '@/lib/api';
@@ -75,24 +76,29 @@ export function AdminRecovery() {
 // ------------------------------------------------------------ Applications
 interface AppRow {
   account_id: string; account_type: 'delivery' | 'shop'; full_name: string; account_status: string; approval_status: string;
-  address: string; vehicle?: string; shop_name?: string; has_trade_license?: boolean;
+  address: string; vehicle?: string; shop_name?: string; has_trade_license?: boolean; created_at?: string;
 }
+const APP_TYPES = ['all', 'delivery', 'shop'] as const;
 /** Delivery and shop accounts waiting for the admin (approval needs the account's NID approved first). */
 export function AdminApplications() {
   const { t } = useTranslation();
   const query = useAdminList<AppRow>('applications', '/admin/applications');
   const act = useAct();
   const [rejecting, setRejecting] = useState<AppRow | null>(null);
+  const [type, setType] = useState<(typeof APP_TYPES)[number]>('all');
   const vehicle = (v?: string) => (v ? t(`delivery.vehicles.${v}`) : '');
   const approve = (r: AppRow) => `/admin/applications/${r.account_id}/approve`;
   return (
     <div>
       <PageHeader title={t('nav.applications')} sub={t('admin.applicationsSub')} />
       {act.err && !rejecting && <Alert tone="danger">{act.err}</Alert>}
-      <AdminTable query={query} empty={t('admin.empty.applications')} label={t('nav.applications')} rowKey={(r) => r.account_id} find={(r) => `${r.full_name} ${r.shop_name ?? ''} ${r.address}`}
+      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('admin.kycFilter.type')}>
+        {APP_TYPES.map((k) => <Chip key={k} selected={type === k} onClick={() => setType(k)}>{k === 'all' ? t('common.all') : t(`role.${k}`)}</Chip>)}
+      </div>
+      <AdminTable query={query} filter={(r) => type === 'all' || r.account_type === type} empty={t('admin.empty.applications')} label={t('nav.applications')} rowKey={(r) => r.account_id} find={(r) => `${r.full_name} ${r.shop_name ?? ''} ${r.address}`}
         columns={[
           { header: t('common.name'), cell: (r) => <><span className="font-medium">{r.full_name}</span>{r.shop_name && <span className="block text-xs text-muted-fg">{r.shop_name}</span>}</> },
-          { header: t('nav.accountType'), cell: (r) => <Badge tone="primary">{t(`role.${r.account_type}`)}</Badge> },
+          { header: t('nav.accountType'), cell: (r) => <><Badge tone="primary">{t(`role.${r.account_type}`)}</Badge>{r.created_at && <span className="block pt-1"><Badge tone={Date.now() - Date.parse(r.created_at) >= 72 * 3600_000 ? 'warn' : 'muted'}>{ageLabel(r.created_at)}</Badge></span>}</> },
           { header: t('admin.nidStep'), cell: (r) => <Badge tone={r.account_status === 'active' ? 'success' : 'warn'}>{t(`account.${r.account_status}`)}</Badge> },
           { header: t('admin.address'), cell: (r) => r.address },
           { header: t('delivery.vehicle'), cell: (r) => vehicle(r.vehicle) || '—' },
