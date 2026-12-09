@@ -85,3 +85,60 @@ async def test_bulk_resolve_is_bounded_and_admin_only(client, totp_clock):
     assert (await client.post("/admin/support/reports/resolve", headers=admin["headers"], json={"ids": many})).status_code == 422
     assert (await client.post("/admin/support/reports/resolve", headers=admin["headers"], json={"ids": []})).status_code == 422
     assert (await client.post("/admin/support/reports/resolve", headers=user["headers"], json={"ids": many[:1]})).status_code == 403
+
+
+# ------------------------------------------------------------------ internal notes
+NOTE = "Asked finance to check TrxID; reply within a day. INTERNAL-ONLY"
+
+
+async def test_internal_notes_are_sealed_and_only_admins_read_them(client, totp_clock):
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.models import AuditLog, SupportNote
+    from tests.test_chat import messages
+    from tests.test_notification_places import notices
+    admin = await h.make_admin(client, totp_clock)
+    u = await h.register(client, totp_clock)
+    conv = (await report(client, u, "I was charged twice for one order.", "payment")).json()["conversation_id"]
+    r = await client.post(f"/admin/support/{conv}/notes", headers=admin["headers"], json={"body": NOTE})
+    assert r.status_code == 201, r.text
+    r = await client.get(f"/admin/support/{conv}/notes", headers=admin["headers"])
+    assert r.status_code == 200, r.text
+    assert [(n["body"], n["author_id"], n["author_name"]) for n in r.json()] == [(NOTE, admin["id"], "Admin")]
+    async with SessionLocal() as db:
+        stored = (await db.execute(select(SupportNote))).scalar_one()
+        audits = (await db.execute(select(AuditLog.action, AuditLog.meta).where(AuditLog.action.like("admin.support_note%")))).all()
+    assert b"INTERNAL-ONLY" not in stored.body_ct and stored.nonce
+    assert sorted(a for a, _ in audits) == ["admin.support_note_add", "admin.support_notes_view"]
+    assert "INTERNAL" not in str(audits)
+    seen = (await messages(client, u, conv)).json()
+    assert "INTERNAL-ONLY" not in str(seen) and "INTERNAL-ONLY" not in str(await notices(client, u))
+
+
+async def test_notes_are_for_support_chats_and_admins_only(client, totp_clock):
+    from tests.test_chat import open_chat
+    admin = await h.make_admin(client, totp_clock)
+    a, b = await h.register(client, totp_clock), await h.register(client, totp_clock)
+    dm = await open_chat(client, a, b)
+    assert (await client.post(f"/admin/support/{dm}/notes", headers=admin["headers"], json={"body": NOTE})).status_code == 404
+    assert (await client.get(f"/admin/support/{dm}/notes", headers=admin["headers"])).status_code == 404
+    conv = (await report(client, a, "I was charged twice for one order.", "payment")).json()["conversation_id"]
+    assert (await client.get(f"/admin/support/{conv}/notes", headers=a["headers"])).status_code == 403
+    assert (await client.post(f"/admin/support/{conv}/notes", headers=admin["headers"], json={"body": ""})).status_code == 422
+    assert (await client.post(f"/admin/support/{conv}/notes", headers=admin["headers"], json={"body": "x" * 2001})).status_code == 422
+
+
+async def test_a_note_cannot_pass_for_a_message():
+    """The associated data differs: a note's ciphertext never opens as a message of the same id, and back."""
+    import uuid
+
+    import pytest
+
+    from app.core import msgcrypto
+    conv, nid, author = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    from app.services import chat_keys
+    key = msgcrypto.new_dek()
+    nonce, ct = msgcrypto.encrypt(key, b"hello", chat_keys.note_aad(conv, nid, author))
+    with pytest.raises(msgcrypto.DecryptError):
+        msgcrypto.decrypt(key, nonce, ct, msgcrypto.message_aad(conv, nid, author))

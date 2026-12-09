@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import msgcrypto
-from app.models import ConversationKey, Message, MessageRevision
+from app.models import ConversationKey, Message, MessageRevision, SupportNote
 
 DEK_CACHE_SECONDS = 300
 DEK_CACHE_SIZE = 4096
@@ -99,6 +99,27 @@ async def open_texts(db: AsyncSession, msgs: Iterable[Message]) -> dict[uuid.UUI
 
 async def open_text(db: AsyncSession, msg: Message) -> str:
     return (await open_texts(db, [msg]))[msg.id]
+
+
+def note_aad(conversation_id: uuid.UUID, note_id: uuid.UUID, author_id: uuid.UUID) -> bytes:
+    """A message's associated data plus a note marker: a note never decrypts as a message, nor a message as a note."""
+    return msgcrypto.message_aad(conversation_id, note_id, author_id) + b"|note"
+
+
+async def seal_note(db: AsyncSession, note: SupportNote, text: str) -> None:
+    """note.id, conversation_id and author_id must be set: they are the associated data."""
+    key = await dek(db, note.conversation_id)
+    note.key_version = CURRENT_VERSION
+    note.nonce, note.body_ct = msgcrypto.encrypt(key, text.encode(), note_aad(note.conversation_id, note.id, note.author_id))
+
+
+async def open_notes(db: AsyncSession, notes: Iterable[SupportNote]) -> dict[uuid.UUID, str]:
+    notes = list(notes)
+    keys = await deks(db, [(n.conversation_id, n.key_version) for n in notes])
+    return {
+        n.id: msgcrypto.decrypt(keys[(n.conversation_id, n.key_version)], n.nonce, n.body_ct, note_aad(n.conversation_id, n.id, n.author_id)).decode()
+        for n in notes
+    }
 
 
 def _revision_aad(msg: Message, revision: int) -> bytes:

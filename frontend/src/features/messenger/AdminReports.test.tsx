@@ -28,6 +28,7 @@ let rows = [row({}), row({ id: 'r2', conversation_id: 'c2', account_name: 'Rafi 
 const asked: string[] = [];
 const patches: Record<string, unknown>[] = [];
 const resolvedIds: string[] = [];
+let notes: Record<string, unknown>[] = [];
 const server = setupServer(
   http.get('*/api/v1/admin/support/reports/counts', () => HttpResponse.json({ open: 1, in_progress: 1, resolved: 4 })),
   http.get('*/api/v1/admin/support/reports', ({ request }) => {
@@ -39,6 +40,13 @@ const server = setupServer(
     resolvedIds.push(...ids);
     rows = rows.map((r) => (ids.includes(r.id as string) ? { ...r, status: 'resolved' } : r));
     return HttpResponse.json({ resolved: ids, already: [], missing: [] });
+  }),
+  http.get('*/api/v1/admin/support/:conv/notes', () => HttpResponse.json(notes)),
+  http.post('*/api/v1/admin/support/:conv/notes', async ({ request }) => {
+    const { body } = (await request.json()) as { body: string };
+    const note = { id: `n${notes.length + 1}`, author_id: 'a1', author_name: 'Admin', body, created_at: '2026-12-09T09:00:00Z' };
+    notes = [...notes, note];
+    return HttpResponse.json(note, { status: 201 });
   }),
   http.get('*/api/v1/admin/admins', () => HttpResponse.json([{ id: 'a1', full_name: 'Admin' }, { id: 'a2', full_name: 'CampusHaat Admin' }, { id: 'a3', full_name: 'Nadia Admin' }])),
   http.patch('*/api/v1/admin/support/reports/:id', async ({ params, request }) => {
@@ -54,6 +62,7 @@ setupDom();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
   asked.length = 0; patches.length = 0; resolvedIds.length = 0;
+  notes = [{ id: 'n1', author_id: 'a2', author_name: 'CampusHaat Admin', body: 'Asked finance to check the TrxID', created_at: '2026-12-08T09:00:00Z' }];
   rows = [row({}), row({ id: 'r2', conversation_id: 'c2', account_name: 'Rafi Hasan', account_type: 'shop', category: 'bug', status: 'in_progress', assignee_id: 'a2', assignee_name: 'CampusHaat Admin' })];
   useAuth.setState({ me: admin, token: 't', ready: true });
 });
@@ -188,5 +197,21 @@ describe('resolving several at once', () => {
     expect(await screen.findByText('2 resolved')).toBeTruthy();
     await waitFor(() => expect(asked.length).toBeGreaterThan(before));
     expect(screen.queryByRole('button', { name: /Resolve selected/ })).toBeNull();
+  });
+});
+
+describe('internal notes', () => {
+  it('lists the notes on the chat, says only admins see them, and adds one', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click((await screen.findAllByRole('button', { name: /Mina Rahman/ }))[0]);
+    await user.click(await screen.findByText(/Internal notes/));
+    const panel = screen.getByRole('group', { name: /Internal notes/ });
+    expect(within(panel).getByText('Only admins see these notes.')).toBeTruthy();
+    expect(await within(panel).findByText('Asked finance to check the TrxID')).toBeTruthy();
+    await user.type(within(panel).getByRole('textbox', { name: 'New note' }), 'Finance confirmed the double charge');
+    await user.click(within(panel).getByRole('button', { name: 'Add note' }));
+    expect(await within(panel).findByText('Finance confirmed the double charge')).toBeTruthy();
+    expect((within(panel).getByRole('textbox', { name: 'New note' }) as HTMLTextAreaElement).value).toBe('');
   });
 });

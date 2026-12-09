@@ -1672,6 +1672,27 @@ class SupportBulkResolveOut(BaseModel):
     missing: list[uuid.UUID]
 
 
+class SupportNoteIn(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("body")
+    @classmethod
+    def _words(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("empty")
+        return v.strip()
+
+
+class SupportNoteOut(BaseModel):
+    """An internal note: only admins ever receive this."""
+
+    id: uuid.UUID
+    author_id: uuid.UUID
+    author_name: str
+    body: str
+    created_at: datetime
+
+
 class SupportReportPatch(BaseModel):
     """Send only what changes. `assignee_id: null` clears the assignee."""
 

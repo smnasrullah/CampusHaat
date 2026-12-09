@@ -44,6 +44,7 @@ from app.models.social import (  # noqa: F401
     Report,
     ReportMessage,
     Review,
+    SupportNote,
     SupportReport,
     UserBlock,
 )

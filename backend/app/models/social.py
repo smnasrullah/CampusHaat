@@ -127,6 +127,20 @@ class SupportReport(Base, IdMixin, TimestampMixin):
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
+class SupportNote(Base, IdMixin):
+    """An admin's internal note on a support chat. Sealed with the conversation's key like a message (its associated data
+    marks it as a note, so it can never be passed off as one); the account never sees it. No edit, no delete."""
+
+    __tablename__ = "support_notes"
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    author_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    nonce: Mapped[bytes] = mapped_column(LargeBinary)
+    body_ct: Mapped[bytes] = mapped_column(LargeBinary)
+    key_version: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
 class MessageRevision(Base, IdMixin):
     """The text a message had before an edit (encrypted like the message). Only an admin reading a REPORTED message sees
     it, so an edit cannot hide what was sent. Purged with the message."""

@@ -65,6 +65,8 @@ from app.schemas.api import (
     AdminCodeIn,
     AdminName,
     SupportBulkResolveIn,
+    SupportNoteIn,
+    SupportNoteOut,
     SupportBulkResolveOut,
     BlockIn,
     ContractResolveIn,
@@ -108,7 +110,7 @@ from app.schemas.api import (
 )
 from app.api.routers.contracts import download
 from app.services import courier as courier_service
-from app.services import chat, chat_keys, support_reports
+from app.services import chat, chat_keys, support_notes, support_reports
 from app.services import contracts as contracts_svc
 from app.services import gateway_payments as gateway
 from app.services import idempotency as idem
@@ -924,6 +926,22 @@ async def support_report_update(report_id: uuid.UUID, body: SupportReportPatch, 
     row = await support_reports.update(db, admin, report_id, set(body.model_fields_set), body.status, body.assignee_id)
     await audit(db, "admin.support_report_update", admin, "support_report", report_id, request, **{k: getattr(body, k) for k in body.model_fields_set})
     return row
+
+
+@router.get("/support/{conv_id}/notes", response_model=list[SupportNoteOut])
+async def support_notes_list(conv_id: uuid.UUID, db: DB, admin: AdminUser, request: Request):
+    """The admins' internal notes on a support chat, oldest first. Reading them is audited."""
+    out = await support_notes.listing(db, admin, conv_id)
+    await audit(db, "admin.support_notes_view", admin, "conversation", conv_id, request, notes=len(out))
+    return out
+
+
+@router.post("/support/{conv_id}/notes", response_model=SupportNoteOut, status_code=201)
+async def support_note_add(conv_id: uuid.UUID, body: SupportNoteIn, db: DB, admin: AdminUser, request: Request):
+    """Leave a note for the other admins. The account never sees it; the audit row never holds its text."""
+    out = await support_notes.add(db, admin, conv_id, body.body)
+    await audit(db, "admin.support_note_add", admin, "conversation", conv_id, request, note=out.id)
+    return out
 
 
 @router.get("/support/{conv_id}/messages", response_model=list[MessageOut])

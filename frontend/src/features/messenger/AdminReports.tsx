@@ -14,6 +14,7 @@ import { useDebounced } from '@/lib/hooks';
 import { ageLabel } from '@/pages/admin/shared';
 import { useAuth } from '@/store/auth';
 import { listTime } from './fmt';
+import { SupportNotes } from './SupportNotes';
 import { Thread } from './Thread';
 import { supportConversation } from './util';
 
@@ -174,6 +175,7 @@ export function AdminReports() {
                   : <Button size="sm" loading={change.isPending} onClick={() => change.mutate({ status: 'resolved' })}>{t('admin.support.reports.resolve')}</Button>}
               </div>
               {change.isError && <div className="px-3 pt-2"><Alert tone="danger">{errorMessage(change.error, t)}</Alert></div>}
+              <SupportNotes key={`notes-${active.conversation_id}`} conversationId={active.conversation_id} />
               <Thread
                 key={active.conversation_id} admin quickReplies={quickReplies} onBack={() => set({ r: null })}
                 conv={supportConversation({ id: active.conversation_id, account_id: active.account_id, account_name: active.account_name, account_type: active.account_type, last_message_at: active.updated_at })}
