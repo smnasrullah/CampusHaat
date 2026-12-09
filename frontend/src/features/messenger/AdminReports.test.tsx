@@ -27,11 +27,18 @@ const row = (o: Record<string, unknown>): Record<string, unknown> => ({
 let rows = [row({}), row({ id: 'r2', conversation_id: 'c2', account_name: 'Rafi Hasan', account_type: 'shop', category: 'bug', status: 'in_progress', assignee_id: 'a2', assignee_name: 'CampusHaat Admin' })];
 const asked: string[] = [];
 const patches: Record<string, unknown>[] = [];
+const resolvedIds: string[] = [];
 const server = setupServer(
   http.get('*/api/v1/admin/support/reports/counts', () => HttpResponse.json({ open: 1, in_progress: 1, resolved: 4 })),
   http.get('*/api/v1/admin/support/reports', ({ request }) => {
     asked.push(new URL(request.url).search);
     return HttpResponse.json(rows);
+  }),
+  http.post('*/api/v1/admin/support/reports/resolve', async ({ request }) => {
+    const { ids } = (await request.json()) as { ids: string[] };
+    resolvedIds.push(...ids);
+    rows = rows.map((r) => (ids.includes(r.id as string) ? { ...r, status: 'resolved' } : r));
+    return HttpResponse.json({ resolved: ids, already: [], missing: [] });
   }),
   http.get('*/api/v1/admin/admins', () => HttpResponse.json([{ id: 'a1', full_name: 'Admin' }, { id: 'a2', full_name: 'CampusHaat Admin' }, { id: 'a3', full_name: 'Nadia Admin' }])),
   http.patch('*/api/v1/admin/support/reports/:id', async ({ params, request }) => {
@@ -46,7 +53,7 @@ const server = setupServer(
 setupDom();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
-  asked.length = 0; patches.length = 0;
+  asked.length = 0; patches.length = 0; resolvedIds.length = 0;
   rows = [row({}), row({ id: 'r2', conversation_id: 'c2', account_name: 'Rafi Hasan', account_type: 'shop', category: 'bug', status: 'in_progress', assignee_id: 'a2', assignee_name: 'CampusHaat Admin' })];
   useAuth.setState({ me: admin, token: 't', ready: true });
 });
@@ -164,5 +171,22 @@ describe('finding and handing out reports', () => {
     expect(within(picker).queryByRole('option', { name: 'Admin' })).toBeNull(); // "Assign to me" covers me
     await user.selectOptions(picker, 'a3');
     await waitFor(() => expect(patches).toEqual([{ id: 'r1', assignee_id: 'a3' }]));
+  });
+});
+
+describe('resolving several at once', () => {
+  it('resolves the ticked reports in one request and refreshes the list', async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByRole('list', { name: 'Reports' });
+    expect(screen.queryByRole('button', { name: /Resolve selected/ })).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: 'Select Mina Rahman' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Select Rafi Hasan' }));
+    const before = asked.length;
+    await user.click(screen.getByRole('button', { name: 'Resolve selected (2)' }));
+    await waitFor(() => expect(resolvedIds).toEqual(['r1', 'r2']));
+    expect(await screen.findByText('2 resolved')).toBeTruthy();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+    expect(screen.queryByRole('button', { name: /Resolve selected/ })).toBeNull();
   });
 });

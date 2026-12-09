@@ -1655,6 +1655,23 @@ class SupportReportRow(BaseModel):
     resolved_at: datetime | None
 
 
+class SupportBulkResolveIn(BaseModel):
+    """Up to 100 reports to resolve at once; a repeated id counts once."""
+
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=100)
+
+    @field_validator("ids")
+    @classmethod
+    def _once_each(cls, v: list[uuid.UUID]) -> list[uuid.UUID]:
+        return list(dict.fromkeys(v))
+
+
+class SupportBulkResolveOut(BaseModel):
+    resolved: list[uuid.UUID]
+    already: list[uuid.UUID]
+    missing: list[uuid.UUID]
+
+
 class SupportReportPatch(BaseModel):
     """Send only what changes. `assignee_id: null` clears the assignee."""
 

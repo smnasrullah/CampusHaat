@@ -2,7 +2,7 @@ import '@/i18n/audit';
 import '@/i18n/later';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Input, Loading, Select } from '@/components/ui';
@@ -49,6 +49,9 @@ export function AdminReports() {
   const [typed, setTyped] = useState('');
   const q = useDebounced(typed.trim().slice(0, 60));
   const [picked, setPicked] = useState<SupportReportRow | null>(null);
+  const [ticked, setTicked] = useState<string[]>([]);
+  useEffect(() => { setTicked([]); }, [filter, category, q]); // a tick never hides behind a filter
+  const tick = (id: string, on: boolean) => setTicked((xs) => (on ? [...xs, id] : xs.filter((x) => x !== id)));
 
   const list = useQuery({
     queryKey: ['admin', 'support', 'reports', filter, category, q],
@@ -82,6 +85,19 @@ export function AdminReports() {
       void qc.invalidateQueries({ queryKey: ['admin', 'support'] });
     },
   });
+  const bulk = useMutation({
+    mutationFn: async (ids: string[]) => (await api.post<{ resolved: string[]; already: string[]; missing: string[] }>('/admin/support/reports/resolve', { ids })).data,
+    onSuccess: (d) => {
+      setTicked([]);
+      toast.success([
+        t('admin.support.reports.bulk.resolved', { n: num(d.resolved.length) }),
+        ...(d.already.length ? [t('admin.support.reports.bulk.already', { n: num(d.already.length) })] : []),
+        ...(d.missing.length ? [t('admin.support.reports.bulk.missing', { n: num(d.missing.length) })] : []),
+      ].join(' · '));
+      void qc.invalidateQueries({ queryKey: ['admin', 'support'] });
+    },
+    onError: (e) => toast.error(errorMessage(e, t)),
+  });
   const label = (f: Filter) => {
     const n = f === 'open' || f === 'in_progress' || f === 'resolved' ? counts.data?.[f] : undefined;
     const name = f === 'all' ? t('admin.support.reports.all') : f === 'mine' ? t('admin.support.reports.mine') : t(`admin.support.reports.status.${f}`);
@@ -100,6 +116,7 @@ export function AdminReports() {
           <Chip selected={!category} onClick={() => set({ c: null, r: null })}>{t('admin.support.reports.anyCategory')}</Chip>
           {CATEGORIES.map((c) => <Chip key={c} selected={c === category} onClick={() => set({ c, r: null })}>{t(`report.categories.${c}`)}</Chip>)}
         </div>
+        {ticked.length > 0 && <Button size="sm" loading={bulk.isPending} onClick={() => bulk.mutate(ticked)}>{t('admin.support.reports.bulk.button', { n: num(ticked.length) })}</Button>}
         <Input type="search" className="w-full sm:w-56" maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)}
           aria-label={t('admin.support.reports.search')} placeholder={t('admin.support.reports.search')} />
       </div>
@@ -111,9 +128,15 @@ export function AdminReports() {
                 : (
                   <ul aria-label={t('admin.support.reports.list')}>
                     {rows.map((r) => (
-                      <li key={r.id}>
+                      <li key={r.id} className="flex items-stretch border-b border-border">
+                        {r.status !== 'resolved' && (
+                          <label className="flex shrink-0 cursor-pointer items-center pl-3">
+                            <input type="checkbox" className="h-5 w-5 accent-primary" checked={ticked.includes(r.id)} onChange={(e) => tick(r.id, e.target.checked)}
+                              aria-label={t('admin.support.reports.bulk.select', { name: r.account_name })} />
+                          </label>
+                        )}
                         <button type="button" onClick={() => { setPicked(r); set({ r: r.id }); change.reset(); }} aria-current={r.id === activeId ? 'true' : undefined}
-                          className={clsx('flex w-full items-center gap-3 border-b border-border px-3 py-3 text-left hover:bg-muted focus-visible:bg-muted', r.id === activeId && 'bg-primary/10')}>
+                          className={clsx('flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left hover:bg-muted focus-visible:bg-muted', r.id === activeId && 'bg-primary/10')}>
                           <Avatar name={r.account_name} size={40} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-medium">{r.account_name}</span>

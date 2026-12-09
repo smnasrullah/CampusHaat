@@ -60,7 +60,8 @@
       "listing_remove": "Admin removed a listing",
       "listing_restore": "Admin restored a listing",
       "order_viewed": "Order details opened",
-      "payout_reversed": "Payout marked as not received"
+      "payout_reversed": "Payout marked as not received",
+      "support_bulk_resolve": "Resolved support reports in bulk"
     },
     "auth": {
       "backup_codes_regenerated": "New backup codes made",
@@ -474,7 +475,14 @@
         "category": "Category",
         "anyCategory": "Any category",
         "search": "Search by name",
-        "assignTo": "Assign to"
+        "assignTo": "Assign to",
+        "bulk": {
+          "button": "Resolve selected ({{n}})",
+          "select": "Select {{name}}",
+          "resolved": "{{n}} resolved",
+          "already": "{{n}} were already resolved",
+          "missing": "{{n}} not found"
+        }
       },
       "quick": {
         "items": {

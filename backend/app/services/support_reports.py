@@ -19,7 +19,7 @@ from app.core.ratelimit import check_limit
 from app.models import Message, SupportReport, User
 from app.models.base import utcnow
 from app.models.enums import AccountType, SupportReportCategory, SupportReportStatus
-from app.schemas.api import SupportReportCounts, SupportReportRow
+from app.schemas.api import SupportBulkResolveOut, SupportReportCounts, SupportReportRow
 from app.services.common import notify
 from app.services import chat
 
@@ -161,6 +161,25 @@ async def update(db: AsyncSession, admin: User, report_id: uuid.UUID, fields: se
     await db.flush()
     await db.refresh(report)
     return (await _rows(db, admin, [report]))[0]
+
+
+async def resolve_many(db: AsyncSession, admin: User, ids: list[uuid.UUID]) -> SupportBulkResolveOut:
+    """Resolve each open / in-progress report (one notice to its sender each); resolved ones are left as they are."""
+    found = {r.id: r for r in (await db.execute(select(SupportReport).where(SupportReport.id.in_(ids)).with_for_update())).scalars().all()}
+    resolved, already = [], []
+    now = utcnow()
+    for rid in ids:
+        report = found.get(rid)
+        if report is None:
+            continue
+        if report.status == SupportReportStatus.RESOLVED:
+            already.append(rid)
+            continue
+        report.status, report.resolved_at, report.resolved_by = SupportReportStatus.RESOLVED, now, admin.id
+        await notify(db, report.account_id, "support_resolved", target=("conversation", report.conversation_id))
+        resolved.append(rid)
+    await db.flush()
+    return SupportBulkResolveOut(resolved=resolved, already=already, missing=[i for i in ids if i not in found])
 
 
 async def on_admin_reply(db: AsyncSession, conv_id: uuid.UUID, admin: User) -> None:

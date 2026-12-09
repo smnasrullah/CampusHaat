@@ -64,6 +64,8 @@ from app.models.enums import (
 from app.schemas.api import (
     AdminCodeIn,
     AdminName,
+    SupportBulkResolveIn,
+    SupportBulkResolveOut,
     BlockIn,
     ContractResolveIn,
     ContractSummaryOut,
@@ -907,6 +909,14 @@ async def admin_names(db: DB, admin: AdminUser):
 @router.get("/support/reports/counts", response_model=SupportReportCounts)
 async def support_reports_counts(db: DB, admin: AdminUser):
     return await support_reports.counts(db)
+
+
+@router.post("/support/reports/resolve", response_model=SupportBulkResolveOut)
+async def support_reports_resolve(body: SupportBulkResolveIn, db: DB, admin: AdminUser, request: Request):
+    """Resolve several reports at once. Already resolved and unknown ids are listed, not errors."""
+    out = await support_reports.resolve_many(db, admin, body.ids)
+    await audit(db, "admin.support_bulk_resolve", admin, "support_report", None, request, resolved=len(out.resolved), already=len(out.already), missing=len(out.missing))
+    return out
 
 
 @router.patch("/support/reports/{report_id}", response_model=SupportReportRow)
