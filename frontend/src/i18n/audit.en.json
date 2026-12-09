@@ -478,6 +478,8 @@
           }
         }
       }
-    }
+    },
+    "payer": "Paid by",
+    "rejectedBefore": "Rejected before: {{trx}}"
   }
 }

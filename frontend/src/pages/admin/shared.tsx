@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Button, EmptyState, Field, Input, Loading, Modal, QueryState, Textarea } from '@/components/ui';
 import { SavedViews } from '@/components/dash/SavedViews';
 import { DataTable, type SortState } from '@/components/ui/DataTable';
-import { num } from '@/i18n';
+import { currentLang, num } from '@/i18n';
 import { api, errorCode, errorMessage, idem, newIdemKey } from '@/lib/api';
 import { toast } from '@/lib/toast';
 
@@ -120,4 +120,13 @@ export function ReasonModal({ title, hint, busy, error, onSubmit, onClose, child
       </form>
     </Modal>
   );
+}
+
+/** "3 hours ago" in the current language: whole minutes under an hour, whole hours under a day, then whole days. */
+export function ageLabel(iso: string, now = Date.now(), lang: string = currentLang()): string {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000));
+  const rtf = new Intl.RelativeTimeFormat(lang, { numeric: 'always' });
+  if (minutes < 60) return rtf.format(-minutes, 'minute');
+  if (minutes < 24 * 60) return rtf.format(-Math.floor(minutes / 60), 'hour');
+  return rtf.format(-Math.floor(minutes / (24 * 60)), 'day');
 }

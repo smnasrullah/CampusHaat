@@ -73,7 +73,9 @@ from app.schemas.api import (
     MessageIn,
     MessageOut,
     OrderOut,
+    AdminPaymentOut,
     PaymentOut,
+    RejectedTrxOut,
     PayoutDueOut,
     PayoutOut,
     PayoutRecordIn,
@@ -514,9 +516,33 @@ async def all_orders(db: DB, admin: AdminUser, status: S | None = None, limit: i
     return (await db.execute(stmt)).scalars().all()
 
 
-@router.get("/payments", response_model=list[PaymentOut])
+@router.get("/payments", response_model=list[AdminPaymentOut])
 async def payments_to_verify(db: DB, admin: AdminUser, status: PaymentStatus = PaymentStatus.SUBMITTED):
-    return (await db.execute(select(Payment).where(Payment.status == status).order_by(Payment.created_at))).scalars().all()
+    """The queue, each row with its order number, the payer's name and what was rejected before on the same order.
+    Two queries whatever the length of the queue."""
+    rows = (await db.execute(
+        select(Payment, Order.order_no, User.full_name)
+        .join(User, User.id == Payment.payer_id)
+        .outerjoin(Order, Order.id == Payment.order_id)
+        .where(Payment.status == status).order_by(Payment.created_at)
+    )).all()
+    order_ids = {p.order_id for p, _, _ in rows if p.order_id}
+    earlier: dict[uuid.UUID, list[Payment]] = {}
+    if order_ids:
+        rejected = (await db.execute(
+            select(Payment).where(Payment.order_id.in_(order_ids), Payment.status == PaymentStatus.REJECTED)
+            .order_by(Payment.created_at)
+        )).scalars().all()
+        for r in rejected:
+            earlier.setdefault(r.order_id, []).append(r)
+    out = []
+    for p, order_no, payer_name in rows:
+        before = [r for r in earlier.get(p.order_id, []) if r.id != p.id and r.created_at <= p.created_at]
+        out.append(AdminPaymentOut(
+            **PaymentOut.model_validate(p).model_dump(), order_no=order_no, payer_name=payer_name,
+            earlier_rejections=[RejectedTrxOut(trx_id=r.trx_id, reason=r.reject_reason, at=r.verified_at or r.updated_at) for r in before],
+        ))
+    return out
 
 
 @router.post("/payments/{payment_id}/verify")

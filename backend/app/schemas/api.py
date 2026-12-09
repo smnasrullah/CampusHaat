@@ -982,6 +982,19 @@ class PaymentOut(ORM):
     gateway_status: str | None = None  # "mismatch" / "completed_after_failure" = waiting for an admin
 
 
+class RejectedTrxOut(BaseModel):
+    trx_id: str | None
+    reason: str | None
+    at: datetime
+
+
+class AdminPaymentOut(PaymentOut):
+    """A row of the admin's payment queue: whose payment, for which order, and what was rejected before on it."""
+    order_no: str | None = None
+    payer_name: str
+    earlier_rejections: list[RejectedTrxOut] = []
+
+
 class GatewayCheckoutIn(BaseModel):
     method: PaymentMethod
 

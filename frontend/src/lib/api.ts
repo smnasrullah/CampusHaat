@@ -187,6 +187,7 @@ export type CourierRequest = Pick<Order, 'id' | 'order_no' | 'status' | 'fulfill
 };
 // ---- money (amounts are exact decimal strings from the API; never do arithmetic on them for money decisions)
 export interface Payment { id: string; order_id: string | null; purpose: string; method: string; amount: string; fee_amount: string; items_amount: string; trx_id: string | null; status: string; reject_reason: string | null; verified_at: string | null; created_at: string; channel: 'manual' | 'api'; gateway_status: string | null }
+export interface AdminPayment extends Payment { order_no: string | null; payer_name: string; earlier_rejections: { trx_id: string | null; reason: string | null; at: string }[] }
 export interface PaymentMethodInfo { method: 'bkash' | 'nagad'; mode: 'manual' | 'api'; number: string | null }
 export interface Refund { id: string; order_id: string; from_status: string; status: string; item_refund: string; fee_bearer: string; buyer_amount: string; reason: string; reject_reason: string | null; method: string | null; trx_id: string | null; created_at: string; approved_at: string | null; paid_at: string | null; gateway_refund: boolean }
 export interface Payout { id: string; payee_id: string; payee_kind: 'courier' | 'seller'; amount: string; method: string; status: string; trx_id: string; paid_at: string }

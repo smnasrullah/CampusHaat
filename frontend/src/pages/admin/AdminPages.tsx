@@ -9,10 +9,10 @@ import { PrivateImage } from '@/components/PrivateImage';
 import { Alert, Badge, Button, ErrorState, Field, Input, LinkButton, Loading, Modal, OrderStatusBadge, PageHeader, QueryState, Select, Skeleton, Textarea } from '@/components/ui';
 import { DataTable } from '@/components/ui/DataTable';
 import { dateFmt, num, taka } from '@/i18n';
-import { api, errorMessage, type ContractSummary, type ContractWorkspace, type Order, type Payment, type Payout, type Refund } from '@/lib/api';
+import { api, errorMessage, type AdminPayment, type ContractSummary, type ContractWorkspace, type Order, type Payment, type Payout, type Refund } from '@/lib/api';
 import { useDebounced } from '@/lib/hooks';
 import { useAuth } from '@/store/auth';
-import { AdminTable, ReasonModal, useAct, useAdminList } from './shared';
+import { AdminTable, ageLabel, ReasonModal, useAct, useAdminList } from './shared';
 import { StepUpModal } from './StepUpModal';
 
 export { AdminHome } from './AdminOverview';
@@ -110,9 +110,9 @@ export function AdminApplications() {
 // ----------------------------------------------------- Payments & payouts
 export function AdminPayments() {
   const { t } = useTranslation();
-  const query = useAdminList<Payment>('payments', '/admin/payments');
+  const query = useAdminList<AdminPayment>('payments', '/admin/payments');
   const act = useAct();
-  const [rej, setRej] = useState<Payment | null>(null);
+  const [rej, setRej] = useState<AdminPayment | null>(null);
   const [polled, setPolled] = useState<Record<string, number> | null>(null);
   const poll = (
     <Button variant="secondary" loading={act.isPending && act.variables?.path === '/admin/payments/gateway/poll'}
@@ -123,12 +123,13 @@ export function AdminPayments() {
       <PageHeader title={t('nav.payments')} sub={t('admin.paymentsHelp')} actions={poll} />
       {act.err && !rej && <Alert tone="danger">{act.err}</Alert>}
       {polled && <Alert tone="primary">{t('admin.gatewayPolled', { checked: num(polled.checked ?? 0), verified: num(polled.verified ?? 0), failed: num(polled.failed ?? 0), errors: num(polled.errors ?? 0) })}</Alert>}
-      <AdminTable query={query} empty={t('admin.empty.payments')} label={t('nav.payments')} rowKey={(p) => p.id} viewsKey="payments" find={(p) => `${p.trx_id ?? ''} ${p.method}`}
+      <AdminTable query={query} empty={t('admin.empty.payments')} label={t('nav.payments')} rowKey={(p) => p.id} viewsKey="payments" find={(p) => `${p.trx_id ?? ''} ${p.method} ${p.order_no ?? ''} ${p.payer_name}`}
         columns={[
-          { header: t('order.trxId'), cell: (p) => <span className="break-all font-mono font-medium">{p.trx_id}</span> },
+          { header: t('order.trxId'), cell: (p) => <><span className="break-all font-mono font-medium">{p.trx_id}</span>{p.earlier_rejections.length > 0 && <span className="block break-all pt-1 text-xs font-semibold text-warn">{t('admin.rejectedBefore', { trx: p.earlier_rejections.map((r) => r.trx_id ?? '—').join(', ') })}</span>}</> },
+          { header: t('order.title'), cell: (p) => <>{p.order_id && p.order_no ? <Link className="font-mono font-medium text-primary underline-offset-2 hover:underline" to={`/admin/orders/${p.order_id}`}>{p.order_no}</Link> : '—'}<span className="block pt-1 text-xs text-muted-fg">{t('admin.payer')}: </span><span className="text-sm">{p.payer_name}</span></> },
           { header: t('order.method'), cell: (p) => <><Badge tone="primary">{t(`pay.${p.method}`)}</Badge><span className="block pt-1 text-xs text-muted-fg">{t(`admin.purpose.${p.purpose}`)}</span></> },
           { header: t('common.amount'), numeric: true, sort: (p) => Number(p.amount), cell: (p) => <><b>{taka(p.amount)}</b>{Number(p.items_amount) > 0 && <span className="block text-xs text-muted-fg">{t('order.payBreakdown', { items: taka(p.items_amount), fee: taka(p.fee_amount) })}</span>}</> },
-          { header: t('common.date'), nowrap: true, sort: (p) => p.created_at, cell: (p) => dateFmt(p.created_at) },
+          { header: t('common.date'), nowrap: true, sort: (p) => p.created_at, cell: (p) => <>{dateFmt(p.created_at)}<span className="block pt-1"><Badge tone="muted">{ageLabel(p.created_at)}</Badge></span></> },
         ]}
         actions={(p) => <><Button size="sm" loading={act.isPending && act.variables?.path.includes(p.id)} onClick={() => act.mutate({ path: `/admin/payments/${p.id}/verify`, money: true })}>{t('admin.verifyPayment')}</Button><Button size="sm" variant="danger" onClick={() => { act.reset(); setRej(p); }}>{t('common.reject')}</Button></>} />
       {rej && <ReasonModal title={t('admin.rejectPayment')} busy={act.isPending} error={act.err} onClose={() => setRej(null)}
