@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.db import SessionLocal, engine
+from app.core.db import SessionLocal, engine, retry_connect
 from app.models import Area, Category, Institution
 
 TIMEOUT = 5.0  # seconds: a check that hangs is a failed check
@@ -90,7 +90,7 @@ async def check_on_startup() -> None:
     Production refuses to start; development warns and carries on."""
     reachable = True
     try:
-        problem = schema_problem(await asyncio.wait_for(current_revision(), TIMEOUT))
+        problem = schema_problem(await retry_connect(lambda: asyncio.wait_for(current_revision(), TIMEOUT)))
     except Exception as exc:  # the type only: the message can name hosts
         problem, reachable = f"the database cannot be reached ({type(exc).__name__}): {DATABASE_HINT}", False
     if problem:

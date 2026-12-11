@@ -1,9 +1,10 @@
 from decimal import Decimal
+import re
 from functools import lru_cache
 from typing import Literal
 
 from cryptography.fernet import Fernet
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,11 @@ def _is_fernet_key(key: str) -> bool:
     except ValueError:  # wrong length, or not base64
         return False
     return True
+
+
+SSL_MODES = ("disable", "prefer", "require", "verify-ca", "verify-full")  # asyncpg's names
+# what follows "://". The login ends at the first "@" after which a host, a database and `key=value` parameters can be read
+_URL_PARTS = re.compile(r"^(?:(?P<login>.*?)@)?(?P<location>[^@/?]*(?:/[^@?]*)?)(?:\?(?P<query>\w+=.*))?$")
 
 
 class Settings(BaseSettings):
@@ -209,6 +215,7 @@ class Settings(BaseSettings):
     # scheduler each hold their own pool, so workers × (pool + overflow) must stay under the server's limit. ---
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
+    db_connect_timeout: float = Field(default=10.0, gt=0)  # seconds to open one connection (asyncpg's own default: 60)
     db_pool_timeout: float = Field(default=10.0, gt=0)  # seconds to wait for a free connection before a 500
     # managed Postgres and poolers drop idle connections (often after 5 min): recycle before they do
     db_pool_recycle: int = Field(default=280, ge=-1)
@@ -236,6 +243,29 @@ class Settings(BaseSettings):
     admin_phone: str = ""
     admin_password: str = ""
     admin_name: str = "Platform Admin"
+
+    @model_validator(mode="after")
+    def _asyncpg_database_url(self):
+        """Hosts hand out libpq URLs (`postgres://...?sslmode=require`) and dashboards keep pasted quotes; asyncpg takes
+        none of that. Never raises: a validation error here would print the whole URL, password included."""
+        url = self.database_url.strip().strip("\"'").strip()
+        scheme, sep, rest = url.partition("://")
+        if sep and scheme in ("postgres", "postgresql", "postgresql+asyncpg"):
+            if parts := _URL_PARTS.match(rest):
+                login, location, query = parts.group("login", "location", "query")
+                kept = []
+                for part in filter(None, (query or "").split("&")):
+                    key, _, value = part.partition("=")
+                    mode = "prefer" if value == "allow" else value
+                    if key == "sslmode" and mode in SSL_MODES:
+                        self.db_ssl = self.db_ssl or mode  # DB_SSL, when set, wins
+                    else:
+                        kept.append(part)
+                # a raw "@" would cut the password short: the tail would pass for the host, and be printed as one
+                login = "" if login is None else login.replace("@", "%40") + "@"
+                url = f"postgresql+asyncpg://{login}{location}" + ("?" + "&".join(kept) if kept else "")
+        self.database_url = url
+        return self
 
     @field_validator("admin_ip_allowlist")
     @classmethod

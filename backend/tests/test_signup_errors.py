@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.core.config import get_settings
+from app.core import db
 from app.core.db import SessionLocal
 from app.core.security import blind_index, encrypt_str, hash_password, new_totp_secret, normalize_bd_phone, normalize_email
 from app.main import run_startup_checks
@@ -226,6 +227,7 @@ async def test_startup_exits_in_production_without_a_database(settings, monkeypa
         raise OSError("password authentication failed for secret-host")
 
     monkeypatch.setattr(readiness, "current_revision", down)
+    monkeypatch.setattr(db, "RETRY_DELAYS", (0, 0, 0, 0))
     settings(env="production")
     with pytest.raises(RuntimeError) as e:
         await readiness.check_on_startup()

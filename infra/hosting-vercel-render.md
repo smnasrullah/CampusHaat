@@ -39,7 +39,7 @@ Checked 2026-12-09:
 | `FRONTEND_BASE_URL` | `https://campushaat.vercel.app` (the address users actually open) | Links in emails. The API warns at start, and `make doctor` reports it, when this is not one of `CORS_ORIGINS` |
 | `COOKIE_SECURE` / `COOKIE_SAMESITE` | `true` / `strict` | HTTP is same-origin through the rewrite |
 | `REDIS_URL` | the Upstash `rediss://` URL | Chat fan-out across workers, rate limits, presence |
-| `DATABASE_URL` | the Supabase **pooler** URL with `postgresql+asyncpg://` | |
+| `DATABASE_URL` | the Supabase **pooler** URL with `postgresql+asyncpg://` | Session pooler, not the direct host (IPv6 only, unreachable from Render). After a deploy `GET /health/db` shows whether it answers |
 | `DB_POOLER` | `session` for port 5432, `transaction` for 6543 | 6543 needs prepared statements off (done by the setting) |
 | `DB_SSL` | `require` | Supabase requires TLS |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | `3` / `2` | Free-tier connection limits. The API logs the total at start |

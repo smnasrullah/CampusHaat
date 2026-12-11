@@ -1,5 +1,7 @@
+import asyncio
 import logging
 import os
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -60,7 +62,7 @@ def run_startup_checks() -> None:
         if warning:
             log.warning(warning)
         else:
-            log.info("database pool: up to %d connections from the API (%d worker(s), pooler=%s)", total, workers, settings.db_pooler)
+            log.info("database pool: up to %d connections from the API (%d worker(s), pooler=%s)", total, workers, db.pooler_mode(settings))
     if not settings.redis_url:
         log.warning("REDIS_URL is not set: live events reach only sockets on this worker; run ONE worker (WEB_CONCURRENCY=1)")
 
@@ -132,6 +134,19 @@ async def unhandled(request: Request, exc: Exception):  # only for what fails ou
 async def health():
     """Liveness: the process answers."""
     return {"status": "ok"}
+
+
+@app.get("/health/db")
+async def database_health():
+    """One round trip to the database. Like /health/realtime, not for the platform's health check (that is /health).
+    Never the error's message: it can name the host and the user."""
+    start = time.perf_counter()
+    try:
+        await asyncio.wait_for(db.ping(), readiness.TIMEOUT)
+    except Exception as exc:
+        log.warning("health/db: %s", db.error_name(exc))
+        return JSONResponse(status_code=503, content={"ok": False, "error": db.error_name(exc)})
+    return {"ok": True, "ms": round((time.perf_counter() - start) * 1000)}
 
 
 @app.get("/health/realtime")

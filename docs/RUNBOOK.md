@@ -74,6 +74,13 @@ Close codes in `realtime.drop`:
 - `prepared statement "__asyncpg_…" already exists` / `does not exist`: you are on a transaction pooler (port 6543).
   Set `DB_POOLER=transaction`.
 - `SSL connection is required` or a TLS error: set `DB_SSL=require`.
+- Check the connection from any machine with the same environment: `cd backend && python -m app.scripts.check_db`
+  (reads only, hides the password). On a running API: `GET /health/db` answers `{"ok":true,"ms":N}`, or 503 with the
+  error's class name only. The platform's health check stays `/health`.
+- `postgres://` / `postgresql://` URLs and `?sslmode=` are accepted (turned into asyncpg's form; `DB_SSL`, when set,
+  wins). Port 6543 is treated as a transaction pooler even with `DB_POOLER=none`.
+- At startup (API and migrations) an unreachable or full database is tried five times (1, 2, 4, 8 s apart;
+  `DB_CONNECT_TIMEOUT` limits each try). A wrong password fails at once.
 
 ## Background work and backups
 

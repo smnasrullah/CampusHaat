@@ -21,6 +21,7 @@ To start everything for local work (database, migrations, reference data, API, w
 | `make doctor`: `the database is at migration X but this code needs Y` | Migrations not applied after a pull | back up (below), then `make migrate` |
 | `make doctor`: `database reachable … ConnectionRefusedError` | PostgreSQL is not running | `make db-up` |
 | `database reachable … InvalidPasswordError` | `POSTGRES_PASSWORD` and the password inside `DATABASE_URL` differ, or `.env` changed after the volume was made (the volume keeps its first password) | make the two match the volume's password. Do **not** delete the volume |
+| Not sure the database can be reached at all | Wrong URL, password or host | `cd backend && python -m app.scripts.check_db` names the failing step and what to do |
 | API exits at start: `Secrets are not usable: …` | A key in `.env` is malformed; the message names it | fix the value. See the warning below before running `make secrets` |
 | API exits at start: `Not ready for production, set: …` | `ENV=production` with development settings | set what the message lists, or `ENV=development` on your own machine |
 | API exits at start: `SettingsError` / `error parsing value for field "cors_origins"` | List and dict settings are JSON | `CORS_ORIGINS=["http://localhost:5173"]` |
